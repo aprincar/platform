@@ -1,0 +1,60 @@
+// Standalone single-HTML audio player for reviewed, embedded clips.
+// No speech synthesis, fetch, microphone or network fallback.
+export function createPedagogicalAudio(clips, createAudio = (source) => new Audio(source)) {
+  let muted = false;
+  let active = null;
+  const stop = () => {
+    if (active) active.finish('cancelled');
+  };
+  return {
+    stop,
+    setMuted(value) {
+      muted = Boolean(value);
+      if (muted) stop();
+    },
+    play(clipId) {
+      stop();
+      if (muted) return Promise.resolve({ status: 'muted', clipId });
+      const clip = Object.hasOwn(clips, clipId) ? clips[clipId] : undefined;
+      if (
+        clip?.status !== 'approved' ||
+        clip.locale !== 'pt-BR' ||
+        typeof clip.license !== 'string' ||
+        !clip.license.trim() ||
+        typeof clip.source !== 'string' ||
+        !/^data:audio\/(?:mpeg|ogg|wav|webm);base64,[A-Za-z0-9+/]+={0,2}$/.test(clip.source)
+      ) {
+        return Promise.resolve({ status: 'unavailable', clipId });
+      }
+      return new Promise((resolve) => {
+        let audio;
+        try {
+          audio = createAudio(clip.source);
+        } catch {
+          resolve({ status: 'unavailable', clipId });
+          return;
+        }
+        let settled = false;
+        const finish = (status) => {
+          if (settled) return;
+          settled = true;
+          audio.removeEventListener('ended', ended);
+          audio.removeEventListener('error', failed);
+          if (active?.finish === finish) active = null;
+          audio.pause();
+          resolve({ status, clipId });
+        };
+        const ended = () => finish('played');
+        const failed = () => finish('unavailable');
+        active = { finish };
+        audio.addEventListener('ended', ended);
+        audio.addEventListener('error', failed);
+        try {
+          Promise.resolve(audio.play()).catch(failed);
+        } catch {
+          failed();
+        }
+      });
+    },
+  };
+}
