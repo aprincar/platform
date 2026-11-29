@@ -92,7 +92,9 @@ test('rejects stale or corrupted cache even when extension version is unchanged'
     source: 'cache',
   });
   const manager = new ExtensionManager(cache, {
-    fetch: async () => { throw new Error('offline'); },
+    fetch: async () => {
+      throw new Error('offline');
+    },
   });
   assert.equal(await manager.cached(entry), null);
   await assert.rejects(manager.resolve(entry), /offline/);

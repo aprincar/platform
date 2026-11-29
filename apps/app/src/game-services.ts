@@ -86,12 +86,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             await db.evidence.add(ev);
 
             if (trust !== 'experimental') {
-            const evidence = await db.evidence
-              .where('[profileId+skillId]')
-              .equals([profileId, skillId])
-              .toArray();
-            await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
-          }
+              const evidence = await db.evidence
+                .where('[profileId+skillId]')
+                .equals([profileId, skillId])
+                .toArray();
+              await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
+            }
           });
           return { accepted: true, affectsProgress: trust !== 'experimental' };
         }

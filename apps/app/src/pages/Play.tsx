@@ -24,17 +24,30 @@ export function Play() {
   const [audioMessage, setAudioMessage] = useState('');
   useEffect(() => {
     let active = true;
-    db.settings.get('gameAudioMuted').then((row) => {
-      if (active) { setMuted(row?.value === true); setAudioReady(true); }
-    }).catch(() => { if (active) setAudioReady(true); });
-    return () => { active = false; };
+    db.settings
+      .get('gameAudioMuted')
+      .then((row) => {
+        if (active) {
+          setMuted(row?.value === true);
+          setAudioReady(true);
+        }
+      })
+      .catch(() => {
+        if (active) setAudioReady(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   const toggleAudio = async () => {
     const next = !muted;
     setMuted(next);
     setAudioMessage('');
-    try { await db.settings.put({ key: 'gameAudioMuted', value: next }); }
-    catch { setAudioMessage('Não foi possível guardar a preferência de som.'); }
+    try {
+      await db.settings.put({ key: 'gameAudioMuted', value: next });
+    } catch {
+      setAudioMessage('Não foi possível guardar a preferência de som.');
+    }
   };
 
   const entry = registry.find((candidate) => candidate.id === gameId);
@@ -65,7 +78,9 @@ export function Play() {
     })().catch((cause) => {
       if (active) setError(cause instanceof Error ? cause.message : String(cause));
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [entry?.id, entry?.version, profile?.id]);
 
   const services = useMemo(
@@ -135,14 +150,24 @@ export function Play() {
         </div>
 
         <div className="approved-game-shell-mark">
-          <button type="button" className="approved-game-back" aria-label={muted ? "Ativar som do jogo" : "Silenciar jogo"} disabled={!audioReady} onClick={() => void toggleAudio()}>
+          <button
+            type="button"
+            className="approved-game-back"
+            aria-label={muted ? 'Ativar som do jogo' : 'Silenciar jogo'}
+            disabled={!audioReady}
+            onClick={() => void toggleAudio()}
+          >
             {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </button>
         </div>
       </header>
 
       <main className="approved-game-body">
-        {audioMessage && <span className="sr-only" role="status">{audioMessage}</span>}
+        {audioMessage && (
+          <span className="sr-only" role="status">
+            {audioMessage}
+          </span>
+        )}
         {error ? (
           <GameError
             message={error}

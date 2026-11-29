@@ -4,14 +4,14 @@ Branch única: feat/production-v5-integration. PR #88. Use sempre dados de teste
 
 ## Critérios de aceite por etapa
 
-| Área | Verificação necessária |
-| --- | --- |
-| Plataforma | CI, dependências, build, artefatos, SHA publicado, rollback |
-| Interface | Pré-leitores, teclado, contraste, zoom, toque e redução de movimento |
-| Jogos | 14 jogos, cinco viewports, desafios corretos e incorretos, recuperação, touch real |
+| Área         | Verificação necessária                                                              |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Plataforma   | CI, dependências, build, artefatos, SHA publicado, rollback                         |
+| Interface    | Pré-leitores, teclado, contraste, zoom, toque e redução de movimento                |
+| Jogos        | 14 jogos, cinco viewports, desafios corretos e incorretos, recuperação, touch real  |
 | Aprendizagem | Evidências isoladas, recomendações justificáveis, missões sem inferência de domínio |
-| Privacidade | Exportação, exclusão seletiva, sandbox, permissões e revisão de dados técnicos |
-| Offline | Instalação, perda de rede, cache íntegro, atualização, rollback, quota insuficiente |
+| Privacidade  | Exportação, exclusão seletiva, sandbox, permissões e revisão de dados técnicos      |
+| Offline      | Instalação, perda de rede, cache íntegro, atualização, rollback, quota insuficiente |
 
 ## Piloto supervisionado
 

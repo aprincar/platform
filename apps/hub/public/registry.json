@@ -1,7 +1,7 @@
 [
   {
     "id": "aprincar.block-tower",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -23,7 +23,7 @@
     },
     "manifestUrl": "/extensions/block-tower/manifest.json",
     "entryUrl": "/extensions/block-tower/game.html",
-    "integrity": "0a36062f310ec349672ca61e500d2cfb4866e40ab744c29b3d25e597d8cdffba",
+    "integrity": "cab61f268cb4a600ee284fc2685756c7bd9da21bda187a71f1a82c479080513a",
     "tags": [
       "math",
       "counting",
@@ -45,7 +45,7 @@
   },
   {
     "id": "aprincar.color-match",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -67,7 +67,7 @@
     },
     "manifestUrl": "/extensions/color-match/manifest.json",
     "entryUrl": "/extensions/color-match/game.html",
-    "integrity": "312495381547addafc2bd74db263a4fb58d392a7dbddf11ee42855bd6aae48dc",
+    "integrity": "2ea93f319e799677e5b79ff78fcf9e79e75a9dd7560bf22416246b15f017eefa",
     "tags": [
       "colors",
       "logic",
@@ -89,7 +89,7 @@
   },
   {
     "id": "aprincar.counting-animals",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -111,7 +111,7 @@
     },
     "manifestUrl": "/extensions/counting-animals/manifest.json",
     "entryUrl": "/extensions/counting-animals/game.html",
-    "integrity": "e9f9fa655a642cb94a817bcde56cb6b21b49f915c2c775f52b6b7dfb4ebd4cc7",
+    "integrity": "b8afbcdc6bbf0cdd7ba22109005e8245c1b5855223901020c03eb9c4ae118f4f",
     "tags": [
       "math",
       "counting",
@@ -133,7 +133,7 @@
   },
   {
     "id": "aprincar.cursive-letters",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -157,7 +157,7 @@
     },
     "manifestUrl": "/extensions/cursive-letters/manifest.json",
     "entryUrl": "/extensions/cursive-letters/game.html",
-    "integrity": "de25b6e043f17106d188da546468f6f24991f4f5efd0744de25592908153d3c3",
+    "integrity": "ff5463c41db2f0b03b5a114ca4cb57371b7602fa851e806f9216b27ac0357573",
     "tags": [
       "letters",
       "writing",
@@ -179,7 +179,7 @@
   },
   {
     "id": "aprincar.fruit-basket",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -201,7 +201,7 @@
     },
     "manifestUrl": "/extensions/fruit-basket/manifest.json",
     "entryUrl": "/extensions/fruit-basket/game.html",
-    "integrity": "1c3ee9ac05230cbd449fd010196c442223ca57d2779ad48775b5e1d8d6af0842",
+    "integrity": "39c9182a9fea75a70afdf6febdb9bcbba9bc3b51bc2b037a2a6b9db615aaca2f",
     "tags": [
       "math",
       "counting",
@@ -223,7 +223,7 @@
   },
   {
     "id": "aprincar.guided-painting",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -247,7 +247,7 @@
     },
     "manifestUrl": "/extensions/guided-painting/manifest.json",
     "entryUrl": "/extensions/guided-painting/game.html",
-    "integrity": "b17c19cc704c022c8bfa0afa98ea65ef57260ae188f4485a767a4d5929cdb6c1",
+    "integrity": "5fd8b410b85835e37ca8f9ed19a2ac1143fff2ea5797232c239a09e482e6357e",
     "tags": [
       "paint",
       "colors",
@@ -269,7 +269,7 @@
   },
   {
     "id": "aprincar.letter-hunt",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -291,7 +291,7 @@
     },
     "manifestUrl": "/extensions/letter-hunt/manifest.json",
     "entryUrl": "/extensions/letter-hunt/game.html",
-    "integrity": "ec3f1d5c0f49c43f7f06971efdd9cbc523fff9fb7671113c466dbab20d1584c7",
+    "integrity": "e6c1950c72133ef13fcb9676c2c5ad28aae63921665f074aa4684192715c3c24",
     "tags": [
       "letters",
       "literacy"
@@ -312,7 +312,7 @@
   },
   {
     "id": "aprincar.memory-animals",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -334,7 +334,7 @@
     },
     "manifestUrl": "/extensions/memory-animals/manifest.json",
     "entryUrl": "/extensions/memory-animals/game.html",
-    "integrity": "880b31972bbadfcee71e2954afea5c2e7569a8e04b4c22663c745fcf82cb693e",
+    "integrity": "6f3d995fb76a7f0f05ccf2ef20d6432fce29bbaff0d4ac397330aa6d54924143",
     "tags": [
       "memory",
       "animals",
@@ -356,7 +356,7 @@
   },
   {
     "id": "aprincar.paint-free",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -378,7 +378,7 @@
     },
     "manifestUrl": "/extensions/paint-free/manifest.json",
     "entryUrl": "/extensions/paint-free/game.html",
-    "integrity": "fde149b46b49fd3b8290934ca0ddb173211a51f49b8bf5fbf6cd33faf0f4763c",
+    "integrity": "1da4650b58bfc9ef93db06e75165df8cc29cd10cb8077c02bc7a63f52b20801c",
     "tags": [
       "paint",
       "creative"
@@ -399,7 +399,7 @@
   },
   {
     "id": "aprincar.pattern-play",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -423,7 +423,7 @@
     },
     "manifestUrl": "/extensions/pattern-play/manifest.json",
     "entryUrl": "/extensions/pattern-play/game.html",
-    "integrity": "e49584b3bfcba86d965aa2666f6d2a00c43c573e9f2f761a92ee9e1fd33729ac",
+    "integrity": "d2536036eeb64c9594b899292be286aa5b80c259ed44cfa6e5eb4595cb51508c",
     "tags": [
       "logic",
       "patterns"
@@ -444,7 +444,7 @@
   },
   {
     "id": "aprincar.prewriting-trails",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -468,7 +468,7 @@
     },
     "manifestUrl": "/extensions/prewriting-trails/manifest.json",
     "entryUrl": "/extensions/prewriting-trails/game.html",
-    "integrity": "d03ebed74de1a5ed87d09871957395c8a55bd5890e1bcdd6f63639d9a1e436da",
+    "integrity": "3435e8292885a2d38da9d0fdfcfbcdf7190ea0708706847870ed66516df73c67",
     "tags": [
       "writing",
       "motor",
@@ -490,7 +490,7 @@
   },
   {
     "id": "aprincar.print-letters",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -514,7 +514,7 @@
     },
     "manifestUrl": "/extensions/print-letters/manifest.json",
     "entryUrl": "/extensions/print-letters/game.html",
-    "integrity": "6afef75039ce9dfd383a8af2abae86a8e83402396d768ee706fe4cdc75bf940c",
+    "integrity": "a474a3d498402fad69ee7a6ff54918189a81290d53a0981cda7a46abe8e3dbac",
     "tags": [
       "letters",
       "writing",
@@ -536,7 +536,7 @@
   },
   {
     "id": "aprincar.space-shapes-3d",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -558,7 +558,7 @@
     },
     "manifestUrl": "/extensions/space-shapes-3d/manifest.json",
     "entryUrl": "/extensions/space-shapes-3d/game.html",
-    "integrity": "abe19df063750932bbd464e6826f7a112728b96ac8cd4a5e8c7754277c5b737d",
+    "integrity": "1ea2387578c970e13a11c42a74a8c1ec0c8b7627c2114cd7164102625eed1f9c",
     "tags": [
       "geometry",
       "3d",
@@ -580,7 +580,7 @@
   },
   {
     "id": "aprincar.write-a",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "trust": "official",
     "publisher": "aprincar",
     "name": {
@@ -602,7 +602,7 @@
     },
     "manifestUrl": "/extensions/write-a/manifest.json",
     "entryUrl": "/extensions/write-a/game.html",
-    "integrity": "b9b784bdba22205f39c8b6fd5c7452b246ff3229e8d2f2575bab73a162d83337",
+    "integrity": "96ee0a44ccaf72fa006846aa161e61fafb4998ad03d686e3fc07521b874320c1",
     "tags": [
       "letters",
       "writing"
