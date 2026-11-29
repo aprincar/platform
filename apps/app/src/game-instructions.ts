@@ -1,13 +1,16 @@
 export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
-  'aprincar.counting-animals': 'Conte os bichos. Depois, toque no número que mostra quantos bichos você contou.',
-  'aprincar.fruit-basket': 'Veja quantas frutas o jogo pede. Leve essa quantidade até a cesta. Depois, confira.',
+  'aprincar.counting-animals':
+    'Conte os bichos. Depois, toque no número que mostra quantos bichos você contou.',
+  'aprincar.fruit-basket':
+    'Veja quantas frutas o jogo pede. Leve essa quantidade até a cesta. Depois, confira.',
   'aprincar.block-tower': 'Veja quantos blocos o jogo pede. Monte a torre com essa quantidade e confira.',
   'aprincar.color-match': 'Observe as cores. Leve cada peça até o lugar que tem a mesma cor.',
   'aprincar.pattern-play': 'Observe as peças da sequência. Escolha a peça que vem depois.',
   'aprincar.letter-hunt': 'Veja a letra pedida. Encontre a mesma letra entre as opções.',
   'aprincar.write-a': 'Observe a letra e desenhe por cima do guia. Experimente com calma.',
   'aprincar.paint-free': 'Escolha uma cor e desenhe do seu jeito. Você pode experimentar outras cores.',
-  'aprincar.memory-animals': 'Vire duas cartas. Tente encontrar os pares iguais e lembre onde cada bicho aparece.',
+  'aprincar.memory-animals':
+    'Vire duas cartas. Tente encontrar os pares iguais e lembre onde cada bicho aparece.',
   'aprincar.space-shapes-3d': 'Arraste para girar as formas. Toque na forma que o jogo pede.',
   'aprincar.prewriting-trails': 'Siga os caminhos com o dedo, do começo até o fim.',
   'aprincar.print-letters': 'Siga o guia e trace a letra de forma com calma.',

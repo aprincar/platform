@@ -194,7 +194,12 @@ export function Play() {
 
         <div className="approved-game-shell-mark approved-game-shell-controls">
           {instruction && (
-            <button type="button" className="approved-game-back" aria-label="Como brincar" onClick={() => setHelpOpen(true)}>
+            <button
+              type="button"
+              className="approved-game-back"
+              aria-label="Como brincar"
+              onClick={() => setHelpOpen(true)}
+            >
               <CircleHelp size={20} />
             </button>
           )}
@@ -253,15 +258,30 @@ export function Play() {
       <Modal opened={helpOpen} onClose={closeHelp} centered title="Como brincar" radius="xl">
         <Stack>
           <Text size="lg">{instruction}</Text>
-          <Button leftSection={<Volume2 size={18} />} onClick={() => {
-            try {
-              setSpeechStatus(speakLocalInstruction(instruction) ? '' : 'A leitura em voz alta não está disponível neste aparelho.');
-            } catch {
-              setSpeechStatus('A leitura em voz alta não está disponível neste aparelho.');
-            }
-          }}>Ouvir instruções</Button>
-          {speechStatus && <Text role="status" size="sm">{speechStatus}</Text>}
-          <Button variant="light" onClick={closeHelp} data-autofocus>Voltar à brincadeira</Button>
+          <Button
+            leftSection={<Volume2 size={18} />}
+            onClick={() => {
+              try {
+                setSpeechStatus(
+                  speakLocalInstruction(instruction)
+                    ? ''
+                    : 'A leitura em voz alta não está disponível neste aparelho.',
+                );
+              } catch {
+                setSpeechStatus('A leitura em voz alta não está disponível neste aparelho.');
+              }
+            }}
+          >
+            Ouvir instruções
+          </Button>
+          {speechStatus && (
+            <Text role="status" size="sm">
+              {speechStatus}
+            </Text>
+          )}
+          <Button variant="light" onClick={closeHelp} data-autofocus>
+            Voltar à brincadeira
+          </Button>
         </Stack>
       </Modal>
 
