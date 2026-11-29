@@ -192,3 +192,5 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     ranked,
   };
 }
+
+export * from './trails.ts';

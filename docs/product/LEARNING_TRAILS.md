@@ -1,0 +1,25 @@
+# Trilhas pedagógicas — evolução incremental
+
+Branch única de entrega: `feat/production-v5-integration`, PR #88. Não criar outro runtime nem duplicar armazenamento de progresso.
+
+## F2 — fundações (P0)
+
+- #95: contrato declarativo versionado no learning-engine; IDs estáveis de trilha, etapa, jogo e habilidade. A primeira versão reutiliza evidências oficiais existentes e não cria estado de domínio ou tabela paralela. Evidência assistida pode concluir uma prática, mas não comprova domínio.
+- #96: catálogo de áudio pt-BR, clipes locais com licença e revisão fonética humana. Integrar ao empacotamento single-html, respeitar preferência de som #73, testar offline #78. Sons de interface existentes não substituem fonemas. Sem clipe disponível, suspender avaliação auditiva e oferecer exploração visual sem atribuir acerto auditivo.
+
+## F3 — alfabetização (P1)
+
+Ordem: #97 catálogo -> #98 exploração -> #99 reconhecimento -> #100 construção. Integrar com #74 e #61. Cada mecânica é uma extensão parametrizável, não um jogo por letra. Conteúdo: ID, habilidade, texto pt-BR, clipe aprovado, imagem original, segmentação e versão. Validar IDs, referências, palavras, licenças e pronúncias. Separar nome de letra, som em contexto e sílaba; não assumir que toda consoante tem som isolado único.
+
+Exploração não equivale a avaliação. Reconhecimento exige alvo auditivo reproduzido e alternativa correta. Construção exige ordem exata das ocorrências de peças, incluindo repetição; erro, pista, desfazer e tentativa incompleta não geram sucesso automático. Não usar o fallback genérico do activity-engine para avaliar essas atividades. Sem microfone, CDN ou serviço de IA remoto.
+
+## F4 — integração e revisão
+
+- #79/#95: entrada pelo mundo, reutilizando Play, sandbox, SDK, limites de tela e catálogo; brincadeira livre permanece.
+- #75/#77: trilhas piloto de lógica e quantidades reutilizando jogos já existentes; certificar cada jogo antes de ampliar.
+- #80: revisão opcional, sem punição ou perda de conclusão. Heurística inicial: sugerir prática após sete dias ou falha posterior ao último sucesso. Priorizar etapas ainda não praticadas e disponíveis. Intervalo não é diagnóstico nem medida de aprendizagem.
+- #63/#82: homologação pedagógica, dispositivos e piloto voluntário; verificar isolamento de perfil, recarga, offline, áudio, acessibilidade e ausência de falsos positivos.
+
+## Gate de entrega
+
+Testes unitários, typecheck, lint, formato, build, snapshot oficial e E2E verdes; auditoria pedagógica e piloto para novas atividades. Não bloquear a certificação dos 14 jogos atuais por expansão P1/P2. Não marcar issues como concluídas por documentação ou protótipo. Os clipes fonéticos e conteúdo de alfabetização devem ser revisados antes da distribuição.

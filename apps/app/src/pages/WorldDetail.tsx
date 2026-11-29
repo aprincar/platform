@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { WORLDS, type WorldInfo } from '../worlds';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
+import { LearningTrailCard } from '../components/LearningTrailCard';
 
 export function WorldDetail() {
   const { worldId } = useParams({ from: '/world/$worldId' });
@@ -51,6 +52,8 @@ export function WorldDetail() {
           ))}
         </div>
       </section>
+
+      <LearningTrailCard worldId={world.id} />
 
       <section className="approved-section">
         <div className="approved-section-head">
