@@ -36,7 +36,11 @@ export default {
           outgoing.set('Location', target.toString());
         }
       }
-      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outgoing });
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: outgoing,
+      });
     } catch {
       return new Response('Aprincar temporariamente indisponível.', {
         status: 502,
