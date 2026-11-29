@@ -16,7 +16,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { db, sumUsageSecondsForDay } from '@aprincar/storage';
+import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 import { useEffect, useState } from 'react';
 import type { SkillState } from '@aprincar/extension-contracts';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
@@ -71,7 +71,7 @@ export function Parent() {
     if (!profile) return;
     db.skillStates.where('profileId').equals(profile.id).toArray().then(setStates);
     db.settings.get(`dailyLimit:${profile.id}`).then((r) => setDailyLimit(Number(r?.value ?? 0)));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDay();
     db.sessions
       .where('profileId')
       .equals(profile.id)

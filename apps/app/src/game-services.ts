@@ -13,19 +13,29 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
   let sessionId: string | null = null;
   const budget = new RuntimeBudget();
 
+  const recordUsage = async (id: string, finish: boolean) => {
+    await db.transaction('rw', [db.profiles, db.sessions], async () => {
+      if (!(await db.profiles.get(profileId))) return;
+      const row = await db.sessions.get(id);
+      if (!row || row.endedAt) return;
+      const now = new Date().toISOString();
+      const durationSeconds = Math.max(row.durationSeconds ?? 0, Math.round((Date.parse(now) - Date.parse(row.startedAt)) / 1000));
+      await db.sessions.put({ ...row, durationSeconds, ...(finish ? { endedAt: now } : {}) });
+    });
+  };
+  const checkpoint = async () => {
+    if (sessionId) await recordUsage(sessionId, false);
+  };
   const finish = async () => {
     if (!sessionId) return;
     const id = sessionId;
     sessionId = null;
-    const row = await db.sessions.get(id);
-    if (!row || row.endedAt) return;
-    const endedAt = new Date().toISOString();
-    const durationSeconds = Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(row.startedAt)) / 1000));
-    await db.sessions.put({ ...row, endedAt, durationSeconds });
+    await recordUsage(id, true);
   };
 
   return {
     finish,
+    checkpoint,
     async handle(message: { type: string; requestId?: string; payload?: any }, manifest: ExtensionManifest) {
       const validation = validateGameMessagePayload(message);
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);

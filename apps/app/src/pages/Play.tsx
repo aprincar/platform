@@ -7,7 +7,7 @@ import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
 import { createGameServices } from '../game-services';
-import { db, sumUsageSecondsForDay } from '@aprincar/storage';
+import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
@@ -65,7 +65,7 @@ export function Play() {
       setLimitMinutes(limit);
       if (limit > 0) {
         const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localDay();
         if (!active) return;
         if (sumUsageSecondsForDay(sessions, today) >= limit * 60) {
           setLimitReached(true);
@@ -87,6 +87,37 @@ export function Play() {
     () => (profile && entry ? createGameServices(profile.id, gameId, entry.trust) : null),
     [profile?.id, gameId, entry?.trust],
   );
+
+  // Checkpoint even without a configured limit so a browser crash loses at most
+  // one interval of recorded usage. The limit is a local parental control.
+  useEffect(() => {
+    if (!services || !profile || !resolved || limitReached) return;
+    let active = true;
+    let running = false;
+    const check = async () => {
+      if (!active || running) return;
+      running = true;
+      try {
+        await services.checkpoint();
+        if (limitMinutes > 0) {
+          const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
+          if (active && sumUsageSecondsForDay(sessions, localDay()) >= limitMinutes * 60) {
+            setExitDialogOpen(false);
+            setLimitReached(true);
+          }
+        }
+      } catch {
+        if (active && limitMinutes > 0) setError('Não foi possível conferir o tempo de brincadeira.');
+      } finally {
+        running = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [services, profile?.id, resolved, limitMinutes, limitReached]);
 
   const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
 
