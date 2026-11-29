@@ -4490,3 +4490,24 @@ a {
   text-align: left;
   cursor: pointer;
 }
+
+.approved-game-shell-header--controls {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+.approved-game-shell-controls {
+  display: flex;
+  gap: 6px;
+}
+@media (max-width: 767px) {
+  .approved-game-shell-header--controls {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .approved-game-shell-controls .approved-game-back {
+    width: 44px;
+    height: 44px;
+  }
+  .approved-game-shell-controls svg {
+    width: 20px;
+    height: 20px;
+  }
+}
