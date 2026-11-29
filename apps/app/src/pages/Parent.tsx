@@ -24,7 +24,6 @@ import {
   BarChart3,
   BookOpen,
   Clock3,
-  Download,
   HardDrive,
   Link2,
   LockKeyhole,
@@ -38,6 +37,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../app-store';
+import { LocalDataControls } from '../components/LocalDataControls';
 import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
 
 export function Parent() {
@@ -482,31 +482,7 @@ export function Parent() {
 
               <div className="parent-card approved-parent-card">
                 <h3>Backup e Exportação</h3>
-                <Text size="sm" c="dimmed" mb="md">
-                  Exporte todo o histórico de perfis e progresso para um arquivo JSON seguro.
-                </Text>
-                <Button
-                  className="ap-secondary"
-                  leftSection={<Download size={16} />}
-                  onClick={async () => {
-                    const data = {
-                      profiles: await db.profiles.toArray(),
-                      library: await db.library.toArray(),
-                      evidence: await db.evidence.toArray(),
-                      skillStates: await db.skillStates.toArray(),
-                      sessions: await db.sessions.toArray(),
-                    };
-                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-                    const a = document.createElement('a');
-                    const url = URL.createObjectURL(blob);
-                    a.href = url;
-                    a.download = `aprincar-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                >
-                  Exportar Dados do Aprincar
-                </Button>
+                <LocalDataControls />
               </div>
             </div>
           )}

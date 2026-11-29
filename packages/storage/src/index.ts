@@ -103,4 +103,52 @@ export async function persistStorage() {
   return false;
 }
 
+// Profile data is removed as a single transaction; downloaded public game assets
+// are shared by all profiles and deliberately retained.
+export async function deleteChildProfile(profileId: string) {
+  await db.transaction(
+    'rw',
+    [db.profiles, db.library, db.evidence, db.skillStates, db.rewards, db.gameState, db.sessions, db.missionHistory, db.settings],
+    async () => {
+      await db.library.where('profileId').equals(profileId).delete();
+      await db.evidence.where('profileId').equals(profileId).delete();
+      await db.skillStates.where('profileId').equals(profileId).delete();
+      await db.rewards.where('profileId').equals(profileId).delete();
+      await db.gameState.filter((row) => row.profileId === profileId).delete();
+      await db.sessions.where('profileId').equals(profileId).delete();
+      await db.missionHistory.where('profileId').equals(profileId).delete();
+      await db.settings.delete(`dailyLimit:${profileId}`);
+      await db.profiles.delete(profileId);
+      if ((await db.settings.get('selectedProfile'))?.value === profileId) {
+        const next = await db.profiles.toCollection().first();
+        if (next) await db.settings.put({ key: 'selectedProfile', value: next.id });
+        else await db.settings.delete('selectedProfile');
+      }
+    },
+  );
+}
+
+export async function exportLocalProfileData() {
+  return db.transaction(
+    'r',
+    [db.profiles, db.library, db.evidence, db.skillStates, db.rewards, db.gameState, db.sessions, db.missionHistory, db.settings],
+    async () => {
+      const settings = await db.settings.toArray();
+      return {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        profiles: await db.profiles.toArray(),
+        library: await db.library.toArray(),
+        evidence: await db.evidence.toArray(),
+        skillStates: await db.skillStates.toArray(),
+        rewards: await db.rewards.toArray(),
+        gameState: await db.gameState.toArray(),
+        sessions: await db.sessions.toArray(),
+        missionHistory: await db.missionHistory.toArray(),
+        dailyLimits: settings.filter((row) => row.key.startsWith('dailyLimit:')),
+      };
+    },
+  );
+}
+
 export * from './usage.ts';

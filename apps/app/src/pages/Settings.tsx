@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Contrast, Download, LockKeyhole, Moon, ShieldCheck, Smartphone, Sun } from 'lucide-react';
 import { useAppStore } from '../app-store';
 import { normalizeThemePreference } from '../theme';
+import { LocalDataControls } from '../components/LocalDataControls';
 
 const themeCards = [
   { value: 'light', label: 'Claro', Icon: Sun },
@@ -133,31 +134,7 @@ export function Settings() {
               <span>Exporte perfis, evidências e progresso.</span>
             </div>
           </div>
-          <Text size="sm" c="dimmed" mb="md">
-            Seus dados continuam sob seu controle.
-          </Text>
-          <Button
-            className="approved-secondary-cta"
-            leftSection={<Download size={16} />}
-            onClick={async () => {
-              const data = {
-                profiles: await db.profiles.toArray(),
-                library: await db.library.toArray(),
-                evidence: await db.evidence.toArray(),
-                skillStates: await db.skillStates.toArray(),
-                rewards: await db.rewards.toArray(),
-                gameState: await db.gameState.toArray(),
-              };
-              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = `aprincar-backup-${new Date().toISOString().slice(0, 10)}.json`;
-              a.click();
-              URL.revokeObjectURL(a.href);
-            }}
-          >
-            Exportar backup
-          </Button>
+          <LocalDataControls />
         </div>
       </section>
     </div>
