@@ -22,7 +22,10 @@ test('official game audio preference persists and exiting closes its session', a
   await expect(page.getByRole('heading', { name: 'Descobrir é uma grande aventura!' })).toBeVisible();
   await page.goto('/parent');
   await confirmAdult(page);
-  await page.getByRole('button', { name: 'Linha do Tempo' }).click();
+  const history = page.getByRole('button', { name: 'Linha do Tempo' });
+  await history.focus();
+  await history.press('Enter');
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
   const rows = page.getByRole('row').filter({ hasText: 'aprincar.counting-animals' });
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'Em andamento' })).toHaveCount(0);
