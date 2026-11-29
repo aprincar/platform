@@ -12,7 +12,7 @@ import { db, sumUsageSecondsForDay } from '@aprincar/storage';
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const navigate = useNavigate();
-  const { registry, profile, isOfflineReady } = useAppStore();
+  const { registry, profile } = useAppStore();
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
   const [error, setError] = useState('');
@@ -40,24 +40,32 @@ export function Play() {
   const entry = registry.find((candidate) => candidate.id === gameId);
 
   useEffect(() => {
+    setResolved(null);
+    setError('');
+    setLimitReached(false);
     if (!entry || !profile) return;
+    let active = true;
 
     void (async () => {
       const limit = Number((await db.settings.get(`dailyLimit:${profile.id}`))?.value ?? 0);
+      if (!active) return;
       setLimitMinutes(limit);
       if (limit > 0) {
         const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
         const today = new Date().toISOString().slice(0, 10);
+        if (!active) return;
         if (sumUsageSecondsForDay(sessions, today) >= limit * 60) {
           setLimitReached(true);
           return;
         }
       }
 
-      await isOfflineReady(entry);
       const result = await extensionManager.resolve(entry);
-      setResolved(result);
-    })().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+      if (active) setResolved(result);
+    })().catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => { active = false; };
   }, [entry?.id, entry?.version, profile?.id]);
 
   const services = useMemo(

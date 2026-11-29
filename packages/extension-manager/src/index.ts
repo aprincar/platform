@@ -25,10 +25,17 @@ export class ExtensionManager {
   key(entry: Pick<RegistryEntry, 'id' | 'version'>): string {
     return `${entry.id}@${entry.version}`;
   }
+  async cached(entry: RegistryEntry): Promise<ResolvedExtension | null> {
+    const cached = await this.cache.get(this.key(entry));
+    if (!cached) return null;
+    if (cached.manifest.id !== entry.id || cached.manifest.version !== entry.version) return null;
+    if (entry.integrity && (await sha256(cached.html)) !== entry.integrity) return null;
+    return { ...cached, source: 'cache' };
+  }
   async resolve(entry: RegistryEntry): Promise<ResolvedExtension> {
     const key = this.key(entry);
-    const cached = await this.cache.get(key);
-    if (cached) return { ...cached, source: 'cache' };
+    const cached = await this.cached(entry);
+    if (cached) return cached;
     const [manifestResponse, htmlResponse] = await Promise.all([
       this.network.fetch(entry.manifestUrl),
       this.network.fetch(entry.entryUrl),

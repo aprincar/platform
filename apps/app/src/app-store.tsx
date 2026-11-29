@@ -155,7 +155,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await manager.resolve(entry);
       },
       async isOfflineReady(entry) {
-        return !!(await extensionCacheAdapter.get(manager.key(entry)));
+        return !!(await manager.cached(entry));
       },
       async addLibrary(entry) {
         if (!profile) return;

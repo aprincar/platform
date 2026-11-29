@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ExtensionManager } from '../extension-manager/src/index.ts';
+import { ExtensionManager, sha256 } from '../extension-manager/src/index.ts';
 
 class MemoryCache {
   map = new Map<string, any>();
@@ -74,4 +74,32 @@ test('fetches and caches an extension when not locally available', async () => {
   });
   assert.equal(resolved.html, '<h1>remote</h1>');
   assert.ok(await cache.get('aprincar.demo@1.0.0'));
+});
+
+test('rejects stale or corrupted cache even when extension version is unchanged', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Expected</h1>';
+  const entry = {
+    id: 'aprincar.demo',
+    version: '1.0.0',
+    manifestUrl: '/m.json',
+    entryUrl: '/game.html',
+    integrity: await sha256(html),
+  } as any;
+  await cache.put('aprincar.demo@1.0.0', {
+    manifest: { id: entry.id, version: entry.version },
+    html: '<h1>Wrong</h1>',
+    source: 'cache',
+  });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => { throw new Error('offline'); },
+  });
+  assert.equal(await manager.cached(entry), null);
+  await assert.rejects(manager.resolve(entry), /offline/);
+  await cache.put('aprincar.demo@1.0.0', {
+    manifest: { id: entry.id, version: entry.version },
+    html,
+    source: 'cache',
+  });
+  assert.equal((await manager.resolve(entry)).html, html);
 });
