@@ -123,11 +123,11 @@ export function Play() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExitDialogOpen(true);
+      if (event.key === 'Escape' && !exitDialogOpen) setExitDialogOpen(true);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [exitDialogOpen]);
 
   if (limitReached) {
     return (

@@ -128,38 +128,42 @@ export function Parent() {
       <div className="parent-layout">
         {/* Sidebar navigation */}
         <aside className="aprincar-panel parent-sidebar approved-parent-sidebar">
-          <a
+          <button
+            type="button"
+            aria-pressed={activeTab === 'overview'}
             className={activeTab === 'overview' ? 'active' : ''}
             onClick={() => setActiveTab('overview')}
-            style={{ cursor: 'pointer' }}
           >
             <BarChart3 size={18} />
             Visão Geral
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === 'skills'}
             className={activeTab === 'skills' ? 'active' : ''}
             onClick={() => setActiveTab('skills')}
-            style={{ cursor: 'pointer' }}
           >
             <BookOpen size={18} />
             Habilidades ({states.length})
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === 'profiles'}
             className={activeTab === 'profiles' ? 'active' : ''}
             onClick={() => setActiveTab('profiles')}
-            style={{ cursor: 'pointer' }}
           >
             <Users size={18} />
             Perfis ({profiles.length})
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === 'history'}
             className={activeTab === 'history' ? 'active' : ''}
             onClick={() => setActiveTab('history')}
-            style={{ cursor: 'pointer' }}
           >
             <Clock3 size={18} />
             Linha do Tempo
-          </a>
+          </button>
           <Link to="/parent/offline" style={{ textDecoration: 'none' }}>
             <span
               style={{
@@ -174,14 +178,15 @@ export function Parent() {
               Gerenciador Offline
             </span>
           </Link>
-          <a
+          <button
+            type="button"
+            aria-pressed={activeTab === 'settings'}
             className={activeTab === 'settings' ? 'active' : ''}
             onClick={() => setActiveTab('settings')}
-            style={{ cursor: 'pointer' }}
           >
             <Settings2 size={18} />
             Configurações & PIN
-          </a>
+          </button>
         </aside>
 
         {/* Content area */}

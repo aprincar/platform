@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Badge, Button, Group, Progress, Text, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
   Check,
@@ -697,22 +697,26 @@ export function GameExitDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  if (!opened) return null;
-
   return (
-    <div className="game-exit-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="exit-title">
-      <div className="game-exit-dialog-box">
-        <h3 id="exit-title">Quer sair do jogo agora?</h3>
-        <p>Tudo o que você conquistou já foi salvo no seu espaço.</p>
-        <Group justify="flex-end" mt="lg">
-          <Button variant="subtle" color="gray" onClick={onCancel}>
-            Continuar jogando
-          </Button>
-          <Button className="ap-primary" onClick={onConfirm}>
-            Sair e voltar
-          </Button>
-        </Group>
-      </div>
-    </div>
+    <Modal
+      opened={opened}
+      onClose={onCancel}
+      centered
+      title="Quer sair do jogo agora?"
+      withCloseButton={false}
+      closeOnClickOutside={false}
+      radius="xl"
+      overlayProps={{ backgroundOpacity: 0.65, blur: 8 }}
+    >
+      <Text>Você pode voltar a brincar quando quiser.</Text>
+      <Group justify="flex-end" mt="lg">
+        <Button variant="subtle" color="gray" onClick={onCancel} data-autofocus>
+          Continuar jogando
+        </Button>
+        <Button className="ap-primary" onClick={onConfirm}>
+          Sair e voltar
+        </Button>
+      </Group>
+    </Modal>
   );
 }
