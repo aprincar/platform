@@ -5,8 +5,17 @@ import { completeOnboarding, confirmAdult } from './helpers';
 test('adult can export and erase one profile without affecting another', async ({ page }) => {
   await completeOnboarding(page, 'Sofia');
   await page.goto('/missions');
-  await page.locator('[data-mission-id]').first().getByRole('button', { name: /Fizemos/ }).click();
-  await expect(page.locator('[data-mission-id]').first().getByRole('button', { name: /Missão concluída/ })).toBeVisible();
+  await page
+    .locator('[data-mission-id]')
+    .first()
+    .getByRole('button', { name: /Fizemos/ })
+    .click();
+  await expect(
+    page
+      .locator('[data-mission-id]')
+      .first()
+      .getByRole('button', { name: /Missão concluída/ }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Menu de perfis' }).click();
   await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
   await page.getByLabel('Nome ou apelido').fill('Lucas');
@@ -37,7 +46,15 @@ test('adult can export and erase one profile without affecting another', async (
   await expect(page.getByRole('button', { name: 'Excluir perfil Sofia' })).toHaveCount(0);
   const after = await exportData();
   expect(after.profiles.map((profile: { name: string }) => profile.name)).toEqual(['Lucas']);
-  for (const collection of ['library', 'evidence', 'skillStates', 'rewards', 'gameState', 'sessions', 'missionHistory']) {
+  for (const collection of [
+    'library',
+    'evidence',
+    'skillStates',
+    'rewards',
+    'gameState',
+    'sessions',
+    'missionHistory',
+  ]) {
     expect(after[collection].some((row: { profileId: string }) => row.profileId === sofia.id)).toBe(false);
   }
   expect(after.dailyLimits.some((row: { key: string }) => row.key === `dailyLimit:${sofia.id}`)).toBe(false);

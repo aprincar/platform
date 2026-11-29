@@ -16,7 +16,9 @@ export function LocalDataControls() {
     setError('');
     try {
       const data = await exportLocalProfileData();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+      );
       const link = document.createElement('a');
       link.href = url;
       link.download = `aprincar-dados-${new Date().toISOString().slice(0, 10)}.json`;
@@ -51,7 +53,12 @@ export function LocalDataControls() {
         Os dados ficam neste navegador. O arquivo exportado não é criptografado e contém dados infantis.
         Guarde-o em local protegido. A exportação não importa dados de volta automaticamente.
       </Text>
-      <Button variant="light" leftSection={<Download size={16} />} loading={busy} onClick={() => void exportData()}>
+      <Button
+        variant="light"
+        leftSection={<Download size={16} />}
+        loading={busy}
+        onClick={() => void exportData()}
+      >
         Exportar backup
       </Button>
       <Text fw={700}>Excluir perfil e seus dados</Text>
@@ -74,14 +81,39 @@ export function LocalDataControls() {
           </Button>
         </Group>
       ))}
-      {error && <Text role="alert" c="red">{error}</Text>}
-      <Modal opened={target !== null} onClose={() => { if (!busy) setTarget(null); }} title="Excluir perfil definitivamente" centered>
+      {error && (
+        <Text role="alert" c="red">
+          {error}
+        </Text>
+      )}
+      <Modal
+        opened={target !== null}
+        onClose={() => {
+          if (!busy) setTarget(null);
+        }}
+        title="Excluir perfil definitivamente"
+        centered
+      >
         <Stack>
-          <Text size="sm">O progresso, as brincadeiras salvas e as missões deste perfil serão excluídos deste navegador. Os outros perfis serão preservados. Exporte os dados antes se precisar.</Text>
-          <TextInput label="Digite o nome do perfil para confirmar" value={confirmation} onChange={(event) => setConfirmation(event.currentTarget.value)} />
+          <Text size="sm">
+            O progresso, as brincadeiras salvas e as missões deste perfil serão excluídos deste navegador. Os
+            outros perfis serão preservados. Exporte os dados antes se precisar.
+          </Text>
+          <TextInput
+            label="Digite o nome do perfil para confirmar"
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.currentTarget.value)}
+          />
           <Group justify="flex-end">
-            <Button variant="subtle" disabled={busy} onClick={() => setTarget(null)}>Cancelar</Button>
-            <Button color="red" loading={busy} disabled={!target || confirmation !== target.name} onClick={() => void remove()}>
+            <Button variant="subtle" disabled={busy} onClick={() => setTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              color="red"
+              loading={busy}
+              disabled={!target || confirmation !== target.name}
+              onClick={() => void remove()}
+            >
               Excluir definitivamente
             </Button>
           </Group>

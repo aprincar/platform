@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { completeOnboarding, openGame, getGameState } from '../../e2e/helpers';
 
-test('installed shell and explicitly prepared game survive network loss and reload', async ({ page, context }) => {
+test('installed shell and explicitly prepared game survive network loss and reload', async ({
+  page,
+  context,
+}) => {
   await completeOnboarding(page, 'Offline');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

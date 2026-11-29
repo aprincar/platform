@@ -108,7 +108,17 @@ export async function persistStorage() {
 export async function deleteChildProfile(profileId: string) {
   await db.transaction(
     'rw',
-    [db.profiles, db.library, db.evidence, db.skillStates, db.rewards, db.gameState, db.sessions, db.missionHistory, db.settings],
+    [
+      db.profiles,
+      db.library,
+      db.evidence,
+      db.skillStates,
+      db.rewards,
+      db.gameState,
+      db.sessions,
+      db.missionHistory,
+      db.settings,
+    ],
     async () => {
       await db.library.where('profileId').equals(profileId).delete();
       await db.evidence.where('profileId').equals(profileId).delete();
@@ -131,7 +141,17 @@ export async function deleteChildProfile(profileId: string) {
 export async function exportLocalProfileData() {
   return db.transaction(
     'r',
-    [db.profiles, db.library, db.evidence, db.skillStates, db.rewards, db.gameState, db.sessions, db.missionHistory, db.settings],
+    [
+      db.profiles,
+      db.library,
+      db.evidence,
+      db.skillStates,
+      db.rewards,
+      db.gameState,
+      db.sessions,
+      db.missionHistory,
+      db.settings,
+    ],
     async () => {
       const settings = await db.settings.toArray();
       return {

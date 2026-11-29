@@ -17,7 +17,14 @@ export default {
     upstream.pathname = url.pathname;
     upstream.search = url.search;
     const headers = new Headers();
-    for (const name of ['accept', 'accept-language', 'if-none-match', 'if-modified-since', 'range', 'if-range']) {
+    for (const name of [
+      'accept',
+      'accept-language',
+      'if-none-match',
+      'if-modified-since',
+      'range',
+      'if-range',
+    ]) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }
