@@ -1,8 +1,9 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
+import { LEARNING_TRAILS } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
@@ -13,6 +14,14 @@ import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const navigate = useNavigate();
+  const { trailWorld } = useSearch({ from: '/play/$gameId' });
+  const leaveGame = () => {
+    const trail = LEARNING_TRAILS.find(
+      (item) => item.worldId === trailWorld && item.steps.some((step) => step.gameId === gameId),
+    );
+    if (trail) void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
+    else void navigate({ to: '/' });
+  };
   const { registry, profile } = useAppStore();
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
@@ -233,12 +242,12 @@ export function Play() {
                   .catch((cause) => setError(String(cause)));
               }
             }}
-            onExit={() => navigate({ to: '/' })}
+            onExit={leaveGame}
           />
         ) : !entry ? (
           <GameError
             message="Esta brincadeira não foi encontrada no catálogo."
-            onExit={() => navigate({ to: '/' })}
+            onExit={leaveGame}
           />
         ) : !resolved || !services ? (
           <GameLoading title={`Preparando ${gameName}…`} />
@@ -289,7 +298,7 @@ export function Play() {
         opened={exitDialogOpen}
         onConfirm={() => {
           setExitDialogOpen(false);
-          navigate({ to: '/' });
+          leaveGame();
         }}
         onCancel={() => setExitDialogOpen(false)}
       />

@@ -41,7 +41,9 @@ test('trail catalog uses unique IDs, registered skills and official manifests', 
         ),
       );
       assert.equal(manifest.id, entry.gameId);
-      assert.ok([...manifest.contributes.skills, ...(manifest.contributes.secondarySkills ?? [])].includes(entry.skillId));
+      assert.ok(
+        [...manifest.contributes.skills, ...(manifest.contributes.secondarySkills ?? [])].includes(entry.skillId),
+      );
     }
   }
 });
@@ -68,6 +70,11 @@ test('review is optional, deterministic and ignores unavailable games', () => {
   assert.equal(progress[0]?.review, true);
   assert.equal(nextTrailStep(progress)?.step.id, step.id);
   assert.equal(nextTrailStep(getTrailProgress(trail, 'p1', [older], new Set(), now)), undefined);
-  const failure: EvidenceEvent = { ...success, id: 'e2', result: 'failure', occurredAt: '2026-11-29T11:00:00Z' };
+  const failure: EvidenceEvent = {
+    ...success,
+    id: 'e2',
+    result: 'failure',
+    occurredAt: '2026-11-29T11:00:00Z',
+  };
   assert.equal(getTrailProgress(trail, 'p1', [success, failure], available, now)[0]?.review, true);
 });

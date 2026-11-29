@@ -2,7 +2,12 @@ import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
-import { getTrailProgress, LEARNING_TRAILS, nextTrailStep, type TrailStepProgress } from '@aprincar/learning-engine';
+import {
+  getTrailProgress,
+  LEARNING_TRAILS,
+  nextTrailStep,
+  type TrailStepProgress,
+} from '@aprincar/learning-engine';
 import { useAppStore } from '../app-store';
 
 export function LearningTrailCard({ worldId }: { worldId: string }) {
@@ -36,7 +41,9 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
       db.evidence.where('profileId').equals(profile.id).toArray(),
       Promise.all(
         registry
-          .filter((entry) => entry.trust === 'official' && trail.steps.some((step) => step.gameId === entry.id))
+          .filter(
+            (entry) => entry.trust === 'official' && trail.steps.some((step) => step.gameId === entry.id),
+          )
           .map(async (entry) => [entry.id, !offline || (await isOfflineReady(entry))] as const),
       ),
     ])
@@ -76,7 +83,9 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
         <p role="status">Preparando sua trilha…</p>
       ) : (
         <>
-          <p>{progress.filter((item) => item.completed).length} de {progress.length} atividades praticadas</p>
+          <p>
+            {progress.filter((item) => item.completed).length} de {progress.length} atividades praticadas
+          </p>
           <div className="approved-trail">
             {progress.map((item, index) => (
               <div key={item.step.id} className="approved-trail-step">
@@ -88,6 +97,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
                     component={Link}
                     to="/play/$gameId"
                     params={{ gameId: item.step.gameId }}
+                    search={{ trailWorld: worldId }}
                     variant={next?.step.id === item.step.id ? 'filled' : 'light'}
                     size="md"
                   >

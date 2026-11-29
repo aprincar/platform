@@ -38,7 +38,13 @@ const parentOffline = createRoute({
   component: ParentOffline,
 });
 const settings = createRoute({ getParentRoute: () => root, path: '/settings', component: Settings });
-const play = createRoute({ getParentRoute: () => root, path: '/play/$gameId', component: Play });
+const play = createRoute({
+  getParentRoute: () => root,
+  path: '/play/$gameId',
+  component: Play,
+  validateSearch: (search: Record<string, unknown>): { trailWorld?: string } =>
+    typeof search.trailWorld === 'string' ? { trailWorld: search.trailWorld } : {},
+});
 
 const useMemoryHistory = Boolean(
   (globalThis as typeof globalThis & { __APRINCAR_E2E_MEMORY__?: boolean }).__APRINCAR_E2E_MEMORY__,
