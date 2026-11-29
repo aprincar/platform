@@ -1,5 +1,5 @@
 import { Button, Group } from '@mantine/core';
-import { ArrowLeft, Gamepad2 } from 'lucide-react';
+import { ArrowLeft, Gamepad2, Volume2, VolumeX } from 'lucide-react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
@@ -19,6 +19,23 @@ export function Play() {
   const [limitReached, setLimitReached] = useState(false);
   const [limitMinutes, setLimitMinutes] = useState(0);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [audioReady, setAudioReady] = useState(false);
+  const [audioMessage, setAudioMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    db.settings.get('gameAudioMuted').then((row) => {
+      if (active) { setMuted(row?.value === true); setAudioReady(true); }
+    }).catch(() => { if (active) setAudioReady(true); });
+    return () => { active = false; };
+  }, []);
+  const toggleAudio = async () => {
+    const next = !muted;
+    setMuted(next);
+    setAudioMessage('');
+    try { await db.settings.put({ key: 'gameAudioMuted', value: next }); }
+    catch { setAudioMessage('Não foi possível guardar a preferência de som.'); }
+  };
 
   const entry = registry.find((candidate) => candidate.id === gameId);
 
@@ -109,12 +126,15 @@ export function Play() {
           <span>Aprincar</span>
         </div>
 
-        <div className="approved-game-shell-mark" aria-hidden="true">
-          <BrandMark size={34} />
+        <div className="approved-game-shell-mark">
+          <button type="button" className="approved-game-back" aria-label={muted ? "Ativar som do jogo" : "Silenciar jogo"} disabled={!audioReady} onClick={() => void toggleAudio()}>
+            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </button>
         </div>
       </header>
 
       <main className="approved-game-body">
+        {audioMessage && <span className="sr-only" role="status">{audioMessage}</span>}
         {error ? (
           <GameError
             message={error}
@@ -143,6 +163,7 @@ export function Play() {
               manifest={resolved.manifest}
               services={services}
               title={gameName}
+              muted={muted}
             />
           </div>
         )}

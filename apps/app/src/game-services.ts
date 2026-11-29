@@ -10,21 +10,34 @@ const progress = new ProgressEngine();
 const rewards = new RewardEngine();
 
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
-  let sessionId = crypto.randomUUID();
+  let sessionId: string | null = null;
   const budget = new RuntimeBudget();
 
+  const finish = async () => {
+    if (!sessionId) return;
+    const id = sessionId;
+    sessionId = null;
+    const row = await db.sessions.get(id);
+    if (!row || row.endedAt) return;
+    const endedAt = new Date().toISOString();
+    const durationSeconds = Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(row.startedAt)) / 1000));
+    await db.sessions.put({ ...row, endedAt, durationSeconds });
+  };
+
   return {
+    finish,
     async handle(message: { type: string; requestId?: string; payload?: any }, manifest: ExtensionManifest) {
       const validation = validateGameMessagePayload(message);
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);
 
+      if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
       const p = message.payload ?? {};
       switch (message.type) {
         case 'game.ready':
           return { profile: { id: profileId }, gameId, trust };
         case 'session.start': {
+          if (sessionId) return { sessionId };
           sessionId = crypto.randomUUID();
-          budget.reset();
           await db.sessions.put({
             id: sessionId,
             profileId,
@@ -35,18 +48,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         }
         case 'session.complete':
         case 'session.abandon': {
-          const row = await db.sessions.get(sessionId);
-          if (row) {
-            const endedAt = new Date().toISOString();
-            const durationSeconds = Math.max(
-              0,
-              Math.round((Date.parse(endedAt) - Date.parse(row.startedAt)) / 1000),
-            );
-            await db.sessions.put({ ...row, endedAt, durationSeconds });
-          }
-          return { sessionId };
+          const id = sessionId;
+          await finish();
+          return { sessionId: id };
         }
         case 'evidence.submit': {
+          if (!sessionId) throw new Error('Start a session before submitting evidence');
           budget.consume('evidence');
           const skillId = String(p.skillId ?? '');
           if (
@@ -74,15 +81,18 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             trust,
             occurredAt: new Date().toISOString(),
           };
-          await db.evidence.add(ev);
+          await db.transaction('rw', [db.profiles, db.evidence, db.skillStates], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            await db.evidence.add(ev);
 
-          if (trust !== 'experimental') {
+            if (trust !== 'experimental') {
             const evidence = await db.evidence
               .where('[profileId+skillId]')
               .equals([profileId, skillId])
               .toArray();
             await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
           }
+          });
           return { accepted: true, affectsProgress: trust !== 'experimental' };
         }
         case 'reward.request': {

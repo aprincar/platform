@@ -5,9 +5,10 @@
   const demoEvents=[];
   function emitDemo(type,payload){demoEvents.push({type,payload,at:Date.now()});window.dispatchEvent(new CustomEvent('aprincar-demo-event',{detail:{type,payload}}));}
   addEventListener('message',event=>{
-    if(event.data?.type!=='APRINCAR_CONNECT'||event.data?.protocolVersion!==1||!event.ports?.[0]) return;
+    if(event.source!==window.parent||port||event.data?.type!=='APRINCAR_CONNECT'||event.data?.protocolVersion!==1||!event.ports?.[0]) return;
     port=event.ports[0];
-    port.onmessage=ev=>{const m=ev.data;if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
+    window.AprincarAudio?.setMuted(event.data.muted===true);
+    port.onmessage=ev=>{const m=ev.data;if(m?.type==='host.audio'){window.AprincarAudio?.setMuted(m.muted===true);return;}if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
     port.start();readyResolve();port.postMessage({type:'game.ready',payload:{protocolVersion:1}});
   });
   async function request(type,payload={}){
