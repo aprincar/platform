@@ -4,7 +4,11 @@ export interface UsageSession {
 }
 
 export function localDay(date = new Date()): string {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
 }
 
 // Count the recorded portion of a session that overlaps the local calendar day.

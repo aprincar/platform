@@ -22,10 +22,16 @@ test('splits sessions spanning local midnight without double counting', () => {
 
 test('open sessions count only checkpointed duration and invalid rows are ignored', () => {
   const startedAt = localIso('2026-08-27', '10:00:00');
-  assert.equal(sumUsageSecondsForDay([
-    { startedAt, durationSeconds: 15 },
-    { startedAt },
-    { startedAt, durationSeconds: -5 },
-    { startedAt: 'invalid', durationSeconds: 500 },
-  ], '2026-08-27'), 15);
+  assert.equal(
+    sumUsageSecondsForDay(
+      [
+        { startedAt, durationSeconds: 15 },
+        { startedAt },
+        { startedAt, durationSeconds: -5 },
+        { startedAt: 'invalid', durationSeconds: 500 },
+      ],
+      '2026-08-27',
+    ),
+    15,
+  );
 });

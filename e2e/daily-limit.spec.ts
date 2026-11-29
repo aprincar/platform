@@ -44,11 +44,16 @@ test('daily limit stops a running game rather than only checking at entry', asyn
   await page.getByRole('link', { name: 'Início', exact: true }).click();
   const { frame } = await openGame(page, 'aprincar.counting-animals', 'Conte os Bichos');
   await waitForGameInput(frame);
-  await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.locator('iframe')).toHaveCount(0);
   await page.getByRole('link', { name: 'Voltar ao início' }).last().click();
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
-  await page.locator('[data-game-id="aprincar.counting-animals"]').getByRole('link', { name: 'Jogar Conte os Bichos' }).click();
+  await page
+    .locator('[data-game-id="aprincar.counting-animals"]')
+    .getByRole('link', { name: 'Jogar Conte os Bichos' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
 });

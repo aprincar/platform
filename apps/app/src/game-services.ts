@@ -19,7 +19,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
       const row = await db.sessions.get(id);
       if (!row || row.endedAt) return;
       const now = new Date().toISOString();
-      const durationSeconds = Math.max(row.durationSeconds ?? 0, Math.round((Date.parse(now) - Date.parse(row.startedAt)) / 1000));
+      const durationSeconds = Math.max(
+        row.durationSeconds ?? 0,
+        Math.round((Date.parse(now) - Date.parse(row.startedAt)) / 1000),
+      );
       await db.sessions.put({ ...row, durationSeconds, ...(finish ? { endedAt: now } : {}) });
     });
   };
