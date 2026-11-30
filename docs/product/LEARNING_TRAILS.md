@@ -1,6 +1,6 @@
 # Trilhas pedagógicas — evolução incremental
 
-Branch única de entrega: `feat/production-v5-integration`, PR #88. Não criar outro runtime nem duplicar armazenamento de progresso.
+Branch única de desenvolvimento: `develop` (consolidada a partir de `feat/production-v5-integration`, PR histórico #88). `main` permanece reservada à publicação. Não criar outro runtime nem duplicar armazenamento de progresso.
 
 ## F2 — fundações (P0)
 

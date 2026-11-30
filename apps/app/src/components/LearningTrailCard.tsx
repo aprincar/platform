@@ -1,4 +1,3 @@
-import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
@@ -86,23 +85,23 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
           <p>
             {progress.filter((item) => item.completed).length} de {progress.length} atividades praticadas
           </p>
-          <div className="approved-trail">
+          <div className="approved-trail learning-trail-steps">
             {progress.map((item, index) => (
               <div key={item.step.id} className="approved-trail-step">
                 <span>{index + 1}</span>
                 <strong>{item.step.title}</strong>
                 <small>{item.completed ? (item.review ? 'Que tal rever?' : 'Praticada') : 'Para descobrir'}</small>
                 {item.available ? (
-                  <Button
-                    component={Link}
+                  <Link
                     to="/play/$gameId"
                     params={{ gameId: item.step.gameId }}
                     search={{ trailWorld: worldId }}
-                    variant={next?.step.id === item.step.id ? 'filled' : 'light'}
-                    size="md"
+                    className={
+                      next?.step.id === item.step.id ? 'approved-trail-action active' : 'approved-trail-action'
+                    }
                   >
                     {next?.step.id === item.step.id ? (item.completed ? 'Rever' : 'Continuar') : 'Brincar'}
-                  </Button>
+                  </Link>
                 ) : (
                   <small>{offline ? 'Não preparado para uso offline' : 'Indisponível'}</small>
                 )}

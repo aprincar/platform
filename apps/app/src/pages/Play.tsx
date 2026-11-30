@@ -61,6 +61,7 @@ export function Play() {
   const toggleAudio = async () => {
     const next = !muted;
     setMuted(next);
+    if (next) stopLocalInstruction();
     setAudioMessage('');
     try {
       await db.settings.put({ key: 'gameAudioMuted', value: next });
@@ -269,10 +270,11 @@ export function Play() {
           <Text size="lg">{instruction}</Text>
           <Button
             leftSection={<Volume2 size={18} />}
+            disabled={!instruction || muted || !audioReady}
             onClick={() => {
               try {
                 setSpeechStatus(
-                  speakLocalInstruction(instruction)
+                  instruction && speakLocalInstruction(instruction)
                     ? ''
                     : 'A leitura em voz alta não está disponível neste aparelho.',
                 );
