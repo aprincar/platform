@@ -145,11 +145,13 @@ export function Play() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !exitDialogOpen && !helpOpen) setExitDialogOpen(true);
+      if (event.key !== 'Escape' || event.defaultPrevented || exitDialogOpen || helpOpen || limitReached) return;
+      if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+      setExitDialogOpen(true);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [exitDialogOpen, helpOpen]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [exitDialogOpen, helpOpen, limitReached]);
 
   if (limitReached) {
     return (
