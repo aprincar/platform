@@ -145,7 +145,8 @@ export function Play() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || exitDialogOpen || helpOpen || limitReached) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || exitDialogOpen || helpOpen || limitReached)
+        return;
       if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
       setExitDialogOpen(true);
     };
