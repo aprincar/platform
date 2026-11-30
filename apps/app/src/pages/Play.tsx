@@ -16,9 +16,9 @@ export function Play() {
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
   const leaveGame = () => {
-    const trail = LEARNING_TRAILS.find(
-      (item) => item.worldId === trailWorld && item.steps.some((step) => step.gameId === gameId),
-    );
+    const trail = LEARNING_TRAILS.find((item) => {
+      return item.worldId === trailWorld && item.steps.some((step) => step.gameId === gameId);
+    });
     if (trail) void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
     else void navigate({ to: '/' });
   };
@@ -273,11 +273,8 @@ export function Play() {
             disabled={!instruction || muted || !audioReady}
             onClick={() => {
               try {
-                setSpeechStatus(
-                  instruction && speakLocalInstruction(instruction)
-                    ? ''
-                    : 'A leitura em voz alta não está disponível neste aparelho.',
-                );
+                const played = instruction ? speakLocalInstruction(instruction) : false;
+                setSpeechStatus(played ? '' : 'A leitura em voz alta não está disponível neste aparelho.');
               } catch {
                 setSpeechStatus('A leitura em voz alta não está disponível neste aparelho.');
               }

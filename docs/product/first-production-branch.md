@@ -1,7 +1,7 @@
 # Linha única de desenvolvimento da primeira produção
 
-- Branch de trabalho: `feat/production-v5-integration`.
-- PR agregador: #88, destinado à main. Nenhuma nova branch de implementação até o encerramento da primeira produção.
+- Branch de trabalho: `develop`, criada no HEAD de `feat/production-v5-integration`, com todo o histórico preservado.
+- PR agregador: #101, destinado à `main`; #88 foi encerrado como substituído. Nenhuma nova branch de implementação até o encerramento da primeira produção.
 - A main permanece como linha publicada; preservar merge commits.
 
 ## Reconciliação
@@ -16,6 +16,8 @@
 Atualizações major de dependências são avaliadas no #59; não misturar upgrades incompatíveis com a primeira produção.
 
 ## Dependências
+
+Os PRs Dependabot #89–#94 foram redirecionados para `develop`. Não foram integrados: as bases são antigas e os upgrades major exigem validação de compatibilidade e regeneração do lockfile. O alvo das próximas propostas npm é `develop`.
 
 O grupo #25 de minor/patch será atualizado no lockfile desta mesma branch e validado com a suíte completa. Propostas de upgrade major #9, #13, #16, #17, #21, #22, #23 não fazem parte desta produção inicial: TypeScript, Vite, ESLint, lint-staged, lucide-react, plugin React e tipos Node permanecem nas majors suportadas pelo stack atual. Reavaliar em #59 após a primeira produção, exceto se uma correção de segurança exigir mudança antes. Não considerar as vulnerabilidades moderadas resolvidas sem nova evidência.
 

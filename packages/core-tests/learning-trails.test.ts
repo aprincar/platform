@@ -41,9 +41,8 @@ test('trail catalog uses unique IDs, registered skills and official manifests', 
         ),
       );
       assert.equal(manifest.id, entry.gameId);
-      assert.ok(
-        [...manifest.contributes.skills, ...(manifest.contributes.secondarySkills ?? [])].includes(entry.skillId),
-      );
+      const skills = [...manifest.contributes.skills, ...(manifest.contributes.secondarySkills ?? [])];
+      assert.ok(skills.includes(entry.skillId));
     }
   }
 });

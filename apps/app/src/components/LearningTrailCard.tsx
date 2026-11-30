@@ -40,9 +40,9 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
       db.evidence.where('profileId').equals(profile.id).toArray(),
       Promise.all(
         registry
-          .filter(
-            (entry) => entry.trust === 'official' && trail.steps.some((step) => step.gameId === entry.id),
-          )
+          .filter((entry) => {
+            return entry.trust === 'official' && trail.steps.some((step) => step.gameId === entry.id);
+          })
           .map(async (entry) => [entry.id, !offline || (await isOfflineReady(entry))] as const),
       ),
     ])
@@ -86,27 +86,31 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
             {progress.filter((item) => item.completed).length} de {progress.length} atividades praticadas
           </p>
           <div className="approved-trail learning-trail-steps">
-            {progress.map((item, index) => (
-              <div key={item.step.id} className="approved-trail-step">
-                <span>{index + 1}</span>
-                <strong>{item.step.title}</strong>
-                <small>{item.completed ? (item.review ? 'Que tal rever?' : 'Praticada') : 'Para descobrir'}</small>
-                {item.available ? (
-                  <Link
-                    to="/play/$gameId"
-                    params={{ gameId: item.step.gameId }}
-                    search={{ trailWorld: worldId }}
-                    className={
-                      next?.step.id === item.step.id ? 'approved-trail-action active' : 'approved-trail-action'
-                    }
-                  >
-                    {next?.step.id === item.step.id ? (item.completed ? 'Rever' : 'Continuar') : 'Brincar'}
-                  </Link>
-                ) : (
-                  <small>{offline ? 'Não preparado para uso offline' : 'Indisponível'}</small>
-                )}
-              </div>
-            ))}
+            {progress.map((item, index) => {
+              const selected = next?.step.id === item.step.id;
+              let status = 'Para descobrir';
+              if (item.completed) status = item.review ? 'Que tal rever?' : 'Praticada';
+              const action = selected ? (item.completed ? 'Rever' : 'Continuar') : 'Brincar';
+              return (
+                <div key={item.step.id} className="approved-trail-step">
+                  <span>{index + 1}</span>
+                  <strong>{item.step.title}</strong>
+                  <small>{status}</small>
+                  {item.available ? (
+                    <Link
+                      to="/play/$gameId"
+                      params={{ gameId: item.step.gameId }}
+                      search={{ trailWorld: worldId }}
+                      className={selected ? 'approved-trail-action active' : 'approved-trail-action'}
+                    >
+                      {action}
+                    </Link>
+                  ) : (
+                    <small>{offline ? 'Não preparado para uso offline' : 'Indisponível'}</small>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </>
       )}

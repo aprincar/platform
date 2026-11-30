@@ -110,9 +110,7 @@ export function getTrailProgress(
       Date.parse(event.occurredAt) <= nowMs,
   );
   return trail.steps.map((step) => {
-    const events = relevant.filter(
-      (event) => event.gameId === step.gameId && event.skillId === step.skillId,
-    );
+    const events = relevant.filter((event) => event.gameId === step.gameId && event.skillId === step.skillId);
     const lastSuccess = events
       .filter((event) => event.result === 'success')
       .reduce((latest, event) => Math.max(latest, Date.parse(event.occurredAt)), -Infinity);
