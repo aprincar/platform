@@ -23,3 +23,7 @@ Exploração não equivale a avaliação. Reconhecimento exige alvo auditivo rep
 ## Gate de entrega
 
 Testes unitários, typecheck, lint, formato, build, snapshot oficial e E2E verdes; auditoria pedagógica e piloto para novas atividades. Não bloquear a certificação dos 14 jogos atuais por expansão P1/P2. Não marcar issues como concluídas por documentação ou protótipo. Os clipes fonéticos e conteúdo de alfabetização devem ser revisados antes da distribuição.
+
+## Laboratório interno de alfabetização
+
+Executar `npm run build:literacy-preview -w aprincar-games-official` e abrir `games/official/dist/internal-preview/literacy.html` localmente. O HTML autocontido exercita exploração, reconhecimento auditivo condicionado à reprodução e montagem de palavras com seleção reversível. Nenhum resultado é enviado ao SDK: ainda não há aprovação do conteúdo, dos clipes ou dos contratos de novas habilidades. O laboratório não integra o catálogo público nem altera os 14 snapshots canônicos. Os testes do workspace cobrem tentativas incompletas, duplicadas, cancelamento de áudio e reprodução desatualizada. O build do laboratório é validado pelo check do workspace.
