@@ -246,10 +246,7 @@ export function Play() {
             onExit={leaveGame}
           />
         ) : !entry ? (
-          <GameError
-            message="Esta brincadeira não foi encontrada no catálogo."
-            onExit={leaveGame}
-          />
+          <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
         ) : !resolved || !services ? (
           <GameLoading title={`Preparando ${gameName}…`} />
         ) : (
