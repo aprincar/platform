@@ -2,7 +2,7 @@ name: Cloudflare Worker smoke
 on:
   workflow_dispatch:
   push:
-    branches: [feat/production-v5-integration]
+    branches: [develop]
     paths:
       - .github/workflows/cloudflare-worker-smoke.yml
       - deploy/cloudflare/worker.mjs

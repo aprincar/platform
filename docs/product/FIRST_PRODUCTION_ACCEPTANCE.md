@@ -1,6 +1,6 @@
 # Homologação da primeira produção
 
-Branch única: feat/production-v5-integration. PR #88. Use sempre dados de teste fictícios.
+Branch única: develop. PR #101. Use sempre dados de teste fictícios.
 
 ## Critérios de aceite por etapa
 
