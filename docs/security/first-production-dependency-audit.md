@@ -24,3 +24,7 @@ PRs #53 (Vite 7.3.7), #48 (source-map-js 1.2.2) e #46 (brace-expansion 1.1.21) f
 ## Gate
 
 Reexecutar auditoria completa, CodeQL e CI no SHA candidato à produção. Não considerar #59 encerrada até registrar os riscos restantes e revisar os PRs pendentes.
+
+## Reconciliação de #89 — 30/11/2026
+
+Baseline `1e42569`: CI completa, CodeQL, Security checks, Dependency Review e build Pages aprovados. React/React DOM, Router e Dexie já atualizados. Mantine core/hooks/notifications/store 9.8.2 reconciliados como uma única instalação raiz, com type-fest 5.10.0 e Floating UI 0.27.20, preservando o restante do lockfile. O lockfile foi reconciliado a partir dos metadados e integridades do PR #89, não regenerado localmente; exigir npm ci, CI/E2E, auditoria e revisão de contexto antes de aceitar. Three e @types/three permanecem 0.180.0: migração pre-1.0 para 0.187.0 adiada em #59. Nenhuma mudança nos artefatos dos jogos.
