@@ -32,4 +32,4 @@ bash scripts/prune-reconciled-branches.sh --plan
 bash scripts/prune-reconciled-branches.sh --apply
 ```
 
-A exclusão remota exige uma sessão GitHub com permissão de escrita e não ocorre automaticamente em CI.
+A limpeza remota das nove branches foi executada com sucesso no [workflow 46429399197](https://github.com/aprincar/platform/actions/runs/46429399197), em 30/11/2026. Os commits continuam alcançáveis pela `develop`. A rotina temporária foi removida após a execução. Permanecem `main`, `develop` e as refs automatizadas do Dependabot; não criar branches de produto adicionais. A configuração de atualizações limita as propostas simultâneas a duas e adia upgrades major e minor do Three.js pré-1.0.

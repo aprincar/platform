@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { clickCanvasTarget, completeOnboarding, getGameState } from './helpers';
+import { clickCanvasTarget, completeOnboarding, getGameState, waitForGameInput } from './helpers';
 
-test('a trail launches a real game, resumes after exit and keeps progress after reload', async ({ page }) => {
+test('a trail launches a real game, resumes after exit and isolates profile progress', async ({ page }) => {
   await completeOnboarding(page, 'Trilha');
   await page.goto('/world/quantities');
   const trail = page.getByRole('region', { name: 'Vamos contar' });
@@ -16,6 +16,7 @@ test('a trail launches a real game, resumes after exit and keeps progress after 
       timeout: 15000,
     })
     .toBe(true);
+  await waitForGameInput(frame!);
   const initial = await getGameState(frame!);
   const answer = initial.targets.find(
     (target) => target.kind === 'choice' && target.value === initial.challenge.answer,
@@ -25,7 +26,21 @@ test('a trail launches a real game, resumes after exit and keeps progress after 
   await expect.poll(async () => (await getGameState(frame!)).level).toBeGreaterThan(initial.level);
   await page.getByRole('button', { name: 'Sair do jogo' }).click();
   await page.getByRole('button', { name: 'Sair e voltar' }).click();
+  await expect(page).toHaveURL(/\/world\/quantities$/);
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+  const next = trail.locator('.approved-trail-step').filter({ hasText: 'Encha a cesta' });
+  await expect(next.getByRole('link', { name: 'Continuar' })).toBeVisible();
   await page.reload();
+  await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Menu de perfis' }).click();
+  await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
+  await page.getByLabel('Nome ou apelido').fill('Rui');
+  await page.getByRole('button', { name: 'Criar perfil' }).click();
+  await expect(page.getByRole('button', { name: 'Menu de perfis' })).toContainText('Rui');
+  await page.goto('/world/quantities');
+  await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu de perfis' }).click();
+  await page.getByRole('menuitem', { name: 'Trilha' }).click();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
 });
