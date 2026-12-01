@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { completeOnboarding, openGame, getGameState } from '../../e2e/helpers';
 
-test('native app and hub resolve deep links and prepared games survive offline', async ({ page, context }) => {
+test('native App and Hub deep links and offline games', async ({ page, context }) => {
   await completeOnboarding(page, 'Validação');
   await expect(page).toHaveURL(/\/app\//);
   await page.evaluate(async () => {
@@ -31,10 +31,7 @@ test('native app and hub resolve deep links and prepared games survive offline',
   }
 });
 
-test('draft literacy preview is usable on mobile without network or unapproved audio assessment', async ({
-  page,
-  context,
-}) => {
+test('draft literacy works offline and blocks unapproved audio', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
