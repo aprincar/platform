@@ -1,12 +1,16 @@
 (() => {
   const get = (id) => document.getElementById(id);
-  const player = createPedagogicalAudio({});
   const catalog = literacyDraft;
+  if (validateLiteracyCatalog(catalog).length) throw new Error('Invalid literacy catalog');
+  const player = createPedagogicalAudio(catalog.clips);
   const choices = get('choices');
   const actions = get('actions');
   const slots = get('slots');
   const feedback = get('feedback');
   let wordIndex = 0;
+  let listeningIndex = 0;
+  let family = catalog.families[0];
+  const inFamily = items => items.filter(item => item.family === family);
   let listening;
   let mode = 'explore';
   let word;
@@ -30,8 +34,9 @@
   function showExplore() {
     get('heading').textContent = 'Explore os sons';
     get('instruction').textContent = 'Toque nas peças para descobrir.';
-    for (const item of [...catalog.letters, ...catalog.syllables]) {
-      button(choices, item.label, async () => {
+    for (const item of [...inFamily(catalog.letters), ...inFamily(catalog.phonemes), ...inFamily(catalog.syllables)]) {
+      const label = item.kind === 'phoneme-in-context' ? item.label + ' em ' + item.context : item.label;
+      button(choices, label, async () => {
         const current = view;
         const result = await player.play(item.audioId);
         if (current === view) audioFeedback(result);
@@ -41,19 +46,25 @@
   function showListening() {
     get('heading').textContent = 'Ouça e encontre';
     get('instruction').textContent = 'Escute o som e depois escolha uma sílaba.';
-    const target = catalog.syllables[0];
-    listening = createListeningSession({
-      audioId: target.audioId,
-      answerId: target.id,
-      options: catalog.syllables.map(item => item.id),
-    }, player);
-    const options = catalog.syllables.map(item => button(choices, item.label, () => {
-      const result = listening.choose(item.id);
-      if (result === 'unassessed') return;
-      for (const option of options) option.disabled = true;
-      say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
-      replay.disabled = listening.state.complete;
-    }, true));
+    const items = inFamily(catalog.syllables);
+    const target = items[listeningIndex % items.length];
+    const challenge = createAuditoryChallenge(items, target.id);
+    listening = createListeningSession(challenge, player);
+    const options = challenge.options.map(id => {
+      const item = items.find(candidate => candidate.id === id);
+      return button(choices, item.label, () => {
+        const result = listening.choose(item.id);
+        if (result === 'unassessed') return;
+        for (const option of options) option.disabled = true;
+        say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
+        replay.disabled = listening.state.complete;
+        if (result === 'success') button(actions, 'Próximo som', () => {
+          listeningIndex++;
+          changeMode('listen');
+          get('heading').focus();
+        }).focus();
+      }, true);
+    });
     const replay = button(actions, 'Ouvir som', async () => {
       const current = view;
       for (const option of options) option.disabled = true;
@@ -67,7 +78,7 @@
     say('Esta atividade exige uma gravação aprovada. Sem áudio, não há avaliação.');
   }
   function showWord(focusPieceId) {
-    const item = catalog.words[wordIndex];
+    const item = inFamily(catalog.words)[wordIndex];
     get('heading').textContent = 'Monte a palavra';
     get('instruction').textContent = 'Encontre as sílabas de ' + item.label + '.';
     slots.hidden = false;
@@ -102,7 +113,7 @@
       else actions.firstElementChild?.focus();
     }, state.complete || state.selected.length !== word.challenge.expectedLabels.length);
     if (state.complete) button(actions, 'Próxima palavra', () => {
-      wordIndex = (wordIndex + 1) % catalog.words.length;
+      wordIndex = (wordIndex + 1) % inFamily(catalog.words).length;
       startWord();
       say('');
       get('heading').focus();
@@ -113,7 +124,9 @@
     }
   }
   function startWord() {
-    word = createWordSession(catalog.words[wordIndex], ['MI', 'MU']);
+    const item = inFamily(catalog.words)[wordIndex];
+    const distractors = inFamily(catalog.syllables).map(part => part.label).filter(label => !item.syllables.includes(label));
+    word = createWordSession(item, distractors.slice(0, 2));
     showWord();
   }
   function changeMode(next) {
@@ -133,6 +146,18 @@
     else if (mode === 'listen') showListening();
     else startWord();
   }
+  for (const item of catalog.families) {
+    const element = document.createElement('option');
+    element.value = item;
+    element.textContent = item;
+    get('family').append(element);
+  }
+  get('family').addEventListener('change', () => {
+    family = get('family').value;
+    wordIndex = 0;
+    listeningIndex = 0;
+    changeMode(mode);
+  });
   for (const element of document.querySelectorAll('[data-mode]')) {
     element.addEventListener('click', () => { changeMode(element.dataset.mode); get('heading').focus(); });
   }

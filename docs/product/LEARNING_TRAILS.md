@@ -27,3 +27,7 @@ Testes unitários, typecheck, lint, formato, build, snapshot oficial e E2E verde
 ## Laboratório interno de alfabetização
 
 Executar `npm run build:literacy-preview -w aprincar-games-official` e abrir `games/official/dist/internal-preview/literacy.html` localmente. O HTML autocontido exercita exploração, reconhecimento auditivo condicionado à reprodução e montagem de palavras com seleção reversível. Nenhum resultado é enviado ao SDK: ainda não há aprovação do conteúdo, dos clipes ou dos contratos de novas habilidades. O laboratório não integra o catálogo público nem altera os 14 snapshots canônicos. Os testes do workspace cobrem tentativas incompletas, duplicadas, cancelamento de áudio e reprodução desatualizada. O build do laboratório é validado pelo check do workspace.
+
+## Catálogo em revisão
+
+O laboratório tem seis famílias (M, P, L, T, B, V), 30 sílabas, seis contextos fonêmicos e 18 palavras. O validador distingue integridade estrutural de aprovação pedagógica: IDs duplicados, referências órfãs, tipos de áudio incompatíveis e ausência de revisão/licença bloqueiam a futura promoção. As gravações e ilustrações permanecem pendentes. O reconhecimento auditivo usa opções distintas e variáveis por família; não produz evidência sem reprodução confirmada. Montagem com a palavra visível é prática, não comprovação de segmentação independente.
