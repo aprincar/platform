@@ -111,7 +111,7 @@
       showWord();
       if (result === 'success') actions.lastElementChild?.focus();
       else actions.firstElementChild?.focus();
-    }, state.complete || state.selected.length !== word.challenge.expectedLabels.length);
+    }, !state.canSubmit);
     if (state.complete) button(actions, 'Próxima palavra', () => {
       wordIndex = (wordIndex + 1) % inFamily(catalog.words).length;
       startWord();

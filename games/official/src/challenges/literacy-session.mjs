@@ -5,9 +5,13 @@ export function createWordSession(word, distractors, random = Math.random) {
   let selected = [];
   let attempts = 0;
   let complete = false;
+  let lastSubmission = null;
+  const labels = new Map(challenge.pieces.map(piece => [piece.id, piece.label]));
+  const signature = () => JSON.stringify(selected.map(id => labels.get(id)));
+  const canSubmit = () => !complete && selected.length === challenge.expectedLabels.length && signature() !== lastSubmission;
   return {
     challenge,
-    get state() { return { selected: [...selected], attempts, complete }; },
+    get state() { return { selected: [...selected], attempts, complete, canSubmit: canSubmit() }; },
     select(id) {
       if (complete || selected.length >= challenge.expectedLabels.length ||
           selected.includes(id) || !challenge.pieces.some(piece => piece.id === id)) return false;
@@ -21,7 +25,8 @@ export function createWordSession(word, distractors, random = Math.random) {
       if (!complete) selected = [];
     },
     submit() {
-      if (complete || selected.length !== challenge.expectedLabels.length) return 'unassessed';
+      if (!canSubmit()) return 'unassessed';
+      lastSubmission = signature();
       attempts++;
       complete = evaluateWordChallenge(challenge, selected);
       return complete ? 'success' : 'failure';

@@ -15,6 +15,12 @@ test('word session is reversible and does not count incomplete attempts', () => 
   assert.equal(session.select('piece-0'), true);
   assert.equal(session.submit(), 'failure');
   assert.equal(session.state.attempts, 1);
+  assert.equal(session.state.canSubmit, false);
+  assert.equal(session.submit(), 'unassessed');
+  session.undo();
+  session.select('piece-0');
+  assert.equal(session.submit(), 'unassessed');
+  assert.equal(session.state.attempts, 1);
   session.reset();
   session.select('piece-0');
   session.select('piece-1');

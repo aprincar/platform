@@ -31,3 +31,5 @@ Executar `npm run build:literacy-preview -w aprincar-games-official` e abrir `ga
 ## Catálogo em revisão
 
 O laboratório tem seis famílias (M, P, L, T, B, V), 30 sílabas, seis contextos fonêmicos e 18 palavras. O validador distingue integridade estrutural de aprovação pedagógica: IDs duplicados, referências órfãs, tipos de áudio incompatíveis e ausência de revisão/licença bloqueiam a futura promoção. As gravações e ilustrações permanecem pendentes. O reconhecimento auditivo usa opções distintas e variáveis por família; não produz evidência sem reprodução confirmada. Montagem com a palavra visível é prática, não comprovação de segmentação independente.
+
+O teste de navegador do laboratório verifica seleção de família, modo auditivo sem clipe aprovado, silenciamento, montagem errada/correta, desfazer e próxima palavra com rede desligada. Uma tentativa incorreta idêntica não é contabilizada novamente sem alterar a ordem de sílabas.
