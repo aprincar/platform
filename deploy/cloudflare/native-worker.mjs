@@ -13,13 +13,14 @@ export default {
     if (asset.status !== 404) return asset;
     const path = url.pathname;
     const navigation = request.headers.get('Accept')?.includes('text/html');
+    const reserved = ['/app/assets/', '/app/icons/', '/app/extensions/'].some((prefix) =>
+      path.startsWith(prefix),
+    );
+    const appRoute = /^\/app\/(?:[^/.]+\/)*[^/.]*$/.test(path);
+    const parameterRoute = /^\/app\/(?:play|parent\/skills)\/[a-z0-9.-]+\/?$/.test(path);
+    const appNavigation = navigation && !reserved && (appRoute || parameterRoute);
     const shell =
-      path === '/app/' || (navigation &&
-        (/^\/app\/(?:[^/.]+\/)*[^/.]*$/.test(path) || /^\/app\/play\/aprincar\.[a-z0-9-]+$/.test(path)))
-        ? '/app/index.html'
-        : path === '/hub/'
-          ? '/hub/index.html'
-          : null;
+      path === '/app/' || appNavigation ? '/app/index.html' : path === '/hub/' ? '/hub/index.html' : null;
     if (!shell) return asset;
     url.pathname = shell;
     url.search = '';

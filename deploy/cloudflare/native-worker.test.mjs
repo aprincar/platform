@@ -30,6 +30,8 @@ test('native worker redirects root and resolves scoped SPA navigation', async ()
   const deep = await get('/app/play/aprincar.counting-animals', { Accept: 'text/html' });
   // Game IDs contain dots; the route must be treated as a navigation, not an asset.
   assert.equal(await deep.text(), 'app');
+  const skill = await get('/app/parent/skills/literacy.letter.recognition', { Accept: 'text/html' });
+  assert.equal(await skill.text(), 'app');
 });
 
 test('native worker serves bundles and does not mask missing files or unsafe requests', async () => {
@@ -37,6 +39,7 @@ test('native worker serves bundles and does not mask missing files or unsafe req
   assert.equal(await (await get('/extensions/example/game.html')).text(), 'game');
   assert.equal((await get('/app/assets/missing.js', { Accept: 'text/html' })).status, 404);
   assert.equal((await get('/app/missing.js')).status, 404);
+  assert.equal((await get('/app/assets/missing', { Accept: 'text/html' })).status, 404);
   assert.equal((await get('/outside', { Accept: 'text/html' })).status, 404);
   const post = new Request('https://example.test/app/', { method: 'POST' });
   assert.equal((await worker.fetch(post, env)).status, 405);

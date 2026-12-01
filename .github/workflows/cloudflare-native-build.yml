@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,7 +26,7 @@ jobs:
       - run: npm run build:cloudflare
       - uses: actions/upload-artifact@v4
         with:
-          name: aprincar-cloudflare-${{ github.sha }}
+          name: aprincar-cloudflare-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             dist/cloudflare/
             deploy/cloudflare/native-worker.mjs

@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const output = 'dist/cloudflare';
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmCli = process.env.npm_execpath;
+if (!npmCli) throw new Error('Run through npm run build:cloudflare');
 function build(workspace, base, extra = {}) {
-  execFileSync(npm, ['run', 'build', '-w', workspace], {
+  execFileSync(process.execPath, [npmCli, 'run', 'build', '-w', workspace], {
     stdio: 'inherit',
     env: { ...process.env, VITE_BASE_PATH: base, ...extra },
   });

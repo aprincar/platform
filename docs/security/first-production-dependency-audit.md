@@ -28,3 +28,7 @@ Reexecutar auditoria completa, CodeQL e CI no SHA candidato à produção. Não 
 ## Reconciliação de #89 — 30/11/2026
 
 Baseline `1e42569`: CI completa, CodeQL, Security checks, Dependency Review e build Pages aprovados. React/React DOM, Router e Dexie já atualizados. Mantine core/hooks/notifications/store 9.8.2 reconciliados como uma única instalação raiz, com type-fest 5.10.0 e Floating UI 0.27.20, preservando o restante do lockfile. O lockfile foi reconciliado a partir dos metadados e integridades do PR #89, não regenerado localmente; exigir npm ci, CI/E2E, auditoria e revisão de contexto antes de aceitar. Three e @types/three permanecem 0.180.0: migração pre-1.0 para 0.187.0 adiada em #59. Nenhuma mudança nos artefatos dos jogos.
+
+## Advisory crítico — 01/12/2026
+
+O run 46628871041 encontrou CVE-2026-137199 / GHSA-ghv9-86vm-4v8m em cross-spawn 7.0.6, além das quatro moderadas anteriores. A correção 7.1.0 consta no advisory oficial e no registro npm. O lockfile foi atualizado somente nesse pacote, com integridade obtida do registro, sem alterar as dependências transitivas ou forçar majors. Exigir npm ci e auditoria verde no novo SHA; não publicar enquanto houver high/critical.
