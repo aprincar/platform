@@ -39,9 +39,13 @@ http
       const url = new URL(incoming.url, 'http://127.0.0.1:4185');
       const request = new Request(url, { method: incoming.method, headers: incoming.headers });
       // Only this loopback validation server exposes the draft, never the deployed Worker.
+      const draft = /^\/__validation\/(letter-sound-explorer|syllable-listening|word-builder)\/game\.html$/.exec(
+        url.pathname,
+      );
+      const previewFile = draft ? path.join(path.dirname(preview), draft[1], 'game.html') : preview;
       const response =
-        url.pathname === '/__validation/literacy.html' && incoming.method === 'GET'
-          ? new Response(await fs.readFile(preview), { headers: { 'Content-Type': types['.html'] } })
+        (draft || url.pathname === '/__validation/literacy.html') && incoming.method === 'GET'
+          ? new Response(await fs.readFile(previewFile), { headers: { 'Content-Type': types['.html'] } })
           : await worker.fetch(request, { ASSETS });
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));

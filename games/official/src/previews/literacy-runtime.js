@@ -15,6 +15,9 @@
   let mode = 'explore';
   let word;
   let muted = false;
+  let hostMuted = false;
+  const fixedMode = document.querySelector('main').dataset.fixedMode;
+  const host = createLiteracyHost(window.aprincar);
   let view = 0;
   const button = (parent, label, handler, disabled = false) => {
     const element = document.createElement('button');
@@ -161,14 +164,21 @@
   for (const element of document.querySelectorAll('[data-mode]')) {
     element.addEventListener('click', () => { changeMode(element.dataset.mode); get('heading').focus(); });
   }
-  get('mute').addEventListener('click', () => {
-    muted = !muted;
+  function applyMute() {
     listening?.cancel();
-    player.setMuted(muted);
-    get('mute').setAttribute('aria-pressed', String(muted));
-    get('mute').textContent = muted ? 'Ativar áudio' : 'Silenciar áudio';
+    const effective = muted || hostMuted;
+    player.setMuted(effective);
+    get('mute').disabled = hostMuted;
+    get('mute').setAttribute('aria-pressed', String(effective));
+    get('mute').textContent = hostMuted ? 'Áudio silenciado pelo aplicativo' : muted ? 'Ativar áudio' : 'Silenciar áudio';
     if (mode === 'listen') changeMode(mode);
-  });
-  window.addEventListener('pagehide', () => { listening?.cancel(); player.stop(); });
-  changeMode('explore');
+  }
+  window.AprincarAudio = { setMuted(value) { hostMuted = Boolean(value); applyMute(); } };
+  get('mute').addEventListener('click', () => { muted = !muted; applyMute(); });
+  window.addEventListener('pagehide', () => { listening?.cancel(); player.stop(); void host.finish(); });
+  if (fixedMode) {
+    document.querySelector('nav').hidden = true;
+    changeMode(fixedMode);
+    void host.start(fixedMode);
+  } else changeMode('explore');
 })();

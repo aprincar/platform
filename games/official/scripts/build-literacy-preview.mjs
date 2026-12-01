@@ -8,8 +8,9 @@ const sources = [
   'src/challenges/literacy.mjs',
   'src/common/pedagogical-audio.mjs',
   'src/challenges/literacy-session.mjs',
+  'src/challenges/literacy-host.mjs',
 ].map(file => read(file).replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, ''));
-sources.push(read('src/previews/literacy-runtime.js'));
+sources.push(read('src/runtime/sdk-bridge.js'), read('src/previews/literacy-runtime.js'));
 const bundle = sources.join('\n');
 if (/<\/script/i.test(bundle)) throw new Error('Unsafe script terminator in preview bundle');
 const template = read('src/previews/literacy.html');
@@ -19,4 +20,23 @@ if (html === template) throw new Error('Preview bundle marker is missing');
 const directory = path.join(root, 'dist', 'internal-preview');
 fs.mkdirSync(directory, { recursive: true });
 fs.writeFileSync(path.join(directory, 'literacy.html'), html);
+// Separate artifacts for contract testing only. Never copied to the public registry.
+for (const [slug, mode, name] of [
+  ['letter-sound-explorer', 'explore', 'Explorador de Sons'],
+  ['syllable-listening', 'listen', 'Ouça e Encontre'],
+  ['word-builder', 'word', 'Monte Palavras'],
+]) {
+  const target = path.join(directory, slug);
+  fs.mkdirSync(target, { recursive: true });
+  const game = html.replace('<main>', `<main data-fixed-mode="${mode}">`);
+  fs.writeFileSync(path.join(target, 'game.html'), game);
+  const manifest = {
+    manifestVersion: 1, id: 'aprincar.' + slug, kind: 'game', version: '0.1.0-alpha.1', publisher: 'aprincar',
+    name: { 'pt-BR': name }, engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
+    entrypoints: { game: 'game.html' }, permissions: ['audio'], optionalPermissions: [],
+    contributes: { skills: [], ageGuidance: { min: 5, max: 8 }, playType: 'practice' },
+    offline: true, bundleMode: 'single-html',
+  };
+  fs.writeFileSync(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+}
 console.log('Internal preview built: dist/internal-preview/literacy.html');

@@ -11,12 +11,13 @@ test('native App and Hub deep links and offline games', async ({ page, context }
   await page.goto('/hub/');
   await expect(page.getByRole('heading', { name: 'Jogos são peças do ecossistema.' })).toBeVisible();
   await expect(page.locator('.hub-card')).toHaveCount(14);
-  const game = page.locator('.hub-card').filter({ hasText: 'Mundo das Cores' });
+  const game = page.locator('.hub-card').filter({ hasText: 'Conte os Bichos' });
   await game.getByRole('link', { name: 'Abrir no Aprincar' }).click();
-  await expect(page).toHaveURL(/\/app\/play\/aprincar\.color-match/);
-  await expect(page.locator('iframe[title="Mundo das Cores"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/play\/aprincar\.counting-animals/);
+  await expect(page.locator('iframe[title="Conte os Bichos"]')).toBeVisible();
   await page.goto('/app/discover');
   const card = page.locator('[data-game-id="aprincar.color-match"]');
+  await expect(card.getByRole('button', { name: 'Disponibilizar offline' })).toBeVisible();
   await card.getByRole('button', { name: 'Biblioteca' }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByText('Offline pronto')).toBeVisible();
@@ -68,4 +69,46 @@ test('draft literacy works offline and blocks unapproved audio', async ({ page, 
   } finally {
     await context.setOffline(false);
   }
+});
+
+test('draft extension uses SDK channel and respects host mute without evidence', async ({ page }) => {
+  await page.goto('/hub/');
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.id = 'draft-extension';
+    frame.sandbox.add('allow-scripts');
+    frame.src = '/__validation/syllable-listening/game.html';
+    frame.addEventListener('load', () => {
+      const channel = new MessageChannel();
+      const calls: string[] = [];
+      document.body.dataset.sdkCalls = JSON.stringify(calls);
+      channel.port1.onmessage = (event) => {
+        const message = event.data;
+        calls.push(message.type);
+        document.body.dataset.sdkCalls = JSON.stringify(calls);
+        if (message.requestId) {
+          channel.port1.postMessage({
+            type: 'host.response',
+            requestId: message.requestId,
+            ok: true,
+            payload: { sessionId: 'test-session' },
+          });
+        }
+      };
+      frame.contentWindow?.postMessage(
+        { type: 'APRINCAR_CONNECT', protocolVersion: 1, muted: true },
+        '*',
+        [channel.port2],
+      );
+    });
+    document.body.append(frame);
+  });
+  const frame = page.frameLocator('#draft-extension');
+  await expect(frame.getByRole('heading', { name: 'Ouça e encontre' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Áudio silenciado pelo aplicativo' })).toBeDisabled();
+  await frame.getByRole('button', { name: 'Ouvir som' }).click();
+  await expect(frame.getByRole('status')).toContainText('silenciado');
+  await expect.poll(() => page.locator('body').getAttribute('data-sdk-calls')).toContain('session.start');
+  const calls = JSON.parse((await page.locator('body').getAttribute('data-sdk-calls')) ?? '[]');
+  expect(calls).toEqual(['game.ready', 'session.start']);
 });
