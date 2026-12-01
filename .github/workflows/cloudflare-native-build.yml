@@ -3,6 +3,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: SHA da main homologado no GO/NO-GO #85
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -24,6 +29,7 @@ jobs:
       - run: node --test deploy/cloudflare/native-worker.test.mjs
       - run: npm run verify:official
       - run: npm run build:cloudflare
+      - run: node scripts/deploy-cloudflare.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: aprincar-cloudflare-${{ github.event.pull_request.head.sha || github.sha }}
@@ -32,3 +38,39 @@ jobs:
             deploy/cloudflare/native-worker.mjs
           if-no-files-found: error
           retention-days: 14
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: cloudflare-production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require approved SHA and green production workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100")"
+          for name in "CI" "CodeQL" "Security checks" "Publish App and Hub to GitHub Pages"; do
+            result="$(jq -r --arg name "$name" '[.workflow_runs[] | select(.name == $name)] | sort_by(.run_number) | last | .conclusion // "pending"' <<< "$runs")"
+            test "$result" = success || { echo "$name: $result"; exit 1; }
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: aprincar-cloudflare-${{ github.sha }}
+      - name: Publish approved bundle and verify served SHA
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/deploy-cloudflare.mjs --apply
