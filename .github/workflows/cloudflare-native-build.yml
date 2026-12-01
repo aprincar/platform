@@ -1,0 +1,32 @@
+name: Cloudflare native release package
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-native-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test deploy/cloudflare/native-worker.test.mjs
+      - run: npm run verify:official
+      - run: npm run build:cloudflare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aprincar-cloudflare-${{ github.sha }}
+          path: |
+            dist/cloudflare/
+            deploy/cloudflare/native-worker.mjs
+          if-no-files-found: error
+          retention-days: 14
