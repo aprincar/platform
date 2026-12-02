@@ -97,9 +97,21 @@ export function evaluateActivityAttempt(
   attemptNumber = 1,
 ): EvaluationResult {
   const assistanceLevel = getAssistanceLevelForAttempt(attemptNumber);
+  const invalid = (feedbackMessage = 'Vamos tentar de outro jeito?'): EvaluationResult => ({
+    valid: false,
+    score: 0,
+    assistanceLevel,
+    feedbackMessage,
+    remainingAttemptsAllowed: true,
+  });
+  const itemIds = new Set(activity.items.map((item) => item.id));
+  const uniqueKnown = (ids: string[]) =>
+    new Set(ids).size === ids.length && ids.every((id) => itemIds.has(id));
+  if (attempt.activityId !== activity.id || itemIds.size !== activity.items.length) return invalid();
 
   switch (activity.type) {
-    case 'sorting': {
+    case 'sorting':
+    case 'drag-and-drop': {
       if (!attempt.placements || !activity.targets) {
         return {
           valid: false,
@@ -109,6 +121,10 @@ export function evaluateActivityAttempt(
           remainingAttemptsAllowed: true,
         };
       }
+
+      if (!activity.items.length || !activity.targets.length ||
+          new Set(activity.targets.map((target) => target.id)).size !== activity.targets.length ||
+          Object.keys(attempt.placements).some((id) => !itemIds.has(id))) return invalid();
 
       const misplaced: string[] = [];
       const correct: string[] = [];
@@ -131,8 +147,6 @@ export function evaluateActivityAttempt(
           isMatch = item.value === target.acceptsValue;
         } else if (target.acceptsAttribute) {
           isMatch = item.attributes?.[target.acceptsAttribute.key] === target.acceptsAttribute.value;
-        } else {
-          isMatch = true;
         }
 
         if (isMatch) {
@@ -159,11 +173,14 @@ export function evaluateActivityAttempt(
     }
 
     case 'counting': {
-      const selected = attempt.selectedCount ?? attempt.selectedIds?.length ?? 0;
+      if (attempt.selectedIds && (!uniqueKnown(attempt.selectedIds) ||
+          (attempt.selectedCount !== undefined && attempt.selectedCount !== attempt.selectedIds.length))) return invalid();
+      const selected = attempt.selectedCount ?? attempt.selectedIds?.length;
+      if (selected === undefined || !Number.isInteger(selected) || selected < 0) return invalid();
       const expected =
         activity.expectedCount ??
         (typeof activity.items[0]?.value === 'number' ? activity.items[0].value : activity.items.length);
-      const isValid = selected === expected;
+      const isValid = Number.isInteger(expected) && expected >= 0 && selected === expected;
 
       return {
         valid: isValid,
@@ -179,7 +196,8 @@ export function evaluateActivityAttempt(
     case 'sequencing': {
       const chosen = attempt.sequence ?? [];
       const expected = activity.expectedSequence ?? activity.items.map((i) => i.id);
-      const isMatch = chosen.length === expected.length && chosen.every((id, idx) => id === expected[idx]);
+      const isMatch = expected.length > 0 && uniqueKnown(expected) && uniqueKnown(chosen) &&
+        chosen.length === expected.length && chosen.every((id, idx) => id === expected[idx]);
 
       return {
         valid: isMatch,
@@ -192,18 +210,22 @@ export function evaluateActivityAttempt(
       };
     }
 
-    case 'matching':
-    case 'drag-and-drop':
-    case 'tracing':
-    default: {
-      const valid = Boolean(attempt.selectedIds && attempt.selectedIds.length > 0);
+    case 'matching': {
+      const expected = activity.expectedSelectedIds;
+      const chosen = attempt.selectedIds;
+      if (!expected?.length || !chosen || !uniqueKnown(expected) || !uniqueKnown(chosen)) return invalid();
+      const valid = chosen.length === expected.length && expected.every((id) => chosen.includes(id));
       return {
         valid,
         score: valid ? 1 : 0,
         assistanceLevel,
-        feedbackMessage: valid ? '✨ Muito bem!' : 'Vamos tentar de outro jeito?',
+        feedbackMessage: valid ? 'Muito bem!' : 'Vamos tentar de outro jeito?',
         remainingAttemptsAllowed: true,
       };
     }
+    default:
+      // Tracing, construction, maze, keyboard and programming need a
+      // mechanic-specific evaluator. An arbitrary selection is not evidence.
+      return invalid('Esta atividade precisa de uma avaliação própria.');
   }
 }

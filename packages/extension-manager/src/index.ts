@@ -1,4 +1,4 @@
-import type { RegistryEntry, ResolvedExtension } from '../../extension-contracts/src/types.ts';
+import type { ExtensionManifest, RegistryEntry, ResolvedExtension } from '../../extension-contracts/src/types.ts';
 import { validateExtensionManifest } from '../../extension-contracts/src/validate.ts';
 
 export interface ExtensionCache {
@@ -28,12 +28,15 @@ export class ExtensionManager {
   async cached(entry: RegistryEntry): Promise<ResolvedExtension | null> {
     const cached = await this.cache.get(this.key(entry));
     if (!cached) return null;
-    if (cached.manifest.id !== entry.id || cached.manifest.version !== entry.version) return null;
-    if (entry.integrity && (await sha256(cached.html)) !== entry.integrity) return null;
+    const validation = validateExtensionManifest(cached.manifest);
+    if (!validation.ok || !validation.manifest || !matchesRegistry(validation.manifest, entry)) return null;
+    if (typeof cached.html !== 'string' || hasRemoteCode(cached.html)) return null;
+    if (!/^[a-f0-9]{64}$/.test(entry.integrity) || (await sha256(cached.html)) !== entry.integrity) return null;
     return { ...cached, source: 'cache' };
   }
   async resolve(entry: RegistryEntry): Promise<ResolvedExtension> {
     const key = this.key(entry);
+    if (!/^[a-f0-9]{64}$/.test(entry.integrity)) throw new Error('Missing or invalid extension integrity');
     const cached = await this.cached(entry);
     if (cached) return cached;
     const [manifestResponse, htmlResponse] = await Promise.all([
@@ -45,10 +48,10 @@ export class ExtensionManager {
     const validation = validateExtensionManifest(manifestRaw);
     if (!validation.ok || !validation.manifest)
       throw new Error(`Invalid extension manifest: ${validation.errors.join('; ')}`);
-    if (validation.manifest.id !== entry.id || validation.manifest.version !== entry.version)
-      throw new Error('Registry entry does not match extension manifest identity');
+    if (!matchesRegistry(validation.manifest, entry))
+      throw new Error('Registry entry does not match extension manifest identity or skills');
     const html = await htmlResponse.text();
-    if (/<script[^>]+src=["']https?:\/\//i.test(html) || /import\s*\([^)]*https?:\/\//i.test(html))
+    if (hasRemoteCode(html))
       throw new Error('Remote executable code is forbidden');
     if (entry.integrity) {
       const actual = await sha256(html);
@@ -72,4 +75,18 @@ export async function sha256(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function matchesRegistry(manifest: ExtensionManifest, entry: RegistryEntry): boolean {
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((id) => b.includes(id));
+  return manifest.kind === 'game' && manifest.id === entry.id && manifest.version === entry.version &&
+    manifest.publisher === entry.publisher && Array.isArray(entry.skills) &&
+    same(manifest.contributes.skills, entry.skills) &&
+    same(manifest.contributes.secondarySkills ?? [], entry.secondarySkills ?? []);
+}
+
+function hasRemoteCode(html: string): boolean {
+  return /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
+    /import\s*\([^)]*(?:https?:)?\/\//i.test(html);
 }

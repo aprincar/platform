@@ -3,7 +3,7 @@ import { db, extensionCacheAdapter, persistStorage, type ChildProfile } from '@a
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { normalizeThemePreference, observeThemePreference, type AprincarThemePreference } from './theme';
-import { mergeRegistries, visibleForChild } from '@aprincar/extension-registry';
+import { mergeChildCatalog, visibleForChild } from '@aprincar/extension-registry';
 
 export interface CreateProfileInput {
   name: string;
@@ -45,17 +45,21 @@ async function loadRegistry() {
       .map((x) => x.trim())
       .filter(Boolean),
   ];
-  const registries: RegistryEntry[][] = [];
-  for (const url of urls) {
+  let bundled: RegistryEntry[] = [];
+  const external: RegistryEntry[][] = [];
+  for (const [index, url] of urls.entries()) {
     try {
       const r = await fetch(url);
       if (!r.ok) continue;
-      registries.push((await r.json()) as RegistryEntry[]);
+      const entries = await r.json();
+      if (!Array.isArray(entries)) continue;
+      if (index === 0) bundled = entries;
+      else external.push(entries);
     } catch {
       // Offline startup is expected; cached extensions and local data remain usable.
     }
   }
-  return mergeRegistries(...registries);
+  return mergeChildCatalog(bundled, external);
 }
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
