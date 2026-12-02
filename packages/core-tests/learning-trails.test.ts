@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { EvidenceEvent } from '../extension-contracts/src/types.ts';
-import { LEARNING_TRAILS, getTrailProgress, nextTrailStep } from '../learning-engine/src/trails.ts';
+import {
+  LEARNING_TRAILS,
+  getTrailProgress,
+  nextTrailStep,
+  officialLiteracyGameIds,
+  resolveLearningTrail,
+} from '../learning-engine/src/trails.ts';
 import { getSkill } from '../skill-graph/src/index.ts';
 
 const now = Date.parse('2026-11-29T12:00:00Z');
@@ -134,4 +140,36 @@ test('review priority favors recent difficulties without blocking unfinished pra
   assert.equal(nextTrailStep([rows[0]!, urgent])?.step.id, urgent.step.id);
   const unfinished = { ...rows[2]!, completed: false, review: false };
   assert.equal(nextTrailStep([rows[0]!, urgent, unfinished])?.step.id, unfinished.step.id);
+});
+
+test('literacy expansion is visible only for official entries declaring the matching skills', () => {
+  const listening = {
+    id: 'aprincar.syllable-listening',
+    trust: 'experimental' as const,
+    skills: ['literacy.syllable.sound-match'],
+  };
+  const wrong = { ...listening, trust: 'official' as const, skills: ['reading.decode-syllable'] };
+  const explorer = {
+    id: 'aprincar.letter-sound-explorer',
+    trust: 'official' as const,
+    skills: ['literacy.letter.sound'],
+  };
+  const word = {
+    id: 'aprincar.word-builder',
+    trust: 'official' as const,
+    skills: ['literacy.word.assemble-model'],
+  };
+  assert.equal(resolveLearningTrail('literacy', [listening, wrong])?.steps.length, 2);
+  assert.deepEqual(officialLiteracyGameIds([listening, wrong, explorer, word]), [
+    explorer.id,
+    word.id,
+  ]);
+  const promoted = { ...listening, trust: 'official' as const };
+  const expanded = resolveLearningTrail('literacy', [promoted, explorer, word]);
+  assert.equal(expanded?.steps.length, 4);
+  assert.deepEqual(
+    expanded?.steps.slice(2).map((item) => item.gameId),
+    [promoted.id, word.id],
+  );
+  assert.equal(resolveLearningTrail('quantities', [promoted])?.steps.length, 3);
 });

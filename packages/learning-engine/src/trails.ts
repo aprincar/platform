@@ -1,4 +1,4 @@
-import type { EvidenceEvent } from '@aprincar/extension-contracts';
+import type { EvidenceEvent, RegistryEntry } from '@aprincar/extension-contracts';
 
 export interface TrailStep {
   id: string;
@@ -94,6 +94,49 @@ export const LEARNING_TRAILS: readonly LearningTrail[] = [
     ],
   },
 ];
+
+const LITERACY_EXTENSIONS = [
+  { gameId: 'aprincar.letter-sound-explorer', skillId: 'literacy.letter.sound' },
+  { gameId: 'aprincar.syllable-listening', skillId: 'literacy.syllable.sound-match' },
+  { gameId: 'aprincar.word-builder', skillId: 'literacy.word.assemble-model' },
+] as const;
+
+type TrailRegistryEntry = Pick<RegistryEntry, 'id' | 'trust' | 'skills'>;
+
+export function officialLiteracyGameIds(registry: readonly TrailRegistryEntry[]): string[] {
+  return LITERACY_EXTENSIONS.filter((item) =>
+    registry.some(
+      (entry) =>
+        entry.id === item.gameId && entry.trust === 'official' && entry.skills.includes(item.skillId),
+    ),
+  ).map((item) => item.gameId);
+}
+
+const OPTIONAL_LITERACY_STEPS: readonly TrailStep[] = [
+  {
+    id: 'match-syllable',
+    title: 'Ouça e encontre',
+    gameId: 'aprincar.syllable-listening',
+    skillId: 'literacy.syllable.sound-match',
+  },
+  {
+    id: 'assemble-word',
+    title: 'Monte palavras',
+    gameId: 'aprincar.word-builder',
+    skillId: 'literacy.word.assemble-model',
+  },
+];
+
+export function resolveLearningTrail(
+  worldId: string | undefined,
+  registry: readonly TrailRegistryEntry[],
+): LearningTrail | undefined {
+  const base = LEARNING_TRAILS.find((item) => item.worldId === worldId);
+  if (!base || worldId !== 'literacy') return base;
+  const official = new Set(officialLiteracyGameIds(registry));
+  const extra = OPTIONAL_LITERACY_STEPS.filter((step) => official.has(step.gameId));
+  return extra.length ? { ...base, steps: [...base.steps, ...extra] } : base;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INDEPENDENT_REVIEW_DAYS = [7, 14, 21] as const;

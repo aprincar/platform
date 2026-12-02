@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { db } from '@aprincar/storage';
 import {
   getTrailProgress,
-  LEARNING_TRAILS,
+  resolveLearningTrail,
   nextTrailStep,
   type TrailStepProgress,
 } from '@aprincar/learning-engine';
@@ -11,11 +11,12 @@ import { useAppStore } from '../app-store';
 
 export function LearningTrailCard({ worldId }: { worldId: string }) {
   const { profile, registry, isOfflineReady } = useAppStore();
-  const trail = LEARNING_TRAILS.find((item) => item.worldId === worldId);
+  const trail = useMemo(() => resolveLearningTrail(worldId, registry), [worldId, registry]);
+  const trailKey = trail?.steps.map((step) => step.id).join(':');
   const [offline, setOffline] = useState(!navigator.onLine);
   const [snapshot, setSnapshot] = useState<{
     profileId: string;
-    trailId: string;
+    trailKey: string;
     offline: boolean;
     progress: TrailStepProgress[];
   } | null>(null);
@@ -51,7 +52,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
         const available = new Set(entries.filter(([, ready]) => ready).map(([id]) => id));
         setSnapshot({
           profileId: profile.id,
-          trailId: trail.id,
+          trailKey: trailKey!,
           offline,
           progress: getTrailProgress(trail, profile.id, evidence, available, Date.now()),
         });
@@ -62,11 +63,11 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
     return () => {
       active = false;
     };
-  }, [profile, trail, registry, offline, isOfflineReady]);
+  }, [profile, trail, trailKey, registry, offline, isOfflineReady]);
 
   if (!trail || !profile) return null;
   const progress =
-    snapshot?.profileId === profile.id && snapshot.trailId === trail.id && snapshot.offline === offline
+    snapshot?.profileId === profile.id && snapshot.trailKey === trailKey && snapshot.offline === offline
       ? snapshot.progress
       : null;
   const next = progress ? nextTrailStep(progress) : undefined;

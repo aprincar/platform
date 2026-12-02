@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { WORLDS, type WorldInfo } from '../worlds';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
+import { officialLiteracyGameIds } from '@aprincar/learning-engine';
 import { LearningTrailCard } from '../components/LearningTrailCard';
 
 export function WorldDetail() {
@@ -11,7 +12,9 @@ export function WorldDetail() {
   const navigate = useNavigate();
   const { registry } = useAppStore();
   const world: WorldInfo = WORLDS.find((item) => item.id === worldId) ?? WORLDS[0]!;
-  const games = world.gameIds
+  const gameIds =
+    world.id === 'literacy' ? [...world.gameIds, ...officialLiteracyGameIds(registry)] : world.gameIds;
+  const games = gameIds
     .map((id) => registry.find((game) => game.id === id))
     .filter((game): game is NonNullable<typeof game> => Boolean(game));
 

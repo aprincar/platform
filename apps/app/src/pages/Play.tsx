@@ -3,7 +3,7 @@ import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
-import { LEARNING_TRAILS } from '@aprincar/learning-engine';
+import { resolveLearningTrail } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
@@ -15,14 +15,13 @@ export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
-  const leaveGame = () => {
-    const trail = LEARNING_TRAILS.find((item) => {
-      return item.worldId === trailWorld && item.steps.some((step) => step.gameId === gameId);
-    });
-    if (trail) void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
-    else void navigate({ to: '/' });
-  };
   const { registry, profile } = useAppStore();
+  const leaveGame = () => {
+    const trail = resolveLearningTrail(trailWorld, registry);
+    if (trail?.steps.some((step) => step.gameId === gameId)) {
+      void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
+    } else void navigate({ to: '/' });
+  };
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
   const [error, setError] = useState('');

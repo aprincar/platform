@@ -7,10 +7,13 @@ test('every official game has a short plain-language instruction', () => {
   const registry = JSON.parse(
     fs.readFileSync(new URL('../../apps/app/public/registry.json', import.meta.url), 'utf8'),
   );
-  assert.deepEqual(
-    Object.keys(GAME_INSTRUCTIONS).sort(),
-    registry.map((entry: { id: string }) => entry.id).sort(),
-  );
+  const expected = new Set([
+    ...registry.map((entry: { id: string }) => entry.id),
+    'aprincar.letter-sound-explorer',
+    'aprincar.syllable-listening',
+    'aprincar.word-builder',
+  ]);
+  assert.deepEqual(Object.keys(GAME_INSTRUCTIONS).sort(), [...expected].sort());
   for (const instruction of Object.values(GAME_INSTRUCTIONS)) {
     assert.ok(instruction.length > 0 && instruction.length <= 200);
   }

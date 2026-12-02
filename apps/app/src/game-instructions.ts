@@ -15,6 +15,10 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
   'aprincar.prewriting-trails': 'Siga os caminhos com o dedo, do começo até o fim.',
   'aprincar.print-letters': 'Siga o guia e trace a letra de forma com calma.',
   'aprincar.cursive-letters': 'Acompanhe o caminho da letra cursiva com um movimento contínuo.',
+  'aprincar.letter-sound-explorer':
+    'Escolha uma família de sílabas. Toque nas letras e nos sons para explorar.',
+  'aprincar.syllable-listening': 'Toque em ouvir som. Escute até o fim e escolha a sílaba que ouviu.',
+  'aprincar.word-builder': 'Observe a figura e a palavra. Escolha as sílabas em ordem e confira.',
   'aprincar.guided-painting': 'Observe as cores e os símbolos. Escolha a tinta e pinte a região indicada.',
 };
 
