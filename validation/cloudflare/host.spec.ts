@@ -12,7 +12,13 @@ for (const [slug, heading] of drafts) {
     await page.goto('http://127.0.0.1:4186/validation/cloudflare/host.html?id=' + id);
     const summary = page.getByTestId('summary');
     await page.getByRole('button', { name: 'Abrir extensão' }).click();
-    await expect(page.getByTestId('source')).toHaveText('remote');
+    await expect
+      .poll(async () => {
+        const error = await page.getByRole('alert').textContent();
+        if (error) return error;
+        return (await page.getByTestId('source').allTextContents())[0] ?? 'loading';
+      })
+      .toBe('remote');
     const frame = page.frameLocator('iframe[title="Extensão em validação"]');
     await expect(frame.getByRole('heading', { name: heading })).toBeVisible();
     await expect(frame.getByRole('button', { name: 'Áudio silenciado pelo aplicativo' })).toBeDisabled();

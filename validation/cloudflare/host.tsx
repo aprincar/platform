@@ -6,7 +6,7 @@ import { db, extensionCacheAdapter } from '@aprincar/storage';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
 import { createGameServices } from '../../apps/app/src/game-services';
 
-const base = '/games/official/dist/internal-preview/';
+const base = '/__draft/';
 const manager = new ExtensionManager(extensionCacheAdapter, { fetch: (url) => fetch(url) });
 
 function Fixture({ entry, profileId }: { entry: RegistryEntry; profileId: string }) {
