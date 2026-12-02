@@ -3,17 +3,31 @@ import assert from 'node:assert/strict';
 import { ExtensionManager, sha256 } from '../extension-manager/src/index.ts';
 
 const manifest = {
-  manifestVersion: 1, id: 'aprincar.demo', kind: 'game', version: '1.0.0',
-  publisher: 'aprincar', name: { 'pt-BR': 'Demo' },
-  engines: { aprincar: '^1.0.0', sdkProtocol: 1 }, entrypoints: { game: 'game.html' },
-  permissions: [], optionalPermissions: [], contributes: { skills: [] },
-  offline: true, bundleMode: 'single-html',
+  manifestVersion: 1,
+  id: 'aprincar.demo',
+  kind: 'game',
+  version: '1.0.0',
+  publisher: 'aprincar',
+  name: { 'pt-BR': 'Demo' },
+  engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
+  entrypoints: { game: 'game.html' },
+  permissions: [],
+  optionalPermissions: [],
+  contributes: { skills: [] },
+  offline: true,
+  bundleMode: 'single-html',
 };
 
 async function entry(html: string) {
   return {
-    id: manifest.id, version: manifest.version, publisher: manifest.publisher, name: manifest.name,
-    skills: [], trust: 'official' as const, manifestUrl: '/m.json', entryUrl: '/game.html',
+    id: manifest.id,
+    version: manifest.version,
+    publisher: manifest.publisher,
+    name: manifest.name,
+    skills: [],
+    trust: 'official' as const,
+    manifestUrl: '/m.json',
+    entryUrl: '/game.html',
     integrity: await sha256(html),
   };
 }
@@ -94,14 +108,20 @@ test('rejects invalid cached manifest and refuses undeclared skills or missing i
   const html = '<h1>Demo</h1>';
   const registration = await entry(html);
   const manager = new ExtensionManager(cache, {
-    fetch: async () => { throw new Error('offline'); },
+    fetch: async () => {
+      throw new Error('offline');
+    },
   });
   await cache.put(manager.key(registration), {
-    manifest: { ...manifest, contributes: { skills: ['math.counting.1-10'] } }, html, source: 'cache',
+    manifest: { ...manifest, contributes: { skills: ['math.counting.1-10'] } },
+    html,
+    source: 'cache',
   });
   assert.equal(await manager.cached(registration), null);
   await cache.put(manager.key(registration), {
-    manifest: { ...manifest, permissions: ['network'] }, html, source: 'cache',
+    manifest: { ...manifest, permissions: ['network'] },
+    html,
+    source: 'cache',
   });
   assert.equal(await manager.cached(registration), null);
   await assert.rejects(manager.resolve({ ...registration, integrity: '' }), /integrity/);
@@ -116,7 +136,9 @@ test('simultaneous requests for the same registration share one download', async
     fetch: async (url) => {
       calls++;
       return {
-        ok: true, text: async () => html, json: async () => manifest,
+        ok: true,
+        text: async () => html,
+        json: async () => manifest,
       };
     },
   });

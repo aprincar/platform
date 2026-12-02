@@ -243,11 +243,7 @@ function PlayRuntime() {
           </span>
         )}
         {error ? (
-          <GameError
-            message={error}
-            onRetry={() => setRetry((value) => value + 1)}
-            onExit={leaveGame}
-          />
+          <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
         ) : !entry ? (
           <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
         ) : !resolved || !services ? (

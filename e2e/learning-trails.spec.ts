@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { clickCanvasTarget, completeOnboarding, confirmAdult, getGameState, waitForGameInput } from './helpers';
+import {
+  clickCanvasTarget,
+  completeOnboarding,
+  confirmAdult,
+  getGameState,
+  waitForGameInput,
+} from './helpers';
 
 test('a trail launches a real game, resumes after exit and isolates profile progress', async ({ page }) => {
   await completeOnboarding(page, 'Trilha');

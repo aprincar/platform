@@ -69,10 +69,28 @@ test('evidence must declare a result, and legacy cues are normalized conservativ
   const base = { type: 'evidence.submit', payload: { skillId: 'math.counting.1-10' } };
   assert.equal(validate(base).ok, false);
   assert.equal(validate({ ...base, payload: { ...base.payload, result: ['success'] } }).ok, false);
-  const payload = { ...base.payload, result: 'success', independent: true, assistance: 'visual-cue', attempts: 51 };
+  const payload = {
+    ...base.payload,
+    result: 'success',
+    independent: true,
+    assistance: 'visual-cue',
+    attempts: 51,
+  };
   assert.equal(validate({ ...base, payload }).ok, true);
-  assert.deepEqual(normalizeEvidenceOutcome(payload), { result: 'success', independent: false, assistance: 'hint' });
-  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success' }), { result: 'success', independent: false, assistance: 'guided' });
-  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success', independent: true }, true), { result: 'observed', independent: true, assistance: 'none' });
+  assert.deepEqual(normalizeEvidenceOutcome(payload), {
+    result: 'success',
+    independent: false,
+    assistance: 'hint',
+  });
+  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success' }), {
+    result: 'success',
+    independent: false,
+    assistance: 'guided',
+  });
+  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success', independent: true }, true), {
+    result: 'observed',
+    independent: true,
+    assistance: 'none',
+  });
   assert.throws(() => normalizeEvidenceOutcome({}), /explicit/);
 });

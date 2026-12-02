@@ -46,7 +46,10 @@ function Fixture({ entry, profileId }: { entry: RegistryEntry; profileId: string
     <main>
       <button
         onClick={() => {
-          void manager.resolve(entry).then(setResolved).catch((cause) => setError(String(cause)));
+          void manager
+            .resolve(entry)
+            .then(setResolved)
+            .catch((cause) => setError(String(cause)));
         }}
       >
         Abrir extensão

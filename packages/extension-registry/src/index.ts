@@ -21,10 +21,20 @@ function rank(t: TrustLevel) {
 export function mergeChildCatalog(bundled: RegistryEntry[], external: RegistryEntry[][]): RegistryEntry[] {
   const reserved = new Set(bundled.map((entry) => entry.id));
   const candidates = external.flatMap((registry) =>
-    registry.filter((entry) =>
-      entry && typeof entry.id === 'string' && !reserved.has(entry.id) && !entry.id.startsWith('aprincar.') &&
-      /^[a-f0-9]{64}$/.test(entry.integrity) && Array.isArray(entry.skills),
-    ).map((entry) => ({ ...entry, trust: entry.trust === 'experimental' ? 'experimental' as const : 'community' as const })),
+    registry
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.id === 'string' &&
+          !reserved.has(entry.id) &&
+          !entry.id.startsWith('aprincar.') &&
+          /^[a-f0-9]{64}$/.test(entry.integrity) &&
+          Array.isArray(entry.skills),
+      )
+      .map((entry) => ({
+        ...entry,
+        trust: entry.trust === 'experimental' ? ('experimental' as const) : ('community' as const),
+      })),
   );
   return mergeRegistries(bundled, candidates);
 }

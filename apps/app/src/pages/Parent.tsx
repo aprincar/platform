@@ -61,7 +61,7 @@ export function Parent() {
   const dailyLimit = current?.dailyLimit ?? 0;
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
-    () => current ? summarizeLearningTrails(current.profileId, current.evidence, registry, Date.now()) : [],
+    () => (current ? summarizeLearningTrails(current.profileId, current.evidence, registry, Date.now()) : []),
     [current, registry],
   );
 
@@ -86,33 +86,40 @@ export function Parent() {
     const profileId = profile.id;
     let active = true;
     setFailedProfileId(null);
-    void db.transaction('r', [db.skillStates, db.settings, db.sessions, db.evidence], async () => {
-      const [states, limit, sessions, evidence] = await Promise.all([
-        db.skillStates.where('profileId').equals(profileId).toArray(),
-        db.settings.get(`dailyLimit:${profileId}`),
-        db.sessions.where('profileId').equals(profileId).toArray(),
-        db.evidence.where('profileId').equals(profileId).toArray(),
-      ]);
-      return {
-        profileId,
-        states: states.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-        sessions: sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-        evidence,
-        dailyLimit: Number(limit?.value ?? 0),
-      };
-    }).then((value) => {
-      if (active) setSnapshot(value);
-    }).catch(() => {
-      if (active) setFailedProfileId(profileId);
-    });
-    return () => { active = false; };
+    void db
+      .transaction('r', [db.skillStates, db.settings, db.sessions, db.evidence], async () => {
+        const [states, limit, sessions, evidence] = await Promise.all([
+          db.skillStates.where('profileId').equals(profileId).toArray(),
+          db.settings.get(`dailyLimit:${profileId}`),
+          db.sessions.where('profileId').equals(profileId).toArray(),
+          db.evidence.where('profileId').equals(profileId).toArray(),
+        ]);
+        return {
+          profileId,
+          states: states.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+          sessions: sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+          evidence,
+          dailyLimit: Number(limit?.value ?? 0),
+        };
+      })
+      .then((value) => {
+        if (active) setSnapshot(value);
+      })
+      .catch(() => {
+        if (active) setFailedProfileId(profileId);
+      });
+    return () => {
+      active = false;
+    };
   }, [profile?.id]);
 
   const changeLimit = async (val: number | string) => {
     if (!profile || !current) return;
     const profileId = profile.id;
     const n = Math.min(300, Math.max(0, Math.round(Number(val) || 0)));
-    setSnapshot((previous) => previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous);
+    setSnapshot((previous) =>
+      previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous,
+    );
     await db.transaction('rw', [db.profiles, db.settings], async () => {
       if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
       await db.settings.put({ key: `dailyLimit:${profileId}`, value: n });
@@ -225,7 +232,9 @@ export function Parent() {
         <div className="parent-content">
           {profile && !current && (
             <p role={failedProfileId === profile.id ? 'alert' : 'status'}>
-              {failedProfileId === profile.id ? 'Não foi possível carregar os dados deste perfil.' : 'Carregando dados deste perfil…'}
+              {failedProfileId === profile.id
+                ? 'Não foi possível carregar os dados deste perfil.'
+                : 'Carregando dados deste perfil…'}
             </p>
           )}
           {/* Tab 1: Overview */}
@@ -272,20 +281,29 @@ export function Parent() {
               <section className="parent-card approved-parent-card" aria-label="Trilhas de aprendizagem">
                 <h3>Trilhas de aprendizagem</h3>
                 <Text size="sm" c="dimmed">
-                  Atividades praticadas e sugestões opcionais de revisão. Não são notas nem comprovação de domínio.
+                  Atividades praticadas e sugestões opcionais de revisão. Não são notas nem comprovação de
+                  domínio.
                 </Text>
                 {trailSummaries.map((trail) => (
                   <div key={trail.worldId} className="skill-row">
                     <Group justify="space-between" align="center" wrap="wrap">
                       <div>
                         <Text fw={700}>{trail.title}</Text>
-                        <Text size="sm">{trail.completed} de {trail.total} atividades praticadas</Text>
+                        <Text size="sm">
+                          {trail.completed} de {trail.total} atividades praticadas
+                        </Text>
                         <Text size="xs" c="dimmed">
                           {trail.due ? `${trail.due} para rever` : 'Nenhuma revisão sugerida agora'}
                         </Text>
                         {trail.nextTitle && <Text size="sm">Próxima sugestão: {trail.nextTitle}</Text>}
                       </div>
-                      <Button variant="light" size="sm" onClick={() => void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } })}>
+                      <Button
+                        variant="light"
+                        size="sm"
+                        onClick={() =>
+                          void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } })
+                        }
+                      >
                         Abrir trilha
                       </Button>
                     </Group>
@@ -469,7 +487,10 @@ export function Parent() {
                     {sessions.slice(0, 15).map((s) => (
                       <Table.Tr key={s.id}>
                         <Table.Td>
-                          <strong>{registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ?? s.extensionId}</strong>
+                          <strong>
+                            {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
+                              s.extensionId}
+                          </strong>
                         </Table.Td>
                         <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
                         <Table.Td>

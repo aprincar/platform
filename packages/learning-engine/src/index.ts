@@ -71,9 +71,16 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     for (const base of LEARNING_TRAILS) {
       const trail = resolveLearningTrail(base.worldId, eligible);
       if (!trail) continue;
-      const ids = new Set(trail.steps.filter((step) => available.some((entry) =>
-        entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
-      )).map((step) => step.gameId));
+      const ids = new Set(
+        trail.steps
+          .filter((step) =>
+            available.some(
+              (entry) =>
+                entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+            ),
+          )
+          .map((step) => step.gameId),
+      );
       for (const step of getTrailProgress(trail, profile.id, evidence, ids, nowMs)) {
         if (step.available && step.review) reviewIds.add(step.step.gameId);
       }

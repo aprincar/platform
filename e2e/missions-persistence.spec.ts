@@ -32,7 +32,10 @@ test('math and logic missions have accessible filters and preserve completed sta
   await expect(page.locator('[data-mission-id]')).toHaveCount(3);
   const mission = page.locator('[data-mission-id="mission-quantities-2"]');
   await mission.getByRole('button', { name: /Fizemos/ }).click();
-  await expect(mission.getByRole('button', { name: /Missão concluída/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(mission.getByRole('button', { name: /Missão concluída/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.getByRole('button', { name: 'Lógica e Memória', exact: true }).click();
   await expect(page.locator('[data-mission-id]')).toHaveCount(3);
   await expect(page.getByText('0 de 3 concluídas')).toBeVisible();

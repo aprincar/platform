@@ -43,14 +43,23 @@ function isBundledCatalog(value: unknown): value is RegistryEntry[] {
   if (!Array.isArray(value) || !value.length) return false;
   const ids = new Set<string>();
   return value.every((entry) => {
-    if (!entry || typeof entry.id !== 'string' || ids.has(entry.id) ||
-        entry.trust !== 'official' || typeof entry.publisher !== 'string' ||
-        typeof entry.version !== 'string' || typeof entry.name?.['pt-BR'] !== 'string' ||
-        !Array.isArray(entry.skills) || !entry.skills.every((skill: unknown) => typeof skill === 'string') ||
-        !/^[a-f0-9]{64}$/.test(entry.integrity) ||
-        typeof entry.entryUrl !== 'string' || typeof entry.manifestUrl !== 'string' ||
-        !/^\/(?!\/)[a-zA-Z0-9/_-]+\/game\.html$/.test(entry.entryUrl) ||
-        entry.manifestUrl !== entry.entryUrl.replace(/game\.html$/, 'manifest.json')) return false;
+    if (
+      !entry ||
+      typeof entry.id !== 'string' ||
+      ids.has(entry.id) ||
+      entry.trust !== 'official' ||
+      typeof entry.publisher !== 'string' ||
+      typeof entry.version !== 'string' ||
+      typeof entry.name?.['pt-BR'] !== 'string' ||
+      !Array.isArray(entry.skills) ||
+      !entry.skills.every((skill: unknown) => typeof skill === 'string') ||
+      !/^[a-f0-9]{64}$/.test(entry.integrity) ||
+      typeof entry.entryUrl !== 'string' ||
+      typeof entry.manifestUrl !== 'string' ||
+      !/^\/(?!\/)[a-zA-Z0-9/_-]+\/game\.html$/.test(entry.entryUrl) ||
+      entry.manifestUrl !== entry.entryUrl.replace(/game\.html$/, 'manifest.json')
+    )
+      return false;
     ids.add(entry.id);
     return true;
   });
@@ -66,10 +75,12 @@ async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
     const timer = window.setTimeout(abort, 6000);
     try {
       const response = await fetch(url, {
-        signal: controller.signal, credentials: 'same-origin', referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+        credentials: 'same-origin',
+        referrerPolicy: 'no-referrer',
       });
       if (!response.ok) throw new Error('Registry unavailable');
-      return await response.json() as unknown;
+      return (await response.json()) as unknown;
     } finally {
       window.clearTimeout(timer);
       signal.removeEventListener('abort', abort);
@@ -92,22 +103,28 @@ async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
   // Do not contact external catalog providers before parental opt-in.
   if (allowCommunity && !signal.aborted) {
     const urls = String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
-      .split(',').map((url) => url.trim()).filter(Boolean);
-    const results = await Promise.all(urls.map(async (url) => {
-      try {
-        const entries = await request(url);
-        return Array.isArray(entries) ? entries : [];
-      } catch {
-        return [];
-      }
-    }));
+      .split(',')
+      .map((url) => url.trim())
+      .filter(Boolean);
+    const results = await Promise.all(
+      urls.map(async (url) => {
+        try {
+          const entries = await request(url);
+          return Array.isArray(entries) ? entries : [];
+        } catch {
+          return [];
+        }
+      }),
+    );
     external.push(...results);
   }
   return mergeChildCatalog(bundled, external);
 }
 
 const isOfflineReady = async (entry: RegistryEntry) => Boolean(await manager.cached(entry));
-const prepareOffline = async (entry: RegistryEntry) => { await manager.resolve(entry); };
+const prepareOffline = async (entry: RegistryEntry) => {
+  await manager.resolve(entry);
+};
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
@@ -158,7 +175,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     persistStorage().catch(() => false);
     void refresh().catch(() => setLoading(false));
-    return () => { refreshSequence.current++; };
+    return () => {
+      refreshSequence.current++;
+    };
   }, []);
 
   useEffect(() => {
@@ -169,11 +188,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      void loadRegistry(allowCommunity, request.signal).then((entries) => {
-        if (active && !request.signal.aborted) setCatalog(entries);
-      }).catch(() => undefined).finally(() => {
-        if (active && !request.signal.aborted) setCatalogLoading(false);
-      });
+      void loadRegistry(allowCommunity, request.signal)
+        .then((entries) => {
+          if (active && !request.signal.aborted) setCatalog(entries);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (active && !request.signal.aborted) setCatalogLoading(false);
+        });
     };
     reload();
     window.addEventListener('online', reload);
@@ -243,8 +265,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await db.transaction('rw', [db.profiles, db.library], async () => {
           if (!(await db.profiles.get(profile.id))) throw new Error('Profile no longer exists');
           await db.library.put({
-            id: `${profile.id}:${entry.id}`, profileId: profile.id,
-            extensionId: entry.id, version: entry.version, favorite: true,
+            id: `${profile.id}:${entry.id}`,
+            profileId: profile.id,
+            extensionId: entry.id,
+            version: entry.version,
+            favorite: true,
             addedAt: new Date().toISOString(),
           });
         });

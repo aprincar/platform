@@ -122,9 +122,13 @@ export function evaluateActivityAttempt(
         };
       }
 
-      if (!activity.items.length || !activity.targets.length ||
-          new Set(activity.targets.map((target) => target.id)).size !== activity.targets.length ||
-          Object.keys(attempt.placements).some((id) => !itemIds.has(id))) return invalid();
+      if (
+        !activity.items.length ||
+        !activity.targets.length ||
+        new Set(activity.targets.map((target) => target.id)).size !== activity.targets.length ||
+        Object.keys(attempt.placements).some((id) => !itemIds.has(id))
+      )
+        return invalid();
 
       const misplaced: string[] = [];
       const correct: string[] = [];
@@ -173,8 +177,12 @@ export function evaluateActivityAttempt(
     }
 
     case 'counting': {
-      if (attempt.selectedIds && (!uniqueKnown(attempt.selectedIds) ||
-          (attempt.selectedCount !== undefined && attempt.selectedCount !== attempt.selectedIds.length))) return invalid();
+      if (
+        attempt.selectedIds &&
+        (!uniqueKnown(attempt.selectedIds) ||
+          (attempt.selectedCount !== undefined && attempt.selectedCount !== attempt.selectedIds.length))
+      )
+        return invalid();
       const selected = attempt.selectedCount ?? attempt.selectedIds?.length;
       if (selected === undefined || !Number.isInteger(selected) || selected < 0) return invalid();
       const expected =
@@ -196,8 +204,12 @@ export function evaluateActivityAttempt(
     case 'sequencing': {
       const chosen = attempt.sequence ?? [];
       const expected = activity.expectedSequence ?? activity.items.map((i) => i.id);
-      const isMatch = expected.length > 0 && uniqueKnown(expected) && uniqueKnown(chosen) &&
-        chosen.length === expected.length && chosen.every((id, idx) => id === expected[idx]);
+      const isMatch =
+        expected.length > 0 &&
+        uniqueKnown(expected) &&
+        uniqueKnown(chosen) &&
+        chosen.length === expected.length &&
+        chosen.every((id, idx) => id === expected[idx]);
 
       return {
         valid: isMatch,

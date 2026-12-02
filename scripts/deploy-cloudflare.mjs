@@ -121,7 +121,8 @@ async function smoke() {
   if (!response.ok || (await response.text()).trim() !== sha) throw new Error('Published SHA mismatch');
   for (const route of ['/app/', '/hub/', '/app/play/aprincar.counting-animals']) {
     const page = await fetch(site + route, {
-      headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(15_000),
+      headers: { Accept: 'text/html' },
+      signal: AbortSignal.timeout(15_000),
     });
     if (!page.ok || !page.headers.get('Content-Type')?.includes('text/html')) {
       throw new Error('Smoke route failed: ' + route);
@@ -135,7 +136,10 @@ async function smoke() {
   for (const entry of registry) {
     const manifest = await fetch(site + entry.manifestUrl, { signal: AbortSignal.timeout(15_000) });
     if (!manifest.ok) throw new Error('Published manifest unavailable: ' + entry.id);
-    verifyServedAsset(await manifest.arrayBuffer(), fs.readFileSync(path.join(directory, entry.manifestUrl.slice(1))));
+    verifyServedAsset(
+      await manifest.arrayBuffer(),
+      fs.readFileSync(path.join(directory, entry.manifestUrl.slice(1))),
+    );
     const game = await fetch(site + entry.entryUrl, { signal: AbortSignal.timeout(30_000) });
     const hash = createHash('sha256')
       .update(Buffer.from(await game.arrayBuffer()))

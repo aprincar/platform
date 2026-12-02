@@ -631,10 +631,18 @@ export function SkillEvidenceList({
             <strong>{ev.gameTitle ?? 'Atividade Aprincar'}</strong>
             <small>{ev.date}</small>
           </div>
-          <Badge size="sm" color={ev.result === 'success' ? 'teal' : ev.result === 'failure' ? 'gray' : 'blue'} variant="light">
+          <Badge
+            size="sm"
+            color={ev.result === 'success' ? 'teal' : ev.result === 'failure' ? 'gray' : 'blue'}
+            variant="light"
+          >
             {ev.result === 'success'
-              ? ev.independent ? 'Acertou sem ajuda' : 'Acertou com apoio'
-              : ev.result === 'failure' ? 'Tentativa incorreta' : 'Explorou'}
+              ? ev.independent
+                ? 'Acertou sem ajuda'
+                : 'Acertou com apoio'
+              : ev.result === 'failure'
+                ? 'Tentativa incorreta'
+                : 'Explorou'}
           </Badge>
         </div>
       ))}

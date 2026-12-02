@@ -161,10 +161,7 @@ test('literacy expansion is visible only for official entries declaring the matc
     skills: ['literacy.word.assemble-model'],
   };
   assert.equal(resolveLearningTrail('literacy', [listening, wrong])?.steps.length, 2);
-  assert.deepEqual(officialLiteracyGameIds([listening, wrong, explorer, word]), [
-    explorer.id,
-    word.id,
-  ]);
+  assert.deepEqual(officialLiteracyGameIds([listening, wrong, explorer, word]), [explorer.id, word.id]);
   const promoted = { ...listening, trust: 'official' as const };
   const expanded = resolveLearningTrail('literacy', [promoted, explorer, word]);
   assert.equal(expanded?.steps.length, 4);
@@ -177,7 +174,9 @@ test('literacy expansion is visible only for official entries declaring the matc
 
 test('parent summaries show only official available steps for the selected profile', () => {
   const registry = trail.steps.map((item) => ({
-    id: item.gameId, trust: 'official' as const, skills: [item.skillId],
+    id: item.gameId,
+    trust: 'official' as const,
+    skills: [item.skillId],
   }));
   const older = { ...success, occurredAt: '2026-11-20T10:00:00Z' };
   const summary = summarizeLearningTrails('p1', [older, { ...success, profileId: 'p2' }], registry, now);
@@ -189,7 +188,16 @@ test('parent summaries show only official available steps for the selected profi
   const other = summarizeLearningTrails('p2', [older], registry, now);
   assert.equal(other[0]?.completed, 0);
   assert.equal(other[0]?.due, 0);
-  assert.deepEqual(summarizeLearningTrails('p1', [older], registry.map(entry => ({
-    ...entry, trust: 'experimental' as const,
-  })), now), []);
+  assert.deepEqual(
+    summarizeLearningTrails(
+      'p1',
+      [older],
+      registry.map((entry) => ({
+        ...entry,
+        trust: 'experimental' as const,
+      })),
+      now,
+    ),
+    [],
+  );
 });

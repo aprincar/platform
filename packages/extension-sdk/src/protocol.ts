@@ -78,10 +78,7 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         payload.skillId.length > MAX_SKILL_ID
       )
         return { ok: false, error: 'invalid skillId' };
-      if (
-        typeof payload.result !== 'string' ||
-        !['success', 'failure', 'observed'].includes(payload.result)
-      )
+      if (typeof payload.result !== 'string' || !['success', 'failure', 'observed'].includes(payload.result))
         return { ok: false, error: 'invalid evidence result' };
       if (payload.independent !== undefined && typeof payload.independent !== 'boolean')
         return { ok: false, error: 'independent must be boolean' };
@@ -167,13 +164,20 @@ export class RuntimeBudget {
 export function normalizeEvidenceOutcome(
   payload: { result?: unknown; independent?: unknown; assistance?: unknown },
   observational = false,
-): { result: 'success' | 'failure' | 'observed'; independent: boolean; assistance: 'none' | 'hint' | 'guided' } {
+): {
+  result: 'success' | 'failure' | 'observed';
+  independent: boolean;
+  assistance: 'none' | 'hint' | 'guided';
+} {
   if (payload.result !== 'success' && payload.result !== 'failure' && payload.result !== 'observed') {
     throw new Error('Evidence requires an explicit outcome');
   }
-  const assistance = payload.assistance === 'visual-cue' || payload.assistance === 'hint'
-    ? 'hint'
-    : payload.assistance === 'guided' ? 'guided' : 'none';
+  const assistance =
+    payload.assistance === 'visual-cue' || payload.assistance === 'hint'
+      ? 'hint'
+      : payload.assistance === 'guided'
+        ? 'guided'
+        : 'none';
   const independent = payload.independent === true && assistance === 'none';
   return {
     result: observational ? 'observed' : payload.result,

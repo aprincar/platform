@@ -54,7 +54,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           const id = crypto.randomUUID();
           await db.transaction('rw', [db.profiles, db.sessions], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-            await db.sessions.put({ id, profileId, extensionId: gameId, startedAt: new Date().toISOString() });
+            await db.sessions.put({
+              id,
+              profileId,
+              extensionId: gameId,
+              startedAt: new Date().toISOString(),
+            });
           });
           sessionId = id;
           return { sessionId };
@@ -76,7 +81,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             throw new Error('Game cannot emit evidence for undeclared skill');
           const skill = getSkill(skillId);
           if (!skill) throw new Error('Unknown skill');
-          const outcome = normalizeEvidenceOutcome(p, trust === 'experimental' || skill.evidenceMode === 'observational');
+          const outcome = normalizeEvidenceOutcome(
+            p,
+            trust === 'experimental' || skill.evidenceMode === 'observational',
+          );
           const ev: EvidenceEvent = {
             id: crypto.randomUUID(),
             profileId,
@@ -94,7 +102,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           await db.transaction('rw', [db.profiles, db.sessions, db.evidence, db.skillStates], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
             const session = await db.sessions.get(ev.sessionId);
-            if (!session || session.endedAt || session.profileId !== profileId || session.extensionId !== gameId) {
+            if (
+              !session ||
+              session.endedAt ||
+              session.profileId !== profileId ||
+              session.extensionId !== gameId
+            ) {
               throw new Error('Evidence requires an active session for this profile and game');
             }
             await db.evidence.add(ev);
@@ -136,7 +149,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           await db.transaction('rw', [db.profiles, db.gameState], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
             await db.gameState.put({
-              id: key, profileId, extensionId: gameId, key: String(p.key), value: p.value,
+              id: key,
+              profileId,
+              extensionId: gameId,
+              key: String(p.key),
+              value: p.value,
               updatedAt: new Date().toISOString(),
             });
           });

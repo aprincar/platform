@@ -16,17 +16,25 @@ test('native package verifies matching catalog, manifests and bytes before any u
     fs.writeFileSync(target, value);
   };
   try {
-    const entries = expectedOfficialGames().map(game => {
+    const entries = expectedOfficialGames().map((game) => {
       const html = '<h1>' + game.id + '</h1>';
       const manifest = {
-        id: game.id, kind: 'game', publisher: 'aprincar', version: '1.1.1',
-        entrypoints: { game: 'game.html' }, contributes: { skills: [game.skillId] },
+        id: game.id,
+        kind: 'game',
+        publisher: 'aprincar',
+        version: '1.1.1',
+        entrypoints: { game: 'game.html' },
+        contributes: { skills: [game.skillId] },
       };
       write('extensions/' + game.slug + '/game.html', html);
       write('extensions/' + game.slug + '/manifest.json', JSON.stringify(manifest));
       return {
-        id: game.id, trust: 'official', publisher: manifest.publisher, version: manifest.version,
-        skills: manifest.contributes.skills, manifestUrl: '/extensions/' + game.slug + '/manifest.json',
+        id: game.id,
+        trust: 'official',
+        publisher: manifest.publisher,
+        version: manifest.version,
+        skills: manifest.contributes.skills,
+        manifestUrl: '/extensions/' + game.slug + '/manifest.json',
         entryUrl: '/extensions/' + game.slug + '/game.html',
         integrity: createHash('sha256').update(html).digest('hex'),
       };

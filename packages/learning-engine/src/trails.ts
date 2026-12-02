@@ -154,11 +154,7 @@ function reviewFor(events: readonly EvidenceEvent[]) {
     const time = Date.parse(event.occurredAt);
     const previousTime = previous ? Date.parse(previous.occurredAt) : -Infinity;
     // When timestamps tie, prefer the conservative outcome.
-    if (
-      !previous ||
-      time > previousTime ||
-      (time === previousTime && severity(event) > severity(previous))
-    ) {
+    if (!previous || time > previousTime || (time === previousTime && severity(event) > severity(previous))) {
       bySession.set(event.sessionId, event);
     }
   }
@@ -250,20 +246,28 @@ export function summarizeLearningTrails(
     const trail = resolveLearningTrail(base.worldId, registry);
     if (!trail) return [];
     const available = new Set(
-      trail.steps.filter((step) => registry.some((entry) =>
-        entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
-      )).map((step) => step.gameId),
+      trail.steps
+        .filter((step) =>
+          registry.some(
+            (entry) =>
+              entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+          ),
+        )
+        .map((step) => step.gameId),
     );
-    const progress = getTrailProgress(trail, profileId, evidence, available, nowMs)
-      .filter((item) => item.available);
+    const progress = getTrailProgress(trail, profileId, evidence, available, nowMs).filter(
+      (item) => item.available,
+    );
     if (!progress.length) return [];
-    return [{
-      worldId: trail.worldId,
-      title: trail.title,
-      total: progress.length,
-      completed: progress.filter((item) => item.completed).length,
-      due: progress.filter((item) => item.review).length,
-      nextTitle: nextTrailStep(progress)?.step.title,
-    }];
+    return [
+      {
+        worldId: trail.worldId,
+        title: trail.title,
+        total: progress.length,
+        completed: progress.filter((item) => item.completed).length,
+        due: progress.filter((item) => item.review).length,
+        nextTitle: nextTrailStep(progress)?.step.title,
+      },
+    ];
   });
 }

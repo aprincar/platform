@@ -78,7 +78,9 @@ export function Home() {
     (entry) => age >= (entry.ageGuidance?.min ?? 2) - 1 && age <= (entry.ageGuidance?.max ?? 10) + 1,
   );
   const ranked =
-    recommendation?.profileId === profile?.id && recommendation?.offline === offline && recommendation?.registry === registry
+    recommendation?.profileId === profile?.id &&
+    recommendation?.offline === offline &&
+    recommendation?.registry === registry
       ? recommendation.value
       : null;
   const featured = ranked

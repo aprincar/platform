@@ -1,4 +1,8 @@
-import type { ExtensionManifest, RegistryEntry, ResolvedExtension } from '../../extension-contracts/src/types.ts';
+import type {
+  ExtensionManifest,
+  RegistryEntry,
+  ResolvedExtension,
+} from '../../extension-contracts/src/types.ts';
 import { validateExtensionManifest } from '../../extension-contracts/src/validate.ts';
 
 export interface ExtensionCache {
@@ -33,7 +37,8 @@ export class ExtensionManager {
     const validation = validateExtensionManifest(cached.manifest);
     if (!validation.ok || !validation.manifest || !matchesRegistry(validation.manifest, entry)) return null;
     if (typeof cached.html !== 'string' || hasRemoteCode(cached.html)) return null;
-    if (!/^[a-f0-9]{64}$/.test(entry.integrity) || (await sha256(cached.html)) !== entry.integrity) return null;
+    if (!/^[a-f0-9]{64}$/.test(entry.integrity) || (await sha256(cached.html)) !== entry.integrity)
+      return null;
     return { ...cached, source: 'cache' };
   }
   // Serialize mutations of the same cache key, including eviction. Different
@@ -42,23 +47,34 @@ export class ExtensionManager {
     const previous = this.operations.get(key) ?? Promise.resolve();
     const next = previous.catch(() => undefined).then(operation);
     this.operations.set(key, next);
-    void next.finally(() => {
-      if (this.operations.get(key) === next) this.operations.delete(key);
-    }).catch(() => undefined);
+    void next
+      .finally(() => {
+        if (this.operations.get(key) === next) this.operations.delete(key);
+      })
+      .catch(() => undefined);
     return next;
   }
 
   resolve(entry: RegistryEntry): Promise<ResolvedExtension> {
     const key = this.key(entry);
-    const identity = JSON.stringify([key, entry.integrity, entry.publisher, entry.skills,
-      entry.secondarySkills ?? [], entry.manifestUrl, entry.entryUrl]);
+    const identity = JSON.stringify([
+      key,
+      entry.integrity,
+      entry.publisher,
+      entry.skills,
+      entry.secondarySkills ?? [],
+      entry.manifestUrl,
+      entry.entryUrl,
+    ]);
     const existing = this.pending.get(identity);
     if (existing) return existing;
     const operation = this.enqueue(key, () => this.resolveOnce(entry));
     this.pending.set(identity, operation);
-    void operation.finally(() => {
-      if (this.pending.get(identity) === operation) this.pending.delete(identity);
-    }).catch(() => undefined);
+    void operation
+      .finally(() => {
+        if (this.pending.get(identity) === operation) this.pending.delete(identity);
+      })
+      .catch(() => undefined);
     return operation;
   }
 
@@ -79,8 +95,7 @@ export class ExtensionManager {
     if (!matchesRegistry(validation.manifest, entry))
       throw new Error('Registry entry does not match extension manifest identity or skills');
     const html = await htmlResponse.text();
-    if (hasRemoteCode(html))
-      throw new Error('Remote executable code is forbidden');
+    if (hasRemoteCode(html)) throw new Error('Remote executable code is forbidden');
     if (entry.integrity) {
       const actual = await sha256(html);
       if (actual !== entry.integrity) throw new Error('Extension integrity mismatch');
@@ -112,15 +127,21 @@ export async function sha256(text: string): Promise<string> {
 }
 
 function matchesRegistry(manifest: ExtensionManifest, entry: RegistryEntry): boolean {
-  const same = (a: string[], b: string[]) =>
-    a.length === b.length && a.every((id) => b.includes(id));
-  return manifest.kind === 'game' && manifest.id === entry.id && manifest.version === entry.version &&
-    manifest.publisher === entry.publisher && Array.isArray(entry.skills) &&
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+  return (
+    manifest.kind === 'game' &&
+    manifest.id === entry.id &&
+    manifest.version === entry.version &&
+    manifest.publisher === entry.publisher &&
+    Array.isArray(entry.skills) &&
     same(manifest.contributes.skills, entry.skills) &&
-    same(manifest.contributes.secondarySkills ?? [], entry.secondarySkills ?? []);
+    same(manifest.contributes.secondarySkills ?? [], entry.secondarySkills ?? [])
+  );
 }
 
 function hasRemoteCode(html: string): boolean {
-  return /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
-    /import\s*\([^)]*(?:https?:)?\/\//i.test(html);
+  return (
+    /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
+    /import\s*\([^)]*(?:https?:)?\/\//i.test(html)
+  );
 }

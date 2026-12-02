@@ -78,7 +78,9 @@ test('duplicates, contradictory assistance and one session cannot inflate indepe
   assert.equal(guided.independentSuccesses, 0);
   assert.equal(guided.assistedSuccesses, 1);
   const rounds = Array.from({ length: 10 }, (_, i) => ({
-    ...ev('game-a', 'success'), sessionId: first.sessionId, id: 'round-' + i,
+    ...ev('game-a', 'success'),
+    sessionId: first.sessionId,
+    id: 'round-' + i,
   }));
   assert.notEqual(engine.calculate('sofia', first.skillId, rounds).state, 'comfortable');
   const invalid = { ...ev('game-b', 'success'), confidence: Number.NaN };
@@ -88,6 +90,10 @@ test('duplicates, contradictory assistance and one session cannot inflate indepe
 test('failed or guided contexts do not qualify as independent mastery contexts', () => {
   const engine = new ProgressEngine();
   const rounds = Array.from({ length: 20 }, () => ev('game-a', 'success'));
-  const evidence = [...rounds, ev('game-b', 'failure'), { ...ev('game-c', 'success'), assistance: 'hint' as const }];
+  const evidence = [
+    ...rounds,
+    ev('game-b', 'failure'),
+    { ...ev('game-c', 'success'), assistance: 'hint' as const },
+  ];
   assert.notEqual(engine.calculate('sofia', rounds[0]!.skillId, evidence).state, 'consolidated');
 });

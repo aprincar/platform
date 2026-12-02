@@ -104,19 +104,31 @@ test('Activity Engine evaluates counting and sequencing activities accurately', 
 
 test('generic evaluation rejects unrelated, duplicate, unknown and unassessable attempts', () => {
   const activity: ActivityDefinition = {
-    id: 'test', type: 'matching', skillId: 'literacy.letter.recognition',
-    title: 'Teste', prompt: 'Escolha', difficulty: 0.5,
-    items: [{ id: 'a', value: 'A' }, { id: 'b', value: 'B' }],
+    id: 'test',
+    type: 'matching',
+    skillId: 'literacy.letter.recognition',
+    title: 'Teste',
+    prompt: 'Escolha',
+    difficulty: 0.5,
+    items: [
+      { id: 'a', value: 'A' },
+      { id: 'b', value: 'B' },
+    ],
     expectedSelectedIds: ['a'],
   };
-  const evaluate = (definition: ActivityDefinition, attempt: Partial<import('../activity-engine/src/types.ts').ActivityAttempt>) =>
-    evaluateActivityAttempt(definition, { activityId: 'test', ...attempt });
+  const evaluate = (
+    definition: ActivityDefinition,
+    attempt: Partial<import('../activity-engine/src/types.ts').ActivityAttempt>,
+  ) => evaluateActivityAttempt(definition, { activityId: 'test', ...attempt });
   assert.equal(evaluate(activity, { selectedIds: ['a'] }).valid, true);
   assert.equal(evaluate(activity, { activityId: 'other', selectedIds: ['a'] }).valid, false);
   assert.equal(evaluate(activity, { selectedIds: ['b'] }).valid, false);
   assert.equal(evaluate(activity, { selectedIds: ['a', 'a'] }).valid, false);
   assert.equal(evaluate(activity, { selectedIds: ['unknown'] }).valid, false);
-  assert.equal(evaluate({ ...activity, expectedSelectedIds: undefined }, { selectedIds: ['a'] }).valid, false);
+  assert.equal(
+    evaluate({ ...activity, expectedSelectedIds: undefined }, { selectedIds: ['a'] }).valid,
+    false,
+  );
   assert.equal(evaluate({ ...activity, type: 'tracing' }, { selectedIds: ['a'] }).valid, false);
   const counting = { ...activity, type: 'counting' as const, expectedCount: 2 };
   assert.equal(evaluate(counting, { selectedIds: ['a', 'b'] }).valid, true);

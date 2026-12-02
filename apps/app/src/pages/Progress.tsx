@@ -12,7 +12,11 @@ type ProgressView = 'skills' | 'achievements' | 'time';
 export function Progress() {
   const { profile, registry } = useAppStore();
   const [snapshot, setSnapshot] = useState<{
-    profileId: string; states: SkillState[]; rewardCount: number; sessionSeconds: number; todaySeconds: number;
+    profileId: string;
+    states: SkillState[];
+    rewardCount: number;
+    sessionSeconds: number;
+    todaySeconds: number;
   } | null>(null);
   const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
@@ -27,30 +31,40 @@ export function Progress() {
     const profileId = profile.id;
     let active = true;
     setFailedProfileId(null);
-    void db.transaction('r', [db.skillStates, db.rewards, db.sessions], async () => {
-      const [states, rewards, sessions] = await Promise.all([
-        db.skillStates.where('profileId').equals(profileId).toArray(),
-        db.rewards.where('profileId').equals(profileId).toArray(),
-        db.sessions.where('profileId').equals(profileId).toArray(),
-      ]);
-      return {
-        profileId, states, rewardCount: rewards.length,
-        sessionSeconds: sessions.reduce((sum, row) => sum + Math.max(0, row.durationSeconds ?? 0), 0),
-        todaySeconds: sumUsageSecondsForDay(sessions, localDay()),
-      };
-    }).then((value) => {
-      if (active) setSnapshot(value);
-    }).catch(() => {
-      if (active) setFailedProfileId(profileId);
-    });
-    return () => { active = false; };
+    void db
+      .transaction('r', [db.skillStates, db.rewards, db.sessions], async () => {
+        const [states, rewards, sessions] = await Promise.all([
+          db.skillStates.where('profileId').equals(profileId).toArray(),
+          db.rewards.where('profileId').equals(profileId).toArray(),
+          db.sessions.where('profileId').equals(profileId).toArray(),
+        ]);
+        return {
+          profileId,
+          states,
+          rewardCount: rewards.length,
+          sessionSeconds: sessions.reduce((sum, row) => sum + Math.max(0, row.durationSeconds ?? 0), 0),
+          todaySeconds: sumUsageSecondsForDay(sessions, localDay()),
+        };
+      })
+      .then((value) => {
+        if (active) setSnapshot(value);
+      })
+      .catch(() => {
+        if (active) setFailedProfileId(profileId);
+      });
+    return () => {
+      active = false;
+    };
   }, [profile?.id]);
 
   const rows = useMemo(
     () =>
       WORLDS.map((world) => {
         const official = new Set(officialLiteracyGameIds(registry));
-        const extra = world.id === 'literacy' ? registry.filter((entry) => official.has(entry.id)).flatMap((entry) => entry.skills) : [];
+        const extra =
+          world.id === 'literacy'
+            ? registry.filter((entry) => official.has(entry.id)).flatMap((entry) => entry.skills)
+            : [];
         const skills = new Set([...world.skillIds, ...extra]);
         const relevant = states.filter((state) => skills.has(state.skillId));
         const value = relevant.length
@@ -111,7 +125,9 @@ export function Progress() {
 
       {!current && profile && (
         <p role={failedProfileId === profile.id ? 'alert' : 'status'}>
-          {failedProfileId === profile.id ? 'Não foi possível carregar seu progresso.' : 'Carregando seu progresso…'}
+          {failedProfileId === profile.id
+            ? 'Não foi possível carregar seu progresso.'
+            : 'Carregando seu progresso…'}
         </p>
       )}
       {current && view === 'skills' && (

@@ -15,16 +15,23 @@ function trustWeight(evidence: EvidenceEvent): number {
 export class ProgressEngine {
   calculate(profileId: string, skillId: string, evidence: EvidenceEvent[]): SkillState {
     const seen = new Set<string>();
-    const relevant = evidence.filter(
-      (item) =>
-        item.profileId === profileId &&
-        item.skillId === skillId &&
-        (item.result === 'success' || item.result === 'failure') &&
-        trustOf(item) !== 'experimental' &&
-        Number.isFinite(Date.parse(item.occurredAt)) &&
-        Number.isFinite(item.confidence) && Number.isFinite(item.difficulty),
-    ).sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id))
-      .filter((item) => { if (seen.has(item.id)) return false; seen.add(item.id); return true; });
+    const relevant = evidence
+      .filter(
+        (item) =>
+          item.profileId === profileId &&
+          item.skillId === skillId &&
+          (item.result === 'success' || item.result === 'failure') &&
+          trustOf(item) !== 'experimental' &&
+          Number.isFinite(Date.parse(item.occurredAt)) &&
+          Number.isFinite(item.confidence) &&
+          Number.isFinite(item.difficulty),
+      )
+      .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id))
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
     const isIndependent = (item: EvidenceEvent) => item.independent && item.assistance === 'none';
     const independentSuccesses = relevant.filter((e) => e.result === 'success' && isIndependent(e)).length;
     const trustedIndependentSuccesses = relevant.filter(
@@ -33,9 +40,19 @@ export class ProgressEngine {
     const assistedSuccesses = relevant.filter((e) => e.result === 'success' && !isIndependent(e)).length;
     const failures = relevant.filter((e) => e.result === 'failure').length;
     const contexts = new Set(relevant.map((e) => e.gameId));
-    const independentSessions = new Set(relevant.filter(e => e.result === 'success' && isIndependent(e)).map(e => e.sessionId));
-    const trustedSessions = new Set(relevant.filter(e => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community').map(e => e.sessionId));
-    const trustedContexts = new Set(relevant.filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community').map((e) => e.gameId));
+    const independentSessions = new Set(
+      relevant.filter((e) => e.result === 'success' && isIndependent(e)).map((e) => e.sessionId),
+    );
+    const trustedSessions = new Set(
+      relevant
+        .filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community')
+        .map((e) => e.sessionId),
+    );
+    const trustedContexts = new Set(
+      relevant
+        .filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community')
+        .map((e) => e.gameId),
+    );
     const total = relevant.length;
     const effectiveTotal = relevant.reduce((sum, e) => sum + trustWeight(e), 0);
     const weightedPositive = relevant.reduce((sum, e) => {
@@ -64,8 +81,15 @@ export class ProgressEngine {
     let state: SkillStateName = 'unknown';
     if (total > 0) state = 'exploring';
     if (total >= 2 && score >= 0.5) state = 'developing';
-    if (total >= 4 && score >= 0.68 && independentSuccesses >= 2 && independentSessions.size >= 2) state = 'comfortable';
-    if (total >= 5 && score >= 0.8 && trustedIndependentSuccesses >= 3 && trustedContexts.size >= 3 && trustedSessions.size >= 3)
+    if (total >= 4 && score >= 0.68 && independentSuccesses >= 2 && independentSessions.size >= 2)
+      state = 'comfortable';
+    if (
+      total >= 5 &&
+      score >= 0.8 &&
+      trustedIndependentSuccesses >= 3 &&
+      trustedContexts.size >= 3 &&
+      trustedSessions.size >= 3
+    )
       state = 'consolidated';
     return {
       profileId,

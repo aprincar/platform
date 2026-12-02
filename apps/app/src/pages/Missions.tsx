@@ -56,9 +56,11 @@ export function Missions() {
           });
       });
       const rows = await db.missionHistory.where('profileId').equals(profileId).toArray();
-      setHistory((previous) => previous?.profileId === profileId
-        ? { profileId, ids: new Set(rows.map((row) => row.missionId)) }
-        : previous);
+      setHistory((previous) =>
+        previous?.profileId === profileId
+          ? { profileId, ids: new Set(rows.map((row) => row.missionId)) }
+          : previous,
+      );
       setError(null);
     } catch {
       setError({ profileId, message: 'Não foi possível salvar a missão. Tente novamente.' });
@@ -78,7 +80,12 @@ export function Missions() {
 
       <section className="approved-catalog-tools">
         <div className="approved-chip-row">
-          <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
+          <button
+            type="button"
+            aria-pressed={filter === 'all'}
+            className={filter === 'all' ? 'active' : ''}
+            onClick={() => setFilter('all')}
+          >
             Todas
           </button>
           {GAME_FAMILIES.map((family) => (
@@ -98,7 +105,9 @@ export function Missions() {
       <section className="approved-section">
         <div className="approved-section-head">
           <div>
-            <span>{visible.filter((mission) => completed.has(mission.id)).length} de {visible.length} concluídas</span>
+            <span>
+              {visible.filter((mission) => completed.has(mission.id)).length} de {visible.length} concluídas
+            </span>
             <h2>{visible.length} missões para brincar</h2>
           </div>
           <span>Com a família · sem tela</span>
@@ -115,7 +124,9 @@ export function Missions() {
               prompt={mission.prompt}
               category={mission.category}
               completed={completed.has(mission.id)}
-              disabled={!profile || history?.profileId !== profile.id || pending.has(`${profile.id}:${mission.id}`)}
+              disabled={
+                !profile || history?.profileId !== profile.id || pending.has(`${profile.id}:${mission.id}`)
+              }
               onComplete={() => void toggle(mission.id)}
             />
           ))}

@@ -29,17 +29,25 @@ export function ParentOffline() {
       const map: Record<string, boolean> = {};
       for (const entry of registry) map[entry.id] = await isOfflineReady(entry);
       const [profiles, sessions, evidence, cached] = await Promise.all([
-        db.profiles.count(), db.sessions.count(), db.evidence.count(), db.extensionCache.toArray(),
+        db.profiles.count(),
+        db.sessions.count(),
+        db.evidence.count(),
+        db.extensionCache.toArray(),
       ]);
       const encoder = new TextEncoder();
-      const bundleBytes = cached.reduce((sum, row) => sum +
-        encoder.encode(row.html).byteLength +
-        encoder.encode(JSON.stringify(row.manifest)).byteLength, 0);
+      const bundleBytes = cached.reduce(
+        (sum, row) =>
+          sum + encoder.encode(row.html).byteLength + encoder.encode(JSON.stringify(row.manifest)).byteLength,
+        0,
+      );
       if (sequence !== statusSequence.current) return;
       setOfflineMap(map);
       setStorageStats({
-        profileCount: profiles, sessionCount: sessions, evidenceCount: evidence,
-        offlineGameCount: Object.values(map).filter(Boolean).length, bundleBytes,
+        profileCount: profiles,
+        sessionCount: sessions,
+        evidenceCount: evidence,
+        offlineGameCount: Object.values(map).filter(Boolean).length,
+        bundleBytes,
       });
       setError('');
     } catch {
@@ -49,7 +57,9 @@ export function ParentOffline() {
 
   useEffect(() => {
     void refreshStatus();
-    return () => { statusSequence.current++; };
+    return () => {
+      statusSequence.current++;
+    };
   }, [registry, isOfflineReady]);
 
   const changeDownload = async (entry: RegistryEntry, remove: boolean) => {
@@ -60,7 +70,11 @@ export function ParentOffline() {
       else await prepareOffline(entry);
       await refreshStatus();
     } catch {
-      setError(remove ? 'Não foi possível remover o download.' : 'Não foi possível baixar o jogo. Confira a conexão e o espaço disponível.');
+      setError(
+        remove
+          ? 'Não foi possível remover o download.'
+          : 'Não foi possível baixar o jogo. Confira a conexão e o espaço disponível.',
+      );
     } finally {
       setLoadingMap((prev) => ({ ...prev, [entry.id]: false }));
     }
@@ -138,7 +152,11 @@ export function ParentOffline() {
           </Button>
         </div>
 
-        {error && <Text role="alert" c="red">{error}</Text>}
+        {error && (
+          <Text role="alert" c="red">
+            {error}
+          </Text>
+        )}
         <div style={{ overflowX: 'auto' }}>
           <Table verticalSpacing="md">
             <Table.Thead>

@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
+import {
+  assertOfficialCatalog,
+  verifyApprovedArtifacts,
+} from '../games/official/scripts/release-catalog.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const surfaces = [path.join(root, 'apps', 'app', 'public'), path.join(root, 'apps', 'hub', 'public')];

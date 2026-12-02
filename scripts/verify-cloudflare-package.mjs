@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
+import {
+  assertOfficialCatalog,
+  verifyApprovedArtifacts,
+} from '../games/official/scripts/release-catalog.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -26,13 +29,21 @@ export function verifyCloudflarePackage(directory, sha) {
       throw new Error('Game hash mismatch: ' + entry.id);
     }
     const manifest = JSON.parse(read(entry.manifestUrl.slice(1)));
-    const same = (a, b) => Array.isArray(a) && Array.isArray(b) &&
-      a.length === b.length && a.every((id) => b.includes(id)) && new Set(a).size === a.length;
-    if (manifest.id !== entry.id || manifest.version !== entry.version ||
-        manifest.publisher !== entry.publisher || manifest.kind !== 'game' ||
-        manifest.entrypoints?.game !== 'game.html' ||
-        !same(manifest.contributes?.skills, entry.skills) ||
-        !same(manifest.contributes?.secondarySkills ?? [], entry.secondarySkills ?? [])) {
+    const same = (a, b) =>
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((id) => b.includes(id)) &&
+      new Set(a).size === a.length;
+    if (
+      manifest.id !== entry.id ||
+      manifest.version !== entry.version ||
+      manifest.publisher !== entry.publisher ||
+      manifest.kind !== 'game' ||
+      manifest.entrypoints?.game !== 'game.html' ||
+      !same(manifest.contributes?.skills, entry.skills) ||
+      !same(manifest.contributes?.secondarySkills ?? [], entry.secondarySkills ?? [])
+    ) {
       throw new Error('Manifest/registry mismatch: ' + entry.id);
     }
   }
