@@ -26,3 +26,15 @@ O workflow Cloudflare native release package gera o artefato do SHA revisado sem
 O workflow possui um modo de publicação manual exclusivo da main, com entrada `approved_sha` e ambiente `cloudflare-production`. Configurar esse ambiente com aprovação de release, a variável `CLOUDFLARE_ACCOUNT_ID` e o secret `CLOUDFLARE_API_TOKEN` com permissão Workers Scripts Edit limitada à conta de destino. O job compara o SHA aprovado ao checkout e ao bundle, exige CI, CodeQL, segurança e Pages aprovados no push da main e usa o protocolo de upload de Static Assets. O modo sem `--apply` é um dry-run sem credenciais e integra a geração do pacote. O deploy valida o SHA servido, rotas App/Hub e integridade dos 14 jogos antes de associar o domínio por meio da integração Cloudflare. A associação de domínio é uma etapa administrativa separada. A origem antiga não é alterada.
 
 A CI de pacote também executa smoke de navegador sobre os arquivos compilados e o mesmo handler do Worker, em servidor loopback. O teste verifica App, Hub, link profundo, serviço offline e jogo instalado. O laboratório de alfabetização é exposto exclusivamente nesse servidor local para teste, não no artefato público.
+
+## Alternativa sem runner pago
+
+Em um checkout limpo do SHA a homologar, com Node 22 e npm, execute:
+
+```bash
+npm run release:verify-local
+```
+
+O comando executa instalação reproduzível, testes unitários, typecheck, lint, formato, conteúdo canônico, paridade de snapshots, limites arquiteturais, build, PWA offline, E2E, auditoria high/critical, teste do Worker, empacotamento e smoke nativo (incluindo fixture do GameHost). Usa Chromium local; em Linux pode ser necessário instalar as bibliotecas do navegador com `npx playwright install --with-deps chromium`. Requer acesso normal ao Git e npm, mas não consome minutos de GitHub Actions. Em caso de sucesso grava `dist/local-release-verification.json` com SHA, hash do registry e etapas executadas. Qualquer falha interrompe o processo e não gera atestado positivo.
+
+Esse relatório é evidência local, não equivale ao CodeQL nem cria status verde artificial no GitHub. A aprovação humana da release, as proteções da main e a credencial restrita do Cloudflare continuam válidas. Após aprovação explícita do SHA e dos riscos residuais, o mesmo pacote pode ser publicado localmente via `node scripts/deploy-cloudflare.mjs --apply` com `APPROVED_SHA`, `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` fornecidos de forma segura no ambiente. O deploy manual da CI permanece com os gates originais. Não é necessário contratar um runner para executar a validação técnica em uma máquina própria.
