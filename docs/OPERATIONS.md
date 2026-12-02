@@ -10,12 +10,12 @@ Os perfis, sessões e evidências ficam no navegador e na origem em que foram cr
 
 ## Diagnóstico e suporte
 
-| Sintoma | Primeira ação segura |
-| --- | --- |
-| Aplicação não abre | Verificar conexão e URL publicada; tentar recarregar uma vez. |
-| Jogo indisponível offline | Reconectar e confirmar download na biblioteca; conferir espaço livre. |
-| Jogo não carrega | Verificar versão e integridade do catálogo; não desabilitar o sandbox. |
-| Progresso aparentemente ausente | Conferir origem, navegador e perfil; preservar os dados existentes. |
+| Sintoma                         | Primeira ação segura                                                       |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| Aplicação não abre              | Verificar conexão e URL publicada; tentar recarregar uma vez.              |
+| Jogo indisponível offline       | Reconectar e confirmar download na biblioteca; conferir espaço livre.      |
+| Jogo não carrega                | Verificar versão e integridade do catálogo; não desabilitar o sandbox.     |
+| Progresso aparentemente ausente | Conferir origem, navegador e perfil; preservar os dados existentes.        |
 | Atividade auditiva indisponível | Verificar mute e disponibilidade da gravação aprovada; não simular acerto. |
 
 Para problemas comuns, use [SUPPORT.md](../SUPPORT.md). Para vulnerabilidades ou possível exposição de dados, use [SECURITY.md](../SECURITY.md). Nunca solicite PIN, nomes, registros de aprendizagem, fotos, áudio ou backup real de uma criança em uma issue pública.

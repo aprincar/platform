@@ -89,18 +89,21 @@ async function main() {
   }
   const base = new URL(site.endsWith('/') ? site : site + '/');
   const directory = 'apps/app/public';
-  const original = JSON.parse(fs.readFileSync(path.join(directory, 'registry.json'), 'utf8'));
+  const originalBytes = fs.readFileSync(path.join(directory, 'registry.json'));
+  const original = JSON.parse(originalBytes.toString('utf8'));
   const registry = original.map((entry) => ({
     ...entry,
     entryUrl: base.pathname + entry.entryUrl.replace(/^\//, ''),
     manifestUrl: base.pathname + entry.manifestUrl.replace(/^\//, ''),
   }));
-  const registryBytes = Buffer.from(JSON.stringify(registry, null, 2) + '\n');
+  const registryBytes =
+    base.pathname === '/' ? originalBytes : Buffer.from(JSON.stringify(registry, null, 2) + '\n');
   const result = await verifyPublishedSite({
     site,
     sha,
     registryBytes,
-    readManifest: (entry) => fs.readFileSync(path.join(directory, entry.manifestUrl.slice(base.pathname.length))),
+    readManifest: (entry) =>
+      fs.readFileSync(path.join(directory, entry.manifestUrl.slice(base.pathname.length))),
   });
   console.log(JSON.stringify(result, null, 2));
 }
