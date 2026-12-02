@@ -15,11 +15,15 @@ export interface LearningTrail {
   steps: readonly TrailStep[];
 }
 
+export type TrailReviewReason = 'recent-failure' | 'assisted-practice' | 'scheduled-practice';
+
 export interface TrailStepProgress {
   step: TrailStep;
   completed: boolean;
   available: boolean;
   review: boolean;
+  reviewReason?: TrailReviewReason;
+  reviewDueAt?: number;
 }
 
 export const LEARNING_TRAILS: readonly LearningTrail[] = [
@@ -91,10 +95,59 @@ export const LEARNING_TRAILS: readonly LearningTrail[] = [
   },
 ];
 
-const REVIEW_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const INDEPENDENT_REVIEW_DAYS = [7, 14, 21] as const;
 
-// A completed step means that the child has successfully practised this
-// context at least once. It is deliberately not a mastery decision.
+function reviewFor(events: readonly EvidenceEvent[]) {
+  // Count a session only once, irrespective of the number of rounds or retries.
+  const bySession = new Map<string, EvidenceEvent>();
+  const severity = (item: EvidenceEvent) => {
+    if (item.result === 'failure') return 2;
+    return item.independent && item.assistance === 'none' ? 0 : 1;
+  };
+  for (const event of events) {
+    if (event.result === 'observed' || !event.sessionId) continue;
+    const previous = bySession.get(event.sessionId);
+    const time = Date.parse(event.occurredAt);
+    const previousTime = previous ? Date.parse(previous.occurredAt) : -Infinity;
+    // When timestamps tie, prefer the conservative outcome.
+    if (
+      !previous ||
+      time > previousTime ||
+      (time === previousTime && severity(event) > severity(previous))
+    ) {
+      bySession.set(event.sessionId, event);
+    }
+  }
+  const sessions = [...bySession.values()].sort(
+    (a, b) =>
+      Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
+      severity(b) - severity(a) ||
+      a.sessionId.localeCompare(b.sessionId),
+  );
+  const latest = sessions[0];
+  if (!latest) return {};
+  const at = Date.parse(latest.occurredAt);
+  if (latest.result === 'failure') {
+    return { reviewReason: 'recent-failure' as const, reviewDueAt: at };
+  }
+  if (!latest.independent || latest.assistance !== 'none') {
+    return { reviewReason: 'assisted-practice' as const, reviewDueAt: at + 2 * DAY_MS };
+  }
+  let streak = 0;
+  // Distinct practice days prevent repeatedly restarting a game from extending the interval.
+  const days = new Set<number>();
+  for (const event of sessions) {
+    if (event.result !== 'success' || !event.independent || event.assistance !== 'none') break;
+    days.add(Math.floor(Date.parse(event.occurredAt) / DAY_MS));
+    streak = days.size;
+  }
+  const interval = INDEPENDENT_REVIEW_DAYS[Math.min(streak, INDEPENDENT_REVIEW_DAYS.length) - 1] ?? 7;
+  const due = at + interval * DAY_MS;
+  return { reviewReason: 'scheduled-practice' as const, reviewDueAt: due };
+}
+
+// Completion represents successful practice in this context, never mastery.
 export function getTrailProgress(
   trail: LearningTrail,
   profileId: string,
@@ -111,25 +164,35 @@ export function getTrailProgress(
   );
   return trail.steps.map((step) => {
     const events = relevant.filter((event) => event.gameId === step.gameId && event.skillId === step.skillId);
-    const lastSuccess = events
-      .filter((event) => event.result === 'success')
-      .reduce((latest, event) => Math.max(latest, Date.parse(event.occurredAt)), -Infinity);
-    const lastFailure = events
-      .filter((event) => event.result === 'failure')
-      .reduce((latest, event) => Math.max(latest, Date.parse(event.occurredAt)), -Infinity);
-    const completed = Number.isFinite(lastSuccess);
+    const completed = events.some((event) => event.result === 'success');
+    const schedule: Pick<TrailStepProgress, 'reviewReason' | 'reviewDueAt'> = completed
+      ? reviewFor(events)
+      : {};
     return {
       step,
       completed,
       available: availableGameIds.has(step.gameId),
-      review: completed && (lastFailure > lastSuccess || nowMs - lastSuccess >= REVIEW_INTERVAL_MS),
+      review: schedule.reviewDueAt !== undefined && schedule.reviewDueAt <= nowMs,
+      ...schedule,
     };
   });
 }
 
+const REVIEW_PRIORITY: Record<TrailReviewReason, number> = {
+  'recent-failure': 0,
+  'assisted-practice': 1,
+  'scheduled-practice': 2,
+};
+
 export function nextTrailStep(progress: readonly TrailStepProgress[]): TrailStepProgress | undefined {
-  return (
-    progress.find((item) => item.available && !item.completed) ??
-    progress.find((item) => item.available && item.review)
-  );
+  const unfinished = progress.find((item) => item.available && !item.completed);
+  if (unfinished) return unfinished;
+  return progress
+    .filter((item) => item.available && item.review)
+    .sort(
+      (a, b) =>
+        REVIEW_PRIORITY[a.reviewReason ?? 'scheduled-practice'] -
+          REVIEW_PRIORITY[b.reviewReason ?? 'scheduled-practice'] ||
+        (a.reviewDueAt ?? 0) - (b.reviewDueAt ?? 0),
+    )[0];
 }

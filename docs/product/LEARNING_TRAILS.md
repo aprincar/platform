@@ -17,7 +17,7 @@ Exploração não equivale a avaliação. Reconhecimento exige alvo auditivo rep
 
 - #79/#95: entrada pelo mundo, reutilizando Play, sandbox, SDK, limites de tela e catálogo; brincadeira livre permanece.
 - #75/#77: trilhas piloto de lógica e quantidades reutilizando jogos já existentes; certificar cada jogo antes de ampliar.
-- #80: revisão opcional, sem punição ou perda de conclusão. Heurística inicial: sugerir prática após sete dias ou falha posterior ao último sucesso. Priorizar etapas ainda não praticadas e disponíveis. Intervalo não é diagnóstico nem medida de aprendizagem.
+- #80: revisão opcional, sem punição ou perda de conclusão. Heurística adaptativa: sugerir revisão imediata após falha na sessão mais recente, em dois dias após sucesso assistido, e em 7, 14 ou 21 dias após prática independente em 1, 2 ou 3 dias distintos (UTC). Sessões repetidas e rodadas no mesmo dia não aumentam o intervalo. Priorizar etapas ainda não praticadas e disponíveis; entre revisões, dificuldades recentes antes de revisões programadas. A conclusão permanece; intervalos não são diagnóstico nem medida validada de aprendizagem. Ajustar após piloto.
 - #63/#82: homologação pedagógica, dispositivos e piloto voluntário; verificar isolamento de perfil, recarga, offline, áudio, acessibilidade e ausência de falsos positivos.
 
 ## Gate de entrega

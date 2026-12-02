@@ -90,6 +90,8 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
               const selected = next?.step.id === item.step.id;
               let status = 'Para descobrir';
               if (item.completed) status = item.review ? 'Que tal rever?' : 'Praticada';
+              if (item.review && item.reviewReason === 'recent-failure') status = 'Vamos tentar de novo?';
+              if (item.review && item.reviewReason === 'assisted-practice') status = 'Pratique com calma';
               const action = selected ? (item.completed ? 'Rever' : 'Continuar') : 'Brincar';
               return (
                 <div key={item.step.id} className="approved-trail-step">

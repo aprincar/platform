@@ -77,3 +77,61 @@ test('review is optional, deterministic and ignores unavailable games', () => {
   };
   assert.equal(getTrailProgress(trail, 'p1', [success, failure], available, now)[0]?.review, true);
 });
+
+test('review spacing grows only after independent practice on distinct days', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const first = { ...success, occurredAt: new Date(now - 3 * day).toISOString() };
+  const second = {
+    ...first,
+    id: 'e2',
+    sessionId: 's2',
+    occurredAt: new Date(now - 2 * day).toISOString(),
+  };
+  const sameDay = { ...second, id: 'e3', sessionId: 's3' };
+  const progress = getTrailProgress(trail, 'p1', [second, sameDay, first, first], available, now);
+  assert.equal(progress[0]?.reviewDueAt, now + 12 * day);
+  assert.equal(progress[0]?.review, false);
+  const third = {
+    ...second,
+    id: 'e4',
+    sessionId: 's4',
+    occurredAt: new Date(now).toISOString(),
+  };
+  const later = getTrailProgress(trail, 'p1', [third, second, first], available, now);
+  assert.equal(later[0]?.reviewDueAt, now + 21 * day);
+});
+
+test('assisted practice shortens review and a subsequent failure takes precedence', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const assisted: EvidenceEvent = {
+    ...success,
+    id: 'e2',
+    sessionId: 's2',
+    independent: false,
+    assistance: 'hint',
+    occurredAt: new Date(now).toISOString(),
+  };
+  const pending = getTrailProgress(trail, 'p1', [success, assisted], available, now);
+  assert.equal(pending[0]?.reviewReason, 'assisted-practice');
+  assert.equal(pending[0]?.reviewDueAt, now + 2 * day);
+  const failure: EvidenceEvent = { ...assisted, id: 'e3', result: 'failure' };
+  const progress = getTrailProgress(trail, 'p1', [failure, assisted, success], available, now);
+  assert.equal(progress[0]?.completed, true);
+  assert.equal(progress[0]?.review, true);
+  assert.equal(progress[0]?.reviewReason, 'recent-failure');
+});
+
+test('review priority favors recent difficulties without blocking unfinished practice', () => {
+  const rows = trail.steps.map((item) => ({
+    step: item,
+    available: true,
+    completed: true,
+    review: true,
+    reviewReason: 'scheduled-practice' as const,
+    reviewDueAt: now - 1000,
+  }));
+  const urgent = { ...rows[1]!, reviewReason: 'recent-failure' as const, reviewDueAt: now };
+  assert.equal(nextTrailStep([rows[0]!, urgent])?.step.id, urgent.step.id);
+  const unfinished = { ...rows[2]!, completed: false, review: false };
+  assert.equal(nextTrailStep([rows[0]!, urgent, unfinished])?.step.id, unfinished.step.id);
+});
