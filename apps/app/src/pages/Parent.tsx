@@ -16,9 +16,10 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
-import { useEffect, useState } from 'react';
-import type { SkillState } from '@aprincar/extension-contracts';
+import { db, localDay, sumUsageSecondsForDay, type GameSessionRow } from '@aprincar/storage';
+import { useEffect, useMemo, useState } from 'react';
+import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
+import { summarizeLearningTrails } from '@aprincar/learning-engine';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
 import {
   BarChart3,
@@ -41,15 +42,28 @@ import { LocalDataControls } from '../components/LocalDataControls';
 import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
 
 export function Parent() {
-  const { profile, profiles, selectProfile, createProfile, allowCommunity, setAllowCommunity } =
+  const { profile, profiles, registry, selectProfile, createProfile, allowCommunity, setAllowCommunity } =
     useAppStore();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<string | null>('overview');
-  const [states, setStates] = useState<SkillState[]>([]);
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [dailyLimit, setDailyLimit] = useState<number | string>(0);
-  const [usedMinutesToday, setUsedMinutesToday] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    profileId: string;
+    states: SkillState[];
+    sessions: GameSessionRow[];
+    evidence: EvidenceEvent[];
+    dailyLimit: number;
+  } | null>(null);
+  const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
+  const current = snapshot?.profileId === profile?.id ? snapshot : null;
+  const states = current?.states ?? [];
+  const sessions = current?.sessions ?? [];
+  const dailyLimit = current?.dailyLimit ?? 0;
+  const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
+  const trailSummaries = useMemo(
+    () => current ? summarizeLearningTrails(profile!.id, current.evidence, registry, Date.now()) : [],
+    [profile?.id, current, registry],
+  );
 
   const [pinRequired, setPinRequired] = useState(false);
 
@@ -69,23 +83,37 @@ export function Parent() {
 
   useEffect(() => {
     if (!profile) return;
-    db.skillStates.where('profileId').equals(profile.id).toArray().then(setStates);
-    db.settings.get(`dailyLimit:${profile.id}`).then((r) => setDailyLimit(Number(r?.value ?? 0)));
-    const today = localDay();
-    db.sessions
-      .where('profileId')
-      .equals(profile.id)
-      .toArray()
-      .then((s) => {
-        setSessions(s.reverse());
-        setUsedMinutesToday(Math.round(sumUsageSecondsForDay(s, today) / 60));
-      });
+    const profileId = profile.id;
+    let active = true;
+    setFailedProfileId(null);
+    void db.transaction('r', [db.skillStates, db.settings, db.sessions, db.evidence], async () => {
+      const [states, limit, sessions, evidence] = await Promise.all([
+        db.skillStates.where('profileId').equals(profileId).toArray(),
+        db.settings.get(`dailyLimit:${profileId}`),
+        db.sessions.where('profileId').equals(profileId).toArray(),
+        db.evidence.where('profileId').equals(profileId).toArray(),
+      ]);
+      return {
+        profileId,
+        states: states.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        sessions: sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+        evidence,
+        dailyLimit: Number(limit?.value ?? 0),
+      };
+    }).then((value) => {
+      if (active) setSnapshot(value);
+    }).catch(() => {
+      if (active) setFailedProfileId(profileId);
+    });
+    return () => { active = false; };
   }, [profile?.id]);
 
   const changeLimit = async (val: number | string) => {
-    const n = Math.max(0, Number(val) || 0);
-    setDailyLimit(n);
-    if (profile) await db.settings.put({ key: `dailyLimit:${profile.id}`, value: n });
+    if (!profile || !current) return;
+    const profileId = profile.id;
+    const n = Math.min(300, Math.max(0, Math.round(Number(val) || 0)));
+    setSnapshot((previous) => previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous);
+    await db.settings.put({ key: `dailyLimit:${profileId}`, value: n });
   };
 
   const handleCreateNewProfile = async () => {
@@ -191,8 +219,13 @@ export function Parent() {
 
         {/* Content area */}
         <div className="parent-content">
+          {profile && !current && (
+            <p role={failedProfileId === profile.id ? 'alert' : 'status'}>
+              {failedProfileId === profile.id ? 'Não foi possível carregar os dados deste perfil.' : 'Carregando dados deste perfil…'}
+            </p>
+          )}
           {/* Tab 1: Overview */}
-          {activeTab === 'overview' && (
+          {activeTab === 'overview' && current && (
             <>
               <div className="parent-kpis">
                 <div className="parent-card approved-parent-card">
@@ -231,6 +264,30 @@ export function Parent() {
                   </Text>
                 </div>
               </div>
+
+              <section className="parent-card approved-parent-card" aria-label="Trilhas de aprendizagem">
+                <h3>Trilhas de aprendizagem</h3>
+                <Text size="sm" c="dimmed">
+                  Atividades praticadas e sugestões opcionais de revisão. Não são notas nem comprovação de domínio.
+                </Text>
+                {trailSummaries.map((trail) => (
+                  <div key={trail.worldId} className="skill-row">
+                    <Group justify="space-between" align="center" wrap="wrap">
+                      <div>
+                        <Text fw={700}>{trail.title}</Text>
+                        <Text size="sm">{trail.completed} de {trail.total} atividades praticadas</Text>
+                        <Text size="xs" c="dimmed">
+                          {trail.due ? `${trail.due} para rever` : 'Nenhuma revisão sugerida agora'}
+                        </Text>
+                        {trail.nextTitle && <Text size="sm">Próxima sugestão: {trail.nextTitle}</Text>}
+                      </div>
+                      <Button component={Link} to="/world/$worldId" params={{ worldId: trail.worldId }} variant="light" size="sm">
+                        Abrir trilha
+                      </Button>
+                    </Group>
+                  </div>
+                ))}
+              </section>
 
               {/* Observed skills list preview */}
               <div className="parent-card approved-parent-card">
@@ -313,7 +370,7 @@ export function Parent() {
           )}
 
           {/* Tab 2: Skills Graph */}
-          {activeTab === 'skills' && (
+          {activeTab === 'skills' && current && (
             <div className="parent-card approved-parent-card">
               <div className="section-head" style={{ marginBottom: 14 }}>
                 <div>
@@ -390,7 +447,7 @@ export function Parent() {
           )}
 
           {/* Tab 4: History / Timeline */}
-          {activeTab === 'history' && (
+          {activeTab === 'history' && current && (
             <div className="parent-card approved-parent-card">
               <h3 style={{ marginBottom: 14 }}>Linha do Tempo de Brincadeiras</h3>
               {sessions.length === 0 ? (
@@ -408,13 +465,11 @@ export function Parent() {
                     {sessions.slice(0, 15).map((s) => (
                       <Table.Tr key={s.id}>
                         <Table.Td>
-                          <strong>{s.extensionId}</strong>
+                          <strong>{registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ?? s.extensionId}</strong>
                         </Table.Td>
                         <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
                         <Table.Td>
-                          {s.endedAt
-                            ? `${Math.round((new Date(s.endedAt).getTime() - new Date(s.startedAt).getTime()) / 1000)}s`
-                            : 'Em andamento'}
+                          {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
                         </Table.Td>
                       </Table.Tr>
                     ))}

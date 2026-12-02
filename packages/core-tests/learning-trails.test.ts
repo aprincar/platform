@@ -8,6 +8,7 @@ import {
   nextTrailStep,
   officialLiteracyGameIds,
   resolveLearningTrail,
+  summarizeLearningTrails,
 } from '../learning-engine/src/trails.ts';
 import { getSkill } from '../skill-graph/src/index.ts';
 
@@ -172,4 +173,23 @@ test('literacy expansion is visible only for official entries declaring the matc
     [promoted.id, word.id],
   );
   assert.equal(resolveLearningTrail('quantities', [promoted])?.steps.length, 3);
+});
+
+test('parent summaries show only official available steps for the selected profile', () => {
+  const registry = trail.steps.map((item) => ({
+    id: item.gameId, trust: 'official' as const, skills: [item.skillId],
+  }));
+  const older = { ...success, occurredAt: '2026-11-20T10:00:00Z' };
+  const summary = summarizeLearningTrails('p1', [older, { ...success, profileId: 'p2' }], registry, now);
+  assert.equal(summary.length, 1);
+  assert.equal(summary[0]?.worldId, trail.worldId);
+  assert.equal(summary[0]?.completed, 1);
+  assert.equal(summary[0]?.due, 1);
+  assert.equal(summary[0]?.nextTitle, trail.steps[1]?.title);
+  const other = summarizeLearningTrails('p2', [older], registry, now);
+  assert.equal(other[0]?.completed, 0);
+  assert.equal(other[0]?.due, 0);
+  assert.deepEqual(summarizeLearningTrails('p1', [older], registry.map(entry => ({
+    ...entry, trust: 'experimental' as const,
+  })), now), []);
 });

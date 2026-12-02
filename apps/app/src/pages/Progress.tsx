@@ -1,47 +1,58 @@
 import { Progress as MantineProgress } from '@mantine/core';
 import { Brain, Clock3, Sparkles, Trophy } from 'lucide-react';
-import { db } from '@aprincar/storage';
+import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
 import type { SkillState } from '@aprincar/extension-contracts';
 import { useAppStore } from '../app-store';
+import { officialLiteracyGameIds } from '@aprincar/learning-engine';
 import { WORLDS } from '../worlds';
 
 type ProgressView = 'skills' | 'achievements' | 'time';
 
 export function Progress() {
-  const { profile } = useAppStore();
-  const [states, setStates] = useState<SkillState[]>([]);
-  const [rewardCount, setRewardCount] = useState(0);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
-  const [todaySeconds, setTodaySeconds] = useState(0);
+  const { profile, registry } = useAppStore();
+  const [snapshot, setSnapshot] = useState<{
+    profileId: string; states: SkillState[]; rewardCount: number; sessionSeconds: number; todaySeconds: number;
+  } | null>(null);
+  const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
+  const current = snapshot?.profileId === profile?.id ? snapshot : null;
+  const states = current?.states ?? [];
+  const rewardCount = current?.rewardCount ?? 0;
+  const sessionSeconds = current?.sessionSeconds ?? 0;
+  const todaySeconds = current?.todaySeconds ?? 0;
   const [view, setView] = useState<ProgressView>('skills');
 
   useEffect(() => {
     if (!profile) return;
-    void Promise.all([
-      db.skillStates.where('profileId').equals(profile.id).toArray(),
-      db.rewards.where('profileId').equals(profile.id).toArray(),
-      db.sessions.where('profileId').equals(profile.id).toArray(),
-    ]).then(([skillStates, rewards, sessions]) => {
-      setStates(skillStates);
-      setRewardCount(rewards.length);
-      const today = new Date().toISOString().slice(0, 10);
-      let total = 0;
-      let daily = 0;
-      for (const session of sessions) {
-        const seconds = Math.max(0, session.durationSeconds ?? 0);
-        total += seconds;
-        if (session.startedAt.slice(0, 10) === today) daily += seconds;
-      }
-      setSessionSeconds(total);
-      setTodaySeconds(daily);
+    const profileId = profile.id;
+    let active = true;
+    setFailedProfileId(null);
+    void db.transaction('r', [db.skillStates, db.rewards, db.sessions], async () => {
+      const [states, rewards, sessions] = await Promise.all([
+        db.skillStates.where('profileId').equals(profileId).toArray(),
+        db.rewards.where('profileId').equals(profileId).toArray(),
+        db.sessions.where('profileId').equals(profileId).toArray(),
+      ]);
+      return {
+        profileId, states, rewardCount: rewards.length,
+        sessionSeconds: sessions.reduce((sum, row) => sum + Math.max(0, row.durationSeconds ?? 0), 0),
+        todaySeconds: sumUsageSecondsForDay(sessions, localDay()),
+      };
+    }).then((value) => {
+      if (active) setSnapshot(value);
+    }).catch(() => {
+      if (active) setFailedProfileId(profileId);
     });
+    return () => { active = false; };
   }, [profile?.id]);
 
   const rows = useMemo(
     () =>
       WORLDS.map((world) => {
-        const relevant = states.filter((state) => world.skillIds.includes(state.skillId));
+        const official = new Set(officialLiteracyGameIds(registry));
+        const extra = world.id === 'literacy' ? registry.filter((entry) => official.has(entry.id)).flatMap((entry) => entry.skills) : [];
+        const skills = new Set([...world.skillIds, ...extra]);
+        const relevant = states.filter((state) => skills.has(state.skillId));
         const value = relevant.length
           ? Math.round(
               (relevant.reduce((sum, state) => sum + Math.max(0, Math.min(1, state.confidence)), 0) /
@@ -51,7 +62,7 @@ export function Progress() {
           : 0;
         return { ...world, value, evidence: relevant.reduce((sum, state) => sum + state.evidenceCount, 0) };
       }),
-    [states],
+    [states, registry],
   );
 
   const evidenceTotal = rows.reduce((sum, row) => sum + row.evidence, 0);
@@ -98,7 +109,12 @@ export function Progress() {
         </button>
       </div>
 
-      {view === 'skills' && (
+      {!current && profile && (
+        <p role={failedProfileId === profile.id ? 'alert' : 'status'}>
+          {failedProfileId === profile.id ? 'Não foi possível carregar seu progresso.' : 'Carregando seu progresso…'}
+        </p>
+      )}
+      {current && view === 'skills' && (
         <section className="approved-progress-card" aria-label="Habilidades exploradas">
           {rows.map((row) => (
             <div key={row.id} className="approved-progress-row">
@@ -122,7 +138,7 @@ export function Progress() {
         </section>
       )}
 
-      {view === 'achievements' && (
+      {current && view === 'achievements' && (
         <section className="approved-progress-summary-grid" aria-label="Conquistas">
           <article className="approved-progress-summary-card blue">
             <Trophy size={28} />
@@ -144,7 +160,7 @@ export function Progress() {
         </section>
       )}
 
-      {view === 'time' && (
+      {current && view === 'time' && (
         <section className="approved-progress-summary-grid" aria-label="Tempo de uso">
           <article className="approved-progress-summary-card blue">
             <Clock3 size={28} />

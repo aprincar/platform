@@ -65,3 +65,7 @@ A aprovação dos hashes do HTML e do manifesto também é verificada nas cópia
 ## Usabilidade das atividades de alfabetização
 
 A exploração separa nome da letra, som em contexto e sílabas em grupos de ações; a montagem destaca o modelo visual e posições preenchidas, com indicador de atividade e foco após desfazer. No reconhecimento auditivo, o controle de reprodução precede as escolhas na ordem do DOM; mute local ou do host cancela somente a prontidão auditiva, sem reiniciar desafio, alternativas, tentativas ou conclusão. Um retorno de áudio inválido não permite avaliação. O visual usa alvos de 52 px, foco explícito, layout responsivo e nenhuma dependência externa. Os novos cenários de navegador ainda requerem execução real; não confundir testes isolados com homologação de acessibilidade.
+
+## Acompanhamento dos responsáveis
+
+O resumo de trilhas reutiliza o learning-engine e as evidências locais, filtradas por perfil, confiança oficial e habilidades declaradas. Mostra atividades praticadas, revisões sugeridas e próxima atividade sem tratar prática como domínio. O painel, o detalhe de habilidade e o progresso infantil passam a publicar snapshots identificados pelo perfil (e habilidade, quando pertinente), com cancelamento de leituras obsoletas e estado de carregamento/erro. O tempo de uso diário infantil passa a usar a mesma regra de dia local e sobreposição de sessões usada pelo limite do responsável. Evidências experimentais ficam fora do histórico pedagógico e o histórico distingue acerto autônomo, assistido, tentativa incorreta e exploração.

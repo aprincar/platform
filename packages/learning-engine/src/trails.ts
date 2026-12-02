@@ -239,3 +239,31 @@ export function nextTrailStep(progress: readonly TrailStepProgress[]): TrailStep
         (a.reviewDueAt ?? 0) - (b.reviewDueAt ?? 0),
     )[0];
 }
+
+export function summarizeLearningTrails(
+  profileId: string,
+  evidence: readonly EvidenceEvent[],
+  registry: readonly TrailRegistryEntry[],
+  nowMs: number,
+) {
+  return LEARNING_TRAILS.flatMap((base) => {
+    const trail = resolveLearningTrail(base.worldId, registry);
+    if (!trail) return [];
+    const available = new Set(
+      trail.steps.filter((step) => registry.some((entry) =>
+        entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+      )).map((step) => step.gameId),
+    );
+    const progress = getTrailProgress(trail, profileId, evidence, available, nowMs)
+      .filter((item) => item.available);
+    if (!progress.length) return [];
+    return [{
+      worldId: trail.worldId,
+      title: trail.title,
+      total: progress.length,
+      completed: progress.filter((item) => item.completed).length,
+      due: progress.filter((item) => item.review).length,
+      nextTitle: nextTrailStep(progress)?.step.title,
+    }];
+  });
+}
