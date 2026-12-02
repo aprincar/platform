@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
+import { verifyCloudflarePackage } from './verify-cloudflare-package.mjs';
 
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const output = 'dist/cloudflare';
@@ -29,21 +28,7 @@ const registry = fs.readFileSync(path.join(output, 'app/registry.json'), 'utf8')
 if (registry !== fs.readFileSync(path.join(output, 'hub/registry.json'), 'utf8')) {
   throw new Error('App/Hub registry drift');
 }
-const entries = JSON.parse(registry);
-assertOfficialCatalog(entries);
-verifyApprovedArtifacts(path.join(output, 'extensions'));
-for (const entry of entries) {
-  for (const url of [entry.entryUrl, entry.manifestUrl]) {
-    if (!/^\/extensions\/[a-z0-9-]+\/(game\.html|manifest\.json)$/.test(url)) {
-      throw new Error(`Unexpected registry URL: ${url}`);
-    }
-    if (!fs.existsSync(path.join(output, url.slice(1)))) throw new Error(`Missing asset: ${url}`);
-  }
-  const game = fs.readFileSync(path.join(output, entry.entryUrl.slice(1)));
-  if (createHash('sha256').update(game).digest('hex') !== entry.integrity) {
-    throw new Error(`Integrity mismatch: ${entry.id}`);
-  }
-}
 fs.writeFileSync(path.join(output, 'registry.json'), registry);
 fs.writeFileSync(path.join(output, 'production-sha.txt'), sha + '\n');
+const entries = verifyCloudflarePackage(output, sha);
 console.log(`Prepared native Worker assets for ${sha}: ${entries.length} games`);

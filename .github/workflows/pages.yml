@@ -111,7 +111,8 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import crypto from 'node:crypto';
-          import { assertOfficialCatalog } from './games/official/scripts/release-catalog.mjs';
+          import { assertOfficialCatalog, verifyApprovedArtifacts } from './games/official/scripts/release-catalog.mjs';
+          verifyApprovedArtifacts('site/extensions');
           for (const prefix of ['app', 'hub', 'preview/approved-ui']) {
             const entries = JSON.parse(fs.readFileSync('site/' + prefix + '/registry.json', 'utf8'));
             if (prefix === 'preview/approved-ui') {

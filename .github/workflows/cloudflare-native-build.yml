@@ -26,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test deploy/cloudflare/native-worker.test.mjs
+      - run: node --test deploy/cloudflare/native-worker.test.mjs scripts/verify-cloudflare-package.test.mjs
       - run: npm run verify:official
       - run: npm run build:cloudflare
       - run: node scripts/deploy-cloudflare.mjs

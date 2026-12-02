@@ -30,7 +30,7 @@ const steps = [
   [npm, 'exec', '--', 'playwright', 'test', '--config', 'playwright.pwa.config.ts'],
   [npm, 'run', 'test:e2e', '--', '--max-failures=1'],
   [npm, 'audit', '--audit-level=high'],
-  ['--test', 'deploy/cloudflare/native-worker.test.mjs'],
+  ['--test', 'deploy/cloudflare/native-worker.test.mjs', 'scripts/verify-cloudflare-package.test.mjs'],
   [npm, 'run', 'build:cloudflare'],
   ['scripts/deploy-cloudflare.mjs'],
   [npm, 'run', 'build:literacy-preview', '-w', 'aprincar-games-official'],

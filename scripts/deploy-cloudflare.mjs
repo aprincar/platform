@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
+import { verifyCloudflarePackage, verifyServedAsset } from './verify-cloudflare-package.mjs';
 
 const worker = 'aprincar-platform';
 const site = 'https://aprincar-platform.kivervinicius.workers.dev';
@@ -10,21 +10,7 @@ const directory = 'dist/cloudflare';
 const approvedSha = process.env.APPROVED_SHA;
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid Git SHA');
-if (fs.readFileSync(path.join(directory, 'production-sha.txt'), 'utf8').trim() !== sha) {
-  throw new Error('Bundle does not match checkout');
-}
-const registry = JSON.parse(fs.readFileSync(path.join(directory, 'registry.json'), 'utf8'));
-assertOfficialCatalog(registry);
-verifyApprovedArtifacts(path.join(directory, 'extensions'));
-for (const entry of registry) {
-  if (!/^\/extensions\/[a-z0-9-]+\/game\.html$/.test(entry.entryUrl)) {
-    throw new Error('Invalid game path');
-  }
-  const game = fs.readFileSync(path.join(directory, entry.entryUrl.slice(1)));
-  if (createHash('sha256').update(game).digest('hex') !== entry.integrity) {
-    throw new Error('Game hash mismatch: ' + entry.id);
-  }
-}
+const registry = verifyCloudflarePackage(directory, sha);
 
 const mime = {
   html: 'text/html',
@@ -134,13 +120,23 @@ async function smoke() {
   });
   if (!response.ok || (await response.text()).trim() !== sha) throw new Error('Published SHA mismatch');
   for (const route of ['/app/', '/hub/', '/app/play/aprincar.counting-animals']) {
-    const page = await fetch(site + route, { headers: { Accept: 'text/html' } });
+    const page = await fetch(site + route, {
+      headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(15_000),
+    });
     if (!page.ok || !page.headers.get('Content-Type')?.includes('text/html')) {
       throw new Error('Smoke route failed: ' + route);
     }
   }
+  for (const url of ['/registry.json', '/app/registry.json', '/hub/registry.json']) {
+    const response = await fetch(site + url + '?sha=' + sha, { signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error('Published registry unavailable: ' + url);
+    verifyServedAsset(await response.arrayBuffer(), fs.readFileSync(path.join(directory, url.slice(1))));
+  }
   for (const entry of registry) {
-    const game = await fetch(site + entry.entryUrl);
+    const manifest = await fetch(site + entry.manifestUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!manifest.ok) throw new Error('Published manifest unavailable: ' + entry.id);
+    verifyServedAsset(await manifest.arrayBuffer(), fs.readFileSync(path.join(directory, entry.manifestUrl.slice(1))));
+    const game = await fetch(site + entry.entryUrl, { signal: AbortSignal.timeout(30_000) });
     const hash = createHash('sha256')
       .update(Buffer.from(await game.arrayBuffer()))
       .digest('hex');
