@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,7 @@ const directory = path.join(root, 'dist', 'internal-preview');
 fs.mkdirSync(directory, { recursive: true });
 fs.writeFileSync(path.join(directory, 'literacy.html'), html);
 // Separate artifacts for contract testing only. Never copied to the public registry.
+const registry = [];
 for (const [slug, mode, name] of [
   ['letter-sound-explorer', 'explore', 'Explorador de Sons'],
   ['syllable-listening', 'listen', 'Ouça e Encontre'],
@@ -38,5 +40,11 @@ for (const [slug, mode, name] of [
     offline: true, bundleMode: 'single-html',
   };
   fs.writeFileSync(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  registry.push({
+    id: manifest.id, version: manifest.version, trust: 'experimental', publisher: manifest.publisher,
+    name: manifest.name, skills: [], integrity: createHash('sha256').update(game).digest('hex'),
+    entryUrl: slug + '/game.html', manifestUrl: slug + '/manifest.json',
+  });
 }
+fs.writeFileSync(path.join(directory, 'registry.json'), JSON.stringify(registry, null, 2) + '\n');
 console.log('Internal preview built: dist/internal-preview/literacy.html');

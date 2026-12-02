@@ -95,11 +95,9 @@ test('draft extension uses SDK channel and respects host mute without evidence',
           });
         }
       };
-      frame.contentWindow?.postMessage(
-        { type: 'APRINCAR_CONNECT', protocolVersion: 1, muted: true },
-        '*',
-        [channel.port2],
-      );
+      frame.contentWindow?.postMessage({ type: 'APRINCAR_CONNECT', protocolVersion: 1, muted: true }, '*', [
+        channel.port2,
+      ]);
     });
     document.body.append(frame);
   });
@@ -108,7 +106,9 @@ test('draft extension uses SDK channel and respects host mute without evidence',
   await expect(frame.getByRole('button', { name: 'Áudio silenciado pelo aplicativo' })).toBeDisabled();
   await frame.getByRole('button', { name: 'Ouvir som' }).click();
   await expect(frame.getByRole('status')).toContainText('silenciado');
-  await expect.poll(() => page.locator('body').getAttribute('data-sdk-calls')).toContain('session.start');
+  await expect
+    .poll(() => page.locator('body').getAttribute('data-sdk-calls'))
+    .toContain('session.start');
   const calls = JSON.parse((await page.locator('body').getAttribute('data-sdk-calls')) ?? '[]');
   expect(calls).toEqual(['game.ready', 'session.start']);
 });

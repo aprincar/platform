@@ -6,12 +6,20 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   outputDir: 'test-results/cloudflare',
-  webServer: {
-    command: 'node scripts/serve-cloudflare-validation.mjs',
-    url: 'http://127.0.0.1:4185',
-    reuseExistingServer: false,
-    timeout: 30_000,
-  },
+  webServer: [
+    {
+      command: 'node scripts/serve-cloudflare-validation.mjs',
+      url: 'http://127.0.0.1:4185',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: 'vite --config validation/cloudflare/host.vite.config.ts --host 127.0.0.1 --port 4186 --strictPort',
+      url: 'http://127.0.0.1:4186/validation/cloudflare/host.html',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
   use: {
     baseURL: 'http://127.0.0.1:4185',
     serviceWorkers: 'allow',
