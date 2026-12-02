@@ -18,6 +18,8 @@ export interface ExtensionNetwork {
 export class ExtensionManager {
   private readonly cache: ExtensionCache;
   private readonly network: ExtensionNetwork;
+  private readonly pending = new Map<string, Promise<ResolvedExtension>>();
+  private readonly operations = new Map<string, Promise<unknown>>();
   constructor(cache: ExtensionCache, network: ExtensionNetwork) {
     this.cache = cache;
     this.network = network;
@@ -34,7 +36,33 @@ export class ExtensionManager {
     if (!/^[a-f0-9]{64}$/.test(entry.integrity) || (await sha256(cached.html)) !== entry.integrity) return null;
     return { ...cached, source: 'cache' };
   }
-  async resolve(entry: RegistryEntry): Promise<ResolvedExtension> {
+  // Serialize mutations of the same cache key, including eviction. Different
+  // games can download independently. Coalesce only the same exact registration.
+  private enqueue<T>(key: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.operations.get(key) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(operation);
+    this.operations.set(key, next);
+    void next.finally(() => {
+      if (this.operations.get(key) === next) this.operations.delete(key);
+    }).catch(() => undefined);
+    return next;
+  }
+
+  resolve(entry: RegistryEntry): Promise<ResolvedExtension> {
+    const key = this.key(entry);
+    const identity = JSON.stringify([key, entry.integrity, entry.publisher, entry.skills,
+      entry.secondarySkills ?? [], entry.manifestUrl, entry.entryUrl]);
+    const existing = this.pending.get(identity);
+    if (existing) return existing;
+    const operation = this.enqueue(key, () => this.resolveOnce(entry));
+    this.pending.set(identity, operation);
+    void operation.finally(() => {
+      if (this.pending.get(identity) === operation) this.pending.delete(identity);
+    }).catch(() => undefined);
+    return operation;
+  }
+
+  private async resolveOnce(entry: RegistryEntry): Promise<ResolvedExtension> {
     const key = this.key(entry);
     if (!/^[a-f0-9]{64}$/.test(entry.integrity)) throw new Error('Missing or invalid extension integrity');
     const cached = await this.cached(entry);
@@ -67,7 +95,13 @@ export class ExtensionManager {
     return resolved;
   }
   async unpin(entry: Pick<RegistryEntry, 'id' | 'version'>): Promise<void> {
-    await this.cache.remove(this.key(entry));
+    const key = this.key(entry);
+    // A new resolve after unpin must be queued behind the removal, not
+    // attached to the older in-flight request.
+    for (const identity of this.pending.keys()) {
+      if (JSON.parse(identity)[0] === key) this.pending.delete(identity);
+    }
+    await this.enqueue(key, () => this.cache.remove(key));
   }
 }
 

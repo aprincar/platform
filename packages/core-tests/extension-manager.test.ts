@@ -106,3 +106,65 @@ test('rejects invalid cached manifest and refuses undeclared skills or missing i
   assert.equal(await manager.cached(registration), null);
   await assert.rejects(manager.resolve({ ...registration, integrity: '' }), /integrity/);
 });
+
+test('simultaneous requests for the same registration share one download', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Shared download</h1>';
+  const registration = await entry(html);
+  let calls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async (url) => {
+      calls++;
+      return {
+        ok: true, text: async () => html, json: async () => manifest,
+      };
+    },
+  });
+  const first = manager.resolve(registration);
+  const second = manager.resolve(registration);
+  assert.equal(first, second);
+  const results = await Promise.all([first, second]);
+  assert.equal(results[0].html, html);
+  assert.equal(results[1].html, html);
+  assert.equal(calls, 2);
+});
+
+test('removal waits for the pending download and a later download is not lost', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Serialized download</h1>';
+  const registration = await entry(html);
+  let calls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      calls++;
+      return { ok: true, text: async () => html, json: async () => manifest };
+    },
+  });
+  const first = manager.resolve(registration);
+  const removal = manager.unpin(registration);
+  await Promise.all([first, removal]);
+  assert.equal(await manager.cached(registration), null);
+  const second = manager.resolve(registration);
+  const removeAgain = manager.unpin(registration);
+  const third = manager.resolve(registration);
+  assert.notEqual(second, third);
+  await Promise.all([second, removeAgain, third]);
+  assert.ok(await manager.cached(registration));
+  assert.equal(calls, 6);
+});
+
+test('a failed download is not permanently memoized', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Retry</h1>';
+  const registration = await entry(html);
+  let online = false;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      if (!online) throw new Error('offline');
+      return { ok: true, text: async () => html, json: async () => manifest };
+    },
+  });
+  await assert.rejects(manager.resolve(registration), /offline/);
+  online = true;
+  assert.equal((await manager.resolve(registration)).html, html);
+});

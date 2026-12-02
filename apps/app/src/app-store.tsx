@@ -59,13 +59,21 @@ function isBundledCatalog(value: unknown): value is RegistryEntry[] {
 async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
   const localUrl = `${import.meta.env.BASE_URL}registry.json`;
   const request = async (url: string) => {
-    const response = await fetch(url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-      credentials: 'same-origin',
-      referrerPolicy: 'no-referrer',
-    });
-    if (!response.ok) throw new Error('Registry unavailable');
-    return response.json() as Promise<unknown>;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    const timer = window.setTimeout(abort, 6000);
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal, credentials: 'same-origin', referrerPolicy: 'no-referrer',
+      });
+      if (!response.ok) throw new Error('Registry unavailable');
+      return await response.json() as unknown;
+    } finally {
+      window.clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+    }
   };
   let bundled: RegistryEntry[] = [];
   try {
@@ -85,14 +93,15 @@ async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
   if (allowCommunity && !signal.aborted) {
     const urls = String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
       .split(',').map((url) => url.trim()).filter(Boolean);
-    await Promise.all(urls.map(async (url) => {
+    const results = await Promise.all(urls.map(async (url) => {
       try {
         const entries = await request(url);
-        if (Array.isArray(entries)) external.push(entries);
+        return Array.isArray(entries) ? entries : [];
       } catch {
-        // A community provider must never block the local catalog.
+        return [];
       }
     }));
+    external.push(...results);
   }
   return mergeChildCatalog(bundled, external);
 }
