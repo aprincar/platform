@@ -77,7 +77,9 @@ test('browser harness waits for Chrome exit and retries temporary directory clea
 
 
 test('registry publishes the canonical educational objective without changing Manifest Schema 1', () => {
-  assert.match(registryBuilder, /gameConfigs/);
+  assert.match(registryBuilder, /expectedOfficialGames/);
+  assert.match(registryBuilder, /bySlug\.get\(slug\)/);
+  assert.match(registryBuilder, /assertOfficialCatalog\(registry, expected\)/);
   assert.match(registryBuilder, /objective:\s*gameConfig\?\.objective/);
   assert.match(registryBuilder, /secondarySkills:\s*manifest\.contributes\.secondarySkills/);
   assert.match(registryBuilder, /\{ 'pt-BR': gameConfig\.objective \}/);

@@ -285,7 +285,7 @@ export function Parent() {
                         </Text>
                         {trail.nextTitle && <Text size="sm">Próxima sugestão: {trail.nextTitle}</Text>}
                       </div>
-                      <Button component={Link} to="/world/$worldId" params={{ worldId: trail.worldId }} variant="light" size="sm">
+                      <Button variant="light" size="sm" onClick={() => void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } })}>
                         Abrir trilha
                       </Button>
                     </Group>
