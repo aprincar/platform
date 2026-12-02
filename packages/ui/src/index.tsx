@@ -283,6 +283,7 @@ export function MissionCard({
   prompt,
   category = 'Casa',
   completed = false,
+  disabled = false,
   onComplete,
   onNext,
 }: {
@@ -291,6 +292,7 @@ export function MissionCard({
   prompt: string;
   category?: string;
   completed?: boolean;
+  disabled?: boolean;
   onComplete?: () => void;
   onNext?: () => void;
 }) {
@@ -307,6 +309,8 @@ export function MissionCard({
           className={completed ? 'ap-secondary' : 'ap-primary'}
           leftSection={completed ? <Check size={16} /> : <Star size={16} />}
           onClick={onComplete}
+          disabled={disabled}
+          aria-pressed={completed}
         >
           {completed ? 'Missão concluída! ✨' : 'Fizemos! 🎉'}
         </Button>

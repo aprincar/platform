@@ -23,3 +23,19 @@ test('offline missions persist and remain isolated between child profiles', asyn
   await page.getByRole('menuitem', { name: 'Sofia' }).click();
   await expect(card.getByRole('button', { name: /Missão concluída/ })).toBeVisible();
 });
+
+test('math and logic missions have accessible filters and preserve completed status', async ({ page }) => {
+  await completeOnboarding(page, 'Lia');
+  await page.goto('/missions');
+  await expect(page.locator('[data-mission-id]')).toHaveCount(11);
+  await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
+  await expect(page.locator('[data-mission-id]')).toHaveCount(3);
+  const mission = page.locator('[data-mission-id="mission-quantities-2"]');
+  await mission.getByRole('button', { name: /Fizemos/ }).click();
+  await expect(mission.getByRole('button', { name: /Missão concluída/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Lógica e Memória', exact: true }).click();
+  await expect(page.locator('[data-mission-id]')).toHaveCount(3);
+  await expect(page.getByText('0 de 3 concluídas')).toBeVisible();
+  await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
+  await expect(page.getByText('1 de 3 concluídas')).toBeVisible();
+});

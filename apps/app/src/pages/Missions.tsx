@@ -1,6 +1,4 @@
-import { Button } from '@mantine/core';
-import { Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '@aprincar/storage';
 import { useAppStore } from '../app-store';
 import { GAME_FAMILIES } from '../game-families';
@@ -11,12 +9,15 @@ export function Missions() {
   const [filter, setFilter] = useState('all');
   const { profile } = useAppStore();
   const [history, setHistory] = useState<{ profileId: string; ids: Set<string> } | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ profileId: string; message: string } | null>(null);
+  const inFlight = useRef(new Set<string>());
+  const [pending, setPending] = useState(new Set<string>());
   const completed =
     history?.profileId === profile?.id ? (history?.ids ?? new Set<string>()) : new Set<string>();
   useEffect(() => {
     if (!profile) return;
     let active = true;
+    setError(null);
     void db.missionHistory
       .where('profileId')
       .equals(profile.id)
@@ -25,7 +26,7 @@ export function Missions() {
         if (active) setHistory({ profileId: profile.id, ids: new Set(rows.map((row) => row.missionId)) });
       })
       .catch(() => {
-        if (active) setError('Não foi possível carregar as missões.');
+        if (active) setError({ profileId: profile.id, message: 'Não foi possível carregar as missões.' });
       });
     return () => {
       active = false;
@@ -37,6 +38,9 @@ export function Missions() {
     if (!profile || !mission || history?.profileId !== profile.id) return;
     const profileId = profile.id;
     const key = `${profileId}:${id}`;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    setPending(new Set(inFlight.current));
     try {
       await db.transaction('rw', [db.profiles, db.missionHistory], async () => {
         if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
@@ -55,9 +59,12 @@ export function Missions() {
       setHistory((previous) => previous?.profileId === profileId
         ? { profileId, ids: new Set(rows.map((row) => row.missionId)) }
         : previous);
-      setError('');
+      setError(null);
     } catch {
-      setError('Não foi possível salvar a missão. Tente novamente.');
+      setError({ profileId, message: 'Não foi possível salvar a missão. Tente novamente.' });
+    } finally {
+      inFlight.current.delete(key);
+      setPending(new Set(inFlight.current));
     }
   };
 
@@ -71,12 +78,14 @@ export function Missions() {
 
       <section className="approved-catalog-tools">
         <div className="approved-chip-row">
-          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
+          <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
             Todas
           </button>
           {GAME_FAMILIES.map((family) => (
             <button
               key={family.id}
+              type="button"
+              aria-pressed={filter === family.id}
               className={filter === family.id ? 'active' : ''}
               onClick={() => setFilter(family.id)}
             >
@@ -89,14 +98,14 @@ export function Missions() {
       <section className="approved-section">
         <div className="approved-section-head">
           <div>
-            <span>{completed.size} concluídas</span>
+            <span>{visible.filter((mission) => completed.has(mission.id)).length} de {visible.length} concluídas</span>
             <h2>{visible.length} missões para brincar</h2>
           </div>
-          <Button variant="subtle" className="approved-text-action" leftSection={<Sparkles size={16} />}>
-            Sem tela
-          </Button>
+          <span>Com a família · sem tela</span>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && error.profileId === profile?.id && <p role="alert">{error.message}</p>}
+        {profile && history?.profileId !== profile.id && !error && <p role="status">Carregando missões…</p>}
+        <p>Marcar uma missão indica que vocês brincaram juntos. Não é uma avaliação de aprendizagem.</p>
         <div className="approved-missions-grid">
           {visible.map((mission) => (
             <MissionCard
@@ -106,6 +115,7 @@ export function Missions() {
               prompt={mission.prompt}
               category={mission.category}
               completed={completed.has(mission.id)}
+              disabled={!profile || history?.profileId !== profile.id || pending.has(`${profile.id}:${mission.id}`)}
               onComplete={() => void toggle(mission.id)}
             />
           ))}
