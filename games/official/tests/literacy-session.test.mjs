@@ -60,3 +60,30 @@ test('cancelled or stale playback cannot reenable auditory assessment', async ()
   assert.equal(session.state.ready, false);
   assert.equal(session.choose('ma'), 'unassessed');
 });
+
+test('cancelling audio preserves assessed attempts and completed state', async () => {
+  const challenge = { audioId: 'ma', options: ['ma', 'mi'], answerId: 'ma' };
+  const session = createListeningSession(challenge, {
+    play: async () => ({ status: 'played', clipId: 'ma' }), stop() {},
+  });
+  await session.listen();
+  assert.equal(session.choose('mi'), 'failure');
+  session.cancel();
+  assert.equal(session.state.attempts, 1);
+  assert.equal(session.choose('ma'), 'unassessed');
+  await session.listen();
+  assert.equal(session.choose('ma'), 'success');
+  session.cancel();
+  assert.equal(session.state.complete, true);
+  assert.equal(session.state.attempts, 2);
+  assert.equal((await session.listen()).status, 'unassessed');
+});
+
+test('an invalid player response cannot enable choices or leave playback pending', async () => {
+  const session = createListeningSession({ audioId: 'ma', options: ['ma', 'mi'], answerId: 'ma' }, {
+    play: async () => undefined, stop() {},
+  });
+  assert.equal((await session.listen()).status, 'unavailable');
+  assert.equal(session.state.pending, false);
+  assert.equal(session.choose('ma'), 'unassessed');
+});

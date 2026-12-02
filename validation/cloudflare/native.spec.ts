@@ -49,11 +49,15 @@ test('draft literacy works offline and blocks unapproved audio', async ({ page, 
     await page.getByRole('button', { name: 'Ouvir som' }).click();
     await expect(page.getByRole('status')).toContainText('Gravação ainda não aprovada');
     for (const option of await page.locator('#choices button').all()) await expect(option).toBeDisabled();
+    const optionsBeforeMute = await page.locator('#choices button').allTextContents();
     await page.getByRole('button', { name: 'Silenciar áudio' }).click();
+    expect(await page.locator('#choices button').allTextContents()).toEqual(optionsBeforeMute);
     await page.getByRole('button', { name: 'Ouvir som' }).click();
     await expect(page.getByRole('status')).toContainText('silenciado');
     await page.getByRole('button', { name: 'Montar palavras' }).click();
     await expect(page.getByText('Encontre as sílabas de PIPA.')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'PIPA' })).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveAttribute('value', '1');
     await page.locator('#choices').getByRole('button', { name: 'PA', exact: true }).click();
     await page.locator('#choices').getByRole('button', { name: 'PI', exact: true }).click();
     await page.getByRole('button', { name: 'Conferir' }).click();
@@ -61,12 +65,14 @@ test('draft literacy works offline and blocks unapproved audio', async ({ page, 
     await expect(page.getByRole('button', { name: 'Conferir' })).toBeDisabled();
     await page.getByRole('button', { name: 'Desfazer' }).click();
     await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(page.locator('#choices button:focus')).toBeVisible();
     await page.locator('#choices').getByRole('button', { name: 'PI', exact: true }).click();
     await page.locator('#choices').getByRole('button', { name: 'PA', exact: true }).click();
     await page.getByRole('button', { name: 'Conferir' }).click();
     await expect(page.getByRole('status')).toContainText('Muito bem');
     await page.getByRole('button', { name: 'Próxima palavra' }).click();
     await expect(page.getByText('Encontre as sílabas de PATO.')).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveAttribute('value', '2');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally {

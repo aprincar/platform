@@ -61,6 +61,9 @@ export function createListeningSession(challenge, player) {
       }
       if (generation !== current) return { status: 'cancelled', clipId: challenge.audioId };
       pending = false;
+      if (!result || typeof result.status !== 'string') {
+        result = { status: 'unavailable', clipId: challenge.audioId };
+      }
       ready = result.status === 'played' && result.clipId === challenge.audioId;
       return result;
     },
