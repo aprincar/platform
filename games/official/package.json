@@ -14,7 +14,8 @@
     "test:browser": "node tests/browser-quality.browser.mjs",
     "build:literacy-preview": "node scripts/build-literacy-preview.mjs",
     "export:recording-kit": "node scripts/export-literacy-recording-checklist.mjs",
-    "review:literacy": "node scripts/literacy-review-kit.mjs"
+    "review:literacy": "node scripts/literacy-review-kit.mjs",
+    "build:literacy-candidate": "node scripts/build-literacy-preview.mjs --candidate"
   },
   "description": "Official procedural Phaser and Three.js game extensions for Aprincar"
 }

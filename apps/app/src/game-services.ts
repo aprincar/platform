@@ -109,6 +109,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           return { accepted: true, affectsProgress: trust !== 'experimental' };
         }
         case 'reward.request': {
+          if (trust === 'experimental') throw new Error('Experimental games cannot grant rewards');
           budget.consume('reward');
           const event = rewards.grant({
             profileId,

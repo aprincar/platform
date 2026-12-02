@@ -19,6 +19,10 @@
   let hostMuted = false;
   const fixedMode = document.querySelector('main').dataset.fixedMode;
   const host = createLiteracyHost(window.aprincar);
+  const evidence = createLiteracyEvidence(window.aprincar, {
+    enabled: document.querySelector('main').dataset.assessment === 'true',
+    mode: fixedMode, host, catalog,
+  });
   let view = 0;
   const button = (parent, label, handler, disabled = false) => {
     const element = document.createElement('button');
@@ -43,7 +47,10 @@
       button(choices, label, async () => {
         const current = view;
         const result = await player.play(item.audioId);
-        if (current === view) audioFeedback(result);
+        if (current === view) {
+          audioFeedback(result);
+          void evidence.record({ targetId: item.id, result: 'observed', playback: result });
+        }
       });
     }
   }
@@ -59,6 +66,8 @@
       return button(choices, item.label, () => {
         const result = listening.choose(item.id);
         if (result === 'unassessed') return;
+        void evidence.record({ targetId: target.id, result, attempts: listening.state.attempts,
+          playback: { status: 'played', clipId: challenge.audioId } });
         for (const option of options) option.disabled = true;
         say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
         replay.disabled = listening.state.complete;
@@ -115,6 +124,7 @@
     }, state.complete || !state.selected.length);
     const confirm = button(actions, 'Conferir', () => {
       const result = word.submit();
+      if (result !== 'unassessed') void evidence.record({ targetId: item.id, result, attempts: word.state.attempts });
       say(result === 'success' ? 'Muito bem! Você montou a palavra.' : 'Experimente outra ordem.');
       showWord();
       if (result === 'success') actions.lastElementChild?.focus();
