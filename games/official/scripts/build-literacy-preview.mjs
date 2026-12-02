@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { literacyDraft as draft, validateLiteracyCatalog } from '../src/challenges/literacy.mjs';
+import { loadReviewedRecordings } from './literacy-recordings.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -11,6 +13,15 @@ const sources = [
   'src/challenges/literacy-session.mjs',
   'src/challenges/literacy-host.mjs',
 ].map(file => read(file).replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, ''));
+const recordingDirectory = process.env.APRINCAR_RECORDINGS_DIR
+  ? path.resolve(process.env.APRINCAR_RECORDINGS_DIR)
+  : path.join(root, 'content', 'literacy-recordings');
+const reviewed = loadReviewedRecordings(draft, recordingDirectory);
+const errors = validateLiteracyCatalog(reviewed);
+if (errors.length) throw new Error(errors.join('; '));
+// The draft catalog itself remains draft; only approved clips are embedded.
+const embedded = JSON.stringify(reviewed.clips).replaceAll('<', '\\u003c');
+sources.push('Object.assign(literacyDraft.clips, ' + embedded + ');');
 sources.push(read('src/runtime/sdk-bridge.js'), read('src/previews/literacy-runtime.js'));
 const bundle = sources.join('\n');
 if (/<\/script/i.test(bundle)) throw new Error('Unsafe script terminator in preview bundle');
