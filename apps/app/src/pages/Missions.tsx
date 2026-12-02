@@ -38,7 +38,8 @@ export function Missions() {
     const profileId = profile.id;
     const key = `${profileId}:${id}`;
     try {
-      await db.transaction('rw', db.missionHistory, async () => {
+      await db.transaction('rw', [db.profiles, db.missionHistory], async () => {
+        if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
         if (await db.missionHistory.get(key)) await db.missionHistory.delete(key);
         else
           await db.missionHistory.put({
@@ -51,7 +52,9 @@ export function Missions() {
           });
       });
       const rows = await db.missionHistory.where('profileId').equals(profileId).toArray();
-      setHistory({ profileId, ids: new Set(rows.map((row) => row.missionId)) });
+      setHistory((previous) => previous?.profileId === profileId
+        ? { profileId, ids: new Set(rows.map((row) => row.missionId)) }
+        : previous);
       setError('');
     } catch {
       setError('Não foi possível salvar a missão. Tente novamente.');

@@ -1,15 +1,18 @@
-import { Badge, Button, Group, Progress, Table, Text } from '@mantine/core';
-import { ArrowLeft, Check, CloudDownload, CloudOff, HardDrive, RefreshCw, Trash2 } from 'lucide-react';
+import { Button, Table, Text } from '@mantine/core';
+import { ArrowLeft, CloudDownload, RefreshCw, Trash2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { useState, useEffect } from 'react';
-import { db, extensionCacheAdapter } from '@aprincar/storage';
+import { useState, useEffect, useRef } from 'react';
+import { db } from '@aprincar/storage';
 import { useAppStore, extensionManager } from '../app-store';
+import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { TrustBadge, OfflineBadge } from '@aprincar/ui';
 
 export function ParentOffline() {
   const navigate = useNavigate();
   const { registry, isOfflineReady, prepareOffline } = useAppStore();
 
+  const statusSequence = useRef(0);
+  const [error, setError] = useState('');
   const [offlineMap, setOfflineMap] = useState<Record<string, boolean>>({});
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
   const [storageStats, setStorageStats] = useState({
@@ -17,51 +20,47 @@ export function ParentOffline() {
     sessionCount: 0,
     evidenceCount: 0,
     offlineGameCount: 0,
-    estimatedKb: 0,
+    bundleBytes: 0,
   });
 
   const refreshStatus = async () => {
-    const map: Record<string, boolean> = {};
-    let offlineCount = 0;
-    for (const item of registry) {
-      const ready = await isOfflineReady(item);
-      map[item.id] = ready;
-      if (ready) offlineCount++;
+    const sequence = ++statusSequence.current;
+    try {
+      const map: Record<string, boolean> = {};
+      for (const entry of registry) map[entry.id] = await isOfflineReady(entry);
+      const [profiles, sessions, evidence, cached] = await Promise.all([
+        db.profiles.count(), db.sessions.count(), db.evidence.count(), db.extensionCache.toArray(),
+      ]);
+      const encoder = new TextEncoder();
+      const bundleBytes = cached.reduce((sum, row) => sum +
+        encoder.encode(row.html).byteLength +
+        encoder.encode(JSON.stringify(row.manifest)).byteLength, 0);
+      if (sequence !== statusSequence.current) return;
+      setOfflineMap(map);
+      setStorageStats({
+        profileCount: profiles, sessionCount: sessions, evidenceCount: evidence,
+        offlineGameCount: Object.values(map).filter(Boolean).length, bundleBytes,
+      });
+      setError('');
+    } catch {
+      if (sequence === statusSequence.current) setError('Não foi possível consultar os downloads.');
     }
-    setOfflineMap(map);
-
-    const profiles = await db.profiles.count();
-    const sessions = await db.sessions.count();
-    const evidence = await db.evidence.count();
-
-    setStorageStats({
-      profileCount: profiles,
-      sessionCount: sessions,
-      evidenceCount: evidence,
-      offlineGameCount: offlineCount,
-      estimatedKb: Math.round(offlineCount * 120 + evidence * 0.5 + sessions * 0.2 + 250),
-    });
   };
 
   useEffect(() => {
-    refreshStatus();
-  }, [registry]);
+    void refreshStatus();
+    return () => { statusSequence.current++; };
+  }, [registry, isOfflineReady]);
 
-  const handleDownload = async (entry: any) => {
+  const changeDownload = async (entry: RegistryEntry, remove: boolean) => {
     setLoadingMap((prev) => ({ ...prev, [entry.id]: true }));
+    setError('');
     try {
-      await prepareOffline(entry);
+      if (remove) await extensionManager.unpin(entry);
+      else await prepareOffline(entry);
       await refreshStatus();
-    } finally {
-      setLoadingMap((prev) => ({ ...prev, [entry.id]: false }));
-    }
-  };
-
-  const handleRemove = async (entry: any) => {
-    setLoadingMap((prev) => ({ ...prev, [entry.id]: true }));
-    try {
-      await extensionCacheAdapter.remove(extensionManager.key(entry));
-      await refreshStatus();
+    } catch {
+      setError(remove ? 'Não foi possível remover o download.' : 'Não foi possível baixar o jogo. Confira a conexão e o espaço disponível.');
     } finally {
       setLoadingMap((prev) => ({ ...prev, [entry.id]: false }));
     }
@@ -104,13 +103,13 @@ export function ParentOffline() {
 
         <div className="parent-card approved-parent-card">
           <Text size="sm" c="dimmed">
-            Espaço estimado utilizado
+            Tamanho dos jogos baixados
           </Text>
           <Text fz={32} fw={900}>
-            ~{storageStats.estimatedKb} KB
+            {(storageStats.bundleBytes / (1024 * 1024)).toFixed(1)} MB
           </Text>
           <Text size="xs" c="dimmed">
-            armazenado no IndexedDB local
+            HTML e manifestos; não inclui outros dados do navegador
           </Text>
         </div>
 
@@ -139,6 +138,7 @@ export function ParentOffline() {
           </Button>
         </div>
 
+        {error && <Text role="alert" c="red">{error}</Text>}
         <div style={{ overflowX: 'auto' }}>
           <Table verticalSpacing="md">
             <Table.Thead>
@@ -177,7 +177,7 @@ export function ParentOffline() {
                           size="xs"
                           leftSection={<Trash2 size={13} />}
                           loading={isLoading}
-                          onClick={() => handleRemove(entry)}
+                          onClick={() => changeDownload(entry, true)}
                         >
                           Remover download
                         </Button>
@@ -187,7 +187,7 @@ export function ParentOffline() {
                           size="xs"
                           leftSection={<CloudDownload size={13} />}
                           loading={isLoading}
-                          onClick={() => handleDownload(entry)}
+                          onClick={() => changeDownload(entry, false)}
                         >
                           Baixar offline
                         </Button>

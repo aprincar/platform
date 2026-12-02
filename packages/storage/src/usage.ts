@@ -18,11 +18,22 @@ export function sumUsageSecondsForDay(sessions: UsageSession[], day: string): nu
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   if (!Number.isFinite(start.getTime())) return 0;
-  return sessions.reduce((sum, session) => {
+  const intervals: Array<[number, number]> = [];
+  for (const session of sessions) {
     const from = Date.parse(session.startedAt);
     const duration = session.durationSeconds ?? 0;
-    if (!Number.isFinite(from) || !Number.isFinite(duration) || duration <= 0) return sum;
+    if (!Number.isFinite(from) || !Number.isFinite(duration) || duration <= 0) continue;
     const to = from + duration * 1000;
-    return sum + Math.max(0, Math.min(to, end.getTime()) - Math.max(from, start.getTime())) / 1000;
-  }, 0);
+    const left = Math.max(from, start.getTime());
+    const right = Math.min(to, end.getTime());
+    if (right > left) intervals.push([left, right]);
+  }
+  intervals.sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let coveredUntil = start.getTime();
+  for (const [left, right] of intervals) {
+    total += Math.max(0, right - Math.max(left, coveredUntil));
+    coveredUntil = Math.max(coveredUntil, right);
+  }
+  return total / 1000;
 }

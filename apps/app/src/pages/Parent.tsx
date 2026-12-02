@@ -113,7 +113,10 @@ export function Parent() {
     const profileId = profile.id;
     const n = Math.min(300, Math.max(0, Math.round(Number(val) || 0)));
     setSnapshot((previous) => previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous);
-    await db.settings.put({ key: `dailyLimit:${profileId}`, value: n });
+    await db.transaction('rw', [db.profiles, db.settings], async () => {
+      if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
+      await db.settings.put({ key: `dailyLimit:${profileId}`, value: n });
+    });
   };
 
   const handleCreateNewProfile = async () => {

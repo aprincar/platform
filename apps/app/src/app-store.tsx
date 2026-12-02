@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { db, extensionCacheAdapter, persistStorage, type ChildProfile } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
@@ -37,41 +37,84 @@ export interface AppStore {
 const C = createContext<AppStore | null>(null);
 const manager = new ExtensionManager(extensionCacheAdapter, { fetch: (url) => fetch(url) });
 
-async function loadRegistry() {
-  const urls = [
-    `${import.meta.env.BASE_URL}registry.json`,
-    ...String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean),
-  ];
+const CATALOG_KEY = 'bundledRegistryV1:' + import.meta.env.BASE_URL;
+
+function isBundledCatalog(value: unknown): value is RegistryEntry[] {
+  if (!Array.isArray(value) || !value.length) return false;
+  const ids = new Set<string>();
+  return value.every((entry) => {
+    if (!entry || typeof entry.id !== 'string' || ids.has(entry.id) ||
+        entry.trust !== 'official' || typeof entry.publisher !== 'string' ||
+        typeof entry.version !== 'string' || typeof entry.name?.['pt-BR'] !== 'string' ||
+        !Array.isArray(entry.skills) || !entry.skills.every((skill: unknown) => typeof skill === 'string') ||
+        !/^[a-f0-9]{64}$/.test(entry.integrity) ||
+        typeof entry.entryUrl !== 'string' || typeof entry.manifestUrl !== 'string' ||
+        !/^\/(?!\/)[a-zA-Z0-9/_-]+\/game\.html$/.test(entry.entryUrl) ||
+        entry.manifestUrl !== entry.entryUrl.replace(/game\.html$/, 'manifest.json')) return false;
+    ids.add(entry.id);
+    return true;
+  });
+}
+
+async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
+  const localUrl = `${import.meta.env.BASE_URL}registry.json`;
+  const request = async (url: string) => {
+    const response = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+      credentials: 'same-origin',
+      referrerPolicy: 'no-referrer',
+    });
+    if (!response.ok) throw new Error('Registry unavailable');
+    return response.json() as Promise<unknown>;
+  };
   let bundled: RegistryEntry[] = [];
-  const external: RegistryEntry[][] = [];
-  for (const [index, url] of urls.entries()) {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) continue;
-      const entries = await r.json();
-      if (!Array.isArray(entries)) continue;
-      if (index === 0) bundled = entries;
-      else external.push(entries);
-    } catch {
-      // Offline startup is expected; cached extensions and local data remain usable.
+  try {
+    const entries = await request(localUrl);
+    if (!isBundledCatalog(entries)) throw new Error('Invalid bundled registry');
+    bundled = entries;
+    if (!signal.aborted) {
+      // A failed cache write must not discard a valid online catalog.
+      await db.settings.put({ key: CATALOG_KEY, value: entries }).catch(() => undefined);
     }
+  } catch {
+    const saved = (await db.settings.get(CATALOG_KEY))?.value;
+    if (isBundledCatalog(saved)) bundled = saved;
+  }
+  const external: RegistryEntry[][] = [];
+  // Do not contact external catalog providers before parental opt-in.
+  if (allowCommunity && !signal.aborted) {
+    const urls = String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
+      .split(',').map((url) => url.trim()).filter(Boolean);
+    await Promise.all(urls.map(async (url) => {
+      try {
+        const entries = await request(url);
+        if (Array.isArray(entries)) external.push(entries);
+      } catch {
+        // A community provider must never block the local catalog.
+      }
+    }));
   }
   return mergeChildCatalog(bundled, external);
 }
 
+const isOfflineReady = async (entry: RegistryEntry) => Boolean(await manager.cached(entry));
+const prepareOffline = async (entry: RegistryEntry) => { await manager.resolve(entry); };
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [profile, setProfile] = useState<ChildProfile | null>(null);
-  const [registry, setRegistry] = useState<RegistryEntry[]>([]);
+  const [catalog, setCatalog] = useState<RegistryEntry[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const refreshSequence = useRef(0);
   const [libraryIds, setLibraryIds] = useState(new Set<string>());
   const [allowCommunity, setAllowCommunityState] = useState(false);
   const [themePreference, setThemePreferenceState] = useState<AprincarThemePreference>('system');
-  const [loading, setLoading] = useState(true);
+  const [localLoading, setLoading] = useState(true);
+  const loading = localLoading || catalogLoading;
+  const registry = useMemo(() => visibleForChild(catalog, allowCommunity), [catalog, allowCommunity]);
 
   const refresh = async () => {
+    const sequence = ++refreshSequence.current;
     const storedTheme = (await db.settings.get('theme'))?.value;
     const visualThemeSeed = (await db.settings.get('approvedVisualThemeV1'))?.value;
     let savedTheme = normalizeThemePreference(storedTheme);
@@ -86,28 +129,51 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       await db.settings.put({ key: 'approvedVisualThemeV1', value: true });
     }
 
-    setThemePreferenceState(savedTheme);
     if (storedTheme !== savedTheme && visualThemeSeed) {
       await db.settings.put({ key: 'theme', value: savedTheme });
     }
     const ps = await db.profiles.toArray();
-    setProfiles(ps);
     const selected = String((await db.settings.get('selectedProfile'))?.value ?? '');
     const p = ps.find((x) => x.id === selected) ?? ps[0] ?? null;
-    setProfile(p);
     const lib = p ? await db.library.where('profileId').equals(p.id).toArray() : [];
-    setLibraryIds(new Set(lib.map((x) => x.extensionId)));
     const allow = Boolean((await db.settings.get('allowCommunity'))?.value ?? false);
+    if (sequence !== refreshSequence.current) return;
+    setThemePreferenceState(savedTheme);
+    setProfiles(ps);
+    setProfile(p);
+    setLibraryIds(new Set(lib.map((x) => x.extensionId)));
     setAllowCommunityState(allow);
-    const loaded = await loadRegistry();
-    setRegistry(visibleForChild(loaded, allow));
     setLoading(false);
   };
 
   useEffect(() => {
     persistStorage().catch(() => false);
-    refresh();
+    void refresh().catch(() => setLoading(false));
+    return () => { refreshSequence.current++; };
   }, []);
+
+  useEffect(() => {
+    if (localLoading) return;
+    let controller: AbortController | undefined;
+    let active = true;
+    const reload = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void loadRegistry(allowCommunity, request.signal).then((entries) => {
+        if (active && !request.signal.aborted) setCatalog(entries);
+      }).catch(() => undefined).finally(() => {
+        if (active && !request.signal.aborted) setCatalogLoading(false);
+      });
+    };
+    reload();
+    window.addEventListener('online', reload);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.removeEventListener('online', reload);
+    };
+  }, [localLoading, allowCommunity]);
 
   useEffect(() => observeThemePreference(themePreference), [themePreference]);
 
@@ -144,32 +210,34 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           dailyGoalMinutes: normalized.dailyGoalMinutes,
           createdAt: new Date().toISOString(),
         };
-        await db.profiles.add(p);
-        await db.settings.put({ key: 'selectedProfile', value: p.id });
-        if (typeof normalized.dailyGoalMinutes === 'number' && normalized.dailyGoalMinutes > 0) {
-          await db.settings.put({ key: `dailyLimit:${p.id}`, value: normalized.dailyGoalMinutes });
-        }
+        if (!p.name) throw new Error('Profile name required');
+        await db.transaction('rw', [db.profiles, db.settings], async () => {
+          await db.profiles.add(p);
+          await db.settings.put({ key: 'selectedProfile', value: p.id });
+          if (typeof normalized.dailyGoalMinutes === 'number' && normalized.dailyGoalMinutes > 0) {
+            await db.settings.put({ key: `dailyLimit:${p.id}`, value: normalized.dailyGoalMinutes });
+          }
+        });
         await refresh();
       },
       async selectProfile(id) {
-        await db.settings.put({ key: 'selectedProfile', value: id });
+        await db.transaction('rw', [db.profiles, db.settings], async () => {
+          if (!(await db.profiles.get(id))) throw new Error('Profile no longer exists');
+          await db.settings.put({ key: 'selectedProfile', value: id });
+        });
         await refresh();
       },
-      async prepareOffline(entry) {
-        await manager.resolve(entry);
-      },
-      async isOfflineReady(entry) {
-        return !!(await manager.cached(entry));
-      },
+      prepareOffline,
+      isOfflineReady,
       async addLibrary(entry) {
         if (!profile) return;
-        await db.library.put({
-          id: `${profile.id}:${entry.id}`,
-          profileId: profile.id,
-          extensionId: entry.id,
-          version: entry.version,
-          favorite: true,
-          addedAt: new Date().toISOString(),
+        await db.transaction('rw', [db.profiles, db.library], async () => {
+          if (!(await db.profiles.get(profile.id))) throw new Error('Profile no longer exists');
+          await db.library.put({
+            id: `${profile.id}:${entry.id}`, profileId: profile.id,
+            extensionId: entry.id, version: entry.version, favorite: true,
+            addedAt: new Date().toISOString(),
+          });
         });
         await refresh();
       },
