@@ -33,6 +33,7 @@ const steps = [
   ['--test', 'deploy/cloudflare/native-worker.test.mjs'],
   [npm, 'run', 'build:cloudflare'],
   ['scripts/deploy-cloudflare.mjs'],
+  [npm, 'run', 'build:literacy-preview', '-w', 'aprincar-games-official'],
   [npm, 'exec', '--', 'playwright', 'test', '--config', 'playwright.cloudflare.config.ts'],
 ];
 const results = [];

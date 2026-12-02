@@ -45,3 +45,7 @@ Executar `npm run export:recording-kit -w aprincar-games-official` para criar a 
 ## Ilustrações offline
 
 As 18 palavras do catálogo draft possuem ilustrações vetoriais procedurais originais, embutidas em data URI e exibidas na montagem de palavras. Não dependem de banco de imagens, fonte externa ou serviço pago. A palavra escrita continua visível como apoio; essa mecânica é prática assistida. A identificação visual de cada figura e sua adequação ao público infantil continuam sujeitas à revisão pedagógica. Os testes verificam cobertura, distinção e ausência de recursos externos.
+
+## Gate de revisão de conteúdo
+
+O comando `npm run review:literacy -w aprincar-games-official -- --export` cria um `content-review.json` com os hashes do catálogo e das 18 ilustrações. O arquivo não é sobrescrito e nenhuma aprovação é preenchida automaticamente. Após a revisão humana, `npm run review:literacy -w aprincar-games-official -- --require-approved` verifica os 60 WAVs revisados, as ilustrações, suas licenças e o hash exato do catálogo. Alterações no material invalidam a revisão anterior. Esse gate não publica nem muda a confiança das extensões; a integração oficial exige ainda contrato de evidência correto e homologação. O gerador de registry oficial agora limpa somente as saídas que possui (`extensions/` e `registry.json`), preservando o kit e o laboratório em `dist/`.

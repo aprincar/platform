@@ -13,7 +13,8 @@
     "syntax": "node --check src/runtime/sdk-bridge.js && node --check src/runtime/brand.js && node --check src/common/*.js && node --check src/games/*.js && node scripts/check-generated.mjs",
     "test:browser": "node tests/browser-quality.browser.mjs",
     "build:literacy-preview": "node scripts/build-literacy-preview.mjs",
-    "export:recording-kit": "node scripts/export-literacy-recording-checklist.mjs"
+    "export:recording-kit": "node scripts/export-literacy-recording-checklist.mjs",
+    "review:literacy": "node scripts/literacy-review-kit.mjs"
   },
   "description": "Official procedural Phaser and Three.js game extensions for Aprincar"
 }

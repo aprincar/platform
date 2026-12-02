@@ -21,6 +21,12 @@ export function createPedagogicalAudio(clips, createAudio = (source) => new Audi
         clip.locale !== 'pt-BR' ||
         typeof clip.license !== 'string' ||
         !clip.license.trim() ||
+        typeof clip.reviewedBy !== 'string' ||
+        !clip.reviewedBy.trim() ||
+        typeof clip.recordedBy !== 'string' ||
+        !clip.recordedBy.trim() ||
+        clip.reviewedBy.trim() === clip.recordedBy.trim() ||
+        !/^[a-f0-9]{64}$/.test(clip.sha256 ?? '') ||
         typeof clip.source !== 'string' ||
         !/^data:audio\/(?:mpeg|ogg|wav|webm);base64,[A-Za-z0-9+/]+={0,2}$/.test(clip.source)
       ) {

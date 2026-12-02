@@ -38,11 +38,13 @@ test('audio only plays approved local clips and cancels playback on mute', async
   }
   const audio = new FakeAudio();
   const clips = {
-    ma: { status: 'approved', locale: 'pt-BR', license: 'test', source: 'data:audio/wav;base64,AAAA' },
+    ma: { status: 'approved', locale: 'pt-BR', license: 'test', reviewedBy: 'fixture-reviewer', recordedBy: 'fixture-author', sha256: 'a'.repeat(64), source: 'data:audio/wav;base64,AAAA' },
     remote: { status: 'approved', locale: 'pt-BR', license: 'test', source: 'https://example.com/ma.wav' },
     draft: { status: 'draft', locale: 'pt-BR', license: 'test', source: 'data:audio/wav;base64,AAAA' },
   };
+  clips.unreviewed = { ...clips.ma, reviewedBy: undefined };
   const player = createPedagogicalAudio(clips, () => audio);
+  assert.equal((await player.play('unreviewed')).status, 'unavailable');
   assert.equal((await player.play('remote')).status, 'unavailable');
   assert.equal((await player.play('draft')).status, 'unavailable');
   assert.equal((await player.play('missing')).status, 'unavailable');

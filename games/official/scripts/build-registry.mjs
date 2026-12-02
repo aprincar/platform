@@ -8,7 +8,9 @@ const outputDirectory = new URL('../dist/', import.meta.url).pathname;
 const baseUrl = (process.env.APRINCAR_GAMES_BASE_URL ?? '').replace(/\/$/, '');
 const configById = new Map(gameConfigs.map((game) => [game.id, game]));
 
-fs.rmSync(outputDirectory, { recursive: true, force: true });
+// Own only the canonical registry and extension output, not draft artifacts.
+fs.rmSync(path.join(outputDirectory, 'extensions'), { recursive: true, force: true });
+fs.rmSync(path.join(outputDirectory, 'registry.json'), { force: true });
 fs.mkdirSync(outputDirectory, { recursive: true });
 
 const registry = [];
