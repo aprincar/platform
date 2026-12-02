@@ -58,12 +58,18 @@ export function artifactHashes(directory, game) {
   return { id: game.id, htmlSha256: sha(html), manifestSha256: sha(manifest) };
 }
 
-export function verifyApprovedArtifacts(directory, approval) {
+export function assertArtifactApproval(actual, expected) {
+  if (!expected || actual.id !== expected.id || actual.htmlSha256 !== expected.htmlSha256 ||
+      actual.manifestSha256 !== expected.manifestSha256) {
+    throw new Error('Approved artifact changed: ' + actual.id);
+  }
+}
+
+export function verifyApprovedArtifacts(directory, approval = readReleaseApproval()) {
+  if (!approval) return;
   for (const game of literacyGames) {
     const actual = artifactHashes(directory, game);
     const expected = approval.get(game.id);
-    if (actual.htmlSha256 !== expected.htmlSha256 || actual.manifestSha256 !== expected.manifestSha256) {
-      throw new Error('Approved artifact changed: ' + game.id);
-    }
+    assertArtifactApproval(actual, expected);
   }
 }

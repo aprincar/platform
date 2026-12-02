@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { assertOfficialCatalog } from '../games/official/scripts/release-catalog.mjs';
+import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const surfaces = [path.join(root, 'apps', 'app', 'public'), path.join(root, 'apps', 'hub', 'public')];
@@ -18,6 +18,7 @@ const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const errors = [];
 const registries = surfaces.map((surface) => json(path.join(surface, 'registry.json')));
 for (const registry of registries) assertOfficialCatalog(registry);
+for (const surface of surfaces) verifyApprovedArtifacts(path.join(surface, 'extensions'));
 
 function normalized(entries) {
   return entries.map((entry) => ({

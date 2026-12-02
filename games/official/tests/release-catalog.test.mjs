@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../src/config/games.mjs';
 import { literacyGames } from '../src/config/literacy-games.mjs';
-import { validateReleaseApproval, expectedOfficialGames, assertOfficialCatalog } from '../scripts/release-catalog.mjs';
+import { validateReleaseApproval, expectedOfficialGames, assertOfficialCatalog, assertArtifactApproval } from '../scripts/release-catalog.mjs';
 
 const entries = expected => expected.map(game => ({ id: game.id, trust: 'official', skills: [game.skillId] }));
 const sheet = () => ({
@@ -34,4 +34,12 @@ test('all three literacy artifacts require explicit exact hash approval', () => 
   assert.doesNotThrow(() => assertOfficialCatalog(entries(expected), expected));
   const wrong = entries(expected); wrong.at(-1).skills = ['reading.decode-word'];
   assert.throws(() => assertOfficialCatalog(wrong, expected));
+});
+
+test('an approved manifest or HTML cannot be silently replaced', () => {
+  const expected = sheet().games[0];
+  assert.doesNotThrow(() => assertArtifactApproval({ ...expected }, expected));
+  assert.throws(() => assertArtifactApproval({ ...expected, htmlSha256: 'c'.repeat(64) }, expected));
+  assert.throws(() => assertArtifactApproval({ ...expected, manifestSha256: 'd'.repeat(64) }, expected));
+  assert.throws(() => assertArtifactApproval(expected, undefined));
 });

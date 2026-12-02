@@ -10,7 +10,10 @@ test('native App and Hub deep links and offline games', async ({ page, context }
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await page.goto('/hub/');
   await expect(page.getByRole('heading', { name: 'Jogos são peças do ecossistema.' })).toBeVisible();
-  await expect(page.locator('.hub-card')).toHaveCount(14);
+  const registryResponse = await page.request.get('/registry.json');
+  expect(registryResponse.ok()).toBe(true);
+  const publishedRegistry = (await registryResponse.json()) as { id: string }[];
+  await expect(page.locator('.hub-card')).toHaveCount(publishedRegistry.length);
   const game = page.locator('.hub-card').filter({ hasText: 'Conte os Bichos' });
   await game.getByRole('link', { name: 'Abrir no Aprincar' }).click();
   await expect(page).toHaveURL(/\/app\/play\/aprincar\.counting-animals/);

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { assertOfficialCatalog } from '../games/official/scripts/release-catalog.mjs';
+import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
 
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const output = 'dist/cloudflare';
@@ -31,6 +31,7 @@ if (registry !== fs.readFileSync(path.join(output, 'hub/registry.json'), 'utf8')
 }
 const entries = JSON.parse(registry);
 assertOfficialCatalog(entries);
+verifyApprovedArtifacts(path.join(output, 'extensions'));
 for (const entry of entries) {
   for (const url of [entry.entryUrl, entry.manifestUrl]) {
     if (!/^\/extensions\/[a-z0-9-]+\/(game\.html|manifest\.json)$/.test(url)) {

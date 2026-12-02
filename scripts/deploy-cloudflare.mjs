@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { assertOfficialCatalog } from '../games/official/scripts/release-catalog.mjs';
+import { assertOfficialCatalog, verifyApprovedArtifacts } from '../games/official/scripts/release-catalog.mjs';
 
 const worker = 'aprincar-platform';
 const site = 'https://aprincar-platform.kivervinicius.workers.dev';
@@ -15,6 +15,7 @@ if (fs.readFileSync(path.join(directory, 'production-sha.txt'), 'utf8').trim() !
 }
 const registry = JSON.parse(fs.readFileSync(path.join(directory, 'registry.json'), 'utf8'));
 assertOfficialCatalog(registry);
+verifyApprovedArtifacts(path.join(directory, 'extensions'));
 for (const entry of registry) {
   if (!/^\/extensions\/[a-z0-9-]+\/game\.html$/.test(entry.entryUrl)) {
     throw new Error('Invalid game path');
