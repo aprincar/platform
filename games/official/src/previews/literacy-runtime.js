@@ -7,6 +7,7 @@
   const actions = get('actions');
   const slots = get('slots');
   const feedback = get('feedback');
+  const picture = get('word-picture');
   let wordIndex = 0;
   let listeningIndex = 0;
   let family = catalog.families[0];
@@ -84,6 +85,10 @@
     const item = inFamily(catalog.words)[wordIndex];
     get('heading').textContent = 'Monte a palavra';
     get('instruction').textContent = 'Encontre as sílabas de ' + item.label + '.';
+    const illustration = literacyIllustration(item.id);
+    picture.hidden = !illustration;
+    if (illustration) picture.src = illustration;
+    picture.alt = item.label;
     slots.hidden = false;
     slots.replaceChildren();
     choices.replaceChildren();
@@ -141,6 +146,8 @@
       element.setAttribute('aria-pressed', String(element.dataset.mode === mode));
     }
     slots.hidden = true;
+    picture.hidden = true;
+    picture.removeAttribute('src');
     slots.replaceChildren();
     choices.replaceChildren();
     actions.replaceChildren();

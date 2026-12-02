@@ -12,6 +12,7 @@ const sources = [
   'src/common/pedagogical-audio.mjs',
   'src/challenges/literacy-session.mjs',
   'src/challenges/literacy-host.mjs',
+  'src/challenges/literacy-illustrations.mjs',
 ].map(file => read(file).replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, ''));
 const recordingDirectory = process.env.APRINCAR_RECORDINGS_DIR
   ? path.resolve(process.env.APRINCAR_RECORDINGS_DIR)

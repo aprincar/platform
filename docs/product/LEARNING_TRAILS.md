@@ -41,3 +41,7 @@ A suíte de validação adiciona um fixture Vite em loopback (porta 4186), sem i
 ## Produção de áudio sem serviço pago
 
 Executar `npm run export:recording-kit -w aprincar-games-official` para criar a planilha JSON de 60 clipes em `games/official/dist/recording-kit/recordings.json`. Gravar localmente com microfone e editor gratuito, exportar WAV PCM mono 16-bit (16–48 kHz, 0,1–8 s), nomear pelo ID. A revisão deve registrar autor, revisor distinto, data, licença e SHA-256 do arquivo exato. Nenhuma aprovação é gerada automaticamente. Copiar o índice e os WAV aprovados para `games/official/content/literacy-recordings/` ou apontar `APRINCAR_RECORDINGS_DIR` a uma pasta local. Executar `npm run build:literacy-preview -w aprincar-games-official`. O empacotador verifica identidade, hash, formato, tamanho e revisão, embute apenas clipes aprovados e mantém o catálogo como draft. Não precisa de ElevenLabs, API, CDN ou CI paga. Os testes usam PCM silencioso exclusivamente como fixture, nunca como conteúdo infantil.
+
+## Ilustrações offline
+
+As 18 palavras do catálogo draft possuem ilustrações vetoriais procedurais originais, embutidas em data URI e exibidas na montagem de palavras. Não dependem de banco de imagens, fonte externa ou serviço pago. A palavra escrita continua visível como apoio; essa mecânica é prática assistida. A identificação visual de cada figura e sua adequação ao público infantil continuam sujeitas à revisão pedagógica. Os testes verificam cobertura, distinção e ausência de recursos externos.
