@@ -1,12 +1,15 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { games as gameConfigs } from '../src/config/games.mjs';
+import { expectedOfficialGames, assertOfficialCatalog, readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
 
 const gamesDirectory = new URL('../games/', import.meta.url).pathname;
 const outputDirectory = new URL('../dist/', import.meta.url).pathname;
 const baseUrl = (process.env.APRINCAR_GAMES_BASE_URL ?? '').replace(/\/$/, '');
-const configById = new Map(gameConfigs.map((game) => [game.id, game]));
+const approval = readReleaseApproval();
+const expected = expectedOfficialGames(approval);
+if (approval) verifyApprovedArtifacts(gamesDirectory, approval);
+const bySlug = new Map(expected.map(game => [game.slug, game]));
 
 // Own only the canonical registry and extension output, not draft artifacts.
 fs.rmSync(path.join(outputDirectory, 'extensions'), { recursive: true, force: true });
@@ -23,7 +26,8 @@ for (const slug of fs.readdirSync(gamesDirectory)) {
   const html = fs.readFileSync(path.join(directory, 'game.html'), 'utf8');
   const integrity = crypto.createHash('sha256').update(html).digest('hex');
   const target = path.join(outputDirectory, 'extensions', slug);
-  const gameConfig = configById.get(manifest.id);
+  const gameConfig = bySlug.get(slug);
+  if (!gameConfig || gameConfig.id !== manifest.id) throw new Error('Unapproved official directory: ' + slug);
 
   fs.mkdirSync(target, { recursive: true });
   fs.copyFileSync(path.join(directory, 'manifest.json'), path.join(target, 'manifest.json'));
@@ -52,5 +56,6 @@ for (const slug of fs.readdirSync(gamesDirectory)) {
   });
 }
 
+assertOfficialCatalog(registry, expected);
 fs.writeFileSync(path.join(outputDirectory, 'registry.json'), JSON.stringify(registry, null, 2));
 console.log(`Registry generated with ${registry.length} games`);

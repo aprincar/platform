@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { literacyDraft as draft, validateLiteracyCatalog } from '../src/challenges/literacy.mjs';
 import { loadReviewedRecordings } from './literacy-recordings.mjs';
-import { literacySkills } from '../src/challenges/literacy-evidence.mjs';
+import { literacyGames } from '../src/config/literacy-games.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -44,30 +44,29 @@ fs.mkdirSync(directory, { recursive: true });
 fs.writeFileSync(path.join(directory, 'literacy.html'), html);
 // Separate artifacts for contract testing only. Never copied to the public registry.
 const registry = [];
-for (const [slug, mode, name] of [
-  ['letter-sound-explorer', 'explore', 'Explorador de Sons'],
-  ['syllable-listening', 'listen', 'Ouça e Encontre'],
-  ['word-builder', 'word', 'Monte Palavras'],
-]) {
+for (const config of literacyGames) {
+  const { slug, mode, name } = config;
   const target = path.join(directory, slug);
   fs.mkdirSync(target, { recursive: true });
   const game = html.replace('<main>', `<main data-fixed-mode="${mode}" data-assessment="${candidate}">`)
     .replace('Laboratório interno: conteúdo em revisão. Não registra progresso nem domínio.', candidate
-      ? 'Candidato interno: conteúdo revisado, em homologação técnica.'
+      ? 'Pratique com calma. Cada brincadeira ajuda você a aprender.'
       : 'Laboratório interno: conteúdo em revisão. Não registra progresso nem domínio.');
-  const skills = candidate ? [literacySkills[mode]] : [];
+  const skills = candidate ? [config.skillId] : [];
   fs.writeFileSync(path.join(target, 'game.html'), game);
   const manifest = {
-    manifestVersion: 1, id: 'aprincar.' + slug, kind: 'game', version: candidate ? '0.1.0-rc.1' : '0.1.0-alpha.1', publisher: 'aprincar',
-    name: { 'pt-BR': name }, engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
+    manifestVersion: 1, id: 'aprincar.' + slug, kind: 'game', version: candidate ? '1.0.0' : '0.1.0-alpha.1', publisher: 'aprincar',
+    name: { 'pt-BR': name }, description: { 'pt-BR': config.description }, engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
     entrypoints: { game: 'game.html' }, permissions: ['audio'], optionalPermissions: [],
-    contributes: { skills, ageGuidance: { min: 5, max: 8 }, playType: 'practice' },
+    contributes: { skills, ageGuidance: { min: 5, max: 8 }, playType: 'practice', interests: ['literacy'] },
+    experience: config.experience,
     offline: true, bundleMode: 'single-html',
   };
   fs.writeFileSync(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   registry.push({
     id: manifest.id, version: manifest.version, trust: 'experimental', publisher: manifest.publisher,
-    name: manifest.name, skills, integrity: createHash('sha256').update(game).digest('hex'),
+    name: manifest.name, description: manifest.description, objective: { 'pt-BR': config.objective },
+    ageGuidance: manifest.contributes.ageGuidance, skills, integrity: createHash('sha256').update(game).digest('hex'),
     entryUrl: slug + '/game.html', manifestUrl: slug + '/manifest.json',
   });
 }

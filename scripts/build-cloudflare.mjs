@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { assertOfficialCatalog } from '../games/official/scripts/release-catalog.mjs';
 
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const output = 'dist/cloudflare';
@@ -29,9 +30,7 @@ if (registry !== fs.readFileSync(path.join(output, 'hub/registry.json'), 'utf8')
   throw new Error('App/Hub registry drift');
 }
 const entries = JSON.parse(registry);
-if (entries.length !== 14 || new Set(entries.map((entry) => entry.id)).size !== entries.length) {
-  throw new Error('Expected the certified baseline of 14 distinct games');
-}
+assertOfficialCatalog(entries);
 for (const entry of entries) {
   for (const url of [entry.entryUrl, entry.manifestUrl]) {
     if (!/^\/extensions\/[a-z0-9-]+\/(game\.html|manifest\.json)$/.test(url)) {

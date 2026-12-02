@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { games } from '../src/config/games.mjs';
+import { execFileSync } from 'node:child_process';
+import { literacyGames } from '../src/config/literacy-games.mjs';
+import { readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const gamesDir = path.join(root, 'games');
@@ -84,3 +87,28 @@ for (const game of games) {
 }
 
 console.log(`Built ${games.length} official games (Modular Architecture)`);
+
+// Optional literacy additions are generated only from reviewed committed sources.
+const approval = readReleaseApproval();
+if (approval) {
+  const env = { ...process.env };
+  delete env.APRINCAR_RECORDINGS_DIR;
+  execFileSync(process.execPath, [path.join(root, 'scripts/build-literacy-preview.mjs'), '--candidate'], { env, stdio: 'inherit' });
+  const candidate = path.join(root, 'dist', 'release-candidate');
+  verifyApprovedArtifacts(candidate, approval);
+  for (const game of literacyGames) {
+    const destination = path.join(gamesDir, game.slug);
+    fs.mkdirSync(destination, { recursive: true });
+    for (const file of ['game.html', 'manifest.json']) {
+      fs.copyFileSync(path.join(candidate, game.slug, file), path.join(destination, file));
+    }
+    fs.writeFileSync(path.join(destination, 'README.md'), '# ' + game.name + '\n\nGenerated from reviewed literacy content.\n');
+  }
+} else {
+  // Revoke only generated literacy snapshots, never other source directories.
+  for (const game of literacyGames) {
+    const directory = path.join(gamesDir, game.slug);
+    for (const file of ['game.html', 'manifest.json', 'README.md']) fs.rmSync(path.join(directory, file), { force: true });
+    if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
+  }
+}
