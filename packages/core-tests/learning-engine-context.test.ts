@@ -96,3 +96,26 @@ test('Learning Engine 2.0 heavily prioritizes cached games when offline', () => 
 
   assert.equal(result.recommended?.id, 'aprincar.color-match');
 });
+
+test('review recommendations use only the active profile and available official games', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const profile = { id: 'p1', name: 'Lia', age: 5 };
+  const evidence = [{
+    id: 'ev1', profileId: 'p1', gameId: mockRegistry[0]!.id,
+    sessionId: 'session1', skillId: 'math.counting.1-10', result: 'success' as const,
+    independent: true, assistance: 'none' as const, difficulty: 0.5, confidence: 0.8,
+    occurredAt: '2026-11-01T12:00:00Z', trust: 'official' as const,
+  }];
+  const base = { profile, registry: mockRegistry, nowMs: now };
+  const plain = recommendNextExperience(base);
+  const review = recommendNextExperience({ ...base, evidence });
+  const score = (value: ReturnType<typeof recommendNextExperience>) =>
+    value.ranked.find(row => row.entry.id === mockRegistry[0]!.id)?.score;
+  assert.equal(score(review), score(plain)! + 24);
+  assert.equal(review.ranked.find(row => row.entry.id === mockRegistry[0]!.id)?.reason, 'Uma atividade para rever com calma');
+  assert.equal(score(recommendNextExperience({ ...base, profile: { ...profile, id: 'p2' }, evidence })), score(plain));
+  assert.equal(score(recommendNextExperience({ ...base, evidence: evidence.map(ev => ({ ...ev, trust: 'experimental' as const })) })), score(plain));
+  assert.equal(recommendNextExperience({
+    ...base, evidence, isOffline: true, offlineReadyIds: new Set([mockRegistry[2]!.id]),
+  }).recommended?.id, mockRegistry[2]!.id);
+});

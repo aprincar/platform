@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickCanvasTarget, completeOnboarding, getGameState, waitForGameInput } from './helpers';
+import { clickCanvasTarget, completeOnboarding, confirmAdult, getGameState, waitForGameInput } from './helpers';
 
 test('a trail launches a real game, resumes after exit and isolates profile progress', async ({ page }) => {
   await completeOnboarding(page, 'Trilha');
@@ -43,4 +43,17 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await page.getByRole('button', { name: 'Menu de perfis' }).click();
   await page.getByRole('menuitem', { name: 'Trilha' }).click();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+
+  await page.goto('/parent');
+  await confirmAdult(page);
+  const summary = page.getByRole('region', { name: 'Trilhas de aprendizagem' });
+  const counting = summary.locator('.skill-row').filter({ hasText: 'Vamos contar' });
+  await expect(counting.getByText('1 de 3 atividades praticadas')).toBeVisible();
+  await page.getByLabel('Perfil acompanhado').click();
+  await page.getByRole('option', { name: /Rui/ }).click();
+  await expect(counting.getByText('0 de 3 atividades praticadas')).toBeVisible();
+  await expect(counting.getByText('1 de 3 atividades praticadas')).toHaveCount(0);
+  await page.getByLabel('Perfil acompanhado').click();
+  await page.getByRole('option', { name: /Trilha/ }).click();
+  await expect(counting.getByText('1 de 3 atividades praticadas')).toBeVisible();
 });

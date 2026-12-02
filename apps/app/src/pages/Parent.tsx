@@ -61,8 +61,8 @@ export function Parent() {
   const dailyLimit = current?.dailyLimit ?? 0;
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
-    () => current ? summarizeLearningTrails(profile!.id, current.evidence, registry, Date.now()) : [],
-    [profile?.id, current, registry],
+    () => current ? summarizeLearningTrails(current.profileId, current.evidence, registry, Date.now()) : [],
+    [current, registry],
   );
 
   const [pinRequired, setPinRequired] = useState(false);
@@ -141,6 +141,7 @@ export function Parent() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Select
+            aria-label="Perfil acompanhado"
             value={profile?.id}
             onChange={(val) => val && selectProfile(val)}
             data={profiles.map((p) => ({ value: p.id, label: `${p.avatar} ${p.name}` }))}

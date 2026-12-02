@@ -1,4 +1,5 @@
-import type { RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import type { EvidenceEvent, RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import { LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
 
 export interface LearningRecommendationInput {
   profile?: {
@@ -10,6 +11,8 @@ export interface LearningRecommendationInput {
   } | null;
   registry: RegistryEntry[];
   skillStates?: SkillState[];
+  evidence?: readonly EvidenceEvent[];
+  nowMs?: number;
   recentGameIds?: string[];
   offlineReadyIds?: Set<string>;
   libraryIds?: Set<string>;
@@ -38,6 +41,8 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     profile,
     registry,
     skillStates = [],
+    evidence = [],
+    nowMs = Date.now(),
     recentGameIds = [],
     offlineReadyIds = new Set(),
     libraryIds = new Set(),
@@ -50,7 +55,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
 
   const skillStateMap = new Map<string, SkillState>();
   for (const st of skillStates) {
-    skillStateMap.set(st.skillId, st);
+    if (profile && st.profileId === profile.id) skillStateMap.set(st.skillId, st);
   }
 
   const childAge = profile?.age ?? 5;
@@ -59,11 +64,29 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  const available = isOffline ? registry.filter((entry) => offlineReadyIds.has(entry.id)) : registry;
+  const eligible = registry.filter((entry) => entry.trust !== 'experimental');
+  const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
+  const reviewIds = new Set<string>();
+  if (profile && evidence.length) {
+    for (const base of LEARNING_TRAILS) {
+      const trail = resolveLearningTrail(base.worldId, eligible);
+      if (!trail) continue;
+      const ids = new Set(trail.steps.filter((step) => available.some((entry) =>
+        entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+      )).map((step) => step.gameId));
+      for (const step of getTrailProgress(trail, profile.id, evidence, ids, nowMs)) {
+        if (step.available && step.review) reviewIds.add(step.step.gameId);
+      }
+    }
+  }
   const ranked: RecommendationScore[] = available.map((entry) => {
     let score = 50; // Base score
     const reasons: string[] = [];
 
+    if (reviewIds.has(entry.id) && entry.trust === 'official') {
+      score += 24;
+      reasons.push('Uma atividade para rever com calma');
+    }
     const contributesSkills = entry.skills ?? [];
     let focusMatch = false;
     let contextDiversity = false;

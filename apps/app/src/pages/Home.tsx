@@ -21,6 +21,8 @@ export function Home() {
   const { profile, registry, libraryIds, isOfflineReady } = useAppStore();
   const [recommendation, setRecommendation] = useState<{
     profileId: string;
+    offline: boolean;
+    registry: typeof registry;
     value: LearningRecommendation;
   } | null>(null);
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -38,10 +40,11 @@ export function Home() {
     let active = true;
     void Promise.all([
       db.skillStates.where('profileId').equals(profile.id).toArray(),
+      db.evidence.where('profileId').equals(profile.id).toArray(),
       db.sessions.where('profileId').equals(profile.id).toArray(),
       Promise.all(registry.map(async (entry) => [entry.id, await isOfflineReady(entry)] as const)),
     ])
-      .then(([skillStates, sessions, cached]) => {
+      .then(([skillStates, evidence, sessions, cached]) => {
         if (!active) return;
         const recentGameIds = sessions
           .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
@@ -49,10 +52,13 @@ export function Home() {
         const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([id]) => id));
         setRecommendation({
           profileId: profile.id,
+          offline,
+          registry,
           value: recommendNextExperience({
             profile,
             registry,
             skillStates,
+            evidence,
             recentGameIds,
             offlineReadyIds,
             libraryIds,
@@ -66,12 +72,15 @@ export function Home() {
     return () => {
       active = false;
     };
-  }, [profile, registry, libraryIds, offline]);
+  }, [profile, registry, libraryIds, offline, isOfflineReady]);
   const age = profile?.age ?? 5;
   const fitting = registry.filter(
     (entry) => age >= (entry.ageGuidance?.min ?? 2) - 1 && age <= (entry.ageGuidance?.max ?? 10) + 1,
   );
-  const ranked = recommendation && recommendation.profileId === profile?.id ? recommendation.value : null;
+  const ranked =
+    recommendation?.profileId === profile?.id && recommendation?.offline === offline && recommendation?.registry === registry
+      ? recommendation.value
+      : null;
   const featured = ranked
     ? ranked.ranked.slice(0, 4).map(({ entry }) => entry)
     : offline
