@@ -13,6 +13,14 @@ import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
+  const { profile, registry } = useAppStore();
+  const entry = registry.find((item) => item.id === gameId);
+  const identity = JSON.stringify([profile?.id, gameId, entry?.version, entry?.integrity, entry?.trust]);
+  return <PlayRuntime key={identity} />;
+}
+
+function PlayRuntime() {
+  const { gameId } = useParams({ from: '/play/$gameId' });
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
   const { registry, profile } = useAppStore();
@@ -24,6 +32,7 @@ export function Play() {
   };
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
   const [limitReached, setLimitReached] = useState(false);
   const [limitMinutes, setLimitMinutes] = useState(0);
@@ -100,7 +109,7 @@ export function Play() {
     return () => {
       active = false;
     };
-  }, [entry?.id, entry?.version, profile?.id]);
+  }, [entry?.id, entry?.version, entry?.integrity, profile?.id, retry]);
 
   const services = useMemo(
     () => (profile && entry ? createGameServices(profile.id, gameId, entry.trust) : null),
@@ -236,15 +245,7 @@ export function Play() {
         {error ? (
           <GameError
             message={error}
-            onRetry={() => {
-              setError('');
-              if (entry) {
-                void extensionManager
-                  .resolve(entry)
-                  .then(setResolved)
-                  .catch((cause) => setError(String(cause)));
-              }
-            }}
+            onRetry={() => setRetry((value) => value + 1)}
             onExit={leaveGame}
           />
         ) : !entry ? (

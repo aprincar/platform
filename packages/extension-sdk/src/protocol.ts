@@ -79,15 +79,16 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
       )
         return { ok: false, error: 'invalid skillId' };
       if (
-        payload.result !== undefined &&
-        !['success', 'failure', 'observed'].includes(String(payload.result))
+        typeof payload.result !== 'string' ||
+        !['success', 'failure', 'observed'].includes(payload.result)
       )
         return { ok: false, error: 'invalid evidence result' };
       if (payload.independent !== undefined && typeof payload.independent !== 'boolean')
         return { ok: false, error: 'independent must be boolean' };
       if (
         payload.assistance !== undefined &&
-        !['none', 'hint', 'guided'].includes(String(payload.assistance))
+        (typeof payload.assistance !== 'string' ||
+          !['none', 'hint', 'guided', 'visual-cue'].includes(payload.assistance))
       )
         return { ok: false, error: 'invalid assistance' };
       if (payload.difficulty !== undefined && !finiteInRange(payload.difficulty, 0, 1))
@@ -96,9 +97,9 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         return { ok: false, error: 'confidence must be finite between 0 and 1' };
       if (
         payload.attempts !== undefined &&
-        (!Number.isInteger(payload.attempts) || !finiteInRange(payload.attempts, 1, 50))
+        (!Number.isInteger(payload.attempts) || !finiteInRange(payload.attempts, 1, 120))
       )
-        return { ok: false, error: 'attempts must be an integer between 1 and 50' };
+        return { ok: false, error: 'attempts must be an integer between 1 and 120' };
       if (payload.metadata !== undefined && encodedBytes(payload.metadata) > MAX_METADATA_BYTES)
         return { ok: false, error: 'metadata exceeds size limit' };
       return { ok: true };
@@ -160,4 +161,23 @@ export class RuntimeBudget {
     this.used.reward = 0;
     this.used.storageWrite = 0;
   }
+}
+
+/** Normalize the legacy visual-cue alias at the persistence boundary. */
+export function normalizeEvidenceOutcome(
+  payload: { result?: unknown; independent?: unknown; assistance?: unknown },
+  observational = false,
+): { result: 'success' | 'failure' | 'observed'; independent: boolean; assistance: 'none' | 'hint' | 'guided' } {
+  if (payload.result !== 'success' && payload.result !== 'failure' && payload.result !== 'observed') {
+    throw new Error('Evidence requires an explicit outcome');
+  }
+  const assistance = payload.assistance === 'visual-cue' || payload.assistance === 'hint'
+    ? 'hint'
+    : payload.assistance === 'guided' ? 'guided' : 'none';
+  const independent = payload.independent === true && assistance === 'none';
+  return {
+    result: observational ? 'observed' : payload.result,
+    independent,
+    assistance: !independent && assistance === 'none' ? 'guided' : assistance,
+  };
 }
