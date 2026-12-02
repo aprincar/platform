@@ -32,7 +32,7 @@ O catálogo de jogos oficiais está entrando em uma sprint própria de **hardeni
 
 Abra **https://aprincar.github.io/platform/**.
 
-O beta foi desenhado para funcionar no navegador e manter a experiência principal local-first. Problemas de navegação, instalação, progresso, runtime ou jogos oficiais devem ser reportados nas [issues deste repositório](https://github.com/aprincar/platform/issues).
+O beta foi desenhado para funcionar no navegador e manter a experiência principal local-first. Problemas de navegação, instalação, progresso, runtime ou jogos oficiais devem seguir as orientações de [suporte](SUPPORT.md). Nunca envie dados infantis reais em uma issue pública.
 
 ### Quero rodar localmente
 

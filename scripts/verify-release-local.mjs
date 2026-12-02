@@ -19,6 +19,7 @@ const steps = [
   [npm, 'ci'],
   [npm, 'exec', '--', 'playwright', 'install', 'chromium'],
   [npm, 'run', 'test'],
+  ['--test', 'scripts/verify-published-site.test.mjs'],
   [npm, 'run', 'typecheck'],
   [npm, 'run', 'lint'],
   [npm, 'run', 'format:check'],

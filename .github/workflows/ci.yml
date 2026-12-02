@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test
+      - run: node --test scripts/verify-published-site.test.mjs
       - run: npm run typecheck
       - run: npm run lint
       - name: Check formatting

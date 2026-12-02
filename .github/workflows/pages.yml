@@ -157,6 +157,12 @@ jobs:
         with:
           artifact_name: ${{ needs.build-site.outputs.artifact_name }}
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Verify published SHA and game catalog
         env:
           SITE: https://aprincar.github.io/platform
@@ -175,3 +181,4 @@ jobs:
           curl -fsSL "$SITE/hub/" >/dev/null
           curl -fsSL "$SITE/preview/approved-ui/" >/dev/null
           curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e --argjson count "$EXPECTED_GAME_COUNT" 'type == "array" and length == $count'
+          node scripts/verify-published-site.mjs "$SITE/" "$EXPECTED_SHA"
