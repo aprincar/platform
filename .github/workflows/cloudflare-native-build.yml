@@ -26,10 +26,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate canonical games and synchronize App/Hub snapshots
+        id: generate-snapshot
+        run: npm run build:games
+      - name: Verify canonical game integrity
+        run: npm run verify:official
       - run: node --test deploy/cloudflare/native-worker.test.mjs scripts/verify-cloudflare-package.test.mjs
-      - run: npm run verify:official
       - run: npm run build:cloudflare
       - run: node scripts/deploy-cloudflare.mjs
+      - name: Upload generated canonical snapshot for reconciliation
+        if: always() && steps.generate-snapshot.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aprincar-official-snapshot-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            games/official/games/
+            apps/app/public/registry.json
+            apps/app/public/extensions/
+            apps/hub/public/registry.json
+            apps/hub/public/extensions/
+          if-no-files-found: error
+          retention-days: 7
       - run: npm run build:literacy-preview -w aprincar-games-official
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config playwright.cloudflare.config.ts
