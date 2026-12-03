@@ -17,15 +17,24 @@ const types = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain',
 };
+// Test-only revision marker. The production Worker and bundle remain unchanged.
+let revision = 'baseline';
 const ASSETS = {
   async fetch(request) {
     const pathname = new URL(request.url).pathname;
     const file = path.resolve(root, '.' + decodeURIComponent(pathname));
     if (!file.startsWith(root + path.sep)) return new Response(null, { status: 404 });
     try {
-      const bytes = await fs.readFile(file);
+      let bytes = await fs.readFile(file);
+      if (pathname === '/app/sw.js') {
+        const marker = `\nself.addEventListener('message',event=>{if(event.data==='APRINCAR_VALIDATION_REVISION')event.ports[0]?.postMessage(${JSON.stringify(revision)});});\n`;
+        bytes = Buffer.concat([bytes, Buffer.from(marker)]);
+      }
       return new Response(request.method === 'HEAD' ? null : bytes, {
-        headers: { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' },
+        headers: {
+          'Content-Type': types[path.extname(file)] ?? 'application/octet-stream',
+          ...(pathname === '/app/sw.js' ? { 'Cache-Control': 'no-store' } : {}),
+        },
       });
     } catch (error) {
       if (['ENOENT', 'EISDIR', 'ENOTDIR'].includes(error.code)) return new Response(null, { status: 404 });
@@ -37,6 +46,16 @@ http
   .createServer(async (incoming, outgoing) => {
     try {
       const url = new URL(incoming.url, 'http://127.0.0.1:4185');
+      if (url.pathname === '/__validation/revision' && incoming.method === 'POST') {
+        const next = url.searchParams.get('value');
+        if (next !== 'baseline' && next !== 'candidate') {
+          outgoing.writeHead(400).end();
+          return;
+        }
+        revision = next;
+        outgoing.writeHead(204).end();
+        return;
+      }
       const request = new Request(url, { method: incoming.method, headers: incoming.headers });
       // Only this loopback validation server exposes the draft, never the deployed Worker.
       const draftPattern =

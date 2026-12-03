@@ -19,6 +19,13 @@ export interface ExtensionNetwork {
   fetch(url: string): Promise<FetchLikeResponse>;
 }
 
+export class OfflineStorageQuotaError extends Error {
+  constructor(cause: unknown) {
+    super('Espaço insuficiente neste dispositivo. Libere downloads pelo gerenciador offline.', { cause });
+    this.name = 'OfflineStorageQuotaError';
+  }
+}
+
 export class ExtensionManager {
   private readonly cache: ExtensionCache;
   private readonly network: ExtensionNetwork;
@@ -106,7 +113,14 @@ export class ExtensionManager {
       source: 'remote',
       resolvedAt: new Date().toISOString(),
     };
-    await this.cache.put(key, resolved);
+    try {
+      await this.cache.put(key, resolved);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'QuotaExceededError') {
+        throw new OfflineStorageQuotaError(error);
+      }
+      throw error;
+    }
     return resolved;
   }
   async unpin(entry: Pick<RegistryEntry, 'id' | 'version'>): Promise<void> {

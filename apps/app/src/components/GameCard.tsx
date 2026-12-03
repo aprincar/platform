@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { OfflineBadge, TrustBadge } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
+import { OfflineStorageQuotaError } from '@aprincar/extension-manager';
 import { getSkill } from '@aprincar/skill-graph';
 import { Link } from '@tanstack/react-router';
 import { familyForGame } from '../game-families';
@@ -267,7 +268,7 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
     return () => {
       active = false;
     };
-  }, [entry.id, entry.version]);
+  }, [entry.id, entry.version, entry.integrity]);
   const family = familyForGame(entry.id);
   const primarySkill = entry.skills[0] ? getSkill(entry.skills[0]) : undefined;
   const name = entry.name['pt-BR'] ?? entry.id.split('.').at(-1)?.replaceAll('-', ' ');
@@ -322,8 +323,12 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
               try {
                 await store.prepareOffline(entry);
                 setOffline(await store.isOfflineReady(entry));
-              } catch {
-                setError('Não foi possível baixar. Tente novamente.');
+              } catch (cause) {
+                setError(
+                  cause instanceof OfflineStorageQuotaError
+                    ? cause.message
+                    : 'Não foi possível baixar. Tente novamente.',
+                );
               } finally {
                 setBusy(false);
               }

@@ -1,0 +1,110 @@
+import { expect, test, type Page } from '@playwright/test';
+import { clickCanvasTarget, completeOnboarding, getGameState, waitForGameInput } from '../../e2e/helpers';
+
+async function workerRevision(page: Page, useActive = false) {
+  return page.evaluate(async (active) => {
+    const registration = await navigator.serviceWorker.getRegistration('/app/');
+    const worker = active ? registration?.active : navigator.serviceWorker.controller;
+    if (!worker || worker.state !== 'activated') return null;
+    return new Promise<string | null>((resolve) => {
+      const channel = new MessageChannel();
+      const finish = (value: string | null) => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(value);
+      };
+      const timer = window.setTimeout(() => finish(null), 2000);
+      channel.port1.onmessage = (event) => finish(String(event.data));
+      worker.postMessage('APRINCAR_VALIDATION_REVISION', [channel.port2]);
+    });
+  }, useActive);
+}
+
+test('service worker update and rollback preserve local practice and prepared game', async ({
+  page,
+  context,
+  request,
+}) => {
+  const switchRevision = async (revision: string) => {
+    const response = await request.post('/__validation/revision?value=' + revision);
+    expect(response.status()).toBe(204);
+  };
+  await switchRevision('baseline');
+  const neutral = await context.newPage();
+  try {
+    await completeOnboarding(page, 'Continuidade');
+    await expect.poll(() => workerRevision(page)).toBe('baseline');
+    await page.goto('/app/world/quantities');
+    const trail = page.getByRole('region', { name: 'Vamos contar' });
+    await trail.getByRole('link', { name: 'Continuar' }).click();
+    const iframe = page.locator('iframe[title="Conte os Bichos"]');
+    await expect(iframe).toBeVisible();
+    const frame = await (await iframe.elementHandle())?.contentFrame();
+    expect(frame).toBeTruthy();
+    await expect.poll(() => frame!.evaluate(() => Boolean(window.__APRINCAR_GAME_STATE__))).toBe(true);
+    await waitForGameInput(frame!);
+    const initial = await getGameState(frame!);
+    const answer = initial.targets.find(
+      (target) => target.kind === 'choice' && target.value === initial.challenge.answer,
+    );
+    expect(answer).toBeTruthy();
+    await clickCanvasTarget(page, frame!, answer!);
+    await expect.poll(async () => (await getGameState(frame!)).level).toBeGreaterThan(initial.level);
+    await page.getByRole('button', { name: 'Sair do jogo' }).click();
+    await page.getByRole('button', { name: 'Sair e voltar' }).click();
+    await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+
+    // Keep an out-of-scope tab alive to observe activation without a controlled client.
+    await neutral.goto('/hub/');
+    await expect(neutral.getByRole('heading', { name: 'Jogos são peças do ecossistema.' })).toBeVisible();
+
+    for (const revision of ['candidate', 'baseline']) {
+      await switchRevision(revision);
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration('/app/');
+        if (!registration) throw new Error('Missing App service worker');
+        await registration.update();
+      });
+      await expect
+        .poll(() =>
+          page.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration('/app/');
+            return registration?.waiting?.state;
+          }),
+        )
+        .toBe('installed');
+      // The old worker remains in control while the existing client is open.
+      expect(await workerRevision(page)).toBe(revision === 'candidate' ? 'baseline' : 'candidate');
+      await page.goto('/hub/');
+      await expect.poll(() => workerRevision(neutral, true), { timeout: 15_000 }).toBe(revision);
+      await page.goto('/app/world/quantities');
+      await expect.poll(() => workerRevision(page)).toBe(revision);
+      await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+      await context.setOffline(true);
+      try {
+        await page.reload();
+        await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
+        await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+        const card = page.locator('[data-game-id="aprincar.counting-animals"]');
+        await expect(card.getByText('Offline pronto')).toBeVisible();
+        await card.getByRole('link', { name: 'Jogar Conte os Bichos' }).click();
+        await expect(iframe).toBeVisible();
+        const offlineFrame = await (await iframe.elementHandle())?.contentFrame();
+        expect(offlineFrame).toBeTruthy();
+        await expect
+          .poll(() => offlineFrame!.evaluate(() => Boolean(window.__APRINCAR_GAME_STATE__)))
+          .toBe(true);
+        await waitForGameInput(offlineFrame!);
+        await page.getByRole('button', { name: 'Sair do jogo' }).click();
+        await page.getByRole('button', { name: 'Sair e voltar' }).click();
+      } finally {
+        await context.setOffline(false);
+      }
+      await page.goto('/app/world/quantities');
+    }
+  } finally {
+    await context.setOffline(false);
+    await switchRevision('baseline');
+    await neutral.close();
+  }
+});

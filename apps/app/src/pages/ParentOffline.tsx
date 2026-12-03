@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { db } from '@aprincar/storage';
 import { useAppStore, extensionManager } from '../app-store';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
+import { OfflineStorageQuotaError } from '@aprincar/extension-manager';
 import { TrustBadge, OfflineBadge } from '@aprincar/ui';
 
 export function ParentOffline() {
@@ -69,11 +70,13 @@ export function ParentOffline() {
       if (remove) await extensionManager.unpin(entry);
       else await prepareOffline(entry);
       await refreshStatus();
-    } catch {
+    } catch (cause) {
       setError(
-        remove
-          ? 'Não foi possível remover o download.'
-          : 'Não foi possível baixar o jogo. Confira a conexão e o espaço disponível.',
+        cause instanceof OfflineStorageQuotaError
+          ? cause.message
+          : remove
+            ? 'Não foi possível remover o download.'
+            : 'Não foi possível baixar o jogo. Confira a conexão e o espaço disponível.',
       );
     } finally {
       setLoadingMap((prev) => ({ ...prev, [entry.id]: false }));

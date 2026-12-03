@@ -190,3 +190,27 @@ test('a failed download is not permanently memoized', async () => {
   online = true;
   assert.equal((await manager.resolve(registration)).html, html);
 });
+
+test('quota exhaustion never reports a prepared game and allows retry after freeing space', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Storage recovery</h1>';
+  const registration = await entry(html);
+  const originalPut = cache.put.bind(cache);
+  let full = true;
+  cache.put = async (key, value) => {
+    if (full) {
+      const error = new Error('Storage quota exhausted');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    await originalPut(key, value);
+  };
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => ({ ok: true, text: async () => html, json: async () => manifest }),
+  });
+  await assert.rejects(manager.resolve(registration), /Espaço insuficiente/);
+  assert.equal(await manager.cached(registration), null);
+  full = false;
+  assert.equal((await manager.resolve(registration)).html, html);
+  assert.ok(await manager.cached(registration));
+});

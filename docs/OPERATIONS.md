@@ -49,3 +49,7 @@ A monitoração deve usar apenas disponibilidade HTTP, duração de requisiçõe
 ## Sessões interrompidas
 
 No histórico do responsável, uma sessão sem `endedAt` aparece como “Sem encerramento registrado”, e não como atividade necessariamente em andamento. O tempo exibido corresponde ao último checkpoint persistido. Uma interrupção abrupta do navegador pode impedir o registro de encerramento; não estimar tempo posterior sem evidência.
+
+## Ensaio local de atualização e reversão
+
+A suíte Cloudflare inclui uma troca controlada de duas revisões do Service Worker compilado no servidor de loopback. Verifica que a revisão nova espera o encerramento do cliente anterior, ativa na mesma origem, preserva a prática registrada em um jogo real e permite reabertura offline do bundle durante atualização e reversão. O marcador é exclusivo do servidor de teste: não altera o Worker de produção, o catálogo ou o schema IndexedDB. As duas revisões usam o mesmo App e os mesmos assets; portanto este ensaio não substitui migração entre builds diferentes nem rollback real Cloudflare. A recuperação de quota também é testada com um adaptador que rejeita escrita; o jogo não é considerado disponível offline até gravação válida, e a interface orienta liberar downloads. Não simular aprovação de armazenamento em aparelhos físicos.
