@@ -7,12 +7,14 @@ type Pending = {
 };
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export class AprincarGameClient {
+  private readonly requestTimeoutMs: number;
   private port: MessagePort | null = null;
   private pending = new Map<string, Pending>();
   private connectedPromise: Promise<void>;
   private connectedResolve!: () => void;
 
-  constructor(private readonly requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+  constructor(requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+    this.requestTimeoutMs = requestTimeoutMs;
     this.connectedPromise = new Promise((resolve) => {
       this.connectedResolve = resolve;
     });
