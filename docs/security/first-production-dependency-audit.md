@@ -32,3 +32,11 @@ Baseline `1e42569`: CI completa, CodeQL, Security checks, Dependency Review e bu
 ## Advisory crítico — 01/12/2026
 
 O run 46628871041 encontrou CVE-2026-137199 / GHSA-ghv9-86vm-4v8m em cross-spawn 7.0.6, além das quatro moderadas anteriores. A correção 7.1.0 consta no advisory oficial e no registro npm. O lockfile foi atualizado somente nesse pacote, com integridade obtida do registro, sem alterar as dependências transitivas ou forçar majors. Exigir npm ci e auditoria verde no novo SHA; não publicar enquanto houver high/critical.
+
+## Candidato verde e correção compatível — 03/12/2026
+
+O SHA `637eb8febb293964d9168c1d7d837fcee3dcf9ef` passou nos seis workflows, incluindo 109/109 E2E. A auditoria registrou zero high/critical e cinco moderadas; a nova ocorrência era Terser 5.51.2 (GHSA-6jpm-p5cq-9q44, corrigida a partir de 5.51.3).
+
+A [proposta de reparo](https://github.com/aprincar/platform/actions/runs/47111785702) executou npm audit fix sem force, gerando um diff de três linhas do lockfile (versão, URL e integridade do Terser 5.51.4). O npm ci, a auditoria high/critical, a verificação das versões, o typecheck, os snapshots oficiais e o build passaram com a proposta. O diff exato foi incorporado após conferir a identidade dos blobs Git. Nenhum pacote direto ou outro pacote do lockfile foi alterado.
+
+Restam quatro findings moderados associados a glob 11.1.0 e minimatch 10.2.6 na cadeia Workbox/PWA. Workbox-build 7.4.1 exige glob ^11.0.1; o advisory de glob tem correções nas linhas 13.0.7 e 14.0.2, e a correção de GHSA-c859-jr93-m5j4 exige minimatch 11.0.8. Não usar override major sem comprovar compatibilidade. O npm audit fix não resolveu esses quatro findings. Manter #59 aberta até decisão explícita de risco ou correção validada. A CI integral deve ser reexecutada no SHA que incorpora o lockfile.
