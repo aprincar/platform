@@ -255,7 +255,7 @@
           .then(() => this.updateState({ rewardStatus: 'granted' }))
           .catch((error) => {
             this.stars = Math.max(0, this.stars - 2);
-            this.starText.setText(`⭐ ${this.stars}`);
+            if (this.starText?.active) this.starText.setText(`⭐ ${this.stars}`);
             this.updateState({ rewardStatus: 'unavailable' });
             console.warn('Aprincar reward could not be persisted', error);
           });
