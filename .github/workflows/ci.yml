@@ -21,6 +21,7 @@ jobs:
       - run: npm run test
       - run: node --test scripts/verify-published-site.test.mjs
       - run: npm run typecheck
+      - run: npm run verify:release-version
       - run: npm run lint
       - name: Check formatting
         id: formatting
@@ -46,7 +47,7 @@ jobs:
       - name: Verify offline in the built PWA
         run: npx playwright test --config playwright.pwa.config.ts --max-failures=1
       - name: Semantic and responsive E2E
-        run: npm run test:e2e -- --max-failures=1
+        run: npm run test:e2e
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4

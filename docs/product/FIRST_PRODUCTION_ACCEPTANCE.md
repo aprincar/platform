@@ -20,3 +20,7 @@ Convidar responsáveis voluntários, obter autorização adequada e permitir des
 ## Gate
 
 Automação não equivale à homologação presencial. Não marcar piloto ou aprovação visual como concluídos sem evidências. Registrar problemas bloqueadores e SHA testado na issue #64; decisão explícita GO/NO-GO em #85. A versão estável permanece disponível pelo Worker Aprincar (proxy provisório do GitHub Pages). O deploy nativo depende da autorização do repositório na Cloudflare.
+
+## Diagnóstico da homologação automatizada
+
+No SHA `6e995cd`, a [CI](https://github.com/aprincar/platform/actions/runs/47018178545) aprovou 85 cenários E2E, incluindo os 70 da matriz visual, o histórico de áudio e os testes semânticos das famílias. O teste de trilhas alcançou o painel do responsável, mas o seletor por label encontrou dois elementos (combobox e listbox). O teste passa a identificar o combobox por papel e nome acessível; mantém as verificações de isolamento entre perfis. Os 23 testes restantes não foram executados nessa rodada. A CI e a verificação local não interrompem mais a suíte E2E geral após a primeira falha; a validação de versão dos workspaces e lockfile passa a integrar ambas. A execução completa do novo SHA continua necessária.

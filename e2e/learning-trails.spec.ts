@@ -55,11 +55,12 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   const summary = page.getByRole('region', { name: 'Trilhas de aprendizagem' });
   const counting = summary.locator('.skill-row').filter({ hasText: 'Vamos contar' });
   await expect(counting.getByText('1 de 3 atividades praticadas')).toBeVisible();
-  await page.getByLabel('Perfil acompanhado').click();
+  const selector = page.getByRole('combobox', { name: 'Perfil acompanhado', exact: true });
+  await selector.click();
   await page.getByRole('option', { name: /Rui/ }).click();
   await expect(counting.getByText('0 de 3 atividades praticadas')).toBeVisible();
   await expect(counting.getByText('1 de 3 atividades praticadas')).toHaveCount(0);
-  await page.getByLabel('Perfil acompanhado').click();
+  await selector.click();
   await page.getByRole('option', { name: /Trilha/ }).click();
   await expect(counting.getByText('1 de 3 atividades praticadas')).toBeVisible();
 });
