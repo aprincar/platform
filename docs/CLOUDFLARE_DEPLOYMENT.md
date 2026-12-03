@@ -44,3 +44,8 @@ O pacote nativo valida o conjunto exato de IDs e habilidades autorizado pela pol
 A validação do pacote Cloudflare usa a mesma função no build e no deploy: confere SHA, igualdade dos três registries, shells App/Hub, caminho e identidade de manifestos, publicador, habilidades e hashes dos bundles. O smoke remoto compara bytes dos registries/manifestos publicados e usa timeout por requisição. O smoke do Worker proxy compara o catálogo ao origin real, sem fixar 14 após expansão. Nenhuma alteração foi aplicada na conta Cloudflare nesta etapa; smoke remoto continua pendente.
 
 A verificação pública somente leitura e a sequência operacional de diagnóstico/rollback estão em [Operação](OPERATIONS.md). O smoke não precisa de credencial nem coleta dados de crianças; deve ser reexecutado com o checkout do SHA restaurado após rollback. O teste de pacote nativo do SHA `12d1bbb` passou com 109 assets, 14 jogos e 6 testes de navegador. Isso não comprova deploy remoto.
+
+
+## Geração dos jogos oficiais
+
+Os bundles single-HTML e os registries do App/Hub são artefatos de build, não fontes versionadas. A fonte única fica em `games/official/src`, `games/official/config` e nos manifests de jogo. `npm run build:games` gera `games/official/games` e sincroniza os diretórios públicos do App/Hub; esses caminhos são ignorados pelo Git para evitar três cópias de cada jogo no repositório. `npm run build:cloudflare` executa a geração, valida os hashes e só então empacota o Worker. Os comandos `npm run dev` e `npm run dev:hub` também geram os jogos antes de iniciar o Vite. Não remova a etapa de geração dos pipelines de build/deploy.

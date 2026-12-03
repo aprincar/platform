@@ -5,6 +5,7 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "predev": "npm --prefix ../.. run build:games",
     "dev": "vite --port 4173",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",

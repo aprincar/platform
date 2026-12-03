@@ -7,12 +7,10 @@ const paths = [
   'apps/hub/public/registry.json',
   'apps/hub/public/extensions',
 ];
-const changes = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', ...paths], {
-  encoding: 'utf8',
-});
-if (changes.trim()) {
-  console.error('Generated game snapshots differ from the committed tree:\n' + changes);
+const tracked = execFileSync('git', ['ls-files', '--', ...paths], { encoding: 'utf8' });
+if (tracked.trim()) {
+  console.error('Generated game snapshots must not be committed; they are built from games/official/src:\\n' + tracked);
   process.exitCode = 1;
 } else {
-  console.log('Generated game snapshots match the committed tree.');
+  console.log('Generated official game snapshots are build outputs and are not tracked.');
 }
