@@ -68,7 +68,7 @@ test('service worker update and rollback preserve local practice and prepared ga
       });
       await expect
         .poll(() =>
-          page.evaluate(async () => {
+          app.evaluate(async () => {
             const registration = await navigator.serviceWorker.getRegistration('/app/');
             return registration?.waiting?.state;
           }),
@@ -94,7 +94,6 @@ test('service worker update and rollback preserve local practice and prepared ga
         const card = app.locator('[data-game-id="aprincar.counting-animals"]');
         await expect(card.getByText('Offline pronto')).toBeVisible();
         await card.getByRole('link', { name: 'Jogar Conte os Bichos' }).click();
-        await expect(iframe).toBeVisible();
         const offlineIframe = app.locator('iframe[title="Conte os Bichos"]');
         await expect(offlineIframe).toBeVisible();
         const offlineFrame = await (await offlineIframe.elementHandle())?.contentFrame();
