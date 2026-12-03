@@ -9,7 +9,9 @@ const paths = [
 ];
 const tracked = execFileSync('git', ['ls-files', '--', ...paths], { encoding: 'utf8' });
 if (tracked.trim()) {
-  console.error('Generated game snapshots must not be committed; they are built from games/official/src:\\n' + tracked);
+  console.error(
+    'Generated game snapshots must not be committed; they are built from games/official/src:\\n' + tracked,
+  );
   process.exitCode = 1;
 } else {
   console.log('Generated official game snapshots are build outputs and are not tracked.');
