@@ -26,7 +26,8 @@ test('official game audio preference persists and exiting closes its session', a
   await history.focus();
   await history.press('Enter');
   await expect(history).toHaveAttribute('aria-pressed', 'true');
-  const rows = page.getByRole('row').filter({ hasText: 'aprincar.counting-animals' });
+  const rows = page.getByRole('row').filter({ hasText: 'Conte os Bichos' });
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: 'Em andamento' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Encerrada' })).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'Sem encerramento registrado' })).toHaveCount(0);
 });

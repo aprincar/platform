@@ -481,11 +481,12 @@ export function Parent() {
                       <Table.Th>Jogo / Brincadeira</Table.Th>
                       <Table.Th>Início</Table.Th>
                       <Table.Th>Duração</Table.Th>
+                      <Table.Th>Situação</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
                     {sessions.slice(0, 15).map((s) => (
-                      <Table.Tr key={s.id}>
+                      <Table.Tr key={s.id} data-game-id={s.extensionId}>
                         <Table.Td>
                           <strong>
                             {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
@@ -496,6 +497,7 @@ export function Parent() {
                         <Table.Td>
                           {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
                         </Table.Td>
+                        <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

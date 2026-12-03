@@ -45,3 +45,7 @@ A monitoração deve usar apenas disponibilidade HTTP, duração de requisiçõe
 ## Configuração técnica
 
 `VITE_APRINCAR_REGISTRY_URLS` permite catálogos adicionais HTTPS. O App só os consulta após consentimento e não permite que fontes externas atribuam a si mesmas confiança oficial ou curada. `APRINCAR_GAMES_BASE_URL` configura o catálogo na geração dos jogos. O service worker mantém o shell local; os bundles de jogos são validados pelo ExtensionManager. Veja [Cloudflare](CLOUDFLARE_DEPLOYMENT.md) para build e publicação.
+
+## Sessões interrompidas
+
+No histórico do responsável, uma sessão sem `endedAt` aparece como “Sem encerramento registrado”, e não como atividade necessariamente em andamento. O tempo exibido corresponde ao último checkpoint persistido. Uma interrupção abrupta do navegador pode impedir o registro de encerramento; não estimar tempo posterior sem evidência.
