@@ -49,7 +49,6 @@ test('capability request forwards the capability payload to the host', async () 
   channel.port2.close();
 });
 
-
 test('host requests time out and release the pending SDK request', async () => {
   const fakeWindow = new EventTarget();
   Object.assign(globalThis, { window: fakeWindow });
