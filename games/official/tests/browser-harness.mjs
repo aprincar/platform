@@ -188,7 +188,7 @@ function hostPrelude(options = {}) {
     '      }',
     '      if (message.type === "session.start") { respond(channel.port1, message, { sessionId: "browser-quality-session" }); return; }',
     '      if (message.type === "evidence.submit") { respond(channel.port1, message, { accepted: true }); return; }',
-    '      if (message.type === "reward.request") { respond(channel.port1, message, { granted: true }); return; }',
+    '      if (message.type === "reward.request") { ' + (options.rewardResponse === false ? 'return;' : 'respond(channel.port1, message, { granted: true }); return;') + ' }',
     '      respond(channel.port1, message, {});',
     '    };',
     '    channel.port1.start();',

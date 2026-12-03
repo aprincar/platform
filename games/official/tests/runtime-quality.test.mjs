@@ -15,6 +15,17 @@ const printLettersSource = fs.readFileSync(new URL('../src/games/print-letters.j
 const cursiveSource = fs.readFileSync(new URL('../src/games/cursive-letters.js', import.meta.url), 'utf8');
 const guidedPaintingSource = fs.readFileSync(new URL('../src/games/guided-painting.js', import.meta.url), 'utf8');
 const traceToolsSource = fs.readFileSync(new URL('../src/common/trace-tools.js', import.meta.url), 'utf8');
+const baseSceneSource = fs.readFileSync(new URL('../src/common/base-scene.js', import.meta.url), 'utf8');
+const sdkBridgeSource = fs.readFileSync(new URL('../src/runtime/sdk-bridge.js', import.meta.url), 'utf8');
+
+test('reward persistence is non-blocking and SDK host requests have bounded lifetimes', () => {
+  assert.match(baseSceneSource, /rewardStatus: 'pending'/);
+  assert.match(baseSceneSource, /void Promise\.resolve\(\)/);
+  assert.match(baseSceneSource, /this\.time\.delayedCall\(800/);
+  assert.doesNotMatch(baseSceneSource, /await aprincar\.rewards\.request/);
+  assert.match(sdkBridgeSource, /REQUEST_TIMEOUT_MS=15000/);
+  assert.match(sdkBridgeSource, /Game host request timed out/);
+});
 
 test('Phaser rounds clean global input listeners before installing new round handlers', () => {
   assert.match(runtime, /this\.input\.off\(['"]drag['"]\)/);

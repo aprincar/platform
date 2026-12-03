@@ -98,6 +98,20 @@ await scenario('Conte os Bichos: falha, retry e sucesso observavel', async () =>
 });
 
 
+await scenario('Counting Animals: game progression does not wait for reward persistence', async () => {
+  await withGame('counting-animals', { rewardResponse: false }, async (page) => {
+    const initial = await page.state();
+    const answer = targetBy(initial, 'choice', initial.challenge.answer);
+    await mouseTap(page.client, targetCenter(answer));
+    await waitForResult(page, 'success');
+    const next = await waitFor(async () => {
+      const current = await page.state();
+      return current.level > initial.level ? current : false;
+    }, { label: 'counting-animals: advance while reward host is unavailable', timeoutMs: 5000 });
+    assert.equal(next.level, initial.level + 1);
+  });
+});
+
 await scenario('Familia Quantidades: portrait mobile mantem alvos visiveis e tocaveis', async () => {
   for (const slug of ['counting-animals', 'fruit-basket', 'block-tower']) {
     await withGame(

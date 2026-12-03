@@ -247,7 +247,18 @@
           const centerY = this.mobileFirst ? this.layout.stage.centerY : 320;
           window.AprincarFeedback.celebrate(this, centerX, centerY);
         }
-        await aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2 });
+        this.updateState({ rewardStatus: 'pending' });
+        // Reward persistence is secondary to the game loop. A slow or unavailable
+        // host must never leave a correct answer stuck on the same round.
+        void Promise.resolve()
+          .then(() => aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2 }))
+          .then(() => this.updateState({ rewardStatus: 'granted' }))
+          .catch((error) => {
+            this.stars = Math.max(0, this.stars - 2);
+            this.starText.setText(`⭐ ${this.stars}`);
+            this.updateState({ rewardStatus: 'unavailable' });
+            console.warn('Aprincar reward could not be persisted', error);
+          });
         this.time.delayedCall(800, () => {
           this.level++;
           this.nextRound();
