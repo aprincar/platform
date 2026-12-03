@@ -1,178 +1,299 @@
-import { Alert, Badge, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core';
-import { ArrowLeft, CloudOff, RotateCcw, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
-import { Link, useParams, useNavigate } from '@tanstack/react-router';
+import { Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
+import { resolveLearningTrail } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
+import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
 import { createGameServices } from '../game-services';
-import { db, sumUsageSecondsForDay } from '@aprincar/storage';
-import { GameError, GameExitDialog, GameLoading, TrustBadge, OfflineBadge } from '@aprincar/ui';
+import { GAME_INSTRUCTIONS, speakLocalInstruction, stopLocalInstruction } from '../game-instructions';
+import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
+  const { profile, registry } = useAppStore();
+  const entry = registry.find((item) => item.id === gameId);
+  const identity = JSON.stringify([profile?.id, gameId, entry?.version, entry?.integrity, entry?.trust]);
+  return <PlayRuntime key={identity} />;
+}
+
+function PlayRuntime() {
+  const { gameId } = useParams({ from: '/play/$gameId' });
   const navigate = useNavigate();
-  const { registry, profile, isOfflineReady } = useAppStore();
+  const { trailWorld } = useSearch({ from: '/play/$gameId' });
+  const { registry, profile } = useAppStore();
+  const leaveGame = () => {
+    const trail = resolveLearningTrail(trailWorld, registry);
+    if (trail?.steps.some((step) => step.gameId === gameId)) {
+      void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
+    } else void navigate({ to: '/' });
+  };
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
   const [limitReached, setLimitReached] = useState(false);
   const [limitMinutes, setLimitMinutes] = useState(0);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
-  const [offline, setOffline] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState('');
+  const instruction = GAME_INSTRUCTIONS[gameId];
+  useEffect(() => () => stopLocalInstruction(), []);
+  const closeHelp = () => {
+    stopLocalInstruction();
+    setHelpOpen(false);
+    setSpeechStatus('');
+  };
+  const [muted, setMuted] = useState(true);
+  const [audioReady, setAudioReady] = useState(false);
+  const [audioMessage, setAudioMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    db.settings
+      .get('gameAudioMuted')
+      .then((row) => {
+        if (active) {
+          setMuted(row?.value === true);
+          setAudioReady(true);
+        }
+      })
+      .catch(() => {
+        if (active) setAudioReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const toggleAudio = async () => {
+    const next = !muted;
+    setMuted(next);
+    if (next) stopLocalInstruction();
+    setAudioMessage('');
+    try {
+      await db.settings.put({ key: 'gameAudioMuted', value: next });
+    } catch {
+      setAudioMessage('Não foi possível guardar a preferência de som.');
+    }
+  };
 
-  const entry = registry.find((e) => e.id === gameId);
+  const entry = registry.find((candidate) => candidate.id === gameId);
 
   useEffect(() => {
+    setResolved(null);
+    setError('');
+    setLimitReached(false);
     if (!entry || !profile) return;
+    let active = true;
 
-    (async () => {
-      // Check screen time limit
+    void (async () => {
       const limit = Number((await db.settings.get(`dailyLimit:${profile.id}`))?.value ?? 0);
+      if (!active) return;
       setLimitMinutes(limit);
       if (limit > 0) {
         const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
-        const today = new Date().toISOString().slice(0, 10);
-        const used = sumUsageSecondsForDay(sessions, today);
-        if (used >= limit * 60) {
+        const today = localDay();
+        if (!active) return;
+        if (sumUsageSecondsForDay(sessions, today) >= limit * 60) {
           setLimitReached(true);
           return;
         }
       }
 
-      const isOffline = await isOfflineReady(entry);
-      setOffline(isOffline);
-
-      const res = await extensionManager.resolve(entry);
-      setResolved(res);
-    })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [entry?.id, entry?.version, profile?.id]);
+      const result = await extensionManager.resolve(entry);
+      if (active) setResolved(result);
+    })().catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      active = false;
+    };
+  }, [entry?.id, entry?.version, entry?.integrity, profile?.id, retry]);
 
   const services = useMemo(
     () => (profile && entry ? createGameServices(profile.id, gameId, entry.trust) : null),
     [profile?.id, gameId, entry?.trust],
   );
 
-  const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
-
-  // Handle ESC key for exit dialog
+  // Checkpoint even without a configured limit so a browser crash loses at most
+  // one interval of recorded usage. The limit is a local parental control.
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setExitDialogOpen(true);
+    if (!services || !profile || !resolved || limitReached) return;
+    let active = true;
+    let running = false;
+    const check = async () => {
+      if (!active || running) return;
+      running = true;
+      try {
+        await services.checkpoint();
+        if (limitMinutes > 0) {
+          const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
+          if (active && sumUsageSecondsForDay(sessions, localDay()) >= limitMinutes * 60) {
+            setExitDialogOpen(false);
+            setHelpOpen(false);
+            stopLocalInstruction();
+            setLimitReached(true);
+          }
+        }
+      } catch {
+        if (active && limitMinutes > 0) setError('Não foi possível conferir o tempo de brincadeira.');
+      } finally {
+        running = false;
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    const timer = window.setInterval(() => void check(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [services, profile?.id, resolved, limitMinutes, limitReached]);
+
+  const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || exitDialogOpen || helpOpen || limitReached)
+        return;
+      if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+      setExitDialogOpen(true);
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [exitDialogOpen, helpOpen, limitReached]);
 
   if (limitReached) {
     return (
-      <div className="game-runtime">
-        <header className="game-runtime-header">
-          <Link to="/" className="game-runtime-back" aria-label="Voltar ao início">
-            <ArrowLeft size={21} />
-            <span>Início</span>
+      <div className="game-runtime approved-game-runtime">
+        <header className="approved-game-shell-header">
+          <Link to="/" className="approved-game-back" aria-label="Voltar ao início">
+            <ArrowLeft size={20} />
           </Link>
-          <div className="game-runtime-title">
-            <strong>Hora de descansar os olhos</strong>
-            <span>Aprincar</span>
+          <div className="approved-game-brand">
+            <BrandMark size={32} />
+            <strong>Aprincar</strong>
           </div>
+          <span aria-hidden="true" />
         </header>
-        <main className="game-runtime-body" style={{ placeItems: 'center', textAlign: 'center' }}>
-          <div className="game-runtime-message" style={{ padding: 32 }}>
-            <div style={{ fontSize: 54, marginBottom: 12 }}>🌿☀️</div>
-            <h2>Você atingiu seu tempo de tela hoje! ({limitMinutes} min)</h2>
-            <p style={{ marginTop: 8, color: 'var(--ap-muted)', fontSize: 16 }}>
-              Que tal fazer uma missão no mundo real, correr um pouco ou desenhar no papel?
-            </p>
-            <Group justify="center" mt="xl">
-              <Button component={Link} to="/missions" className="ap-primary" size="lg">
-                Ver missões fora da tela ✨
-              </Button>
-              <Button component={Link} to="/" className="ap-secondary" size="lg">
-                Voltar para Início
-              </Button>
-            </Group>
-          </div>
+        <main className="approved-game-limit">
+          <AprincarMascot size={190} className="approved-game-limit-mascot" />
+          <span className="approved-kicker">Hora de descansar os olhos</span>
+          <h1>Você já brincou bastante hoje.</h1>
+          <p>
+            A meta de {limitMinutes} minutos foi alcançada. Que tal desenhar, construir ou fazer uma missão
+            fora da tela?
+          </p>
+          <Group justify="center" mt="lg">
+            <Button component={Link} to="/missions" className="approved-primary-cta">
+              Ver missões
+            </Button>
+            <Button component={Link} to="/" className="approved-secondary-cta">
+              Voltar ao início
+            </Button>
+          </Group>
         </main>
       </div>
     );
   }
 
   return (
-    <div className="game-runtime">
-      <header className="game-runtime-header">
+    <div className="game-runtime approved-game-runtime">
+      <header className="approved-game-shell-header approved-game-shell-header--controls">
         <button
           type="button"
           onClick={() => setExitDialogOpen(true)}
-          className="game-runtime-back"
-          aria-label="Sair do jogo e voltar ao início"
+          className="approved-game-back"
+          aria-label="Sair do jogo"
         >
-          <ArrowLeft size={21} />
-          <span>Sair</span>
+          <ArrowLeft size={20} />
         </button>
 
-        <div className="game-runtime-title">
+        <div className="approved-game-shell-title">
           <strong>{gameName}</strong>
           <span>Aprincar</span>
         </div>
 
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          {entry && (
-            <Badge variant="light" color="blue" size="sm" className="game-runtime-badge">
-              {entry.trust === 'official' ? 'Oficial' : entry.trust}
-            </Badge>
+        <div className="approved-game-shell-mark approved-game-shell-controls">
+          {instruction && (
+            <button
+              type="button"
+              className="approved-game-back"
+              aria-label="Como brincar"
+              onClick={() => setHelpOpen(true)}
+            >
+              <CircleHelp size={20} />
+            </button>
           )}
-          <Badge
-            variant="light"
-            color="teal"
-            leftSection={<CloudOff size={11} />}
-            className="game-runtime-badge"
+          <button
+            type="button"
+            className="approved-game-back"
+            aria-label={muted ? 'Ativar som do jogo' : 'Silenciar jogo'}
+            disabled={!audioReady}
+            onClick={() => void toggleAudio()}
           >
-            local-first
-          </Badge>
+            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </button>
         </div>
       </header>
 
-      <main className="game-runtime-body">
+      <main className="approved-game-body">
+        {audioMessage && (
+          <span className="sr-only" role="status">
+            {audioMessage}
+          </span>
+        )}
         {error ? (
-          <GameError
-            message={error}
-            onRetry={() => {
-              setError('');
-              if (entry)
-                extensionManager
-                  .resolve(entry)
-                  .then(setResolved)
-                  .catch((e) => setError(String(e)));
-            }}
-            onExit={() => navigate({ to: '/' })}
-          />
+          <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
         ) : !entry ? (
-          <GameError
-            message="Esta brincadeira não foi encontrada no catálogo."
-            onExit={() => navigate({ to: '/' })}
-          />
+          <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
         ) : !resolved || !services ? (
           <GameLoading title={`Preparando ${gameName}…`} />
         ) : (
-          <div className="game-surface">
+          <div className="approved-game-surface">
             <GameHost
               html={resolved.html}
               manifest={resolved.manifest}
               services={services}
               title={gameName}
+              muted={muted}
             />
           </div>
         )}
       </main>
 
+      <Modal opened={helpOpen} onClose={closeHelp} centered title="Como brincar" radius="xl">
+        <Stack>
+          <Text size="lg">{instruction}</Text>
+          <Button
+            leftSection={<Volume2 size={18} />}
+            disabled={!instruction || muted || !audioReady}
+            onClick={() => {
+              try {
+                const played = instruction ? speakLocalInstruction(instruction) : false;
+                setSpeechStatus(played ? '' : 'A leitura em voz alta não está disponível neste aparelho.');
+              } catch {
+                setSpeechStatus('A leitura em voz alta não está disponível neste aparelho.');
+              }
+            }}
+          >
+            Ouvir instruções
+          </Button>
+          {speechStatus && (
+            <Text role="status" size="sm">
+              {speechStatus}
+            </Text>
+          )}
+          <Button variant="light" onClick={closeHelp} data-autofocus>
+            Voltar à brincadeira
+          </Button>
+        </Stack>
+      </Modal>
+
       <GameExitDialog
         opened={exitDialogOpen}
         onConfirm={() => {
           setExitDialogOpen(false);
-          navigate({ to: '/' });
+          leaveGame();
         }}
         onCancel={() => setExitDialogOpen(false)}
       />

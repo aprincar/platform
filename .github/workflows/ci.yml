@@ -19,16 +19,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test
+      - run: node --test scripts/verify-published-site.test.mjs
       - run: npm run typecheck
+      - run: npm run verify:release-version
       - run: npm run lint
-      - run: npm run format:check
+      - name: Check formatting
+        id: formatting
+        run: npm run format:check
+      - name: Produce exact formatting patch for review
+        if: failure() && steps.formatting.outcome == 'failure'
+        shell: bash
+        run: |
+          npm exec -- prettier --write .
+          git diff --no-color --no-ext-diff --binary > /tmp/aprincar-format.patch
+          cat /tmp/aprincar-format.patch
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.formatting.outcome == 'failure'
+        with:
+          name: formatting-patch-${{ github.run_id }}
+          path: /tmp/aprincar-format.patch
+          if-no-files-found: error
       - run: npm run build
       - run: node scripts/check-boundaries.mjs
       - run: npm run verify:official
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Verify offline in the built PWA
+        run: npx playwright test --config playwright.pwa.config.ts --max-failures=1
       - name: Semantic and responsive E2E
-        run: npm run test:e2e -- --max-failures=1
+        run: npm run test:e2e
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -51,7 +70,5 @@ jobs:
       - run: npm ci
       - name: Validate imported workspaces
         run: npm run check:content
-      - name: Require canonical game snapshot parity
+      - name: Build and verify canonical game artifacts
         run: npm run check:snapshot
-      - name: Verify canonical snapshot integrity
-        run: npm run verify:official

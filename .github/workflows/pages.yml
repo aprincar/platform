@@ -21,6 +21,7 @@ jobs:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     outputs:
       artifact_name: ${{ steps.artifact.outputs.name }}
+      game_count: ${{ steps.artifact.outputs.game_count }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -48,7 +49,6 @@ jobs:
       - name: Verify production snapshot
         run: |
           npm run check:snapshot
-          npm run verify:official
 
       - name: Verify preview snapshot
         working-directory: .approved-ui-preview
@@ -110,9 +110,13 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import crypto from 'node:crypto';
+          import { assertOfficialCatalog, verifyApprovedArtifacts } from './games/official/scripts/release-catalog.mjs';
+          verifyApprovedArtifacts('site/extensions');
           for (const prefix of ['app', 'hub', 'preview/approved-ui']) {
             const entries = JSON.parse(fs.readFileSync('site/' + prefix + '/registry.json', 'utf8'));
-            if (entries.length !== 14) throw Error(prefix + ': expected 14 games');
+            if (prefix === 'preview/approved-ui') {
+              if (entries.length !== 14) throw Error('Historical preview must preserve its 14 games');
+            } else assertOfficialCatalog(entries);
             for (const entry of entries) {
               for (const url of [entry.entryUrl, entry.manifestUrl]) {
                 if (!url.startsWith('/platform/')) throw Error('Unexpected game URL: ' + url);
@@ -126,7 +130,9 @@ jobs:
 
       - name: Select artifact name
         id: artifact
-        run: echo "name=github-pages-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=github-pages-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          echo "game_count=$(jq length site/registry.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@v3
@@ -150,10 +156,17 @@ jobs:
         with:
           artifact_name: ${{ needs.build-site.outputs.artifact_name }}
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Verify published SHA and game catalog
         env:
           SITE: https://aprincar.github.io/platform
           EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_GAME_COUNT: ${{ needs.build-site.outputs.game_count }}
         shell: bash
         run: |
           set -euo pipefail
@@ -166,4 +179,5 @@ jobs:
           curl -fsSL "$SITE/app/" >/dev/null
           curl -fsSL "$SITE/hub/" >/dev/null
           curl -fsSL "$SITE/preview/approved-ui/" >/dev/null
-          curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e 'type == "array" and length == 14'
+          curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e --argjson count "$EXPECTED_GAME_COUNT" 'type == "array" and length == $count'
+          node scripts/verify-published-site.mjs "$SITE/" "$EXPECTED_SHA"

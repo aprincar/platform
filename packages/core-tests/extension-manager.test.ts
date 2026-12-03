@@ -1,6 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ExtensionManager } from '../extension-manager/src/index.ts';
+import { ExtensionManager, sha256 } from '../extension-manager/src/index.ts';
+
+const manifest = {
+  manifestVersion: 1,
+  id: 'aprincar.demo',
+  kind: 'game',
+  version: '1.0.0',
+  publisher: 'aprincar',
+  name: { 'pt-BR': 'Demo' },
+  engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
+  entrypoints: { game: 'game.html' },
+  permissions: [],
+  optionalPermissions: [],
+  contributes: { skills: [] },
+  offline: true,
+  bundleMode: 'single-html',
+};
+
+async function entry(html: string) {
+  return {
+    id: manifest.id,
+    version: manifest.version,
+    publisher: manifest.publisher,
+    name: manifest.name,
+    skills: [],
+    trust: 'official' as const,
+    manifestUrl: '/m.json',
+    entryUrl: '/game.html',
+    integrity: await sha256(html),
+  };
+}
 
 class MemoryCache {
   map = new Map<string, any>();
@@ -18,7 +48,7 @@ class MemoryCache {
 test('resolves a cached extension without remote access', async () => {
   const cache = new MemoryCache();
   await cache.put('aprincar.demo@1.0.0', {
-    manifest: { id: 'aprincar.demo', version: '1.0.0' },
+    manifest,
     html: '<h1>cached</h1>',
     source: 'cache',
   });
@@ -29,34 +59,13 @@ test('resolves a cached extension without remote access', async () => {
       throw new Error('offline');
     },
   });
-  const resolved = await manager.resolve({
-    id: 'aprincar.demo',
-    version: '1.0.0',
-    manifestUrl: '/m.json',
-    entryUrl: '/game.html',
-    integrity: '',
-  });
+  const resolved = await manager.resolve(await entry('<h1>cached</h1>'));
   assert.equal(resolved.html, '<h1>cached</h1>');
   assert.equal(remoteCalls, 0);
 });
 
 test('fetches and caches an extension when not locally available', async () => {
   const cache = new MemoryCache();
-  const manifest = {
-    manifestVersion: 1,
-    id: 'aprincar.demo',
-    kind: 'game',
-    version: '1.0.0',
-    publisher: 'aprincar',
-    name: { 'pt-BR': 'Demo' },
-    engines: { aprincar: '^1.0.0', sdkProtocol: 1 },
-    entrypoints: { game: 'game.html' },
-    permissions: [],
-    optionalPermissions: [],
-    contributes: { skills: [] },
-    offline: true,
-    bundleMode: 'single-html',
-  };
   const responses: Record<string, string> = {
     '/m.json': JSON.stringify(manifest),
     '/game.html': '<h1>remote</h1>',
@@ -65,13 +74,143 @@ test('fetches and caches an extension when not locally available', async () => {
     fetch: async (url: string) =>
       ({ ok: true, text: async () => responses[url], json: async () => JSON.parse(responses[url]) }) as any,
   });
-  const resolved = await manager.resolve({
-    id: 'aprincar.demo',
-    version: '1.0.0',
-    manifestUrl: '/m.json',
-    entryUrl: '/game.html',
-    integrity: '',
-  });
+  const resolved = await manager.resolve(await entry('<h1>remote</h1>'));
   assert.equal(resolved.html, '<h1>remote</h1>');
   assert.ok(await cache.get('aprincar.demo@1.0.0'));
+});
+
+test('rejects stale or corrupted cache even when extension version is unchanged', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Expected</h1>';
+  const registration = await entry(html);
+  await cache.put('aprincar.demo@1.0.0', {
+    manifest,
+    html: '<h1>Wrong</h1>',
+    source: 'cache',
+  });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      throw new Error('offline');
+    },
+  });
+  assert.equal(await manager.cached(registration), null);
+  await assert.rejects(manager.resolve(registration), /offline/);
+  await cache.put('aprincar.demo@1.0.0', {
+    manifest,
+    html,
+    source: 'cache',
+  });
+  assert.equal((await manager.resolve(registration)).html, html);
+});
+
+test('rejects invalid cached manifest and refuses undeclared skills or missing integrity', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Demo</h1>';
+  const registration = await entry(html);
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      throw new Error('offline');
+    },
+  });
+  await cache.put(manager.key(registration), {
+    manifest: { ...manifest, contributes: { skills: ['math.counting.1-10'] } },
+    html,
+    source: 'cache',
+  });
+  assert.equal(await manager.cached(registration), null);
+  await cache.put(manager.key(registration), {
+    manifest: { ...manifest, permissions: ['network'] },
+    html,
+    source: 'cache',
+  });
+  assert.equal(await manager.cached(registration), null);
+  await assert.rejects(manager.resolve({ ...registration, integrity: '' }), /integrity/);
+});
+
+test('simultaneous requests for the same registration share one download', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Shared download</h1>';
+  const registration = await entry(html);
+  let calls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async (url) => {
+      calls++;
+      return {
+        ok: true,
+        text: async () => html,
+        json: async () => manifest,
+      };
+    },
+  });
+  const first = manager.resolve(registration);
+  const second = manager.resolve(registration);
+  assert.equal(first, second);
+  const results = await Promise.all([first, second]);
+  assert.equal(results[0].html, html);
+  assert.equal(results[1].html, html);
+  assert.equal(calls, 2);
+});
+
+test('removal waits for the pending download and a later download is not lost', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Serialized download</h1>';
+  const registration = await entry(html);
+  let calls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      calls++;
+      return { ok: true, text: async () => html, json: async () => manifest };
+    },
+  });
+  const first = manager.resolve(registration);
+  const removal = manager.unpin(registration);
+  await Promise.all([first, removal]);
+  assert.equal(await manager.cached(registration), null);
+  const second = manager.resolve(registration);
+  const removeAgain = manager.unpin(registration);
+  const third = manager.resolve(registration);
+  assert.notEqual(second, third);
+  await Promise.all([second, removeAgain, third]);
+  assert.ok(await manager.cached(registration));
+  assert.equal(calls, 6);
+});
+
+test('a failed download is not permanently memoized', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Retry</h1>';
+  const registration = await entry(html);
+  let online = false;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      if (!online) throw new Error('offline');
+      return { ok: true, text: async () => html, json: async () => manifest };
+    },
+  });
+  await assert.rejects(manager.resolve(registration), /offline/);
+  online = true;
+  assert.equal((await manager.resolve(registration)).html, html);
+});
+
+test('quota exhaustion never reports a prepared game and allows retry after freeing space', async () => {
+  const cache = new MemoryCache();
+  const html = '<h1>Storage recovery</h1>';
+  const registration = await entry(html);
+  const originalPut = cache.put.bind(cache);
+  let full = true;
+  cache.put = async (key, value) => {
+    if (full) {
+      const error = new Error('Storage quota exhausted');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    await originalPut(key, value);
+  };
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => ({ ok: true, text: async () => html, json: async () => manifest }),
+  });
+  await assert.rejects(manager.resolve(registration), /Espaço insuficiente/);
+  assert.equal(await manager.cached(registration), null);
+  full = false;
+  assert.equal((await manager.resolve(registration)).html, html);
+  assert.ok(await manager.cached(registration));
 });
