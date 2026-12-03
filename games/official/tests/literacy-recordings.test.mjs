@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { literacyDraft } from '../src/challenges/literacy.mjs';
 import { loadReviewedRecordings, recordingChecklist, validateWav } from '../scripts/literacy-recordings.mjs';
 
-// Synthetic silent PCM is a test fixture only, never a pedagogical recording.
+// Synthetic alternating PCM is a parser fixture only, never pedagogical audio.
 function fixtureWav() {
   const bytes = Buffer.alloc(44 + 3200);
   bytes.write('RIFF'); bytes.writeUInt32LE(bytes.length - 8, 4);
@@ -16,6 +16,9 @@ function fixtureWav() {
   bytes.writeUInt32LE(16000, 24); bytes.writeUInt32LE(32000, 28);
   bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34);
   bytes.write('data', 36); bytes.writeUInt32LE(3200, 40);
+  for (let offset = 44; offset < bytes.length; offset += 2) {
+    bytes.writeInt16LE(offset % 4 === 0 ? 500 : -500, offset);
+  }
   return bytes;
 }
 test('recording kit enumerates all 60 distinct clip IDs with no implied approval', () => {
@@ -29,6 +32,13 @@ test('WAV parser checks container, format, duration and truncation', () => {
   assert.throws(() => validateWav(fixtureWav().subarray(0, 40)));
   const invalid = fixtureWav(); invalid.writeUInt16LE(2, 22);
   assert.throws(() => validateWav(invalid));
+  const silent = fixtureWav(); silent.fill(0, 44);
+  assert.throws(() => validateWav(silent), /Silent or constant/);
+  const constant = fixtureWav(); constant.fill(1, 44);
+  assert.throws(() => validateWav(constant), /Silent or constant/);
+  const trailing = Buffer.concat([fixtureWav(), Buffer.from([0, 0, 0])]);
+  trailing.writeUInt32LE(trailing.length - 8, 4);
+  assert.throws(() => validateWav(trailing), /Trailing incomplete/);
 });
 test('only reviewed unchanged audio is embedded; draft and original remain untouched', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-audio-'));

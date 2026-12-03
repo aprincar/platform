@@ -1,6 +1,6 @@
 // Standalone single-HTML audio player for reviewed, embedded clips.
 // No speech synthesis, fetch, microphone or network fallback.
-export function createPedagogicalAudio(clips, createAudio = (source) => new Audio(source)) {
+export function createPedagogicalAudio(clips, createAudio = (source) => new Audio(source), playbackTimeoutMs = 15000) {
   let muted = false;
   let active = null;
   const stop = () => {
@@ -41,13 +41,16 @@ export function createPedagogicalAudio(clips, createAudio = (source) => new Audi
           return;
         }
         let settled = false;
+        let timeout;
         const finish = (status) => {
           if (settled) return;
           settled = true;
+          clearTimeout(timeout);
           audio.removeEventListener('ended', ended);
           audio.removeEventListener('error', failed);
+          audio.removeEventListener('abort', failed);
           if (active?.finish === finish) active = null;
-          audio.pause();
+          try { audio.pause(); } catch { /* Cleanup must not leave playback unresolved. */ }
           resolve({ status, clipId });
         };
         const ended = () => finish('played');
@@ -55,6 +58,8 @@ export function createPedagogicalAudio(clips, createAudio = (source) => new Audi
         active = { finish };
         audio.addEventListener('ended', ended);
         audio.addEventListener('error', failed);
+        audio.addEventListener('abort', failed);
+        timeout = setTimeout(failed, playbackTimeoutMs);
         try {
           Promise.resolve(audio.play()).catch(failed);
         } catch {

@@ -57,3 +57,24 @@ test('audio only plays approved local clips and cancels playback on mute', async
   audio.dispatchEvent(new Event('ended'));
   assert.deepEqual(await next, { status: 'played', clipId: 'ma' });
 });
+
+
+test('audio abort and playback timeout never report a completed clip', async () => {
+  class FakeAudio extends EventTarget {
+    play() { return new Promise(() => {}); }
+    pause() {}
+  }
+  const audio = new FakeAudio();
+  const clips = {
+    ma: { status: 'approved', locale: 'pt-BR', license: 'test', reviewedBy: 'fixture-reviewer',
+      recordedBy: 'fixture-author', sha256: 'a'.repeat(64), source: 'data:audio/wav;base64,AAAA' },
+  };
+  const player = createPedagogicalAudio(clips, () => audio, 20);
+  const aborted = player.play('ma');
+  audio.dispatchEvent(new Event('abort'));
+  assert.deepEqual(await aborted, { status: 'unavailable', clipId: 'ma' });
+  assert.deepEqual(await player.play('ma'), { status: 'unavailable', clipId: 'ma' });
+  const playing = player.play('ma');
+  player.stop();
+  assert.deepEqual(await playing, { status: 'cancelled', clipId: 'ma' });
+});

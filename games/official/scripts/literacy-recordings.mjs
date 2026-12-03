@@ -11,8 +11,9 @@ export function validateWav(bytes) {
   if (bytes.length < 44 || bytes.length > 1024 * 1024 ||
       bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WAVE' ||
       bytes.readUInt32LE(4) + 8 !== bytes.length) throw new Error('Invalid WAV container or size');
-  let format, data;
-  for (let offset = 12; offset + 8 <= bytes.length;) {
+  let format, data, dataStart;
+  let offset = 12;
+  for (; offset + 8 <= bytes.length;) {
     const id = bytes.toString('ascii', offset, offset + 4);
     const size = bytes.readUInt32LE(offset + 4);
     const start = offset + 8;
@@ -28,15 +29,25 @@ export function validateWav(bytes) {
     if (id === 'data') {
       if (data !== undefined) throw new Error('Duplicate WAV data');
       data = size;
+      dataStart = start;
     }
     offset = start + size + (size % 2);
   }
+  if (offset !== bytes.length) throw new Error('Trailing incomplete WAV chunk');
   if (!format || format.codec !== 1 || format.channels !== 1 || format.bits !== 16 ||
       ![16000, 22050, 24000, 44100, 48000].includes(format.rate) ||
       format.align !== 2 || format.byteRate !== format.rate * 2 ||
       !data || data % 2 !== 0) throw new Error('Expected mono 16-bit PCM WAV');
   const duration = data / format.byteRate;
   if (duration < 0.1 || duration > 8) throw new Error('Expected 0.1–8 seconds of audio');
+  let min = 32767, max = -32768;
+  for (let i = dataStart; i < dataStart + data; i += 2) {
+    const sample = bytes.readInt16LE(i);
+    min = Math.min(min, sample);
+    max = Math.max(max, sample);
+  }
+  // This detects empty/constant PCM, not intelligibility or correct pronunciation.
+  if (min === max) throw new Error('Silent or constant WAV recording');
   return { duration, sampleRate: format.rate };
 }
 
