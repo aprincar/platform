@@ -70,7 +70,5 @@ jobs:
       - run: npm ci
       - name: Validate imported workspaces
         run: npm run check:content
-      - name: Require canonical game snapshot parity
+      - name: Build and verify canonical game artifacts
         run: npm run check:snapshot
-      - name: Verify canonical snapshot integrity
-        run: npm run verify:official

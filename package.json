@@ -24,14 +24,14 @@
     "format:check": "prettier --check .",
     "check": "npm run test && npm run typecheck && npm run lint && npm run build",
     "prepare": "husky",
-    "verify:official": "node scripts/verify-official-snapshot.mjs",
+    "verify:official": "npm run build:games && node scripts/verify-official-snapshot.mjs",
     "check:production": "npm run check && npm run check:content && npm run verify:official && npm run test:e2e",
     "sync:official": "node scripts/sync-official-snapshot.mjs",
     "verify:release-version": "node scripts/verify-release-version.mjs",
     "build:games": "npm run build -w aprincar-games-official && npm run registry -w aprincar-games-official && npm run sync:official",
     "check:content": "npm run check -w games/official && npm run check -w games/community && npm run check -w content/curriculum-bncc && npm run check -w templates/vite && npm run check -w templates/react && npm run check -w templates/phaser && npm run check -w templates/threejs",
-    "check:snapshot": "npm run build:games && npm run verify:official && node scripts/check-snapshot-clean.mjs",
-    "build:cloudflare": "npm run build:games && npm run verify:official && node scripts/build-cloudflare.mjs",
+    "check:snapshot": "npm run verify:official && node scripts/check-snapshot-clean.mjs",
+    "build:cloudflare": "npm run verify:official && node scripts/build-cloudflare.mjs",
     "release:verify-local": "node scripts/verify-release-local.mjs"
   },
   "devDependencies": {
