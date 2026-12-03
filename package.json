@@ -17,7 +17,7 @@
     "dev:hub": "npm run dev -w @aprincar/hub",
     "build": "npm run build:games && npm run build -w @aprincar/app && npm run build -w @aprincar/hub",
     "typecheck": "tsc -p tsconfig.all.json",
-    "test": "node --experimental-strip-types --test packages/core-tests/*.test.ts",
+    "test": "npm run build:games && node --experimental-strip-types --test packages/core-tests/*.test.ts",
     "test:unit": "npm run test",
     "test:e2e": "playwright test",
     "lint": "eslint .",

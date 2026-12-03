@@ -73,7 +73,7 @@ npm run check:content
 npm run check:production
 ```
 
-O build regenera o catálogo oficial localmente. Ao editar jogos, execute `npm run build:games` para atualizar o catálogo e os snapshots antes de testar no App ou Hub. O sandbox, SDK e manifest permanecem independentes do React. Veja [o plano de migração](docs/MONOREPO_MIGRATION.md).
+Os bundles oficiais são artefatos gerados e ignorados pelo Git; a fonte única fica em `games/official/src` e `games/official/config`. `npm run dev` e `npm run dev:hub` geram os jogos automaticamente antes de iniciar o Vite. Ao editar jogos e testar em um servidor já aberto, execute `npm run build:games` para regenerar o catálogo e os bundles do App/Hub. O sandbox, SDK e manifest permanecem independentes do React. Veja [o plano de migração](docs/MONOREPO_MIGRATION.md).
 
 ## O que existe neste repositório
 
