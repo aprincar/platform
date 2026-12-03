@@ -259,10 +259,13 @@
             this.updateState({ rewardStatus: 'unavailable' });
             console.warn('Aprincar reward could not be persisted', error);
           });
-        this.time.delayedCall(800, () => {
+        // Round progression is user-flow timing, not simulation timing. A native
+        // timer keeps it moving even if Phaser's clock is paused or throttled.
+        window.setTimeout(() => {
+          if (!this.scene.isActive()) return;
           this.level++;
           this.nextRound();
-        });
+        }, 800);
       } else {
         if (window.AprincarAudio) window.AprincarAudio.softError();
         this.locked = false;

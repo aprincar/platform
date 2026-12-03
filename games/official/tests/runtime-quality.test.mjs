@@ -21,7 +21,8 @@ const sdkBridgeSource = fs.readFileSync(new URL('../src/runtime/sdk-bridge.js', 
 test('reward persistence is non-blocking and SDK host requests have bounded lifetimes', () => {
   assert.match(baseSceneSource, /rewardStatus: 'pending'/);
   assert.match(baseSceneSource, /void Promise\.resolve\(\)/);
-  assert.match(baseSceneSource, /this\.time\.delayedCall\(800/);
+  assert.match(baseSceneSource, /window\.setTimeout\(\(\) =>/);
+  assert.doesNotMatch(baseSceneSource, /this\.time\.delayedCall\(800/);
   assert.doesNotMatch(baseSceneSource, /await aprincar\.rewards\.request/);
   assert.match(sdkBridgeSource, /REQUEST_TIMEOUT_MS=15000/);
   assert.match(sdkBridgeSource, /Game host request timed out/);
