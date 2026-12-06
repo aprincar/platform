@@ -49,5 +49,11 @@
     "*.{ts,tsx,js,mjs,json,md,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "workbox-build": {
+      "glob": "14.0.6"
+    }
   }
 }
