@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { PROTOCOL_VERSION, isGameMessage, type HostResponse } from '../../extension-sdk/src/protocol.ts';
 import type { ExtensionManifest, Permission } from '../../extension-contracts/src/types.ts';
 import { buildIframePermissionsPolicy, buildSandboxDocument } from './sandbox.ts';
@@ -37,7 +37,9 @@ export function GameHost({
     portRef.current?.postMessage({ type: 'host.audio', muted });
   }, [muted]);
 
-  useEffect(() => {
+  // A srcdoc iframe can finish loading before passive effects run,
+  // leaving the game without its host channel. Listen during commit.
+  useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
     let disposeConnection: (() => void) | undefined;
