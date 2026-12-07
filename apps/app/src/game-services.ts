@@ -1,5 +1,5 @@
 import type { ExtensionManifest, EvidenceEvent, TrustLevel } from '@aprincar/extension-contracts';
-import { RuntimeBudget, validateGameMessagePayload } from '@aprincar/game-sdk';
+import { RuntimeBudget, validateGameMessagePayload, normalizeEvidenceOutcome } from '@aprincar/game-sdk';
 import { db } from '@aprincar/storage';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressEngine } from '@aprincar/progress-engine';
@@ -10,43 +10,68 @@ const progress = new ProgressEngine();
 const rewards = new RewardEngine();
 
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
-  let sessionId = crypto.randomUUID();
+  let sessionId: string | null = null;
   const budget = new RuntimeBudget();
 
+  const recordUsage = async (id: string, finish: boolean) => {
+    await db.transaction('rw', [db.profiles, db.sessions], async () => {
+      if (!(await db.profiles.get(profileId))) return;
+      const row = await db.sessions.get(id);
+      if (!row || row.endedAt) return;
+      const now = new Date().toISOString();
+      const durationSeconds = Math.max(
+        row.durationSeconds ?? 0,
+        Math.round((Date.parse(now) - Date.parse(row.startedAt)) / 1000),
+      );
+      await db.sessions.put({ ...row, durationSeconds, ...(finish ? { endedAt: now } : {}) });
+    });
+  };
+  const checkpoint = async () => {
+    if (sessionId) await recordUsage(sessionId, false);
+  };
+  const finish = async () => {
+    if (!sessionId) return;
+    const id = sessionId;
+    sessionId = null;
+    await recordUsage(id, true);
+  };
+
   return {
+    finish,
+    checkpoint,
     async handle(message: { type: string; requestId?: string; payload?: any }, manifest: ExtensionManifest) {
       const validation = validateGameMessagePayload(message);
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);
 
+      if (manifest.id !== gameId) throw new Error('Game manifest identity mismatch');
+      if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
       const p = message.payload ?? {};
       switch (message.type) {
         case 'game.ready':
           return { profile: { id: profileId }, gameId, trust };
         case 'session.start': {
-          sessionId = crypto.randomUUID();
-          budget.reset();
-          await db.sessions.put({
-            id: sessionId,
-            profileId,
-            extensionId: gameId,
-            startedAt: new Date().toISOString(),
+          if (sessionId) return { sessionId };
+          const id = crypto.randomUUID();
+          await db.transaction('rw', [db.profiles, db.sessions], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            await db.sessions.put({
+              id,
+              profileId,
+              extensionId: gameId,
+              startedAt: new Date().toISOString(),
+            });
           });
+          sessionId = id;
           return { sessionId };
         }
         case 'session.complete':
         case 'session.abandon': {
-          const row = await db.sessions.get(sessionId);
-          if (row) {
-            const endedAt = new Date().toISOString();
-            const durationSeconds = Math.max(
-              0,
-              Math.round((Date.parse(endedAt) - Date.parse(row.startedAt)) / 1000),
-            );
-            await db.sessions.put({ ...row, endedAt, durationSeconds });
-          }
-          return { sessionId };
+          const id = sessionId;
+          await finish();
+          return { sessionId: id };
         }
         case 'evidence.submit': {
+          if (!sessionId) throw new Error('Start a session before submitting evidence');
           budget.consume('evidence');
           const skillId = String(p.skillId ?? '');
           if (
@@ -54,19 +79,19 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             !manifest.contributes.secondarySkills?.includes(skillId)
           )
             throw new Error('Game cannot emit evidence for undeclared skill');
-          if (!getSkill(skillId)) throw new Error('Unknown skill');
-
-          const requestedResult =
-            p.result === 'failure' ? 'failure' : p.result === 'observed' ? 'observed' : 'success';
+          const skill = getSkill(skillId);
+          if (!skill) throw new Error('Unknown skill');
+          const outcome = normalizeEvidenceOutcome(
+            p,
+            trust === 'experimental' || skill.evidenceMode === 'observational',
+          );
           const ev: EvidenceEvent = {
             id: crypto.randomUUID(),
             profileId,
             gameId,
             sessionId,
             skillId,
-            result: trust === 'experimental' ? 'observed' : requestedResult,
-            independent: p.independent !== false,
-            assistance: p.assistance ?? 'none',
+            ...outcome,
             difficulty: Number(p.difficulty ?? 0.5),
             confidence: Number(p.confidence ?? 0.85),
             attempts: Number(p.attempts ?? 1),
@@ -74,18 +99,31 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             trust,
             occurredAt: new Date().toISOString(),
           };
-          await db.evidence.add(ev);
+          await db.transaction('rw', [db.profiles, db.sessions, db.evidence, db.skillStates], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            const session = await db.sessions.get(ev.sessionId);
+            if (
+              !session ||
+              session.endedAt ||
+              session.profileId !== profileId ||
+              session.extensionId !== gameId
+            ) {
+              throw new Error('Evidence requires an active session for this profile and game');
+            }
+            await db.evidence.add(ev);
 
-          if (trust !== 'experimental') {
-            const evidence = await db.evidence
-              .where('[profileId+skillId]')
-              .equals([profileId, skillId])
-              .toArray();
-            await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
-          }
-          return { accepted: true, affectsProgress: trust !== 'experimental' };
+            if (trust !== 'experimental' && ev.result !== 'observed') {
+              const evidence = await db.evidence
+                .where('[profileId+skillId]')
+                .equals([profileId, skillId])
+                .toArray();
+              await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
+            }
+          });
+          return { accepted: true, affectsProgress: trust !== 'experimental' && ev.result !== 'observed' };
         }
         case 'reward.request': {
+          if (trust === 'experimental') throw new Error('Experimental games cannot grant rewards');
           budget.consume('reward');
           const event = rewards.grant({
             profileId,
@@ -93,7 +131,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             reason: String(p.reason ?? 'play'),
             amount: Number(p.amount ?? 1),
           });
-          await db.rewards.add(event);
+          await db.transaction('rw', [db.profiles, db.rewards], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            await db.rewards.add(event);
+          });
           return event;
         }
         case 'storage.get': {
@@ -105,20 +146,26 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
           budget.consume('storageWrite');
           const key = `${profileId}:${gameId}:${p.key}`;
-          await db.gameState.put({
-            id: key,
-            profileId,
-            extensionId: gameId,
-            key: String(p.key),
-            value: p.value,
-            updatedAt: new Date().toISOString(),
+          await db.transaction('rw', [db.profiles, db.gameState], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            await db.gameState.put({
+              id: key,
+              profileId,
+              extensionId: gameId,
+              key: String(p.key),
+              value: p.value,
+              updatedAt: new Date().toISOString(),
+            });
           });
           return { saved: true };
         }
         case 'storage.remove': {
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
           budget.consume('storageWrite');
-          await db.gameState.delete(`${profileId}:${gameId}:${p.key}`);
+          await db.transaction('rw', [db.profiles, db.gameState], async () => {
+            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            await db.gameState.delete(`${profileId}:${gameId}:${p.key}`);
+          });
           return { removed: true };
         }
         case 'capability.request': {

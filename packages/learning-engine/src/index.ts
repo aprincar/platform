@@ -1,4 +1,5 @@
-import type { RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import type { EvidenceEvent, RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import { LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
 
 export interface LearningRecommendationInput {
   profile?: {
@@ -10,6 +11,8 @@ export interface LearningRecommendationInput {
   } | null;
   registry: RegistryEntry[];
   skillStates?: SkillState[];
+  evidence?: readonly EvidenceEvent[];
+  nowMs?: number;
   recentGameIds?: string[];
   offlineReadyIds?: Set<string>;
   libraryIds?: Set<string>;
@@ -38,6 +41,8 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     profile,
     registry,
     skillStates = [],
+    evidence = [],
+    nowMs = Date.now(),
     recentGameIds = [],
     offlineReadyIds = new Set(),
     libraryIds = new Set(),
@@ -50,7 +55,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
 
   const skillStateMap = new Map<string, SkillState>();
   for (const st of skillStates) {
-    skillStateMap.set(st.skillId, st);
+    if (profile && st.profileId === profile.id) skillStateMap.set(st.skillId, st);
   }
 
   const childAge = profile?.age ?? 5;
@@ -59,18 +64,53 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  const ranked: RecommendationScore[] = registry.map((entry) => {
+  const eligible = registry.filter((entry) => entry.trust !== 'experimental');
+  const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
+  const reviewIds = new Set<string>();
+  if (profile && evidence.length) {
+    for (const base of LEARNING_TRAILS) {
+      const trail = resolveLearningTrail(base.worldId, eligible);
+      if (!trail) continue;
+      const ids = new Set(
+        trail.steps
+          .filter((step) =>
+            available.some(
+              (entry) =>
+                entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+            ),
+          )
+          .map((step) => step.gameId),
+      );
+      for (const step of getTrailProgress(trail, profile.id, evidence, ids, nowMs)) {
+        if (step.available && step.review) reviewIds.add(step.step.gameId);
+      }
+    }
+  }
+  const ranked: RecommendationScore[] = available.map((entry) => {
     let score = 50; // Base score
     const reasons: string[] = [];
 
+    if (reviewIds.has(entry.id) && entry.trust === 'official') {
+      score += 24;
+      reasons.push('Uma atividade para rever com calma');
+    }
     const contributesSkills = entry.skills ?? [];
     let focusMatch = false;
-    let needsPractice = false;
     let contextDiversity = false;
 
     // 1. Alinhamento com Foco Pedagógico & Estado de Habilidade
     for (const skillId of contributesSkills) {
-      if (focusSkills.has(skillId)) {
+      const domains: Record<string, string[]> = {
+        letters: ['literacy.'],
+        math: ['math.'],
+        logic: ['logic.'],
+        motor: ['writing.', 'motor.'],
+        creative: ['creativity.', 'perception.'],
+      };
+      if (
+        focusSkills.has(skillId) ||
+        [...focusSkills].some((focus) => domains[focus]?.some((prefix) => skillId.startsWith(prefix)))
+      ) {
         score += 30;
         focusMatch = true;
         reasons.push('Desenvolve habilidade em foco');
@@ -80,7 +120,6 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
       if (st) {
         if (st.state === 'developing' || st.state === 'exploring') {
           score += 20;
-          needsPractice = true;
         } else if (st.state === 'consolidated') {
           score -= 10; // Habilidade já dominada tem leve despriorização para dar espaço a novas
         }
@@ -167,13 +206,21 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     };
   });
 
-  ranked.sort((a, b) => b.score - a.score);
+  ranked.sort(
+    (a, b) => b.score - a.score || (a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0),
+  );
 
   const top = ranked.length > 0 ? ranked[0]! : null;
 
   return {
     recommended: top ? top.entry : null,
-    reason: top ? top.reason : 'Explore as novidades do dia',
+    reason: top
+      ? top.reason
+      : isOffline
+        ? 'Nenhum jogo preparado para uso offline.'
+        : 'Explore as novidades do dia',
     ranked,
   };
 }
+
+export * from './trails.ts';

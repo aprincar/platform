@@ -31,6 +31,9 @@ export const GAME_FAMILIES: GameFamily[] = [
       'aprincar.print-letters',
       'aprincar.write-a',
       'aprincar.cursive-letters',
+      'aprincar.letter-sound-explorer',
+      'aprincar.syllable-listening',
+      'aprincar.word-builder',
     ],
   },
   {

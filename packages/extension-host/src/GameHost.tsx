@@ -1,13 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { PROTOCOL_VERSION, isGameMessage, type HostResponse } from '../../extension-sdk/src/protocol.ts';
 import type { ExtensionManifest, Permission } from '../../extension-contracts/src/types.ts';
 import { buildIframePermissionsPolicy, buildSandboxDocument } from './sandbox.ts';
+
 export interface GameHostServices {
   handle(
     message: { type: string; requestId?: string; payload?: unknown },
     manifest: ExtensionManifest,
   ): Promise<unknown>;
+  finish?(): Promise<void>;
 }
+
 const EMPTY_PERMISSIONS: readonly Permission[] = [];
 
 export function GameHost({
@@ -15,52 +18,87 @@ export function GameHost({
   manifest,
   services,
   title,
+  muted = false,
   grantedPermissions = EMPTY_PERMISSIONS,
 }: {
   html: string;
   manifest: ExtensionManifest;
   services: GameHostServices;
   title?: string;
+  muted?: boolean;
   grantedPermissions?: readonly Permission[];
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const portRef = useRef<MessagePort | null>(null);
+  const mutedRef = useRef(muted);
+
   useEffect(() => {
+    mutedRef.current = muted;
+    portRef.current?.postMessage({ type: 'host.audio', muted });
+  }, [muted]);
+
+  // A srcdoc iframe can finish loading before passive effects run,
+  // leaving the game without its host channel. Listen during commit.
+  useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
+    let disposeConnection: (() => void) | undefined;
+
     const onLoad = () => {
+      disposeConnection?.();
       const channel = new MessageChannel();
-      channel.port1.onmessage = async (event) => {
+      let active = true;
+      let queue = Promise.resolve();
+      portRef.current = channel.port1;
+      channel.port1.onmessage = (event) => {
         const message = event.data;
         if (!isGameMessage(message)) return;
-        if (!message.requestId) {
-          await services.handle(message, manifest);
-          return;
-        }
-        try {
-          const payload = await services.handle(message, manifest);
-          channel.port1.postMessage({
-            type: 'host.response',
-            requestId: message.requestId,
-            ok: true,
-            payload,
-          } satisfies HostResponse);
-        } catch (error) {
-          channel.port1.postMessage({
-            type: 'host.response',
-            requestId: message.requestId,
-            ok: false,
-            error: error instanceof Error ? error.message : 'Host error',
-          } satisfies HostResponse);
-        }
+        queue = queue.then(async () => {
+          if (!active) return;
+          try {
+            const payload = await services.handle(message, manifest);
+            if (active && message.requestId) {
+              channel.port1.postMessage({
+                type: 'host.response',
+                requestId: message.requestId,
+                ok: true,
+                payload,
+              } satisfies HostResponse);
+            }
+          } catch (error) {
+            if (active && message.requestId) {
+              channel.port1.postMessage({
+                type: 'host.response',
+                requestId: message.requestId,
+                ok: false,
+                error: error instanceof Error ? error.message : 'Host error',
+              } satisfies HostResponse);
+            }
+          }
+        });
       };
       channel.port1.start();
-      frame.contentWindow?.postMessage({ type: 'APRINCAR_CONNECT', protocolVersion: PROTOCOL_VERSION }, '*', [
-        channel.port2,
-      ]);
+      frame.contentWindow?.postMessage(
+        { type: 'APRINCAR_CONNECT', protocolVersion: PROTOCOL_VERSION, muted: mutedRef.current },
+        '*',
+        [channel.port2],
+      );
+
+      disposeConnection = () => {
+        active = false;
+        channel.port1.onmessage = null;
+        channel.port1.close();
+        if (portRef.current === channel.port1) portRef.current = null;
+        void queue.then(() => services.finish?.()).catch(() => undefined);
+      };
     };
     frame.addEventListener('load', onLoad);
-    return () => frame.removeEventListener('load', onLoad);
+    return () => {
+      frame.removeEventListener('load', onLoad);
+      disposeConnection?.();
+    };
   }, [html, manifest, services, grantedPermissions]);
+
   return (
     <iframe
       ref={ref}

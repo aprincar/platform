@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:">
+<title>Aprincar — laboratório de alfabetização</title>
+<style>
+:root{color-scheme:light;--ink:#182849;--blue:#234fbb;--border:#b9cae4;--surface:#fff}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,24px);background:#f8fbff;color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto}section{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:clamp(14px,4vw,24px);margin:16px 0;box-shadow:0 5px 18px #1828490a}
+h1{font-size:clamp(1.5rem,5vw,2.3rem);line-height:1.2;margin:12px 0}h2{font-size:clamp(1.35rem,4vw,1.7rem);line-height:1.2;margin:8px 0}h3{font-size:1rem;margin:0 0 8px}
+button,select{min-width:52px;min-height:52px;border:2px solid #94a8ca;border-radius:14px;background:#fff;color:#183c84;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}
+button{touch-action:manipulation}button:focus-visible,select:focus-visible,h2:focus-visible{outline:3px solid #164fc3;outline-offset:3px}button:disabled{opacity:.6;cursor:default}button[aria-pressed=true],button.primary:not(:disabled){background:var(--blue);color:#fff;border-color:var(--blue)}
+button[data-playing]{box-shadow:0 0 0 4px #bcd2ff;background:#eef4ff}
+.pieces,.actions,.sound-tiles{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.pieces button{font-size:clamp(1.25rem,5vw,1.75rem)}
+.sound-group{width:100%;background:#f1f5fd;border-radius:16px;padding:12px}.sound-tiles{margin:0}.sound-tiles button{flex:1 1 64px}
+.slot{display:inline-grid;place-items:center;min-width:56px;height:56px;border:2px dashed #94a8ca;border-radius:14px;font-size:1.4rem;font-weight:700;background:#f5f8ff}.slot[data-filled=true]{border-style:solid;border-color:#597bd0;background:#e8efff}
+#word-picture{display:block;width:min(160px,100%);height:auto;margin:0 auto 8px}
+#word-model{font-weight:850;letter-spacing:.09em;font-size:clamp(1.8rem,7vw,2.6rem);text-align:center;margin:0 0 14px;overflow-wrap:anywhere}
+.note{background:#fff2d9;padding:10px 14px;border-radius:12px;font-size:.875rem;margin:0}
+#round-progress{font-size:.875rem;font-weight:700;margin:0;color:#334e78}progress{width:100%;height:10px;accent-color:var(--blue)}
+[role=status]{min-height:1.5em;margin:12px 0 0;color:#254371;font-weight:600}
+[data-mode=listen] #actions button{min-width:140px}
+[hidden]{display:none!important}
+@media(max-width:360px){.pieces,.actions,.sound-tiles{gap:8px}button,select{padding:8px 10px}.slot{min-width:52px}}
+@media(orientation:landscape) and (max-height:500px){body{padding:10px 14px}section{margin:10px 0;padding:12px}#word-picture{width:100px}#word-model{font-size:1.65rem}}
+@media(forced-colors:active){button[data-playing],.slot[data-filled=true]{outline:2px solid Highlight}}
+</style>
+</head>
+<body>
+<main>
+<p class="note">Laboratório interno: conteúdo em revisão. Não registra progresso nem domínio.</p>
+<h1>Descobrindo as sílabas</h1>
+<label for="family">Família de sílabas</label>
+<select id="family"></select>
+<nav class="actions" aria-label="Atividades">
+<button data-mode="explore" aria-pressed="true">Explorar</button>
+<button data-mode="listen" aria-pressed="false">Ouvir e encontrar</button>
+<button data-mode="word" aria-pressed="false">Montar palavras</button>
+</nav>
+<section id="panel" aria-labelledby="heading">
+<p id="round-progress" hidden></p>
+<progress id="round-meter" aria-labelledby="round-progress" hidden></progress>
+<h2 id="heading" tabindex="-1"></h2>
+<p id="instruction"></p>
+<img id="word-picture" alt="" width="160" height="130" hidden>
+<p id="word-model" hidden></p>
+<div id="slots" class="pieces" role="group" aria-label="Sílabas selecionadas" hidden></div>
+<div id="choices" class="pieces"></div>
+<div id="actions" class="actions"></div>
+<p id="feedback" role="status" aria-live="polite"></p>
+</section>
+<button id="mute" aria-pressed="false">Silenciar áudio</button>
+</main>
+<script>/*__APRINCAR_LITERACY_BUNDLE__*/</script>
+</body>
+</html>

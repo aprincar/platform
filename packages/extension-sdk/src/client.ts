@@ -1,13 +1,20 @@
 import { PROTOCOL_VERSION, type GameMessage, type HostResponse } from './protocol.ts';
 
-type Pending = { resolve: (value: any) => void; reject: (reason?: any) => void };
+type Pending = {
+  resolve: (value: any) => void;
+  reject: (reason?: any) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export class AprincarGameClient {
+  private readonly requestTimeoutMs: number;
   private port: MessagePort | null = null;
   private pending = new Map<string, Pending>();
   private connectedPromise: Promise<void>;
   private connectedResolve!: () => void;
 
-  constructor() {
+  constructor(requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+    this.requestTimeoutMs = requestTimeoutMs;
     this.connectedPromise = new Promise((resolve) => {
       this.connectedResolve = resolve;
     });
@@ -18,8 +25,16 @@ export class AprincarGameClient {
         !event.ports?.[0]
       )
         return;
+      this.port?.close();
       this.port = event.ports[0];
       this.port.onmessage = (message) => this.onResponse(message.data);
+      this.port.onmessageerror = () => {
+        for (const [id, pending] of this.pending) {
+          clearTimeout(pending.timer);
+          pending.reject(new Error('Game host connection failed'));
+          this.pending.delete(id);
+        }
+      };
       this.port.start();
       this.connectedResolve();
       this.notify('game.ready', { protocolVersion: PROTOCOL_VERSION });
@@ -33,8 +48,18 @@ export class AprincarGameClient {
     await this.ready();
     const requestId = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.pending.set(requestId, { resolve, reject });
-      this.port!.postMessage({ type, requestId, payload } satisfies GameMessage);
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        reject(new Error('Game host request timed out'));
+      }, this.requestTimeoutMs);
+      this.pending.set(requestId, { resolve, reject, timer });
+      try {
+        this.port!.postMessage({ type, requestId, payload } satisfies GameMessage);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(requestId);
+        reject(error);
+      }
     });
   }
   async notify(type: GameMessage['type'], payload: unknown = {}): Promise<void> {
@@ -65,6 +90,7 @@ export class AprincarGameClient {
     const pending = this.pending.get(value.requestId);
     if (!pending) return;
     this.pending.delete(value.requestId);
+    clearTimeout(pending.timer);
     value.ok
       ? pending.resolve(value.payload)
       : pending.reject(new Error(value.error ?? 'Host request failed'));

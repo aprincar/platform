@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { games } from '../src/config/games.mjs';
+import { execFileSync } from 'node:child_process';
+import { literacyGames } from '../src/config/literacy-games.mjs';
+import { readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const gamesDir = path.join(root, 'games');
@@ -22,7 +25,7 @@ const phaser = fs.readFileSync(path.join(root, 'vendor/phaser.min.js'), 'utf8');
 const three = fs.readFileSync(path.join(root, 'vendor/three.bundle.min.js'), 'utf8');
 
 const css = `
-*{box-sizing:border-box}html,body,#game{width:100%;height:100%;margin:0;overflow:hidden}body{font-family:Inter,ui-rounded,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f7f6f2;color:#242523}canvas{display:block;touch-action:none}.three-ui{position:absolute;z-index:3;left:0;right:0;top:0;padding:20px 28px;pointer-events:none;text-align:center}.three-brand{position:absolute;left:22px;top:14px}.aprincar-game-lockup{display:flex;align-items:center;gap:8px;color:#2563eb;font:900 18px/1 ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",Inter,system-ui,sans-serif}.aprincar-game-lockup svg{width:36px;height:36px;display:block}.aprincar-game-wordmark{display:inline-flex;letter-spacing:-.04em}.three-ui #three-level{position:absolute;right:26px;top:23px;color:#2563eb;font-weight:800}.three-ui h1{margin:28px auto 4px;font-size:clamp(24px,4vw,36px)}.three-ui p{margin:0;color:#6f716d;font-weight:700}#three-canvas{width:100%;height:100%}@media(max-width:600px){.three-ui{padding:12px 14px}.three-brand{left:12px;top:10px}.aprincar-game-lockup{font-size:14px;gap:5px}.aprincar-game-lockup svg{width:28px;height:28px}.three-ui #three-level{right:14px;top:15px;font-size:13px}.three-ui h1{margin:48px auto 4px;font-size:clamp(22px,7vw,30px);max-width:82vw}.three-ui p{font-size:13px;max-width:88vw;margin:0 auto;line-height:1.3}}@media(orientation:landscape) and (max-height:560px){.three-ui h1{margin:24px auto 2px}.three-ui p{font-size:12px}}`;
+*{box-sizing:border-box}html,body,#game{width:100%;height:100%;margin:0;overflow:hidden}body{font-family:"Poppins",Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8fbff;color:#14213f}canvas{display:block;touch-action:none}.three-ui{position:absolute;z-index:3;left:0;right:0;top:0;padding:20px 28px;pointer-events:none;text-align:center}.three-brand{position:absolute;left:22px;top:14px}.aprincar-game-lockup{display:flex;align-items:center;gap:8px;color:#2563eb;font:800 18px/1 "Poppins",Inter,system-ui,sans-serif}.aprincar-game-lockup svg{width:36px;height:36px;display:block}.aprincar-game-wordmark{display:inline-flex;letter-spacing:-.04em}.three-ui #three-level{position:absolute;right:26px;top:23px;color:#2563eb;font-weight:800}.three-ui h1{margin:28px auto 4px;font-size:clamp(24px,4vw,36px)}.three-ui p{margin:0;color:#6f716d;font-weight:700}#three-canvas{width:100%;height:100%}@media(max-width:600px){.three-ui{padding:12px 14px}.three-brand{left:12px;top:10px}.aprincar-game-lockup{font-size:14px;gap:5px}.aprincar-game-lockup svg{width:28px;height:28px}.three-ui #three-level{right:14px;top:15px;font-size:13px}.three-ui h1{margin:48px auto 4px;font-size:clamp(22px,7vw,30px);max-width:82vw}.three-ui p{font-size:13px;max-width:88vw;margin:0 auto;line-height:1.3}}@media(orientation:landscape) and (max-height:560px){.three-ui h1{margin:24px auto 2px}.three-ui p{font-size:12px}}`;
 
 for (const game of games) {
   const dir = path.join(gamesDir, game.slug);
@@ -58,7 +61,7 @@ for (const game of games) {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.0',
+    version: '1.1.1',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },
@@ -84,3 +87,28 @@ for (const game of games) {
 }
 
 console.log(`Built ${games.length} official games (Modular Architecture)`);
+
+// Optional literacy additions are generated only from reviewed committed sources.
+const approval = readReleaseApproval();
+if (approval) {
+  const env = { ...process.env };
+  delete env.APRINCAR_RECORDINGS_DIR;
+  execFileSync(process.execPath, [path.join(root, 'scripts/build-literacy-preview.mjs'), '--candidate'], { env, stdio: 'inherit' });
+  const candidate = path.join(root, 'dist', 'release-candidate');
+  verifyApprovedArtifacts(candidate, approval);
+  for (const game of literacyGames) {
+    const destination = path.join(gamesDir, game.slug);
+    fs.mkdirSync(destination, { recursive: true });
+    for (const file of ['game.html', 'manifest.json']) {
+      fs.copyFileSync(path.join(candidate, game.slug, file), path.join(destination, file));
+    }
+    fs.writeFileSync(path.join(destination, 'README.md'), '# ' + game.name + '\n\nGenerated from reviewed literacy content.\n');
+  }
+} else {
+  // Revoke only generated literacy snapshots, never other source directories.
+  for (const game of literacyGames) {
+    const directory = path.join(gamesDir, game.slug);
+    for (const file of ['game.html', 'manifest.json', 'README.md']) fs.rmSync(path.join(directory, file), { force: true });
+    if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
+  }
+}
