@@ -76,11 +76,23 @@ test('service worker update and rollback preserve local practice and prepared ga
         .toBe('installed');
       // The old worker remains in control while the existing client is open.
       expect(await workerRevision(app)).toBe(revision === 'candidate' ? 'baseline' : 'candidate');
-      // Activation is blocked while an old controlled client remains open. Close
-      // that App tab instead of navigating it out of scope, then observe activation
-      // from the separate Hub tab, which is outside the App worker's scope.
-      await app.close();
-      await expect.poll(() => workerRevision(neutral, true), { timeout: 15_000 }).toBe(revision);
+      // Observe the installed replacement without sending events to the old
+      // active worker while the browser is waiting for it to release its clients.
+      const replacement = await neutral.waitForFunction(async () => {
+        const registration = await navigator.serviceWorker.getRegistration('/app/');
+        return registration?.waiting?.state === 'installed' ? registration.waiting : false;
+      });
+      try {
+        await app.close();
+        await expect
+          .poll(() => replacement.evaluate((worker) => (worker ? worker.state : null)), {
+            timeout: 15_000,
+          })
+          .toBe('activated');
+      } finally {
+        await replacement.dispose();
+      }
+      await expect.poll(() => workerRevision(neutral, true)).toBe(revision);
       app = await context.newPage();
       await app.goto('/app/world/quantities');
       await expect.poll(() => workerRevision(app)).toBe(revision);
