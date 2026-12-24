@@ -111,15 +111,39 @@ function PlayRuntime() {
     };
   }, [entry?.id, entry?.version, entry?.integrity, profile?.id, retry]);
 
-  const services = useMemo(
-    () => (profile && entry ? createGameServices(profile.id, gameId, entry.trust) : null),
-    [profile?.id, gameId, entry?.trust],
-  );
+  const services = useMemo(() => {
+    if (!profile || !entry) return null;
+    const runtime = createGameServices(profile.id, gameId, entry.trust);
+    return {
+      ...runtime,
+      async handle(...args: Parameters<typeof runtime.handle>) {
+        try {
+          return await runtime.handle(...args);
+        } catch (cause) {
+          // A critical write rejected by the browser must not leave a locked game
+          // on screen or pretend that progress was recorded.
+          if (
+            ['session.start', 'evidence.submit', 'storage.set'].includes(args[0].type) &&
+            cause instanceof Error &&
+            cause.name === 'QuotaExceededError'
+          ) {
+            stopLocalInstruction();
+            setHelpOpen(false);
+            setExitDialogOpen(false);
+            setError(
+              'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.',
+            );
+          }
+          throw cause;
+        }
+      },
+    };
+  }, [profile?.id, gameId, entry?.trust, retry]);
 
   // Checkpoint even without a configured limit so a browser crash loses at most
   // one interval of recorded usage. The limit is a local parental control.
   useEffect(() => {
-    if (!services || !profile || !resolved || limitReached) return;
+    if (!services || !profile || !resolved || limitReached || error) return;
     let active = true;
     let running = false;
     const check = async () => {
@@ -147,7 +171,7 @@ function PlayRuntime() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [services, profile?.id, resolved, limitMinutes, limitReached]);
+  }, [services, profile?.id, resolved, limitMinutes, limitReached, error]);
 
   const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
 
