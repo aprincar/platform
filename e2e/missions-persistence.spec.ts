@@ -42,3 +42,26 @@ test('math and logic missions have accessible filters and preserve completed sta
   await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
   await expect(page.getByText('1 de 3 concluídas')).toBeVisible();
 });
+
+for (const width of [320, 390, 430]) {
+  test(`mission progress remains visible and correct on a ${width}px phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await completeOnboarding(page, 'Perfil de teste');
+    await page.goto('/missions');
+    await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
+    await expect(page.getByText('0 de 3 concluídas')).toBeVisible();
+    await page
+      .locator('[data-mission-id="mission-quantities-2"]')
+      .getByRole('button', { name: /Fizemos/ })
+      .click();
+    await expect(page.getByText('1 de 3 concluídas')).toBeVisible();
+    await page.getByRole('button', { name: 'Lógica e Memória', exact: true }).click();
+    await expect(page.getByText('0 de 3 concluídas')).toBeVisible();
+    await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
+    await expect(page.getByText('1 de 3 concluídas')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'Números e Quantidades', exact: true }).click();
+    await expect(page.getByText('1 de 3 concluídas')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  });
+}

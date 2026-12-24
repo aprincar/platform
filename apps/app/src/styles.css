@@ -3932,6 +3932,9 @@ a {
   .approved-section-head > div > span {
     display: none;
   }
+  .approved-missions-page .approved-section-head > div > span {
+    display: block;
+  }
   .approved-section-head h2 {
     font-size: 19px;
     letter-spacing: -0.02em;
