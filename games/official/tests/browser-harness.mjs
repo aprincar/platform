@@ -218,6 +218,10 @@ async function launchChrome() {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-browser-quality-'));
   const args = [
     '--headless=new',
+    // Use software GL in the isolated, loopback-only game harness.
+    // Recent Chromium releases no longer supply a software WebGL fallback by default.
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--disable-background-networking',
