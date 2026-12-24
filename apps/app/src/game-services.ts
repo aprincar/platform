@@ -12,6 +12,9 @@ const rewards = new RewardEngine();
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
   let sessionId: string | null = null;
   const budget = new RuntimeBudget();
+  // GameHost serializes messages. Remember only successful mutations for this
+  // runtime: the existing evidence/reward budgets bound the number of entries.
+  const completed = new Map<string, { signature: string; response: unknown }>();
 
   const recordUsage = async (id: string, finish: boolean) => {
     await db.transaction('rw', [db.profiles, db.sessions], async () => {
@@ -46,6 +49,34 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
       if (manifest.id !== gameId) throw new Error('Game manifest identity mismatch');
       if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
       const p = message.payload ?? {};
+      const requestId =
+        message.type === 'evidence.submit' || message.type === 'reward.request'
+          ? message.requestId
+          : undefined;
+      const signature = requestId
+        ? message.type === 'evidence.submit'
+          ? JSON.stringify([
+              message.type,
+              p.skillId,
+              p.result,
+              p.independent,
+              p.assistance,
+              p.difficulty,
+              p.confidence,
+              p.attempts,
+              p.metadata,
+            ])
+          : JSON.stringify([message.type, p.reason, p.amount])
+        : '';
+      const prior = requestId ? completed.get(requestId) : undefined;
+      if (prior) {
+        if (prior.signature !== signature) throw new Error('Request ID reused for a different mutation');
+        return prior.response;
+      }
+      const complete = (response: unknown) => {
+        if (requestId) completed.set(requestId, { signature, response });
+        return response;
+      };
       switch (message.type) {
         case 'game.ready':
           return { profile: { id: profileId }, gameId, trust };
@@ -120,7 +151,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
               await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
             }
           });
-          return { accepted: true, affectsProgress: trust !== 'experimental' && ev.result !== 'observed' };
+          return complete({
+            accepted: true,
+            affectsProgress: trust !== 'experimental' && ev.result !== 'observed',
+          });
         }
         case 'reward.request': {
           if (trust === 'experimental') throw new Error('Experimental games cannot grant rewards');
@@ -135,7 +169,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
             await db.rewards.add(event);
           });
-          return event;
+          return complete(event);
         }
         case 'storage.get': {
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
