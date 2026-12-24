@@ -16,11 +16,23 @@
   `;
 
   const canvas = document.getElementById('three-canvas');
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: true
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true
+    });
+  } catch {
+    // There is no usable WebGL context on this device. Do not start a session.
+    canvas.remove();
+    document.getElementById('three-level').remove();
+    document.getElementById('three-prompt').textContent = 'Este jogo 3D não está disponível';
+    const status = document.getElementById('three-status');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Toque na seta para voltar e escolha outra brincadeira.';
+    return;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
