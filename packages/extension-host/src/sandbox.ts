@@ -1,5 +1,21 @@
 import type { ExtensionManifest, Permission } from '../../extension-contracts/src/types.ts';
+import { PROTOCOL_VERSION } from '../../extension-sdk/src/protocol.ts';
 import { hasEffectivePermission } from './permissions.ts';
+
+// The host owns Escape handling, even while focus is inside the opaque
+// sandbox. Reuse the transferred channel rather than a global parent listener.
+const exitBridge = `<script>(() => {
+  let port;
+  window.addEventListener('message', event => {
+    if (event.source === window.parent && event.data?.type === 'APRINCAR_CONNECT' &&
+        event.data?.protocolVersion === ${PROTOCOL_VERSION} && event.ports?.[0]) port = event.ports[0];
+  });
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !event.isTrusted || event.repeat || event.defaultPrevented || !port) return;
+    event.preventDefault();
+    port.postMessage({ type: 'APRINCAR_REQUEST_EXIT' });
+  });
+})();</script>`;
 
 function findOpeningTagEnd(html: string, tagName: 'head' | 'html'): number {
   const lower = html.toLowerCase();
@@ -40,12 +56,13 @@ export function buildSandboxDocument(
   html: string,
   manifest: Pick<ExtensionManifest, 'permissions' | 'optionalPermissions'>,
   grantedPermissions: readonly Permission[] = [],
+  enableExitBridge = false,
 ): string {
   const connect = hasEffectivePermission(manifest as ExtensionManifest, grantedPermissions, 'network')
     ? 'https:'
     : "'none'";
   const csp = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src ${connect}; worker-src blob:; child-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer">`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer">${enableExitBridge ? exitBridge : ''}`;
 
   const headEnd = findOpeningTagEnd(html, 'head');
   if (headEnd !== -1) return `${html.slice(0, headEnd)}${meta}${html.slice(headEnd)}`;

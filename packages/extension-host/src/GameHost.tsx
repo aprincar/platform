@@ -19,6 +19,7 @@ export function GameHost({
   services,
   title,
   muted = false,
+  onRequestExit,
   grantedPermissions = EMPTY_PERMISSIONS,
 }: {
   html: string;
@@ -26,11 +27,17 @@ export function GameHost({
   services: GameHostServices;
   title?: string;
   muted?: boolean;
+  onRequestExit?: () => void;
   grantedPermissions?: readonly Permission[];
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const portRef = useRef<MessagePort | null>(null);
   const mutedRef = useRef(muted);
+  const onRequestExitRef = useRef(onRequestExit);
+
+  useLayoutEffect(() => {
+    onRequestExitRef.current = onRequestExit;
+  }, [onRequestExit]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -52,6 +59,12 @@ export function GameHost({
       portRef.current = channel.port1;
       channel.port1.onmessage = (event) => {
         const message = event.data;
+        // Exit request is a UI-only notification on this frame's channel.
+        // Never route it to persistence or navigate without host confirmation.
+        if (message?.type === 'APRINCAR_REQUEST_EXIT') {
+          if (active && document.activeElement === frame) onRequestExitRef.current?.();
+          return;
+        }
         if (!isGameMessage(message)) return;
         queue = queue.then(async () => {
           if (!active) return;
@@ -103,7 +116,7 @@ export function GameHost({
     <iframe
       ref={ref}
       title={title ?? manifest.name['pt-BR'] ?? manifest.id}
-      srcDoc={buildSandboxDocument(html, manifest, grantedPermissions)}
+      srcDoc={buildSandboxDocument(html, manifest, grantedPermissions, Boolean(onRequestExit))}
       sandbox="allow-scripts"
       allow={buildIframePermissionsPolicy(manifest, grantedPermissions)}
       referrerPolicy="no-referrer"

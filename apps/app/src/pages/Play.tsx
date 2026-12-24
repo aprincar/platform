@@ -280,6 +280,7 @@ function PlayRuntime() {
               services={services}
               title={gameName}
               muted={muted}
+              onRequestExit={() => setExitDialogOpen(true)}
             />
           </div>
         )}
