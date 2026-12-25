@@ -36,6 +36,8 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const prompt = document.getElementById('three-prompt');
   const status = document.getElementById('three-status');
+  status.style.minHeight = '2.6em';
+  status.style.lineHeight = '1.3';
   const replay = window.AprincarInstructions.createReplayButton(
     () => prompt.textContent || '',
     message => {
@@ -112,59 +114,72 @@
     };
   }
 
-  function positions(count, portrait) {
-    if (!portrait) {
-      return Array.from({ length: count }, (_, index) => ({
-        x: (index - (count - 1) / 2) * 2.4,
-        y: -0.15
-      }));
-    }
+  // Fit the real geometry to a play area beneath the HTML instructions.
+  // The conservative radius includes the largest rotated solid (cube),
+  // the 1.08 hint scale, and the small idle float.
+  const clearanceRadius = 1.60;
+  const separation = 3.75;
+  let playArea;
 
-    if (count <= 3) {
-      return [
-        { x: -1.28, y: 0.72 },
-        { x: 1.28, y: 0.72 },
-        { x: 0, y: -1.45 }
-      ].slice(0, count);
-    }
-
-    return [
-      { x: -1.28, y: 0.92 },
-      { x: 1.28, y: 0.92 },
-      { x: -1.28, y: -1.38 },
-      { x: 1.28, y: -1.38 }
-    ].slice(0, count);
+  function stageFor(view) {
+    const hud = root.querySelector('.three-ui').getBoundingClientRect();
+    const margin = 12;
+    const top = Math.min(view.height - margin - 1,
+      Math.max(margin, Math.ceil(hud.bottom - view.rect.top) + 10));
+    return {
+      x: margin,
+      y: top,
+      width: Math.max(1, view.width - margin * 2),
+      height: Math.max(1, view.height - top - margin)
+    };
   }
 
-  function layoutObjects() {
-    const view = viewport();
-    const layout = positions(objects.length, view.portrait);
-
-    objects.forEach((object, index) => {
-      const point = layout[index] || { x: 0, y: 0 };
-      object.userData.baseX = point.x;
-      object.userData.baseY = point.y;
-      object.position.x = point.x;
-      object.position.y = point.y;
-      object.position.z = 0;
-    });
+  function positions(count, area) {
+    const half = separation / 2;
+    // Use the usable aspect, not the device orientation: the HUD occupies
+    // proportionally more space in a short landscape viewport.
+    if (area.width / area.height >= 1.55) {
+      return Array.from({length: count}, (_, index) => ({
+        x: (index - (count - 1) / 2) * separation,
+        y: 0
+      }));
+    }
+    if (count <= 3) return [
+      {x: -half, y: half}, {x: half, y: half}, {x: 0, y: -half}
+    ].slice(0, count);
+    return [
+      {x: -half, y: half}, {x: half, y: half},
+      {x: -half, y: -half}, {x: half, y: -half}
+    ].slice(0, count);
   }
 
   function resize() {
     const view = viewport();
-    renderer.setSize(view.width, view.height, false);
+    playArea = stageFor(view);
+    const layout = positions(objects.length, playArea);
+    objects.forEach((object, index) => {
+      const point = layout[index];
+      object.userData.baseX = point.x;
+      object.userData.baseY = point.y;
+      object.position.set(point.x, point.y, 0);
+    });
 
-    camera.aspect = view.width / view.height;
-    if (view.portrait) {
-      camera.position.set(0, 0.05, 9.4);
-    } else {
-      camera.position.set(0, 0.35, 8.2);
-    }
-    camera.lookAt(0, -0.1, 0);
+    renderer.setSize(view.width, view.height, false);
+    // WebGL viewport origin is bottom-left; all game coordinates and pointer
+    // positions are top-left CSS pixels. Render only into the playable area.
+    renderer.setViewport(playArea.x, view.height - playArea.y - playArea.height,
+      playArea.width, playArea.height);
+    camera.aspect = playArea.width / playArea.height;
+    const maxX = Math.max(0, ...layout.map(p => Math.abs(p.x))) + clearanceRadius;
+    const maxY = Math.max(0, ...layout.map(p => Math.abs(p.y))) + clearanceRadius;
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    // Account for the closest surface of the rotating geometry, not just its
+    // center. This guarantees margin at all orientations and with the hint.
+    const distance = clearanceRadius + Math.max(maxX / (tan * camera.aspect), maxY / tan);
+    camera.position.set(0, 0, distance);
+    camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
-
-    layoutObjects();
     publish();
   }
 
@@ -172,28 +187,20 @@
 
   function publishedTargets() {
     const view = viewport();
+    const area = playArea || stageFor(view);
     camera.updateMatrixWorld(true);
 
     return objects.map((object) => {
       const projected = object.position.clone().project(camera);
-      const rawX = ((projected.x + 1) / 2) * view.width;
-      const rawY = (1 - (projected.y + 1) / 2) * view.height;
+      const x = area.x + ((projected.x + 1) / 2) * area.width;
+      const y = area.y + (1 - (projected.y + 1) / 2) * area.height;
       const size = view.touchTarget;
-      const x = Math.max(size / 2, Math.min(view.width - size / 2, rawX));
-      const y = Math.max(size / 2, Math.min(view.height - size / 2, rawY));
-
       return {
         value: object.userData.id,
         kind: 'shape',
         color: object.material.color.getHex(),
-        x,
-        y,
-        w: size,
-        h: size,
-        normalized: {
-          x: x / view.width,
-          y: y / view.height
-        }
+        x, y, w: size, h: size,
+        normalized: { x: x / view.width, y: y / view.height }
       };
     });
   }
@@ -268,7 +275,9 @@
         })
       );
       // Show depth from the first frame, even for reduced-motion users.
-      mesh.rotation.set(0.22, 0.45, 0);
+      // A cylinder in the upper row is viewed from below the center of
+      // its mesh; a shallow tilt can cancel out and make it look flat.
+      mesh.rotation.set(definition.id === 'cylinder' ? 0.52 : 0.22, 0.45, 0);
       mesh.userData = {
         ...definition,
         baseX: 0,
@@ -402,15 +411,18 @@
 
   function objectAt(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const area = playArea;
+    if (!area || localX < area.x || localX > area.x + area.width ||
+        localY < area.y || localY > area.y + area.height) return null;
+    pointer.x = ((localX - area.x) / area.width) * 2 - 1;
+    pointer.y = -((localY - area.y) / area.height) * 2 + 1;
 
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(objects)[0];
     if (hit) return hit.object;
 
-    const localX = clientX - rect.left;
-    const localY = clientY - rect.top;
     const targets = publishedTargets();
 
     let nearest = null;
