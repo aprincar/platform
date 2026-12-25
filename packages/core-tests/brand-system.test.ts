@@ -10,17 +10,17 @@ const guidelines = fs.readFileSync(new URL('../../docs/design/BRAND_GUIDELINES.m
 const approvedAssets = [
   'mascot-approved-v5.webp',
   'mascot-approved-v4.png',
-  'logo-horizontal-approved-v5.svg',
+  'logo-horizontal-approved-v6.svg',
   'logo-symbol-approved-v5.svg',
-  'logo-horizontal-approved-dark-v5.svg',
+  'logo-horizontal-approved-dark-v6.svg',
   'app-icon-approved.png',
 ];
 
 test('approved Aprincar identity uses only canonical board-derived runtime assets', () => {
   assert.match(ui, /data-aprincar-brand=["']approved-v5["']/);
   assert.match(ui, /logo-symbol-approved-v5\.svg/);
-  assert.match(ui, /logo-horizontal-approved-v5\.svg/);
-  assert.match(ui, /logo-horizontal-approved-dark-v5\.svg/);
+  assert.match(ui, /logo-horizontal-approved-v6\.svg/);
+  assert.match(ui, /logo-horizontal-approved-dark-v6\.svg/);
   assert.match(ui, /mascot-approved-v5\.webp/);
   assert.doesNotMatch(ui, /brand\/logo-horizontal\.svg/);
   assert.doesNotMatch(ui, /brand\/logo-symbol\.svg/);
@@ -34,10 +34,11 @@ test('approved Aprincar identity uses only canonical board-derived runtime asset
 });
 
 test('board logo preserves white surround and approved tagline', () => {
-  const logo = fs.readFileSync(new URL('logo-horizontal-approved-v5.svg', brandRoot), 'utf8');
+  const logo = fs.readFileSync(new URL('logo-horizontal-approved-v6.svg', brandRoot), 'utf8');
   const symbol = fs.readFileSync(new URL('logo-symbol-approved-v5.svg', brandRoot), 'utf8');
   assert.match(logo, /BRINCAR HOJE\. DESCOBRIR SEMPRE\./);
   assert.match(logo, /fill="#FFFFFF"/);
   assert.match(symbol, /fill="#FFFFFF"/);
-  assert.match(logo, /data-brand-version="approved-v5"/);
+  assert.match(logo, /data-brand-version="approved-v6"/);
+  assert.equal((logo.match(/fill-rule="evenodd"/g) ?? []).length, 3);
 });

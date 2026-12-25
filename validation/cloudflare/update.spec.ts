@@ -128,3 +128,61 @@ test('service worker update and rollback preserve local practice and prepared ga
     await neutral.close();
   }
 });
+
+test('a waiting update can be applied explicitly without interrupting a game or losing offline data', async ({
+  page,
+  context,
+  request,
+}) => {
+  const switchRevision = async (revision: string) => {
+    expect((await request.post('/__validation/revision?value=' + revision)).status()).toBe(204);
+  };
+  await switchRevision('baseline');
+  try {
+    await completeOnboarding(page, 'Continuidade');
+    await expect.poll(() => workerRevision(page)).toBe('baseline');
+    await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+    const card = page.locator('[data-game-id="aprincar.counting-animals"]');
+    await card.getByRole('button', { name: 'Biblioteca', exact: true }).click();
+    await card.getByRole('button', { name: 'Disponibilizar offline', exact: true }).click();
+    await expect(card.getByText('Offline pronto')).toBeVisible();
+    await card.getByRole('link', { name: 'Jogar Conte os Bichos' }).click();
+    const frame = await page
+      .locator('iframe[title="Conte os Bichos"]')
+      .elementHandle()
+      .then((el) => el!.contentFrame());
+    expect(frame).toBeTruthy();
+    await expect.poll(() => frame!.evaluate(() => Boolean(window.__APRINCAR_GAME_STATE__))).toBe(true);
+    await waitForGameInput(frame!);
+    await switchRevision('candidate');
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration('/app/');
+      await registration!.update();
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/app/'))?.waiting?.state),
+      )
+      .toBe('installed');
+    const update = page.getByRole('button', { name: 'Atualizar agora' });
+    await expect(update).toBeHidden();
+    expect(await workerRevision(page)).toBe('baseline');
+    await page.getByRole('button', { name: 'Sair do jogo' }).click();
+    await page.getByRole('button', { name: 'Sair e voltar' }).click();
+    await expect(update).toBeVisible();
+    expect(await workerRevision(page)).toBe('baseline');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), update.click()]);
+    await expect.poll(() => workerRevision(page)).toBe('candidate');
+    await expect(update).toBeHidden();
+    await page.getByRole('link', { name: 'Perfil', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Continuidade', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: /Favoritos e biblioteca/ }).click();
+    await expect(card.getByText('Offline pronto')).toBeVisible();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(card.getByText('Offline pronto')).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+    await switchRevision('baseline');
+  }
+});

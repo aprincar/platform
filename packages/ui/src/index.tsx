@@ -84,7 +84,7 @@ export function Brand({ compact = false, light = false }: { compact?: boolean; l
   const width = compact ? 162 : 205;
   const useLightInk = useLightBrandInk();
   const asset =
-    light || useLightInk ? 'logo-horizontal-approved-dark-v5.svg' : 'logo-horizontal-approved-v5.svg';
+    light || useLightInk ? 'logo-horizontal-approved-dark-v6.svg' : 'logo-horizontal-approved-v6.svg';
   return (
     <Group
       gap={0}

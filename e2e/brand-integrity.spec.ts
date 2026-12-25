@@ -1,7 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test';
 import { completeOnboarding, confirmAdult } from './helpers';
 
-async function assertBrand(container: Locator, variant = 'logo-horizontal-approved-v5.svg') {
+async function assertBrand(container: Locator, variant = 'logo-horizontal-approved-v6.svg') {
   const logo = container.locator('img.aprincar-brand-logo');
   await expect(logo).toHaveCount(1);
   await expect(logo).toBeVisible();
@@ -45,9 +45,9 @@ test('the visible logo follows the selected app theme and survives reload', asyn
   await confirmAdult(page);
   const topbar = page.locator('.approved-mobile-topbar');
   for (const [label, variant] of [
-    ['Escuro', 'logo-horizontal-approved-dark-v5.svg'],
-    ['Alto contraste', 'logo-horizontal-approved-dark-v5.svg'],
-    ['Claro', 'logo-horizontal-approved-v5.svg'],
+    ['Escuro', 'logo-horizontal-approved-dark-v6.svg'],
+    ['Alto contraste', 'logo-horizontal-approved-dark-v6.svg'],
+    ['Claro', 'logo-horizontal-approved-v6.svg'],
   ]) {
     await page.getByRole('button', { name: label, exact: true }).click();
     await assertBrand(topbar, variant);

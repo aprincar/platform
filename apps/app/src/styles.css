@@ -4654,3 +4654,84 @@ a {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Narrow screens: show the welcome action and a useful portion of the catalog
+   without allowing illustration or header controls to crowd the text. */
+@media (max-width: 767px) {
+  .approved-mobile-topbar .aprincar-brand {
+    transform: none;
+    --aprincar-brand-width: 142px;
+  }
+  .approved-mobile-topbar .approved-icon-button,
+  .approved-mobile-topbar .profile-button-mobile {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  .approved-home-hero {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 14px 14px 12px;
+  }
+  .approved-hero-copy h1 {
+    font-size: clamp(23px, 6.7vw, 30px);
+    line-height: 1.08;
+  }
+  .approved-hero-copy p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .approved-hero-visual .approved-mascot {
+    max-height: 154px;
+    width: auto;
+    max-width: 100%;
+  }
+  .approved-hero-copy .approved-primary-cta {
+    margin-top: 2px;
+    min-height: 48px;
+  }
+  .approved-home {
+    gap: 16px;
+  }
+  .approved-home-hero .approved-blob {
+    display: none;
+  }
+  .approved-mobile-topbar .approved-profile-avatar-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 10%;
+    transform: none;
+  }
+}
+
+.pwa-update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--ap-border);
+  border-radius: 16px;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.pwa-update-notice div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pwa-update-notice span {
+  color: var(--ap-muted);
+  font-size: 13px;
+}
+.pwa-update-notice button {
+  min-height: 44px;
+}
+@media (max-width: 430px) {
+  .pwa-update-notice button {
+    width: 100%;
+  }
+}

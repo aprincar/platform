@@ -31,6 +31,7 @@ import { useEffect, useState } from 'react';
 import { useAppStore } from './app-store';
 import { Onboarding } from './pages/Onboarding';
 import { ParentGate } from './components/ParentGate';
+import { PwaUpdateNotice } from './components/PwaUpdateNotice';
 
 const childItems = [
   ['/', 'Início', Home],
@@ -171,6 +172,7 @@ export function RootLayout() {
       </header>
 
       <main className="aprincar-shell approved-shell">
+        {!adultRoute && !modalOpened && path !== '/onboarding' && <PwaUpdateNotice />}
         {adultRoute ? (
           <ParentGate>
             <Outlet />
