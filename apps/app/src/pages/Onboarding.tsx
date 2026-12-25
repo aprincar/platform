@@ -1,6 +1,6 @@
 import { Button, NumberInput, Text, TextInput } from '@mantine/core';
 import { ArrowLeft, ArrowRight, Check, Palette, Puzzle, Sparkles, Type, WholeWord } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { AprincarMascot, Brand, AvatarPicker, AgePicker, InterestPicker } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
@@ -23,6 +23,8 @@ export function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLElement>(null);
+  const previousStep = useRef(step);
   const [name, setName] = useState('');
   const [age, setAge] = useState<number | string>(5);
   const [avatar, setAvatar] = useState('⭐');
@@ -33,6 +35,15 @@ export function Onboarding() {
     () => (step === 0 ? name.trim().length > 0 : step === 1 ? Number(age) >= 2 && Number(age) <= 14 : true),
     [step, name, age],
   );
+
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    formRef.current?.querySelector('h1')?.focus({ preventScroll: true });
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [step]);
 
   const finish = async () => {
     if (saving) return;
@@ -66,7 +77,7 @@ export function Onboarding() {
             <span>Um espaço seguro para brincar e aprender.</span>
           </div>
         </aside>
-        <main className="onboarding-form">
+        <main ref={formRef} className="onboarding-form" data-step={step}>
           <div className="onboarding-mobile-brand">
             <div className="approved-onboarding-logo" aria-label="Marca Aprincar">
               <Brand compact />
@@ -81,7 +92,11 @@ export function Onboarding() {
           </div>
           <div className="onboarding-progress">
             {ONBOARDING_STEPS.map((label, index) => (
-              <div key={label} className={`onboarding-progress-item ${index <= step ? 'active' : ''}`}>
+              <div
+                key={label}
+                className={`onboarding-progress-item ${index <= step ? 'active' : ''}`}
+                aria-current={index === step ? 'step' : undefined}
+              >
                 <span className="onboarding-step">{index < step ? <Check size={12} /> : index + 1}</span>
                 <small>{label}</small>
               </div>
@@ -91,7 +106,7 @@ export function Onboarding() {
           {step === 0 && (
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Boas-vindas</span>
-              <h1>Vamos criar seu espaço</h1>
+              <h1 tabIndex={-1}>Vamos criar seu espaço</h1>
               <p>Conte só o necessário para o Aprincar sugerir experiências adequadas.</p>
               <TextInput
                 label="Nome ou apelido"
@@ -110,12 +125,13 @@ export function Onboarding() {
           {step === 1 && (
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Idade</span>
-              <h1>Quantos anos?</h1>
+              <h1 tabIndex={-1}>Quantos anos?</h1>
               <p>A idade ajuda a sugerir jogos confortáveis.</p>
               <NumberInput
                 label="Idade aproximada"
                 min={2}
                 max={14}
+                hideControls
                 value={age}
                 onChange={setAge}
                 size="lg"
@@ -127,7 +143,7 @@ export function Onboarding() {
           {step === 2 && (
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Habilidades</span>
-              <h1>O que gosta de explorar?</h1>
+              <h1 tabIndex={-1}>O que gosta de explorar?</h1>
               <p>Isso não é uma prova. Escolha quantas opções quiser.</p>
               <div className="onboarding-choice-grid">
                 {focusOptions.map(([id, Icon, label]) => (
@@ -147,7 +163,7 @@ export function Onboarding() {
           {step === 3 && (
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Interesses</span>
-              <h1>O que desperta curiosidade?</h1>
+              <h1 tabIndex={-1}>O que desperta curiosidade?</h1>
               <p>Os temas ajudam a variar as recomendações.</p>
               <InterestPicker selected={interests} onToggle={(id) => setInterests(toggle(interests, id))} />
             </section>
@@ -155,7 +171,7 @@ export function Onboarding() {
           {step === 4 && (
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Tempo</span>
-              <h1>Tempo para brincar</h1>
+              <h1 tabIndex={-1}>Tempo para brincar</h1>
               <p>O responsável pode alterar essa preferência depois.</p>
               <div className="time-choice-grid">
                 {timeOptions.map((minutes) => (

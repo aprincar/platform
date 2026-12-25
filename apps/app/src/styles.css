@@ -4621,3 +4621,36 @@ a {
   color: var(--ap-action-text);
   background: var(--ap-action-bg);
 }
+
+/* Keep the welcome illustration on the first step; subsequent steps prioritize the form. */
+@media (max-width: 767px) {
+  .onboarding-form:not([data-step='0']) .approved-onboarding-mobile-hero {
+    display: none;
+  }
+  .onboarding-form:not([data-step='0']) .onboarding-mobile-brand {
+    margin-bottom: 12px;
+  }
+  .onboarding-form:not([data-step='0']) .approved-onboarding-logo {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 430px) {
+  .approved-onboarding-mobile-hero {
+    min-height: 132px;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    padding: 10px 8px 0 12px;
+  }
+  .approved-onboarding-mobile-copy strong {
+    font-size: 19px;
+  }
+  .approved-onboarding-mobile-copy {
+    padding-bottom: 12px;
+  }
+  .approved-onboarding-mobile-mascot {
+    height: 126px !important;
+    width: 88px !important;
+  }
+  .onboarding-form .avatar-choice-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
