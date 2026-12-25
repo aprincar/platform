@@ -20,6 +20,7 @@
     async submitResult(ok, metadata = {}) {
       if (this.locked) return;
       await super.submitResult(ok, metadata);
+      if (this.patternRenderPending) this.updateState({ inputReady: false });
       if (!this.statusText?.active) return;
       this.statusText.setText(ok ? `Isso! Repete de ${this.challenge.motif.length} em ${this.challenge.motif.length}.`
         : this.patternHintLayer ? 'Veja o grupo que se repete.' : 'Olhe o começo do trem.');
@@ -68,19 +69,70 @@
 
     nextRound() {
       this.clearPatternHint();
+      this.patternGestures = [];
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
       this.challenge = generatePatternChallenge({ rng, seed, level: this.level });
+      this.promptText.setText('Qual peça continua o padrão?');
+      this.renderRound();
+      this.observePatternViewport();
+    }
 
+    observePatternViewport() {
+      if (this.patternViewportObserver) return;
+      const parent = this.game.canvas.parentElement;
+      if (!parent) return;
+      // Some embedded browsers miss Phaser's window resize notification.
+      // Observe the actual game surface, not the canvas we resize ourselves.
+      this.patternViewportObserver = new ResizeObserver(() => {
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
+        this.scale.getParentBounds();
+        this.scale.refresh();
+      });
+      this.patternViewportObserver.observe(parent);
+      const cleanup = () => {
+        this.patternViewportObserver?.disconnect();
+        this.patternViewportObserver = null;
+      };
+      this.events.once('shutdown', cleanup);
+      this.events.once('destroy', cleanup);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.viewport?.width === this.layout.width &&
+          previous?.viewport?.height === this.layout.height) return;
+
+      // Rebuild only the visual objects. clearRound would reset learning
+      // evidence, attempts, feedback, and the in-flight submission lock.
+      const restoreHint = Boolean(this.patternHintLayer);
+      this.clearPatternHint();
+      const cancelGesture = this.patternGestures.some(gesture => gesture.isDown);
+      this.patternGestures.forEach(gesture => gesture.destroy());
+      this.patternGestures = [];
+      this.roundGroup.destroy(true);
+      if (cancelGesture) {
+        this.input.resetPointers();
+        for (const pointer of this.input.manager.pointers) this.input.setDragState(pointer, 0);
+      }
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderRound(previous);
+      if (restoreHint) this.showRoundAssistance();
+    }
+
+    renderRound(previous = {}) {
+      this.patternRenderPending = true;
       const layout = this.layout;
       const stage = layout.stage;
       const sequence = this.challenge.sequence || [];
       const options = this.challenge.options || [];
-
-      this.promptText.setText('Qual peça continua o padrão?');
 
       // In a short landscape iframe, a second vertical row falls under the
       // footer. Use the horizontal room for the train and choices side by side.
@@ -215,7 +267,7 @@
           tokenContainer.setScale(1);
         };
 
-        window.AprincarInputGestures.attachTapOrDrag(this, tokenContainer, {
+        this.patternGestures.push(window.AprincarInputGestures.attachTapOrDrag(this, tokenContainer, {
           threshold: 10,
           onDragStart: () => {
             if (!this.locked) tokenContainer.setScale(1.06);
@@ -256,10 +308,11 @@
               interaction: 'tap'
             });
           }
-        });
+        }));
       });
 
       const state = {
+        ...previous,
         mode: 'pattern',
         variant: 'train',
         familyId: 'logic',
@@ -278,7 +331,9 @@
       };
       window.__APRINCAR_GAME_STATE__ = state;
       this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
-        if (window.__APRINCAR_GAME_STATE__ === state && this.scene.isActive() && !this.locked) this.updateState({ inputReady: true });
+        if (window.__APRINCAR_GAME_STATE__ !== state || !this.scene.isActive()) return;
+        this.patternRenderPending = false;
+        if (!this.locked) this.updateState({ inputReady: true });
       });
     }
   }
