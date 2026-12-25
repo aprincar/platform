@@ -72,6 +72,7 @@
   let level = 1;
   let answer = '';
   let locked = false;
+  let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
   let downPoint;
@@ -308,6 +309,8 @@
         portrait: view.portrait
       },
       inputReady: !locked,
+      evidenceStatus,
+      ...(evidenceStatus === 'unconfirmed' ? { lastResult: 'error' } : {}),
       attempts,
       ...values
     };
@@ -324,6 +327,7 @@
 
     objects = [];
     locked = false;
+    evidenceStatus = 'idle';
     attempts = 0;
     consecutiveFailures = 0;
 
@@ -407,36 +411,45 @@
     shapeButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
     attempts += 1;
 
-    document.getElementById('three-status').textContent =
-      ok
-        ? 'Isso! Você reconheceu a forma ✨'
-        : 'Quase! Gire e observe de novo.';
+    status.textContent = 'Guardando resposta...';
+    evidenceStatus = 'pending';
+    publish({ assistance, independent });
 
-    publish({
-      lastResult: ok ? 'success' : 'failure',
-      assistance,
-      independent
-    });
+    try {
+      await aprincar.evidence.submit({
+        skillId: CFG.skillId,
+        result: ok ? 'success' : 'failure',
+        independent,
+        assistance,
+        difficulty: Math.min(1, 0.25 + level * 0.045),
+        confidence: ok ? 0.95 : 0.8,
+        attempts,
+        metadata: {
+          level,
+          target: answer,
+          selected: mesh.userData.id
+        }
+      });
+    } catch (error) {
+      // The host may have persisted the evidence even if its reply was lost.
+      // Do not resubmit, award a star, advance, or leave false feedback visible.
+      status.textContent = 'Registro não confirmado. Saia e tente de novo.';
+      evidenceStatus = 'unconfirmed';
+      publish({ assistance, independent: false });
+      console.warn('Aprincar 3D evidence could not be confirmed', error);
+      return;
+    }
+
+    status.textContent = ok
+      ? 'Isso! Você reconheceu a forma ✨'
+      : 'Quase! Gire e observe de novo.';
+    evidenceStatus = 'confirmed';
+    publish({ lastResult: ok ? 'success' : 'failure', assistance, independent });
 
     if (window.AprincarAudio) {
       if (ok) window.AprincarAudio.success();
       else window.AprincarAudio.softError();
     }
-
-    await aprincar.evidence.submit({
-      skillId: CFG.skillId,
-      result: ok ? 'success' : 'failure',
-      independent,
-      assistance,
-      difficulty: Math.min(1, 0.25 + level * 0.045),
-      confidence: ok ? 0.95 : 0.8,
-      attempts,
-      metadata: {
-        level,
-        target: answer,
-        selected: mesh.userData.id
-      }
-    });
 
     if (ok) {
       consecutiveFailures = 0;
@@ -467,6 +480,7 @@
   }
 
   canvas.addEventListener('pointerdown', (event) => {
+    if (locked) return;
     dragging = false;
     downPoint = { x: event.clientX, y: event.clientY };
     lastPoint = { ...downPoint };
@@ -474,7 +488,7 @@
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (!downPoint || !lastPoint) return;
+    if (locked || !downPoint || !lastPoint) return;
 
     const dx = (event.clientX - lastPoint.x) * 0.012;
     const dy = (event.clientY - lastPoint.y) * 0.008;
@@ -540,7 +554,7 @@
     dragging = false;
     canvas.releasePointerCapture?.(event.pointerId);
 
-    if (wasDragging) return;
+    if (wasDragging || locked) return;
 
     publish({ lastGesture: 'tap' });
 

@@ -187,7 +187,7 @@ function hostPrelude(options = {}) {
     '        respond(channel.port1, message, { granted: true }); return;',
     '      }',
     '      if (message.type === "session.start") { respond(channel.port1, message, { sessionId: "browser-quality-session" }); return; }',
-    '      if (message.type === "evidence.submit") { respond(channel.port1, message, { accepted: true }); return; }',
+    '      if (message.type === "evidence.submit") { ' + (options.evidenceResponse === false ? 'return;' : options.evidenceResponse === 'reject' ? 'channel.port1.postMessage({type:"host.response",requestId:message.requestId,ok:false,error:"Synthetic evidence rejection"}); return;' : 'respond(channel.port1, message, { accepted: true }); return;') + ' }',
     '      if (message.type === "reward.request") { ' + (options.rewardResponse === false ? 'return;' : options.rewardResponse === 'reject' ? 'channel.port1.postMessage({ type: "host.response", requestId: message.requestId, ok: false, error: "Reward unavailable" }); return;' : 'respond(channel.port1, message, { granted: true }); return;') + ' }',
     '      respond(channel.port1, message, {});',
     '    };',

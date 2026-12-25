@@ -798,6 +798,27 @@ await scenario('Formas no Espaco 3D: avanca mesmo sem confirmar recompensa', asy
   }
 });
 
+await scenario('Formas no Espaco 3D: evidence rejection or silence never awards an unconfirmed answer', async () => {
+  for (const evidenceResponse of ['reject', false]) {
+    await withGame('space-shapes-3d', { evidenceResponse, viewport: {width: 320, height: 568} }, async (page) => {
+      const state = await page.state();
+      await mouseTap(page.client, targetCenter(state.targets.find(t => t.value === state.challenge.answer)));
+      await waitFor(async () => (await page.state()).evidenceStatus === 'unconfirmed',
+        {label: '3D unconfirmed evidence', timeoutMs: 20000});
+      const after = await page.state();
+      assert.equal(after.level, state.level);
+      assert.equal(after.inputReady, false);
+      assert.equal(after.lastResult, 'error');
+      assert.match(await page.client.evaluate('document.querySelector("#three-status").textContent'), /Registro não confirmado/);
+      await mouseTap(page.client, targetCenter(state.targets.find(t => t.value === state.challenge.answer)));
+      assert.equal((await page.state()).evidenceStatus, 'unconfirmed');
+      const events = (await page.host()).events;
+      assert.equal(events.filter(e => e.type === 'evidence.submit').length, 1);
+      assert.equal(events.filter(e => e.type === 'reward.request').length, 0);
+    });
+  }
+});
+
 await scenario('Matriz responsiva: 14 jogos permanecem utilizaveis em celular, landscape, tablet e desktop', async () => {
   const games = [
     'counting-animals',
