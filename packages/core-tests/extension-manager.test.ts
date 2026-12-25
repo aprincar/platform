@@ -214,3 +214,49 @@ test('quota exhaustion never reports a prepared game and allows retry after free
   assert.equal((await manager.resolve(registration)).html, html);
   assert.ok(await manager.cached(registration));
 });
+
+test('refreshing an existing official download verifies updated bytes without downloading unprepared games', async () => {
+  const cache = new MemoryCache();
+  const oldHtml = '<h1>Old official game</h1>';
+  const newHtml = '<h1>New official game</h1>';
+  const registration = await entry(newHtml);
+  const key = registration.id + '@' + registration.version;
+  let remoteCalls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async (url: string) => {
+      remoteCalls++;
+      return {
+        ok: true,
+        text: async () => (url === '/game.html' ? newHtml : JSON.stringify(manifest)),
+        json: async () => manifest,
+      };
+    },
+  });
+  assert.equal(await manager.refreshPreviouslyCached(registration), null);
+  assert.equal(remoteCalls, 0);
+  await cache.put(key, { manifest, html: oldHtml, source: 'cache' });
+  const refreshed = await manager.refreshPreviouslyCached(registration);
+  assert.equal(refreshed?.html, newHtml);
+  assert.equal(remoteCalls, 2);
+  assert.equal((await manager.cached(registration))?.html, newHtml);
+  await manager.refreshPreviouslyCached(registration);
+  assert.equal(remoteCalls, 2);
+});
+
+test('a failed update preserves the old downloaded bytes and rejects invalid integrity', async () => {
+  const cache = new MemoryCache();
+  const oldHtml = '<h1>Old version</h1>';
+  const registration = await entry('<h1>Expected version</h1>');
+  const key = registration.id + '@' + registration.version;
+  await cache.put(key, { manifest, html: oldHtml, source: 'cache' });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => ({
+      ok: true,
+      text: async () => '<h1>Invalid response</h1>',
+      json: async () => manifest,
+    }),
+  });
+  await assert.rejects(manager.refreshPreviouslyCached(registration), /integrity mismatch/i);
+  assert.equal((await cache.get(key))?.html, oldHtml);
+  assert.equal(await manager.cached(registration), null);
+});

@@ -159,6 +159,9 @@
         return;
       }
 
+      // Reserve the card before starting the asynchronous flip. A quick
+      // second tap on the same card must never form a pair with itself.
+      cardContainer.setData('open', true);
       const backGfx = cardContainer.getData('backGfx');
       const starIcon = cardContainer.getData('starIcon');
       const frontGfx = cardContainer.getData('frontGfx');
@@ -171,7 +174,6 @@
         scaleX: 0,
         duration: 120,
         onComplete: () => {
-          cardContainer.setData('open', true);
           backGfx.setVisible(false);
           starIcon.setVisible(false);
           frontGfx.setVisible(true);
@@ -186,7 +188,11 @@
       });
 
       this.memoryOpen.push(cardContainer);
-      if (this.memoryOpen.length !== 2) return;
+      if (this.memoryOpen.length !== 2) {
+        this.statusText.setText('Procure o par!');
+        this.gameFeedback?.removeAttribute('data-result');
+        return;
+      }
 
       this.memoryMoves += 1;
       this.locked = true;
@@ -201,6 +207,8 @@
           a.setData('matched', true);
           b.setData('matched', true);
           this.memoryMatched += 1;
+          this.statusText.setText('Par encontrado!');
+          if (this.gameFeedback) this.gameFeedback.dataset.result = 'success';
           this.updateState({
             matchedPairs: this.memoryMatched,
             moves: this.memoryMoves
@@ -214,6 +222,8 @@
             });
           }
         } else {
+          this.statusText.setText('Tente outro par!');
+          if (this.gameFeedback) this.gameFeedback.dataset.result = 'retry';
           for (const card of [a, b]) {
             this.tweens.add({
               targets: card,

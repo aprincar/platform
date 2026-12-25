@@ -144,7 +144,7 @@ export const games = [
     slug: 'letter-hunt',
     id: 'aprincar.letter-hunt',
     name: 'Caça às Letras',
-    description: 'Encontre letras em movimento e avance por desafios.',
+    description: 'Encontre letras entre alternativas e avance por desafios.',
     mode: 'letter',
     variant: 'hunt',
     familyId: 'literacy',
@@ -153,7 +153,7 @@ export const games = [
     ageDesign: {
       literacyDependency: 'emerging',
       motorDemand: 'low',
-      scaffolding: 'Uma letra-alvo por rodada com alternativas grandes.',
+      scaffolding: 'Poucas vogais no início, alternativas grandes e movimento opcional nas fases avançadas.',
     },
     skillId: 'literacy.letter.recognition',
     ages: [4, 7],
@@ -194,7 +194,7 @@ export const games = [
       mechanic: 'trace',
       interaction: 'draw',
       progression: { maxLevel: 5, adaptive: true },
-      learningSignals: ['strokeOrder', 'shape'],
+      learningSignals: ['guideUse', 'shapeApproximation'],
     },
   },
   {

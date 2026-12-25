@@ -7,6 +7,7 @@ import {
   generatePatternChallenge,
   generateLetterChallenge,
   generateMemoryChallenge,
+  patternSkillFor,
   validateChoiceChallenge,
 } from '../src/challenges/index.mjs';
 
@@ -51,4 +52,36 @@ test('memory challenges contain every value exactly twice', () => {
     assert.equal(c.cards.length, c.pairs * 2);
     for (const n of counts.values()) assert.equal(n, 2);
   });
+});
+
+test('beginner counting stays within the quantities being introduced', () => {
+  for (const level of [1, 2]) {
+    fuzz(500, (rng, seed) => generateCountingChallenge({ rng, seed, level }), (c) => {
+      assert.ok(c.answer >= 1 && c.answer <= 3);
+      assert.ok(c.options.every((value) => value >= 1 && value <= 3));
+    });
+  }
+  for (const level of [3, 4]) {
+    fuzz(100, (rng, seed) => generateCountingChallenge({ rng, seed, level }), (c) => {
+      assert.ok(c.answer <= 5);
+      assert.ok(c.options.every((value) => value <= 5));
+    });
+  }
+});
+
+test('letter recognition starts with a limited set and expands gradually', () => {
+  fuzz(500, (rng, seed) => generateLetterChallenge({ rng, seed, level: 1 }), (c) => {
+    assert.ok(c.options.every((value) => 'AEIOU'.includes(value)));
+    assert.equal(c.options.length, 3);
+  });
+});
+
+test('pattern progression never claims an undeclared four-element skill', () => {
+  for (const level of [1, 4, 5, 7, 14, 25]) {
+    fuzz(30, (rng, seed) => generatePatternChallenge({ rng, seed, level }), (c) => {
+      assert.equal(c.motif.length, level < 5 ? 2 : 3);
+      assert.ok(c.sequence.length <= 8);
+      assert.equal(patternSkillFor(c), level < 5 ? 'logic.patterns.ab' : 'logic.patterns.abc');
+    });
+  }
 });

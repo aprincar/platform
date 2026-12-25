@@ -121,7 +121,37 @@ async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
   return mergeChildCatalog(bundled, external);
 }
 
-const isOfflineReady = async (entry: RegistryEntry) => Boolean(await manager.cached(entry));
+// Updating official game artwork or rules changes bundle integrity. Refresh
+// only games already present on this device, one at a time, while online.
+// Never automatically contact community providers or claim stale bytes work.
+const refreshAttempts = new Map<string, Promise<boolean>>();
+let refreshQueue: Promise<unknown> = Promise.resolve();
+if (typeof window !== 'undefined') window.addEventListener('online', () => refreshAttempts.clear());
+
+const isOfflineReady = async (entry: RegistryEntry) => {
+  if (await manager.cached(entry)) return true;
+  if (entry.trust !== 'official' || !navigator.onLine) return false;
+  const key = manager.key(entry);
+  if (!(await extensionCacheAdapter.get(key))) return false;
+  const identity = key + ':' + entry.integrity;
+  const pending = refreshAttempts.get(identity);
+  if (pending) return pending;
+  const update = refreshQueue
+    .catch(() => undefined)
+    .then(async () => {
+      if (!navigator.onLine) return false;
+      try {
+        return Boolean(await manager.refreshPreviouslyCached(entry));
+      } catch {
+        // The old bytes remain in storage on failure; do not report them as
+        // current or ready. The explicit download action remains retryable.
+        return false;
+      }
+    });
+  refreshAttempts.set(identity, update);
+  refreshQueue = update;
+  return update;
+};
 const prepareOffline = async (entry: RegistryEntry) => {
   await manager.resolve(entry);
 };

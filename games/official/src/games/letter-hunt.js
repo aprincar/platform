@@ -72,7 +72,7 @@
         this.target(letter, cell.x, cell.y, hitSize, hitSize, 'choice');
 
         const floatDistance = layout.portrait ? 8 : 14;
-        this.tweens.add({
+        if (this.level > 2 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.tweens.add({
           targets: bubbleContainer,
           y: cell.y - floatDistance,
           x: cell.x + Phaser.Math.Between(-floatDistance, floatDistance),

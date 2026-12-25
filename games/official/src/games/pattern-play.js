@@ -5,6 +5,10 @@
   const TOKEN_COLORS = { '●': 0, '▲': 1, '■': 2, '◆': 3, '★': 4 };
 
   class PatternPlayScene extends window.AprincarBaseScene {
+    recordEvidence(ok, metadata = {}) {
+      return this.recordOutcome(ok ? 'success' : 'failure', { ...metadata, patternLength: this.challenge.motif.length }, { skillId: patternSkillFor(this.challenge) });
+    }
+
     nextRound() {
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);

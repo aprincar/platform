@@ -110,7 +110,7 @@
       const animalType = ANIMAL_TYPES[(this.level - 1) % ANIMAL_TYPES.length];
 
       this.tappedAnimals = 0;
-      this.promptText.setText('Conte os bichos. Quantos tem aqui?');
+      this.promptText.setText('Toque nos bichos. Quantos são?');
 
       const choiceHeight = Math.max(layout.touchTarget, 58);
       const choiceTop = stage.bottom - choiceHeight - 8;
@@ -156,7 +156,7 @@
         const visualSize = window.AprincarLayout.clamp(
           Math.min(cell.width, cell.height) * 0.72,
           52,
-          layout.portrait ? 76 : 88
+          layout.portrait ? (count <= 3 ? 108 : 76) : 88
         );
         const hitSize = Math.max(layout.touchTarget, visualSize + 10);
 

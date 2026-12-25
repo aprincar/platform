@@ -23,7 +23,7 @@
       this.selected = 0;
       this.basket = [];
       this.fruits = [];
-      this.promptText.setText(`Coloque ${this.challenge.answer} frutas na cesta`);
+      this.promptText.setText(`Toque ou arraste ${this.challenge.answer} ${this.challenge.answer === 1 ? 'fruta' : 'frutas'} para a cesta`);
 
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const basketWidth = window.AprincarLayout.clamp(

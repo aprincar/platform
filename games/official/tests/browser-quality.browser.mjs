@@ -436,6 +436,22 @@ await scenario('Trem dos Padroes: attempts, assistance, drag e reset por rodada'
   });
 });
 
+await scenario('Trem dos Padroes: AB e ABC produzem evidencia da habilidade correspondente', async () => {
+  await withGame('pattern-play', { touch: true, viewport: { width: 390, height: 844, mobile: true } }, async (page) => {
+    for (let level = 1; level <= 5; level++) {
+      const state = await waitFor(async () => {
+        const current = await page.state();
+        return current.level === level && current.inputReady ? current : false;
+      }, { label: 'pattern progression level ' + level, timeoutMs: 8000 });
+      assert.equal(state.challenge.motif.length, level < 5 ? 2 : 3);
+      await touchTap(page.client, targetCenter(targetBy(state, 'choice', state.challenge.answer)));
+      const events = await waitForEvidenceCount(page, level);
+      assert.equal(events[level - 1].result, 'success');
+      assert.equal(events[level - 1].skillId, level < 5 ? 'logic.patterns.ab' : 'logic.patterns.abc');
+    }
+  });
+});
+
 await scenario('Familia Letras e Escrita: portrait mobile mantem alvos e desenho tocaveis', async () => {
   for (const slug of ['letter-hunt', 'write-a', 'prewriting-trails', 'print-letters', 'cursive-letters']) {
     await withGame(

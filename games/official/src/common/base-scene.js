@@ -27,6 +27,7 @@
       this.testTargets = [];
       this.challenge = null;
       this.mobileFirst = CFG.mobileFirst === true;
+      this.embeddedHud = this.mobileFirst && window.parent !== window;
     }
 
     async create() {
@@ -45,6 +46,11 @@
     }
 
     createChrome() {
+      if (this.embeddedHud) {
+        this.createEmbeddedHud();
+        this.layoutChrome();
+        return;
+      }
       this.headerShadow = this.add.rectangle(0, 0, 1, 1, 0x0f172a, 0.06);
       this.headerBackground = this.add.rectangle(0, 0, 1, 1, C.white).setStrokeStyle(1, 0xdce8f7);
       BRAND.addPhaser(this, this.mobileFirst ? 14 : 22, this.mobileFirst ? 14 : 16);
@@ -90,7 +96,63 @@
       this.layoutChrome();
     }
 
+    createEmbeddedHud() {
+      // The App already owns the game title and exit/help/audio controls.
+      // Use sharp, semantic HTML for instructions and progress instead of
+      // repeating the title/brand on the low-resolution canvas.
+      const hud = document.createElement('section');
+      hud.className = 'aprincar-embedded-hud';
+      hud.setAttribute('aria-label', 'Instruções da partida');
+      const header = document.createElement('div');
+      header.className = 'aprincar-game-progress';
+      const phase = document.createElement('span');
+      phase.className = 'aprincar-game-phase';
+      const stars = document.createElement('span');
+      stars.className = 'aprincar-game-stars';
+      header.append(phase, stars);
+      const prompt = document.createElement('p');
+      prompt.className = 'aprincar-game-prompt';
+      prompt.setAttribute('aria-live', 'polite');
+      const footer = document.createElement('div');
+      footer.className = 'aprincar-game-feedback-area';
+      const feedback = document.createElement('div');
+      feedback.className = 'aprincar-game-feedback';
+      // Counting already has a dedicated live region for each answer/count.
+      if (CFG.mode !== 'counting' || CFG.variant !== 'animals') feedback.setAttribute('role', 'status');
+      footer.append(feedback);
+      hud.append(header, prompt, footer);
+      document.body.append(hud);
+      this.gameHud = hud;
+      this.gameFeedback = feedback;
+      const text = (element, initial = '') => {
+        const value = {
+          get active() { return element.isConnected; },
+          setText(next) {
+            element.textContent = String(next ?? '');
+            return value;
+          }
+        };
+        value.setText(initial);
+        return value;
+      };
+      this.levelText = text(phase, 'Fase 1');
+      this.starText = text(stars, '★ 0');
+      this.promptText = text(prompt);
+      this.statusText = text(feedback);
+      const cleanup = () => hud.remove();
+      this.events.once('shutdown', cleanup);
+      this.events.once('destroy', cleanup);
+    }
+
     layoutChrome() {
+      if (this.embeddedHud) {
+        const layout = window.AprincarLayout.metrics(this);
+        this.layout = layout;
+        this.gameHud.style.setProperty('--game-hud-header', layout.header.height + 'px');
+        this.gameHud.style.setProperty('--game-hud-prompt', (layout.stage.top - layout.header.height) + 'px');
+        this.gameHud.style.setProperty('--game-hud-footer', layout.footer.height + 'px');
+        return;
+      }
       if (!this.mobileFirst) {
         this.headerBackground.setPosition(480, 50).setSize(960, 100);
         this.titleText.setPosition(480, 18).setWordWrapWidth(560);
@@ -142,6 +204,7 @@
       if (this.roundGroup) this.roundGroup.destroy(true);
       this.roundGroup = this.add.container(0, 0);
       this.statusText.setText('');
+      this.gameFeedback?.removeAttribute('data-result');
       this.locked = false;
       this.attempts = 0;
       this.consecutiveFailures = 0;
@@ -237,6 +300,8 @@
       if (this.locked) return;
       this.locked = true;
       this.updateState({ lastResult: ok ? 'success' : 'failure', inputReady: false });
+      this.statusText.setText(ok ? 'Muito bem!' : 'Tente outra vez!');
+      if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
       await this.recordEvidence(ok, metadata);
 
       if (ok) {

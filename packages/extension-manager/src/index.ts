@@ -48,6 +48,14 @@ export class ExtensionManager {
       return null;
     return { ...cached, source: 'cache' };
   }
+  // A catalog/bundle update can change integrity without changing the
+  // extension version. Use existing cache presence only as download intent,
+  // never as authority to execute stale or unverified code.
+  async refreshPreviouslyCached(entry: RegistryEntry): Promise<ResolvedExtension | null> {
+    if (entry.trust !== 'official' || !(await this.cache.get(this.key(entry)))) return null;
+    return this.resolve(entry);
+  }
+
   // Serialize mutations of the same cache key, including eviction. Different
   // games can download independently. Coalesce only the same exact registration.
   private enqueue<T>(key: string, operation: () => Promise<T>): Promise<T> {
