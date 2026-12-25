@@ -4451,6 +4451,67 @@ a {
   }
 }
 
+/* Keep the hero's primary action separate from the illustration on phones.
+   The existing copy container becomes a grid participant without changing
+   the semantic heading, description or link. */
+@media (max-width: 767px) {
+  .approved-home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 10px 12px;
+    min-height: 0;
+    padding: 20px 16px 16px;
+    align-items: center;
+  }
+  .approved-hero-copy {
+    display: contents;
+  }
+  .approved-hero-copy h1 {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: none;
+    font-size: clamp(26px, 8vw, 36px);
+    line-height: 1.05;
+    align-self: end;
+    z-index: 2;
+  }
+  .approved-hero-copy p {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: none;
+    margin: 0;
+    align-self: start;
+    z-index: 2;
+  }
+  .approved-hero-visual {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .approved-hero-visual .approved-mascot {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 240px;
+    margin: 0;
+  }
+  .approved-hero-copy .approved-primary-cta {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    min-width: 0;
+    margin-top: 4px;
+    z-index: 2;
+  }
+}
+
 /* APPROVED BOARD — canonical static logo assets */
 .aprincar-brand-static {
   display: inline-flex;
