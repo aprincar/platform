@@ -305,38 +305,42 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
           {compact ? <ChevronRight size={22} /> : <Play size={20} fill="currentColor" />}
         </Link>
       </div>
-      <div className="approved-game-card-content" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <TrustBadge trust={entry.trust} />
-        <OfflineBadge ready={offline} />
-        <Button size="compact-sm" variant="light" onClick={() => void store.addLibrary(entry)}>
-          Biblioteca
-        </Button>
-        {!offline && (
-          <Button
-            size="compact-sm"
-            variant="subtle"
-            loading={busy}
-            leftSection={<CloudDownload size={16} />}
-            onClick={async () => {
-              setBusy(true);
-              setError('');
-              try {
-                await store.prepareOffline(entry);
-                setOffline(await store.isOfflineReady(entry));
-              } catch (cause) {
-                setError(
-                  cause instanceof OfflineStorageQuotaError
-                    ? cause.message
-                    : 'Não foi possível baixar. Tente novamente.',
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Disponibilizar offline
+      <div className="approved-game-card-content approved-game-card-actions">
+        <div className="approved-game-card-status">
+          <TrustBadge trust={entry.trust} />
+          <OfflineBadge ready={offline} />
+        </div>
+        <div className="approved-game-card-buttons">
+          <Button size="compact-sm" variant="light" onClick={() => void store.addLibrary(entry)}>
+            Biblioteca
           </Button>
-        )}
+          {!offline && (
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              loading={busy}
+              leftSection={<CloudDownload size={16} />}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  await store.prepareOffline(entry);
+                  setOffline(await store.isOfflineReady(entry));
+                } catch (cause) {
+                  setError(
+                    cause instanceof OfflineStorageQuotaError
+                      ? cause.message
+                      : 'Não foi possível baixar. Tente novamente.',
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Disponibilizar offline
+            </Button>
+          )}
+        </div>
         {error && (
           <Text role="status" size="xs" c="red">
             {error}
