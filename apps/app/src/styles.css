@@ -3509,6 +3509,7 @@ a {
 }
 .approved-onboarding-visual .aprincar-brand {
   align-self: flex-start;
+  flex-shrink: 0;
 }
 .approved-onboarding-visual-copy strong {
   color: #153b8f;
@@ -4418,7 +4419,6 @@ a {
 }
 .aprincar-brand-logo {
   display: block;
-  width: auto;
   max-width: 100%;
   object-fit: contain;
 }
@@ -4426,13 +4426,11 @@ a {
   display: block;
   object-fit: contain;
 }
-.approved-mobile-topbar .aprincar-brand-logo {
-  width: 154px;
-  height: auto;
+.approved-mobile-topbar .aprincar-brand {
+  --aprincar-brand-width: 154px;
 }
-.approved-topbar .aprincar-brand-logo {
-  width: 176px;
-  height: auto;
+.approved-topbar .aprincar-brand {
+  --aprincar-brand-width: 176px;
 }
 
 /* approved-v3 uses board-derived transparent assets; no blend/mask workaround is allowed */
@@ -4446,21 +4444,6 @@ a {
   mask-image: none;
 }
 
-/* approved-v3 swaps only the static wordmark treatment for dark surfaces */
-.aprincar-brand-logo-dark {
-  display: none;
-}
-:root[data-aprincar-theme='dark'] .aprincar-brand-logo-light,
-:root[data-aprincar-theme='contrast'] .aprincar-brand-logo-light,
-.aprincar-brand-static.force-light .aprincar-brand-logo-light {
-  display: none;
-}
-:root[data-aprincar-theme='dark'] .aprincar-brand-logo-dark,
-:root[data-aprincar-theme='contrast'] .aprincar-brand-logo-dark,
-.aprincar-brand-static.force-light .aprincar-brand-logo-dark {
-  display: block;
-}
-
 /* Board approved-v5: no CSS knockout or painted backgrounds on the mascot. */
 .approved-onboarding-logo {
   display: flex;
@@ -4469,10 +4452,8 @@ a {
   width: 100%;
   margin: 0 0 12px;
 }
-.approved-onboarding-logo .aprincar-brand-logo {
-  display: block;
-  width: 172px;
-  height: auto;
+.approved-onboarding-logo .aprincar-brand {
+  --aprincar-brand-width: 172px;
 }
 .approved-onboarding-mobile-mascot,
 .onboarding-mascot,

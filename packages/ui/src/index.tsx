@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
@@ -56,25 +56,51 @@ export function BrandMark({ size = 46, style }: { size?: number; style?: CSSProp
   );
 }
 
+// The application publishes the resolved theme on the root. Keep exactly one
+// logo in the DOM so host styles cannot reveal both variants (including Hub).
+function subscribeBrandTheme(notify: () => void) {
+  if (typeof document === 'undefined') return () => undefined;
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-aprincar-theme'],
+  });
+  return () => observer.disconnect();
+}
+
+function useLightBrandInk() {
+  return useSyncExternalStore(
+    subscribeBrandTheme,
+    () => {
+      const theme =
+        typeof document === 'undefined' ? undefined : document.documentElement.dataset.aprincarTheme;
+      return theme === 'dark' || theme === 'contrast' || theme === 'night';
+    },
+    () => false,
+  );
+}
+
 export function Brand({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   const width = compact ? 162 : 205;
-  const lightAsset = 'logo-horizontal-approved-v5.svg';
-  const darkAsset = 'logo-horizontal-approved-dark-v5.svg';
+  const useLightInk = useLightBrandInk();
+  const asset =
+    light || useLightInk ? 'logo-horizontal-approved-dark-v5.svg' : 'logo-horizontal-approved-v5.svg';
   return (
-    <Group gap={0} wrap="nowrap" className="aprincar-brand" data-aprincar-brand="approved-v5">
-      <div className={`aprincar-brand-static ${light ? 'force-light' : ''}`}>
+    <Group
+      gap={0}
+      wrap="nowrap"
+      className="aprincar-brand"
+      data-aprincar-brand="approved-v5"
+      style={{ width: `var(--aprincar-brand-width, ${width}px)`, minWidth: 0, maxWidth: '100%' }}
+    >
+      <div className="aprincar-brand-static" style={{ width: '100%', minWidth: 0 }}>
         <img
-          src={`${import.meta.env.BASE_URL}brand/${lightAsset}`}
+          src={`${import.meta.env.BASE_URL}brand/${asset}`}
           width={width}
+          height={Math.round(width * (195 / 745))}
           alt="Aprincar"
-          className="aprincar-brand-logo aprincar-brand-logo-light"
-        />
-        <img
-          src={`${import.meta.env.BASE_URL}brand/${darkAsset}`}
-          width={width}
-          alt="Aprincar"
-          className="aprincar-brand-logo aprincar-brand-logo-dark"
-          aria-hidden={!light}
+          className="aprincar-brand-logo"
+          style={{ display: 'block', width: '100%', height: 'auto', objectFit: 'contain' }}
         />
       </div>
     </Group>
