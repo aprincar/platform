@@ -50,9 +50,13 @@ export function GameHost({
     const frame = ref.current;
     if (!frame) return;
     let disposeConnection: (() => void) | undefined;
+    let connectedOnce = false;
 
     const onLoad = () => {
       disposeConnection?.();
+      // A new document must not inherit the previous game session.
+      if (connectedOnce) return;
+      connectedOnce = true;
       const channel = new MessageChannel();
       let active = true;
       let queue = Promise.resolve();

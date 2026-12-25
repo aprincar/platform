@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildIframePermissionsPolicy, buildSandboxDocument } from '../extension-host/src/sandbox.ts';
 
 const manifest: any = { permissions: [], optionalPermissions: [] };
@@ -75,4 +76,9 @@ test('host exit bridge is opt-in and does not change the game CSP', () => {
   assert.match(bridged, /!event\.isTrusted/);
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/;
   assert.equal(bridged.match(csp)?.[1], plain.match(csp)?.[1]);
+});
+
+test('app shell keeps an explicit frame content policy', () => {
+  const html = readFileSync(new URL('../../apps/app/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<meta http-equiv="Content-Security-Policy" content="frame-src 'none'"\s*\/>/);
 });
