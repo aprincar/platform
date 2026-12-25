@@ -334,6 +334,26 @@ export async function startBrowserHarness() {
         maxTouchPoints: 5,
       });
     }
+    if (options.holdInitialRender) {
+      // Test-only fixture: delay the first frame after round targets exist.
+      // Phaser queues interactive objects until its next pre-update.
+      await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        (() => {
+          const original = window.requestAnimationFrame.bind(window);
+          let released = false;
+          window.requestAnimationFrame = (callback) => original((time) => {
+            const state = window.__APRINCAR_GAME_STATE__;
+            if (!released && state?.targets?.length) {
+              window.__APRINCAR_INITIAL_RENDER_PROBE__ = { readyBeforeRender: state.inputReady };
+              released = true;
+              setTimeout(() => original(callback), 250);
+              return;
+            }
+            callback(time);
+          });
+        })()
+      ` });
+    }
     const url = server.baseUrl + '/games/' + slug + '/game.html';
     await client.send('Page.navigate', { url });
 

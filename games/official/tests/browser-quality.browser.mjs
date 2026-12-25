@@ -75,7 +75,9 @@ async function assertEvidence(page, result) {
 }
 
 await scenario('Conte os Bichos: falha, retry e sucesso observavel', async () => {
-  await withGame('counting-animals', {}, async (page) => {
+  await withGame('counting-animals', { holdInitialRender: true }, async (page) => {
+    const probe = await waitFor(() => page.client.evaluate('window.__APRINCAR_INITIAL_RENDER_PROBE__'));
+    assert.deepEqual(probe, { readyBeforeRender: false }, 'inputReady must follow the first completed render');
     let state = await page.state();
     const wrong = wrongChoice(state);
     assert.ok(wrong, 'counting-animals: alternativa incorreta ausente');

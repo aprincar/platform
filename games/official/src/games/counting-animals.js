@@ -108,6 +108,18 @@
       }, {skillId: animalSkillFor(this.challenge)});
     }
 
+    publishRound(state) {
+      // InputPlugin registers newly interactive canvas objects on pre-update.
+      // Publishing readiness before the first completed frame can lose a tap.
+      state.inputReady = false;
+      window.__APRINCAR_GAME_STATE__ = state;
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        if (window.__APRINCAR_GAME_STATE__ === state && this.scene.isActive() && !this.locked) {
+          this.updateState({ inputReady: true });
+        }
+      });
+    }
+
     comparisonRound(restoreFocus) {
       const {layout, challenge} = this;
       const {stage} = layout;
@@ -178,13 +190,13 @@
       equalButton.style.touchAction = 'manipulation';
       this.positionControls();
       if (restoreFocus) this.controlTargets[0]?.button.focus({preventScroll: true});
-      window.__APRINCAR_GAME_STATE__ = {
+      this.publishRound({
         mode: 'counting', variant: 'animals', familyId: 'quantities',
         objective: window.APRINCAR_GAME_CONFIG.objective, level: this.level,
         challenge, targets: this.testTargets,
         viewport: {width: layout.width, height: layout.height, portrait: layout.portrait},
-        attempts: this.attempts, inputReady: true
-      };
+        attempts: this.attempts
+      });
     }
 
     nextRound() {
@@ -369,7 +381,7 @@
       this.positionControls();
       if (restoreFocus) this.controlTargets[0]?.button.focus({ preventScroll: true });
 
-      window.__APRINCAR_GAME_STATE__ = {
+      this.publishRound({
         mode: 'counting',
         variant: 'animals',
         familyId: 'quantities',
@@ -383,9 +395,8 @@
           portrait: layout.portrait
         },
         tappedAnimals: this.tappedAnimals,
-        attempts: this.attempts,
-        inputReady: true
-      };
+        attempts: this.attempts
+      });
     }
   }
 
