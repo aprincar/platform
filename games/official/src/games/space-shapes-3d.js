@@ -36,6 +36,7 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const prompt = document.getElementById('three-prompt');
   const status = document.getElementById('three-status');
+  status.setAttribute('role', 'status');
   status.style.minHeight = '2.6em';
   status.style.lineHeight = '1.3';
   const replay = window.AprincarInstructions.createReplayButton(
@@ -114,9 +115,94 @@
     };
   }
 
-  // Fit the real geometry to a play area beneath the HTML instructions.
-  // The conservative radius includes the largest rotated solid (cube),
-  // the 1.08 hint scale, and the small idle float.
+  // Native keyboard targets follow the projected shapes; pointer gestures
+  // continue through the original canvas and raycaster.
+  const controls = document.createElement('div');
+  controls.setAttribute('role', 'group');
+  controls.setAttribute('aria-label', 'Formas para escolher');
+  controls.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:2';
+  const keyboardHelp = document.createElement('span');
+  keyboardHelp.id = 'three-keyboard-help';
+  keyboardHelp.textContent = 'Setas: gire. Enter ou Espaço: escolha.';
+  keyboardHelp.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
+  controls.append(keyboardHelp);
+  root.append(controls);
+  let shapeButtons = [];
+
+  function positionControls() {
+    const view = viewport();
+    const targets = publishedTargets();
+    shapeButtons.forEach((button, index) => {
+      const t = targets[index];
+      if (!t) return;
+      const mesh = objects[index];
+      // The hit target is at least 64px, but the solid can render larger.
+      // Keep the focus outline outside the visible shape and inside the stage.
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      const radius = mesh.geometry.boundingSphere.radius * 1.08;
+      const focal = playArea.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      const radiusPixels = focal * radius / Math.max(0.1, camera.position.z - radius);
+      const half = Math.min(t.w, t.h) / 2;
+      const room = Math.min(t.x - t.w / 2 - 4, view.width - t.x - t.w / 2 - 4,
+        t.y - t.h / 2 - playArea.y - 4, view.height - t.y - t.h / 2 - 4);
+      const outlineOffset = Math.max(0, Math.min(room, Math.ceil(radiusPixels - half + 4)));
+      Object.assign(button.style, {
+        outlineOffset: outlineOffset + 'px',
+        left: (view.rect.left + t.x - t.w / 2) + 'px',
+        top: (view.rect.top + t.y - t.h / 2) + 'px',
+        width: t.w + 'px',
+        height: t.h + 'px'
+      });
+    });
+  }
+
+  function createShapeControls(restoreFocus) {
+    for (const button of shapeButtons) button.remove();
+    shapeButtons = objects.map((object, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      // Naming the solid would give away the answer to this visual task.
+      button.setAttribute('aria-label', 'Forma ' + (index + 1));
+      button.setAttribute('aria-describedby', keyboardHelp.id);
+      button.style.cssText = 'position:fixed;background:transparent;border:0;padding:0;border-radius:14px;pointer-events:none';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        if (!locked && status.textContent === 'Arraste para observar e toque na forma correta.') {
+          status.textContent = keyboardHelp.textContent;
+        }
+      });
+      button.addEventListener('blur', () => {
+        button.style.outline = '';
+        if (status.textContent === keyboardHelp.textContent) {
+          status.textContent = 'Arraste para observar e toque na forma correta.';
+        }
+      });
+      button.addEventListener('click', () => choose(object));
+      button.addEventListener('keydown', (event) => {
+        const angles = {ArrowLeft: [0, -0.25], ArrowRight: [0, 0.25],
+          ArrowUp: [-0.25, 0], ArrowDown: [0.25, 0]};
+        const angle = angles[event.key];
+        if (angle) {
+          event.preventDefault();
+          if (!locked) {
+            objects.forEach(mesh => {
+              mesh.rotation.x += angle[0];
+              mesh.rotation.y += angle[1];
+            });
+            publish({ lastGesture: 'keyboard-rotate' });
+          }
+        } else if (event.key === 'Enter' && event.repeat) {
+          event.preventDefault();
+        }
+      });
+      controls.append(button);
+      return button;
+    });
+    positionControls();
+    if (restoreFocus) shapeButtons[0]?.focus({preventScroll: true});
+  }
+
+  // Conservative clearance includes rotation, the 1.08 hint scale and idle float.
   const clearanceRadius = 1.60;
   const separation = 3.75;
   let playArea;
@@ -181,6 +267,7 @@
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     publish();
+    positionControls();
   }
 
   addEventListener('resize', resize);
@@ -227,6 +314,7 @@
   }
 
   function round() {
+    const restoreFocus = controls.contains(document.activeElement);
     window.AprincarInstructions.stop();
     objects.forEach((object) => {
       scene.remove(object);
@@ -288,6 +376,7 @@
     });
 
     resize();
+    createShapeControls(restoreFocus);
     publish({ seed });
   }
 
@@ -305,7 +394,7 @@
   }
 
   async function choose(mesh) {
-    if (locked) return;
+    if (locked || !objects.includes(mesh)) return;
 
     const failuresBeforeAttempt = consecutiveFailures;
     const assistance =
@@ -315,6 +404,7 @@
 
     window.AprincarInstructions.stop();
     locked = true;
+    shapeButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
     attempts += 1;
 
     document.getElementById('three-status').textContent =
@@ -364,6 +454,7 @@
 
     consecutiveFailures += 1;
     locked = false;
+    shapeButtons.forEach(button => button.removeAttribute('aria-disabled'));
 
     if (consecutiveFailures >= 2) showAnswerHint();
 
