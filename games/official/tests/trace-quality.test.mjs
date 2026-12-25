@@ -19,3 +19,13 @@ test('a dense scribble covering the whole drawing area does not count as followi
   }
   assert.ok(coverage([scribble], line, 0.13) < 0.5);
 });
+
+test('bounded samples retain the entire slow stroke instead of dropping its ending', () => {
+  const { appendPoint } = context.window.AprincarTraceTools;
+  const stroke = [];
+  for (let i = 0; i <= 600; i++) appendPoint(stroke, { x: i / 600, y: .5, t: i });
+  assert.ok(stroke.length <= 220);
+  assert.equal(stroke[0].x, 0);
+  assert.equal(stroke.at(-1).x, 1);
+  assert.ok(coverage([stroke], [[[0,.5],[1,.5]]], .1) >= .95);
+});

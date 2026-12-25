@@ -26,12 +26,61 @@
     return pixels;
   }
 
+  // Fit the actual visible stage (which excludes the HTML header and footer),
+  // not a minimum height that may extend under the action buttons.
+  function writingLayout(layout, withReference = false) {
+    const stage = layout.stage;
+    const actualHeight = stage.bottom - stage.top;
+    const buttonHeight = Math.max(layout.touchTarget, 58);
+    const gap = 8;
+    const side = !layout.portrait && actualHeight >= buttonHeight * 2 + gap + 8;
+    let drawingBounds, referenceBounds, actions;
+    if (side) {
+      const actionWidth = Math.min(148, stage.width * .22);
+      const referenceWidth = withReference ? Math.min(130, stage.width * .18) : 0;
+      const availableLeft = stage.left + (referenceWidth ? referenceWidth + gap : 0);
+      const availableWidth = stage.width - (availableLeft - stage.left) - actionWidth - gap;
+      const height = actualHeight - 12;
+      const width = Math.min(availableWidth, height * (withReference ? 1.75 : 2.4));
+      drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + 6, width, height };
+      if (withReference) referenceBounds = { left: stage.left, top: stage.top + 6, width: referenceWidth, height };
+      const x = stage.right - actionWidth / 2;
+      const y = (stage.top + stage.bottom) / 2;
+      actions = [{ x, y: y - (buttonHeight + gap) / 2, width: actionWidth, height: buttonHeight },
+        { x, y: y + (buttonHeight + gap) / 2, width: actionWidth, height: buttonHeight }];
+    } else {
+      const top = stage.top + 6;
+      const referenceHeight = withReference ? clamp(actualHeight * .20, 52, 110) : 0;
+      if (withReference) referenceBounds = { left: stage.left, top, width: stage.width, height: referenceHeight };
+      const drawingTop = top + (withReference ? referenceHeight + gap : 0);
+      const buttonY = stage.bottom - buttonHeight / 2 - 2;
+      drawingBounds = { left: stage.left, top: drawingTop, width: stage.width,
+        height: Math.max(1, buttonY - buttonHeight / 2 - gap - drawingTop) };
+      const width = Math.min((stage.width - 12) / 2, 220);
+      actions = [{ x: stage.centerX - width / 2 - 6, y: buttonY, width, height: buttonHeight },
+        { x: stage.centerX + width / 2 + 6, y: buttonY, width, height: buttonHeight }];
+    }
+    return { drawingBounds, referenceBounds, actions };
+  }
+
   function normalizePoint(pointer, bounds) {
     return {
       x: clamp((pointer.x - bounds.left) / bounds.width, 0, 1),
       y: clamp((pointer.y - bounds.top) / bounds.height, 0, 1),
       t: Date.now()
     };
+  }
+
+  function appendPoint(stroke, point) {
+    // Keep both endpoints of a slow stroke; thinning old intermediate samples
+    // avoids a fixed cap that silently cuts off the end of the drawing.
+    if (stroke.length >= 220) {
+      const last = stroke[stroke.length - 1];
+      const reduced = stroke.filter((_, i) => i % 2 === 0);
+      stroke.splice(0, stroke.length, ...reduced);
+      if (stroke[stroke.length - 1] !== last) stroke.push(last);
+    }
+    stroke.push(point);
   }
 
   function samplePaths(paths, samplesPerSegment = 8) {
@@ -106,6 +155,8 @@
     toPixels,
     drawGuide,
     normalizePoint,
+    writingLayout,
+    appendPoint,
     coverage
   };
 })();

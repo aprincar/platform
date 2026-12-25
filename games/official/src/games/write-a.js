@@ -20,52 +20,9 @@
       }
 
       const layout = this.layout;
-      const stage = layout.stage;
       const guideAlpha = Math.max(0.12, 0.45 - (this.level - 1) * 0.06);
-
       this.promptText.setText(`Desenhe a letra ${this.challenge.answer}`);
-
-      const buttonHeight = Math.max(layout.touchTarget, 58);
-      const drawingBottom = stage.bottom - buttonHeight - 18;
-      const referenceHeight = layout.portrait
-        ? window.AprincarLayout.clamp(stage.height * 0.20, 96, 132)
-        : window.AprincarLayout.clamp(stage.height * 0.62, 190, 300);
-      const gap = layout.portrait ? 12 : 18;
-
-      let referenceBounds;
-      let drawingBounds;
-
-      if (layout.portrait) {
-        referenceBounds = {
-          left: stage.left,
-          top: stage.top + 6,
-          width: stage.width,
-          height: referenceHeight
-        };
-        drawingBounds = {
-          left: stage.left,
-          top: referenceBounds.top + referenceBounds.height + gap,
-          width: stage.width,
-          height: Math.max(
-            220,
-            drawingBottom - (referenceBounds.top + referenceBounds.height + gap)
-          )
-        };
-      } else {
-        const referenceWidth = Math.min(stage.width * 0.30, 260);
-        referenceBounds = {
-          left: stage.left,
-          top: stage.top + 6,
-          width: referenceWidth,
-          height: drawingBottom - stage.top - 6
-        };
-        drawingBounds = {
-          left: referenceBounds.left + referenceBounds.width + gap,
-          top: stage.top + 6,
-          width: Math.max(260, stage.width - referenceWidth - gap),
-          height: drawingBottom - stage.top - 6
-        };
-      }
+      const { drawingBounds, referenceBounds, actions } = window.AprincarTraceTools.writingLayout(layout, true);
 
       const refGfx = this.add.graphics();
       refGfx.fillStyle(0xf1f5f9, 1);
@@ -87,7 +44,7 @@
 
       const referenceFontSize = window.AprincarLayout.clamp(
         Math.min(referenceBounds.width, referenceBounds.height) * 0.68,
-        58,
+        28,
         layout.portrait ? 88 : 150
       );
       const letterRef = this.add.text(
@@ -122,7 +79,7 @@
 
       const guideFontSize = window.AprincarLayout.clamp(
         Math.min(drawingBounds.width, drawingBounds.height) * 0.62,
-        110,
+        48,
         layout.portrait ? 220 : 250
       );
       const zoneCenterX = drawingBounds.left + drawingBounds.width / 2;
@@ -199,7 +156,7 @@
         }
 
         const point = this.normPoint(pointer, zone);
-        if (current.length < 220) current.push(point);
+        window.AprincarTraceTools.appendPoint(current, point);
         this.handwritingGraphics.lineBetween(
           previous.x,
           previous.y,
@@ -210,21 +167,31 @@
       });
 
       this.input.on('pointerup', () => {
+        if (!this.locked && !this.pendingEvaluation && current?.length >= 2) {
+          this.statusText.setText('Traço registrado. Toque em Conferir.');
+          this.gameFeedback?.removeAttribute('data-result');
+        }
         current = null;
         previous = null;
-        this.updateState({ strokeCount: this.strokes.length, inputReady: true });
+        this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked && !this.pendingEvaluation });
       });
 
-      const check = this.addCardButton(
-        stage.centerX,
-        stage.bottom - buttonHeight / 2 - 4,
-        Math.min(stage.width * 0.72, 240),
-        buttonHeight,
-        'Conferir',
-        '__check__',
-        C.sun,
-        'action'
-      );
+      const [clearAction, checkAction] = actions;
+      const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
+        'Limpar', '__clear__', C.white, 'action');
+      const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
+        'Conferir', '__check__', C.sun, 'action');
+      clear.removeAllListeners('pointerup');
+      clear.on('pointerup', () => {
+        if (this.locked || this.pendingEvaluation) return;
+        this.handwritingGraphics.clear();
+        this.handwritingGraphics.lineStyle(layout.portrait ? 10 : 12, C.blue, .9);
+        this.strokes = [];
+        current = null; previous = null;
+        this.statusText.setText('');
+        this.gameFeedback?.removeAttribute('data-result');
+        this.updateState({ strokeCount: 0, lastGesture: 'clear' });
+      });
 
       check.removeAllListeners('pointerup');
       check.on('pointerup', async () => {
@@ -247,7 +214,8 @@
         } catch (error) {
           this.pendingEvaluation = false;
           this.updateState({ inputReady: true });
-          throw error;
+          this.statusText.setText('Não foi possível conferir. Tente novamente.');
+          console.warn('Aprincar handwriting evaluation unavailable', error);
         }
       });
 
