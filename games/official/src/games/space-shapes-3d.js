@@ -341,10 +341,11 @@
 
     if (ok) {
       consecutiveFailures = 0;
-      await aprincar.rewards.request({
-        reason: 'geometry-3d',
-        amount: 2
-      });
+      // A reward is secondary to the persisted learning evidence. A slow or
+      // unavailable reward host must not strand the child in a locked round.
+      void Promise.resolve()
+        .then(() => aprincar.rewards.request({ reason: 'geometry-3d', amount: 2 }))
+        .catch((error) => console.warn('Aprincar 3D reward could not be persisted', error));
       setTimeout(() => {
         level += 1;
         round();

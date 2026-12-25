@@ -771,6 +771,31 @@ await scenario('Formas no Espaco 3D: mobile portrait suporta touch, rotacao, ret
 });
 
 
+await scenario('Formas no Espaco 3D: avanca mesmo sem confirmar recompensa', async () => {
+  for (const rewardResponse of [false, 'reject']) {
+    await withGame('space-shapes-3d',
+      { touch: true, viewport: { width: 320, height: 568, mobile: true }, rewardResponse },
+      async (page) => {
+        const initial = await page.state();
+        const correct = targetBy(initial, 'shape', initial.challenge.answer);
+        await touchTap(page.client, targetCenter(correct));
+        const evidence = await waitForEvidenceCount(page, 1);
+        assert.equal(evidence[0].result, 'success');
+        assert.equal(evidence[0].metadata.target, initial.challenge.answer);
+        assert.equal(evidence[0].metadata.selected, initial.challenge.answer);
+        const next = await waitFor(async () => {
+          const current = await page.state();
+          return current.level > initial.level && current.inputReady ? current : false;
+        }, { label: 'space-shapes-3d: next phase without reward confirmation', timeoutMs: 5000 });
+        assert.equal(next.level, initial.level + 1);
+        const host = await page.host();
+        assert.equal(host.events.filter(event => event.type === 'reward.request').length, 1);
+        assert.equal(host.events.filter(event => event.type === 'evidence.submit').length, 1);
+      },
+    );
+  }
+});
+
 await scenario('Matriz responsiva: 14 jogos permanecem utilizaveis em celular, landscape, tablet e desktop', async () => {
   const games = [
     'counting-animals',
