@@ -25,6 +25,7 @@
   }
   let wordIndex = 0;
   let listeningIndex = 0;
+  let listeningOrder = [];
   let family = catalog.families[0];
   const inFamily = items => items.filter(item => item.family === family);
   let listening;
@@ -95,9 +96,10 @@
     get('heading').textContent = 'Ouça e encontre';
     get('instruction').textContent = 'Escute o som e depois escolha uma sílaba.';
     const items = inFamily(catalog.syllables);
-    const index = listeningIndex % items.length;
+    if (!listeningOrder.length) listeningOrder = createListeningOrder(items);
+    const index = listeningIndex;
     showProgress(index, items.length);
-    const target = items[index];
+    const target = items.find(item => item.id === listeningOrder[index]);
     const challenge = createAuditoryChallenge(items, target.id);
     listening = createListeningSession(challenge, player);
     const options = challenge.options.map(id => {
@@ -110,11 +112,18 @@
         for (const option of options) option.disabled = true;
         say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
         replay.disabled = listening.state.complete;
-        if (result === 'success') button(actions, 'Próximo som', () => {
-          listeningIndex++;
-          changeMode('listen');
-          get('heading').focus();
-        }).focus();
+        if (result === 'success') {
+          const last = listeningIndex === listeningOrder.length - 1;
+          button(actions, last ? 'Explorar outra vez' : 'Próximo som', () => {
+            if (last) {
+              listeningIndex = 0;
+              listeningOrder = createListeningOrder(items);
+            } else listeningIndex++;
+            changeMode('listen');
+            get('heading').focus();
+          }).focus();
+          if (last) say('Muito bem! Você explorou todos os sons desta família.');
+        }
       }, true);
     });
     const replay = button(actions, 'Ouvir som', async () => {
@@ -237,6 +246,7 @@
     family = get('family').value;
     wordIndex = 0;
     listeningIndex = 0;
+    listeningOrder = [];
     changeMode(mode);
   });
   for (const element of document.querySelectorAll('[data-mode]')) {

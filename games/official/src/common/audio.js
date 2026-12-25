@@ -36,7 +36,10 @@ window.AprincarAudio = (() => {
   }
 
   return {
-    setMuted(val) { muted = !!val; },
+    setMuted(val) {
+      muted = !!val;
+      if (muted) window.AprincarInstructions?.stop();
+    },
     isMuted() { return muted; },
     pop() { playTone(520, 'sine', 0.1, 0.12); },
     click() { playTone(800, 'triangle', 0.05, 0.08); },

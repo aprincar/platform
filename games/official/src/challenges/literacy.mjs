@@ -81,6 +81,22 @@ export function validateLiteracyCatalog(catalog, { requireApproved = false } = {
   return errors;
 }
 
+// Sample the whole family without replacement; the target is not predictable
+// from the display order and remains stable during replay and retry.
+export function createListeningOrder(items, random = Math.random) {
+  if (!Array.isArray(items) || items.length < 2 ||
+      items.some(item => typeof item?.id !== 'string') ||
+      new Set(items.map(item => item.id)).size !== items.length) throw new Error('Invalid listening items');
+  const ids = items.map(item => item.id);
+  for (let index = ids.length - 1; index > 0; index--) {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error('Invalid random value');
+    const swap = Math.floor(value * (index + 1));
+    [ids[index], ids[swap]] = [ids[swap], ids[index]];
+  }
+  return ids;
+}
+
 export function createAuditoryChallenge(items, targetId, random = Math.random, optionCount = 3) {
   const target = items.find(item => item.id === targetId);
   if (!target || !Number.isInteger(optionCount) || optionCount < 2 ||

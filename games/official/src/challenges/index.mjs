@@ -55,6 +55,38 @@ export function generateCountingChallenge({ rng = Math.random, seed = Date.now()
   };
 }
 
+// Concrete transformations of a collection, introduced after counting practice.
+export function generateBasketChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
+  if (level <= 4) {
+    const collection = generateCountingChallenge({ rng, seed, level, theme: 'fruit' });
+    return { ...collection, operation: 'collect', startCount: 0, change: collection.answer };
+  }
+  const operation = level < 7 || level % 2 === 0 ? 'add' : 'subtract';
+  const max = level <= 8 ? 7 : 10;
+  const change = int(rng, 1, Math.min(3, max - 1));
+  const startCount = operation === 'add' ? int(rng, 1, max - change) : int(rng, change + 1, max);
+  const answer = operation === 'add' ? startCount + change : startCount - change;
+  return {
+    type: 'collection-change', seed, level, theme: 'fruit', operation, startCount, change, answer,
+    difficulty: Math.min(1, 0.35 + level * 0.035),
+  };
+}
+
+export function basketSkillFor(challenge) {
+  if (challenge.operation === 'collect') return 'math.counting.1-10';
+  if (challenge.operation === 'add') return 'math.addition.concrete';
+  if (challenge.operation === 'subtract') return 'math.subtraction.concrete';
+  throw new Error('Unknown collection operation');
+}
+
+// Vary the palette independently of the solid's identity; a child must
+// recognize the geometry rather than associate a permanent color with it.
+export function spatialColorFor(shape, level) {
+  const index = ['cube', 'sphere', 'cone', 'cylinder'].indexOf(shape);
+  if (index < 0 || !Number.isInteger(level) || level < 1) throw new Error('Invalid spatial challenge');
+  return [0x6f5bd7, 0x62a6d8, 0xf07867, 0x65a67a][(index + level - 1) % 4];
+}
+
 export function generateColorChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
   const answer = pick(rng, COLOR_POOL);
   const count = Math.min(COLOR_POOL.length, level < 5 ? 3 : 4);

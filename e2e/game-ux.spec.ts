@@ -31,6 +31,14 @@ test('all embedded Phaser games use a single readable instruction and progress p
     await waitForGameInput(frame!);
     const hud = frame!.getByRole('region', { name: 'Instruções da partida' });
     await expect(hud).toHaveCount(1);
+    const replay = hud.getByRole('button', { name: 'Ouvir desafio', exact: true });
+    await expect(replay).toBeVisible();
+    const replayBounds = (await replay.boundingBox())!;
+    const phaseBounds = (await hud.locator('.aprincar-game-phase').boundingBox())!;
+    const starsBounds = (await hud.locator('.aprincar-game-stars').boundingBox())!;
+    expect(replayBounds.height).toBeGreaterThanOrEqual(44);
+    expect(replayBounds.x).toBeGreaterThanOrEqual(phaseBounds.x + phaseBounds.width);
+    expect(replayBounds.x + replayBounds.width).toBeLessThanOrEqual(starsBounds.x);
     const prompt = hud.locator('.aprincar-game-prompt');
     await expect(prompt).not.toBeEmpty();
     const bounds = (await prompt.boundingBox())!;

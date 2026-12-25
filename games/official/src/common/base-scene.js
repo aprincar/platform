@@ -109,7 +109,7 @@
       phase.className = 'aprincar-game-phase';
       const stars = document.createElement('span');
       stars.className = 'aprincar-game-stars';
-      header.append(phase, stars);
+      header.append(phase);
       const prompt = document.createElement('p');
       prompt.className = 'aprincar-game-prompt';
       prompt.setAttribute('aria-live', 'polite');
@@ -119,7 +119,22 @@
       feedback.className = 'aprincar-game-feedback';
       // Counting already has a dedicated live region for each answer/count.
       if (CFG.mode !== 'counting' || CFG.variant !== 'animals') feedback.setAttribute('role', 'status');
+      else feedback.setAttribute('aria-live', 'polite');
       footer.append(feedback);
+      const replay = window.AprincarInstructions.createReplayButton(
+        () => prompt.textContent || '',
+        message => {
+          if (feedback.textContent && !feedback.hasAttribute('data-instruction-notice')) return;
+          feedback.textContent = message;
+          feedback.setAttribute('data-instruction-notice', '');
+        },
+        () => {
+          if (!feedback.hasAttribute('data-instruction-notice')) return;
+          feedback.textContent = '';
+          feedback.removeAttribute('data-instruction-notice');
+        }
+      );
+      header.append(replay, stars);
       hud.append(header, prompt, footer);
       document.body.append(hud);
       this.gameHud = hud;
@@ -139,7 +154,10 @@
       this.starText = text(stars, '★ 0');
       this.promptText = text(prompt);
       this.statusText = text(feedback);
-      const cleanup = () => hud.remove();
+      const cleanup = () => {
+        window.AprincarInstructions.stop();
+        hud.remove();
+      };
       this.events.once('shutdown', cleanup);
       this.events.once('destroy', cleanup);
     }
@@ -195,6 +213,7 @@
     }
 
     clearRound() {
+      window.AprincarInstructions.stop();
       this.input.off('dragstart');
       this.input.off('drag');
       this.input.off('dragend');
@@ -205,6 +224,7 @@
       this.roundGroup = this.add.container(0, 0);
       this.statusText.setText('');
       this.gameFeedback?.removeAttribute('data-result');
+      this.gameFeedback?.removeAttribute('data-instruction-notice');
       this.locked = false;
       this.attempts = 0;
       this.consecutiveFailures = 0;
@@ -300,6 +320,8 @@
       if (this.locked) return;
       this.locked = true;
       this.updateState({ lastResult: ok ? 'success' : 'failure', inputReady: false });
+      window.AprincarInstructions.stop();
+      this.gameFeedback?.removeAttribute('data-instruction-notice');
       this.statusText.setText(ok ? 'Muito bem!' : 'Tente outra vez!');
       if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
       await this.recordEvidence(ok, metadata);

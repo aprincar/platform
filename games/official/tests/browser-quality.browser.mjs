@@ -103,12 +103,18 @@ await scenario('Counting Animals: game progression does not wait for reward pers
     const initial = await page.state();
     const answer = targetBy(initial, 'choice', initial.challenge.answer);
     await mouseTap(page.client, targetCenter(answer));
-    await waitForResult(page, 'success');
+    // Success feedback is transient (800ms); a busy runner can see phase 2
+    // before it polls lastResult. Require the durable evidence and the actual
+    // reward request instead of depending on a transient animation state.
+    const evidence = await waitForEvidenceCount(page, 1);
+    assert.equal(evidence[0].result, 'success');
+    assert.equal(evidence[0].metadata.target, initial.challenge.answer);
     const next = await waitFor(async () => {
       const current = await page.state();
       return current.level > initial.level ? current : false;
     }, { label: 'counting-animals: advance while reward host is unavailable', timeoutMs: 5000 });
     assert.equal(next.level, initial.level + 1);
+    assert.ok((await page.host()).events.some(event => event.type === 'reward.request'));
   });
 });
 
@@ -751,6 +757,15 @@ await scenario('Formas no Espaco 3D: mobile portrait suporta touch, rotacao, ret
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.attempts), [1, 2, 3]);
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.independent), [true, false, false]);
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.assistance), ['none', 'none', 'visual-cue']);
+      const colors = new Map(shapes.map(shape => [shape.value, shape.color]));
+      const next = await waitFor(async () => {
+        const current = await page.state();
+        return current.level > state.level ? current : false;
+      }, { label: 'space-shapes-3d: next round' });
+      for (const shape of next.targets.filter(shape => colors.has(shape.value))) {
+        assert.notEqual(shape.color, colors.get(shape.value), 'solid color must change between rounds');
+      }
+      assert.equal(await page.client.evaluate("Boolean(document.querySelector('button[aria-label=\"Ouvir desafio\"]'))"), true);
     }
   );
 });

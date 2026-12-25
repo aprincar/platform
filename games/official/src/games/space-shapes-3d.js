@@ -6,7 +6,7 @@
   const BRAND = window.APRINCAR_BRAND;
 
   root.innerHTML = `
-    <div class="three-ui">
+    <div class="three-ui${window.parent !== window ? ' three-ui--embedded' : ''}">
       <div class="three-brand">${BRAND.lockupHtml}</div>
       <div id="three-level">Fase 1</div>
       <h1 id="three-prompt"></h1>
@@ -34,6 +34,14 @@
     return;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const prompt = document.getElementById('three-prompt');
+  const status = document.getElementById('three-status');
+  const replay = window.AprincarInstructions.createReplayButton(
+    () => prompt.textContent || '',
+    message => { status.textContent = message; },
+    () => { status.textContent = 'Arraste para observar e toque na forma correta.'; }
+  );
+  root.querySelector('.three-ui').append(replay);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf7f6f2);
@@ -57,31 +65,28 @@
   let downPoint;
   let lastPoint;
   let dragging = false;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const defs = [
     {
       id: 'cube',
       label: 'cubo',
-      geom: () => new THREE.BoxGeometry(1.6, 1.6, 1.6),
-      color: 0x6f5bd7
+      geom: () => new THREE.BoxGeometry(1.6, 1.6, 1.6)
     },
     {
       id: 'sphere',
       label: 'esfera',
-      geom: () => new THREE.SphereGeometry(1.05, 40, 24),
-      color: 0x62a6d8
+      geom: () => new THREE.SphereGeometry(1.05, 40, 24)
     },
     {
       id: 'cone',
       label: 'cone',
-      geom: () => new THREE.ConeGeometry(1.05, 1.9, 40),
-      color: 0xf07867
+      geom: () => new THREE.ConeGeometry(1.05, 1.9, 40)
     },
     {
       id: 'cylinder',
       label: 'cilindro',
-      geom: () => new THREE.CylinderGeometry(0.95, 0.95, 1.8, 40),
-      color: 0x65a67a
+      geom: () => new THREE.CylinderGeometry(0.95, 0.95, 1.8, 40)
     }
   ];
 
@@ -171,6 +176,7 @@
       return {
         value: object.userData.id,
         kind: 'shape',
+        color: object.material.color.getHex(),
         x,
         y,
         w: size,
@@ -205,6 +211,7 @@
   }
 
   function round() {
+    window.AprincarInstructions.stop();
     objects.forEach((object) => {
       scene.remove(object);
       object.geometry.dispose();
@@ -238,7 +245,7 @@
 
     const answerDef = pool.find((item) => item.id === answer);
     document.getElementById('three-prompt').textContent =
-      `Encontre o ${answerDef.label}`;
+      `Encontre ${answerDef.id === 'sphere' ? 'a' : 'o'} ${answerDef.label}`;
     document.getElementById('three-status').textContent =
       'Arraste para observar e toque na forma correta.';
 
@@ -246,11 +253,13 @@
       const mesh = new THREE.Mesh(
         definition.geom(),
         new THREE.MeshStandardMaterial({
-          color: definition.color,
+          color: spatialColorFor(definition.id, level),
           roughness: 0.45,
           metalness: 0.04
         })
       );
+      // Show depth from the first frame, even for reduced-motion users.
+      mesh.rotation.set(0.22, 0.45, 0);
       mesh.userData = {
         ...definition,
         baseX: 0,
@@ -286,6 +295,7 @@
     const independent = failuresBeforeAttempt === 0;
     const ok = mesh.userData.id === answer;
 
+    window.AprincarInstructions.stop();
     locked = true;
     attempts += 1;
 
@@ -438,10 +448,9 @@
 
   function loop(time) {
     objects.forEach((object, index) => {
-      object.rotation.y += 0.004 + index * 0.001;
-      object.position.y =
-        object.userData.baseY +
-        Math.sin(time * 0.001 + index) * 0.07;
+      if (!reducedMotion.matches) object.rotation.y += 0.004 + index * 0.001;
+      object.position.y = object.userData.baseY +
+        (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);
     });
 
     renderer.render(scene, camera);

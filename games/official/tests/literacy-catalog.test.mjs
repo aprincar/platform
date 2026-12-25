@@ -32,3 +32,14 @@ test('auditory challenge uses distinct options and the target recording without 
   assert.notDeepEqual(a.options, b.options);
   assert.throws(() => createAuditoryChallenge(items, 'absent'));
 });
+
+test('listening practice visits all syllables of a family once in unpredictable order', async () => {
+  const { createListeningOrder } = await import('../src/challenges/literacy.mjs');
+  const items = literacyDraft.syllables.filter(item => item.family === 'M');
+  const order = createListeningOrder(items, () => 0.05);
+  assert.equal(order.length, 5);
+  assert.deepEqual([...order].sort(), items.map(item => item.id).sort());
+  assert.notDeepEqual(order, createListeningOrder(items, () => 0.95));
+  assert.notDeepEqual(order, items.map(item => item.id));
+  assert.throws(() => createListeningOrder([items[0], items[0]], () => 0.1));
+});

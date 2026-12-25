@@ -6,16 +6,12 @@
   class FruitBasketScene extends window.AprincarBaseScene {
     nextRound() {
       this.clearRound();
+      this.counterBadge?.remove();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
-      this.challenge = generateCountingChallenge({
-        rng,
-        seed,
-        level: this.level,
-        theme: 'fruit'
-      });
+      this.challenge = generateBasketChallenge({ rng, seed, level: this.level });
 
       const layout = this.layout;
       const stage = layout.stage;
@@ -23,7 +19,14 @@
       this.selected = 0;
       this.basket = [];
       this.fruits = [];
-      this.promptText.setText(`Toque ou arraste ${this.challenge.answer} ${this.challenge.answer === 1 ? 'fruta' : 'frutas'} para a cesta`);
+      const { operation, startCount, change, answer } = this.challenge;
+      const fruitLabel = count => count === 1 ? 'fruta' : 'frutas';
+      const instruction = operation === 'add'
+        ? `Há ${startCount} ${fruitLabel(startCount)}. Coloque mais ${change}.`
+        : operation === 'subtract'
+          ? `Há ${startCount} ${fruitLabel(startCount)}. Retire ${change}.`
+          : `Separe ${answer} ${fruitLabel(answer)} para o lanche.`;
+      this.promptText.setText(instruction);
 
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const basketWidth = window.AprincarLayout.clamp(
@@ -69,19 +72,25 @@
         );
       }
 
-      this.counter = this.add.text(0, 0, '0', {
-        fontFamily: FONT,
-        fontSize: layout.portrait ? '36px' : '42px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#8b4f20',
-        strokeThickness: 2
-      }).setOrigin(0.5);
-
-      basketContainer.add([basketGfx, this.counter]);
+      // Keep the current quantity legible above the fruit slots. Text is
+      // native HTML, not a number painted behind the moving fruit graphics.
+      const counterBadge = document.createElement('div');
+      counterBadge.className = 'aprincar-basket-counter';
+      counterBadge.setAttribute('aria-live', 'polite');
+      counterBadge.textContent = 'Na cesta: 0';
+      document.body.append(counterBadge);
+      this.counterBadge = counterBadge;
+      this.positionCounter();
+      if (!this.counterCleanupRegistered) {
+        this.counterCleanupRegistered = true;
+        const cleanup = () => { this.counterBadge?.remove(); this.counterCleanupRegistered = false; };
+        this.events.once('shutdown', cleanup);
+        this.events.once('destroy', cleanup);
+      }
+      basketContainer.add(basketGfx);
       this.roundGroup.add(basketContainer);
 
-      const count = Math.min(10, this.challenge.answer + 3);
+      const count = Math.min(10, Math.max(this.challenge.startCount, this.challenge.answer) + 3);
       const fruitArea = {
         left: stage.left,
         top: stage.top + 6,
@@ -102,7 +111,8 @@
       const slotCols = Math.min(5, count);
       const slotRows = Math.ceil(count / slotCols);
       const slotWidth = basketWidth / slotCols;
-      const slotHeight = basketHeight / Math.max(1, slotRows);
+      const countStrip = 28;
+      const slotHeight = (basketHeight - countStrip) / Math.max(1, slotRows);
       this.basketSlots = Array.from({ length: count }, (_, index) => {
         const col = index % slotCols;
         const row = Math.floor(index / slotCols);
@@ -112,9 +122,11 @@
             slotWidth * col +
             slotWidth / 2,
           y:
-            this.basketBounds.top +
+            this.basketBounds.top + countStrip +
             slotHeight * row +
-            slotHeight / 2
+            slotHeight / 2,
+          width: slotWidth,
+          height: slotHeight
         };
       });
 
@@ -214,6 +226,18 @@
         });
       }
 
+      // The initial collection is genuine: the same fruit pieces can be moved
+      // or taken back, not merely a number painted onto an empty basket.
+      for (const fruit of this.fruits.slice(0, this.challenge.startCount)) this.placeFruit(fruit);
+      for (const fruit of this.fruits) {
+        for (const target of this.testTargets) {
+          if (target.value === fruit.id) {
+            target.x = fruit.container.x;
+            target.y = fruit.container.y;
+          }
+        }
+      }
+
       this.target(
         'basket',
         stage.centerX,
@@ -223,10 +247,21 @@
         'drop-zone'
       );
 
+      const actionWidth = Math.min(180, (stage.width - 12) / 2);
+      const actionY = stage.bottom - buttonHeight / 2 - 4;
+      const remove = this.addCardButton(stage.centerX - actionWidth / 2 - 6, actionY, actionWidth,
+        buttonHeight, 'Retirar', '__remove__', C.white, 'action');
+      remove.removeAllListeners('pointerup');
+      remove.on('pointerup', () => {
+        if (this.locked || !this.basket.length) return;
+        this.removeFruit(this.basket.at(-1));
+        if (window.AprincarAudio) window.AprincarAudio.pop();
+        this.publishFruits('tap-remove');
+      });
       const check = this.addCardButton(
-        stage.centerX,
-        stage.bottom - buttonHeight / 2 - 4,
-        Math.min(stage.width * 0.68, 230),
+        stage.centerX + actionWidth / 2 + 6,
+        actionY,
+        actionWidth,
         buttonHeight,
         'Conferir',
         '__check__',
@@ -264,6 +299,26 @@
       };
     }
 
+    positionCounter() {
+      const canvas = this.game.canvas.getBoundingClientRect();
+      const scaleX = canvas.width / this.scale.width;
+      const scaleY = canvas.height / this.scale.height;
+      this.counterBadge.style.left = (canvas.left + (this.basketBounds.left + this.basketBounds.width / 2) * scaleX) + 'px';
+      this.counterBadge.style.top = (canvas.top + (this.basketBounds.top + 4) * scaleY) + 'px';
+      this.counterBadge.style.height = (21 * scaleY) + 'px';
+    }
+
+    onViewportResize() {
+      if (this.counterBadge?.isConnected) this.positionCounter();
+    }
+
+    recordEvidence(ok, metadata = {}) {
+      return this.recordOutcome(ok ? 'success' : 'failure', {
+        ...metadata, operation: this.challenge.operation,
+        startCount: this.challenge.startCount, change: this.challenge.change
+      }, { skillId: basketSkillFor(this.challenge) });
+    }
+
     placeFruit(fruit) {
       if (fruit.container.getData('picked') !== true) {
         fruit.container.setData('picked', true);
@@ -297,10 +352,12 @@
         fruit.container.x = slot.x;
         fruit.container.y = slot.y;
         fruit.container.setAlpha(1);
-        fruit.container.setScale(this.layout.portrait ? 0.74 : 0.82);
+        const scale = Math.min(this.layout.portrait ? 0.74 : 0.82,
+          (slot.width - 4) / fruit.visualSize, (slot.height - 5) / fruit.visualSize);
+        fruit.container.setScale(scale);
       });
       this.selected = this.basket.length;
-      this.counter.setText(String(this.selected));
+      this.counterBadge.textContent = 'Na cesta: ' + this.selected;
     }
 
     fruitSnapshot() {
@@ -311,6 +368,7 @@
         y: fruit.container.y,
         homeX: fruit.homeX,
         homeY: fruit.homeY,
+        visualHeight: fruit.visualSize * fruit.container.scaleY,
         basketIndex: this.basket.indexOf(fruit)
       }));
     }

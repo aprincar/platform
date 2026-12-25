@@ -85,3 +85,38 @@ test('pattern progression never claims an undeclared four-element skill', () => 
     });
   }
 });
+
+test('basket introduces concrete addition and subtraction only after basic collections', async () => {
+  const { generateBasketChallenge, basketSkillFor } = await import('../src/challenges/index.mjs');
+  for (const level of [1, 3, 4, 5, 6, 7, 8, 20]) {
+    fuzz(100, (rng, seed) => generateBasketChallenge({ rng, seed, level }), (c) => {
+      assert.ok(c.answer >= 1 && c.answer <= 10);
+      assert.ok(c.startCount >= 0 && c.startCount <= 10);
+      if (level <= 4) {
+        assert.equal(c.operation, 'collect');
+        assert.equal(c.startCount, 0);
+        assert.equal(c.answer, c.change);
+        assert.equal(basketSkillFor(c), 'math.counting.1-10');
+      } else if (level < 7 || level % 2 === 0) {
+        assert.equal(c.operation, 'add');
+        assert.ok(c.startCount > 0 && c.change > 0);
+        assert.equal(c.answer, c.startCount + c.change);
+        assert.equal(basketSkillFor(c), 'math.addition.concrete');
+      } else {
+        assert.equal(c.operation, 'subtract');
+        assert.ok(c.change > 0 && c.change < c.startCount);
+        assert.equal(c.answer, c.startCount - c.change);
+        assert.equal(basketSkillFor(c), 'math.subtraction.concrete');
+      }
+    });
+  }
+});
+
+test('solid recognition cannot be solved by a constant color for each shape', async () => {
+  const { spatialColorFor } = await import('../src/challenges/index.mjs');
+  const shapes = ['cube', 'sphere', 'cone', 'cylinder'];
+  for (const level of [1, 2, 3, 4, 5, 20]) {
+    assert.equal(new Set(shapes.map(shape => spatialColorFor(shape, level))).size, 4);
+    for (const shape of shapes) assert.notEqual(spatialColorFor(shape, level), spatialColorFor(shape, level + 1));
+  }
+});

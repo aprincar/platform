@@ -14,7 +14,7 @@
     nextRound() {
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
-      this.promptText.setText('Escolha a tinta e pinte cada desenho pela pista de cor + símbolo');
+      this.promptText.setText('Escolha a tinta e pinte cada desenho pela pista de cor e símbolo');
 
       const layout = this.layout;
       const stage = layout.stage;

@@ -8,7 +8,7 @@
     const portrait = height >= width;
     const shortSide = Math.min(width, height);
     const padding = clamp(shortSide * 0.04, 14, 28);
-    const headerHeight = scene.embeddedHud ? 42 : portrait ? clamp(height * 0.085, 66, 78) : 62;
+    const headerHeight = scene.embeddedHud ? 46 : portrait ? clamp(height * 0.085, 66, 78) : 62;
     const promptHeight = scene.embeddedHud ? (portrait ? clamp(height * 0.11, 68, 86) : 60) : portrait ? clamp(height * 0.11, 74, 96) : 72;
     const footerHeight = scene.embeddedHud ? (portrait ? clamp(height * 0.10, 58, 78) : 54) : portrait ? clamp(height * 0.13, 96, 122) : 86;
     const stageTop = headerHeight + promptHeight;

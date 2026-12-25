@@ -2,7 +2,7 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
   'aprincar.counting-animals':
     'Conte os bichos. Depois, toque no número que mostra quantos bichos você contou.',
   'aprincar.fruit-basket':
-    'Veja quantas frutas o jogo pede. Leve essa quantidade até a cesta. Depois, confira.',
+    'Toque ou arraste as frutas para a cesta. Nas próximas fases, junte ou retire frutas conforme o desafio. Depois, confira.',
   'aprincar.block-tower': 'Veja quantos blocos o jogo pede. Monte a torre com essa quantidade e confira.',
   'aprincar.color-match': 'Observe as cores. Leve cada peça até o lugar que tem a mesma cor.',
   'aprincar.pattern-play': 'Observe as peças da sequência. Escolha a peça que vem depois.',
@@ -27,8 +27,12 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
 export function speakLocalInstruction(text: string): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   const speech = window.speechSynthesis;
-  const voices = speech.getVoices().filter((voice) => voice.localService && /^pt(?:-|$)/i.test(voice.lang));
-  const voice = voices.find((candidate) => candidate.lang.toLowerCase() === 'pt-br') ?? voices[0];
+  const voice = speech
+    .getVoices()
+    .find(
+      (candidate) =>
+        candidate.localService === true && candidate.lang.toLowerCase().replaceAll('_', '-') === 'pt-br',
+    );
   if (!voice) return false;
   speech.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
