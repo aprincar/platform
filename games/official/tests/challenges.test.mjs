@@ -120,3 +120,38 @@ test('solid recognition cannot be solved by a constant color for each shape', as
     for (const shape of shapes) assert.notEqual(spatialColorFor(shape, level), spatialColorFor(shape, level + 1));
   }
 });
+
+test('animal rounds preserve counting and introduce comparison with no size shortcut', async () => {
+  const { generateAnimalChallenge, animalSkillFor } = await import('../src/challenges/index.mjs');
+  for (let level = 1; level <= 60; level++) {
+    const seen = new Set();
+    const sizeRelationships = new Set();
+    fuzz(150, (rng, seed) => generateAnimalChallenge({ rng, seed, level }), (c) => {
+      assert.ok(validateChoiceChallenge(c).valid);
+      if (level <= 6 || (level - 6) % 4 === 0) {
+        assert.equal(c.type, 'counting');
+        assert.equal(animalSkillFor(c), 'math.counting.1-10');
+        assert.equal(c.items.length, c.answer);
+      } else {
+        assert.equal(c.type, 'comparison');
+        assert.equal(animalSkillFor(c), 'math.compare.quantities');
+        const [left, right] = c.groups;
+        assert.ok(left.count >= 1 && left.count <= 5 && right.count >= 1 && right.count <= 5);
+        assert.notEqual(left.scale, right.scale);
+        assert.notEqual(left.spread, right.spread);
+        const expected = left.count === right.count ? 'equal' : (c.relation === 'more' ? left.count > right.count : left.count < right.count) ? 'left' : 'right';
+        assert.equal(c.answer, expected);
+        assert.deepEqual(c.options, ['left', 'right', 'equal']);
+        seen.add(c.answer);
+        if (left.count !== right.count) {
+          sizeRelationships.add((left.count < right.count) === (left.scale > right.scale));
+        }
+      }
+    });
+    if (level === 7 || level === 8) {
+      assert.deepEqual([...seen].sort(), ['left', 'right']);
+      assert.equal(sizeRelationships.size, 2);
+    }
+    if (level === 9) assert.deepEqual([...seen], ['equal']);
+  }
+});

@@ -55,6 +55,34 @@ export function generateCountingChallenge({ rng = Math.random, seed = Date.now()
   };
 }
 
+// Alternate counting practice with comparison of actual collections. The
+// introductory comparison sequence guarantees both relations and equality;
+// later rounds mix them. Size and spacing vary independently of cardinality.
+export function generateAnimalChallenge({rng = Math.random, seed = Date.now(), level = 1} = {}) {
+  if (level <= 6 || (level - 6) % 4 === 0) {
+    return generateCountingChallenge({rng, seed, level, theme: 'animals'});
+  }
+  const relation = level === 7 ? 'more' : level === 8 ? 'less' : pick(rng, ['more', 'less']);
+  const equal = level === 9 || (level > 9 && rng() < 0.33);
+  const count = int(rng, 1, 5);
+  const other = equal ? count : pick(rng, [1, 2, 3, 4, 5].filter(n => n !== count));
+  const counts = shuffle(rng, [count, other]);
+  const scales = shuffle(rng, [0.72, 1]);
+  const spreads = shuffle(rng, [0.82, 1]);
+  const groups = counts.map((count, i) => ({count, scale: scales[i], spread: spreads[i]}));
+  const [left, right] = groups;
+  const answer = left.count === right.count ? 'equal' :
+    (relation === 'more' ? left.count > right.count : left.count < right.count) ? 'left' : 'right';
+  return {type: 'comparison', theme: 'animals', seed, level, relation, groups,
+    answer, options: ['left', 'right', 'equal'], difficulty: Math.min(0.8, 0.35 + level * 0.025)};
+}
+
+export function animalSkillFor(challenge) {
+  if (challenge.type === 'counting') return 'math.counting.1-10';
+  if (challenge.type === 'comparison') return 'math.compare.quantities';
+  throw new Error('Unknown animal challenge');
+}
+
 // Concrete transformations of a collection, introduced after counting practice.
 export function generateBasketChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
   if (level <= 4) {

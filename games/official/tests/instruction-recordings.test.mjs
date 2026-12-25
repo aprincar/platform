@@ -126,7 +126,8 @@ test('instruction review inventory covers the official catalog and every concret
   const { instructionReviewRows } = await import('../scripts/instruction-inventory.mjs');
   const { games } = await import('../src/config/games.mjs');
   const rows = instructionReviewRows();
-  assert.equal(rows.length,128);
+  assert.equal(rows.length,130);
+  assert.ok(rows.some(row=>row.text==='Qual grupo tem menos bichos? Ou são iguais?'));
   assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
   assert.deepEqual([...new Set(rows.map(row=>row.slug))].sort(),games.map(game=>game.slug).sort());
   assert.ok(rows.every(row=>row.status==='pending'&&row.sha256===null&&row.file===row.id+'.mp3'));

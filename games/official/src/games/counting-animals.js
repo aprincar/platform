@@ -83,10 +83,108 @@
       if (this.locked) return;
       await super.submitResult(ok, metadata);
       if (this.countStatus) {
+        if (this.challenge?.type === 'comparison') {
+          const [left, right] = this.challenge.groups;
+          const message = ok
+            ? left.count === right.count ? 'Isso! Quantidades iguais.' : 'Isso! Você comparou os grupos.'
+            : 'Conte os bichos de cada grupo.';
+          this.statusText.setText(message);
+          this.countStatus.textContent = message;
+          return;
+        }
         this.countStatus.textContent = ok
           ? 'Muito bem! Próxima fase.'
           : `Tente outra vez. Bichos contados: ${this.tappedAnimals}`;
       }
+    }
+
+    async recordEvidence(ok, metadata = {}) {
+      if (this.challenge?.type !== 'comparison') return super.recordEvidence(ok, metadata);
+      return this.recordOutcome(ok ? 'success' : 'failure', {
+        ...metadata,
+        relation: this.challenge.relation,
+        firstCount: this.challenge.groups[0].count,
+        secondCount: this.challenge.groups[1].count
+      }, {skillId: animalSkillFor(this.challenge)});
+    }
+
+    comparisonRound(restoreFocus) {
+      const {layout, challenge} = this;
+      const {stage} = layout;
+      const relation = challenge.relation === 'more' ? 'mais' : 'menos';
+      this.promptText.setText(`Qual grupo tem ${relation} bichos? Ou são iguais?`);
+      this.controls.setAttribute('aria-label', `Fase ${this.level}. Compare os grupos: ${relation} bichos ou mesma quantidade.`);
+      this.countStatus.textContent = 'Escolha um grupo ou mesma quantidade.';
+      const gap = 10;
+      const stacked = layout.portrait;
+      const actionHeight = Math.max(52, layout.touchTarget);
+      const available = stage.bottom - stage.top - actionHeight - 26;
+      const compact = !stacked && available < 100;
+      const equalWidth = compact ? 90 : 150;
+      const collectionWidth = stage.width - (compact ? equalWidth + gap : 0);
+      const width = stacked ? Math.min(430, stage.width) : Math.min(340, (collectionWidth - gap) / 2);
+      const panelHeight = stacked
+        ? Math.min(150, (available - gap) / 2)
+        : Math.min(230, compact ? stage.bottom - stage.top - 16 : available);
+      const blockHeight = stacked ? panelHeight * 2 + gap : panelHeight;
+      const center = compact ? stage.left + collectionWidth / 2 : stage.centerX;
+      const top = stage.top + 8 + Math.max(0, (available - blockHeight) / 2);
+      const maxCols = stacked ? 5 : 3;
+      const baseSize = Math.min(88, (width - 20) / (1 + (maxCols - 1) * 1.42), (panelHeight - 14) / (stacked ? 1.1 : 2.35));
+      const animalType = ANIMAL_TYPES[(this.level - 1) % ANIMAL_TYPES.length];
+      challenge.groups.forEach((group, index) => {
+        const x = stacked ? center : center + (index === 0 ? -1 : 1) * (width + gap) / 2;
+        const panelTop = top + (stacked ? index * (panelHeight + gap) : 0);
+        const y = panelTop + panelHeight / 2;
+        const panel = this.add.graphics();
+        panel.fillStyle(0xfffbeb, 1);
+        panel.fillRoundedRect(x - width / 2, panelTop, width, panelHeight, 18);
+        panel.lineStyle(2, 0xe6c66a, 1);
+        panel.strokeRoundedRect(x - width / 2, panelTop, width, panelHeight, 18);
+        this.roundGroup.add(panel);
+        // Center each row, keeping count independent from the total occupied area.
+        // Both panels use identical boundaries, animal type and neutral palette.
+        const cols = Math.min(group.count, maxCols);
+        const rows = Math.ceil(group.count / cols);
+        const size = baseSize * group.scale;
+        const pitchX = baseSize * (group.spread === 1 ? 1.42 : 1.16);
+        const pitchY = baseSize * 1.26;
+        for (let row = 0; row < rows; row++) {
+          const n = Math.min(cols, group.count - row * cols);
+          for (let col = 0; col < n; col++) {
+            const art = this.add.graphics();
+            window.AprincarVectorArt.drawAnimal(art, animalType,
+              x + (col - (n - 1) / 2) * pitchX,
+              y + (row - (rows - 1) / 2) * pitchY, size);
+            this.roundGroup.add(art);
+          }
+        }
+        const value = index === 0 ? 'left' : 'right';
+        const label = stacked ? (index === 0 ? 'Grupo de cima' : 'Grupo de baixo') : (index === 0 ? 'Grupo esquerdo' : 'Grupo direito');
+        this.target(value, x, y, width, panelHeight, 'choice');
+        const button = this.addRoundControl(`${label}: ${group.count} ${group.count === 1 ? 'bicho' : 'bichos'}`,
+          x, y, width, panelHeight, () => this.choose(value));
+        button.style.pointerEvents = 'auto';
+        button.style.cursor = 'pointer';
+        button.style.touchAction = 'manipulation';
+      });
+      const equalY = compact ? top + panelHeight / 2 : top + blockHeight + 10 + actionHeight / 2;
+      const equalX = compact ? stage.right - equalWidth / 2 : center;
+      const equalBox = this.addCardButton(equalX, equalY, equalWidth, actionHeight, '= Igual', 'equal', C.white, 'choice');
+      const equalButton = this.addRoundControl('Mesma quantidade', equalX, equalY,
+        equalBox.width, equalBox.height, () => this.choose('equal', equalBox));
+      equalButton.style.pointerEvents = 'auto';
+      equalButton.style.cursor = 'pointer';
+      equalButton.style.touchAction = 'manipulation';
+      this.positionControls();
+      if (restoreFocus) this.controlTargets[0]?.button.focus({preventScroll: true});
+      window.__APRINCAR_GAME_STATE__ = {
+        mode: 'counting', variant: 'animals', familyId: 'quantities',
+        objective: window.APRINCAR_GAME_CONFIG.objective, level: this.level,
+        challenge, targets: this.testTargets,
+        viewport: {width: layout.width, height: layout.height, portrait: layout.portrait},
+        attempts: this.attempts, inputReady: true
+      };
     }
 
     nextRound() {
@@ -96,12 +194,11 @@
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
-      this.challenge = generateCountingChallenge({
-        rng,
-        seed,
-        level: this.level,
-        theme: 'animals'
-      });
+      this.challenge = generateAnimalChallenge({ rng, seed, level: this.level });
+      if (this.challenge.type === 'comparison') {
+        this.comparisonRound(restoreFocus);
+        return;
+      }
 
       const layout = this.layout;
       const stage = layout.stage;

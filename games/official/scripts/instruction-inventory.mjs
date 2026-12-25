@@ -13,7 +13,7 @@ const lettersFor = slug => games.find(game=>game.slug===slug).answers;
 // of approved recordings. The runtime checks the exact text independently;
 // any future wording absent from this inventory uses the local-voice fallback.
 const prompts = {
-  'counting-animals': ['Toque nos bichos. Quantos são?'],
+  'counting-animals': ['Toque nos bichos. Quantos são?', 'Qual grupo tem mais bichos? Ou são iguais?', 'Qual grupo tem menos bichos? Ou são iguais?'],
   'fruit-basket': basket,
   'block-tower': Array.from({length:10},(_,index)=>`Toque ou arraste ${index+1} ${index===0?'bloco':'blocos'} para a torre`),
   'color-match': ['Roxo','Vermelho','Amarelo','Verde','Azul'].map(color=>`Leve a peça até a cor ${color}`),

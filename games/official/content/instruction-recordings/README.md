@@ -6,7 +6,7 @@ O build oficial usa somente arquivos versionados nesta pasta e respeita a identi
 
 ## Preparar uma ficha
 
-Exporte uma ficha **pendente** de todos os desafios atuais (128 frases) com o comando abaixo; a ferramenta se recusa a sobrescrever uma ficha existente. O inventário é conferido pelos testes de interface.
+Exporte uma ficha **pendente** de todos os desafios atuais (130 frases) com o comando abaixo; a ferramenta se recusa a sobrescrever uma ficha existente. O inventário é conferido pelos testes de interface.
 
 ```sh
 node games/official/scripts/export-instruction-review-kit.mjs
@@ -38,6 +38,6 @@ A revisão de fonemas, sílabas e palavras continua no catálogo de alfabetizaç
 
 ## Banco candidato de 25/12
 
-O inventário atual contém 128 frases. Foi produzido um banco **pendente de revisão** com as 128 gravações sintéticas MP3 (Piper 1.9.2 em CPU, voz Cadu Medium pt-BR, modelo `d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de`, revisão `6f75de497640247e030d7607ac2a5fe335b6f8e9`). A proveniência está no [cartão do modelo](https://huggingface.co/rhasspy/piper-voices/blob/6f75de497640247e030d7607ac2a5fe335b6f8e9/pt/pt_BR/cadu/medium/MODEL_CARD) e no [guia de licenciamento](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md). O cartão identifica o conjunto de dados e a base rdh como CC0; as amostras continuam sujeitas à conferência de direitos, pronúncia e adequação humana.
+O inventário atual contém 130 frases, incluindo duas novas instruções de comparação de quantidades no Conte os Bichos, ainda sem gravação. Sem voz local disponível ou clipe aprovado, uma criança que ainda não lê precisa de mediação oral para entender a pergunta de mais/menos. Para as 128 frases anteriores, foi produzido um banco **pendente de revisão** com as 128 gravações sintéticas MP3 (Piper 1.9.2 em CPU, voz Cadu Medium pt-BR, modelo `d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de`, revisão `6f75de497640247e030d7607ac2a5fe335b6f8e9`). A proveniência está no [cartão do modelo](https://huggingface.co/rhasspy/piper-voices/blob/6f75de497640247e030d7607ac2a5fe335b6f8e9/pt/pt_BR/cadu/medium/MODEL_CARD) e no [guia de licenciamento](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md). O cartão identifica o conjunto de dados e a base rdh como CC0; as amostras continuam sujeitas à conferência de direitos, pronúncia e adequação humana.
 
 Total do banco candidato: 1.760.250 bytes antes do base64, maior jogo (Cesta de Frutas) 908.530 bytes. O parser confere hashes e quadros dos 128 MP3s; os dois motores móveis emulados (WebKit e Chromium) decodificaram cada arquivo completo, com reprodução de amostras representativas. O teste de aprovação/exportação usa somente um sinal sintético de teste isolado, não os clipes de instrução. **0/128 aprovados e 0 embutidos** no build oficial até revisão independente. O formato comprimido mantém o pacote móvel dentro dos limites por jogo.
