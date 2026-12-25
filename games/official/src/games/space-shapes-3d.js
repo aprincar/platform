@@ -38,8 +38,17 @@
   const status = document.getElementById('three-status');
   const replay = window.AprincarInstructions.createReplayButton(
     () => prompt.textContent || '',
-    message => { status.textContent = message; },
-    () => { status.textContent = 'Arraste para observar e toque na forma correta.'; }
+    message => {
+      if (status.textContent !== 'Arraste para observar e toque na forma correta.' &&
+          !status.hasAttribute('data-instruction-notice')) return;
+      status.textContent = message;
+      status.setAttribute('data-instruction-notice', '');
+    },
+    () => {
+      if (!status.hasAttribute('data-instruction-notice')) return;
+      status.textContent = 'Arraste para observar e toque na forma correta.';
+      status.removeAttribute('data-instruction-notice');
+    }
   );
   root.querySelector('.three-ui').append(replay);
 

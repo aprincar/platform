@@ -37,8 +37,9 @@ window.AprincarAudio = (() => {
 
   return {
     setMuted(val) {
-      muted = !!val;
-      if (muted) window.AprincarInstructions?.stop();
+      const next = !!val;
+      if (next !== muted) window.AprincarInstructions?.stop();
+      muted = next;
     },
     isMuted() { return muted; },
     pop() { playTone(520, 'sine', 0.1, 0.12); },

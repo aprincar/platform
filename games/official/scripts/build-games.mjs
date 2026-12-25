@@ -4,6 +4,7 @@ import { games } from '../src/config/games.mjs';
 import { execFileSync } from 'node:child_process';
 import { literacyGames } from '../src/config/literacy-games.mjs';
 import { readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
+import { loadReviewedInstructions } from './instruction-recordings.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const gamesDir = path.join(root, 'games');
@@ -14,6 +15,11 @@ const brand = fs.readFileSync(path.join(root, 'src/runtime/brand.js'), 'utf8');
 // Common infrastructure
 const audio = fs.readFileSync(path.join(root, 'src/common/audio.js'), 'utf8');
 const instructions = fs.readFileSync(path.join(root, 'src/common/instructions.js'), 'utf8');
+const instructionPlayer = fs.readFileSync(path.join(root, 'src/common/pedagogical-audio.mjs'), 'utf8').replace(/^export /gm, '');
+// The official build uses only reviewed, versioned material. Do not accept
+// an environment override that could inject an untracked recording into CI.
+const instructionDirectory = path.join(root, 'content', 'instruction-recordings');
+const reviewedInstructions = loadReviewedInstructions(instructionDirectory, games.map(game => game.slug));
 const vectorArt = fs.readFileSync(path.join(root, 'src/common/vector-art.js'), 'utf8');
 const feedback = fs.readFileSync(path.join(root, 'src/common/feedback.js'), 'utf8');
 const inputGestures = fs.readFileSync(path.join(root, 'src/common/input-gestures.js'), 'utf8');
@@ -70,14 +76,15 @@ for (const game of games) {
     mobileFirst: game.mobileFirst === true
   });
 
+  const reviewed = JSON.stringify(reviewedInstructions[game.slug] || {}).replaceAll('<', '\\u003c');
   let engine;
   if (game.mode === 'three') {
-    engine = `${three}\n${brand}\n${audio}\n${instructions}\n${gameSpecificCode}`;
+    engine = `${three}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${gameSpecificCode}`;
   } else {
-    engine = `${phaser}\n${brand}\n${audio}\n${instructions}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
+    engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
   }
 
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
 
   const manifest = {
     manifestVersion: 1,

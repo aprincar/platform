@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { instructionReviewRows } from '../games/official/scripts/instruction-inventory.mjs';
 import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 const games = [
@@ -41,6 +42,8 @@ test('all embedded Phaser games use a single readable instruction and progress p
     expect(replayBounds.x + replayBounds.width).toBeLessThanOrEqual(starsBounds.x);
     const prompt = hud.locator('.aprincar-game-prompt');
     await expect(prompt).not.toBeEmpty();
+    const visiblePrompt = await prompt.innerText();
+    expect(instructionReviewRows().some((row) => row.slug === slug && row.text === visiblePrompt)).toBe(true);
     const bounds = (await prompt.boundingBox())!;
     const view = (await iframe.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(view.x);
