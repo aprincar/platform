@@ -85,9 +85,14 @@
       if (this.countStatus) {
         if (this.challenge?.type === 'comparison') {
           const [left, right] = this.challenge.groups;
+          const larger = Math.max(left.count, right.count);
+          const smaller = Math.min(left.count, right.count);
           const message = ok
-            ? left.count === right.count ? 'Isso! Quantidades iguais.' : 'Isso! Você comparou os grupos.'
-            : 'Conte os bichos de cada grupo.';
+            ? left.count === right.count ? `Isso! ${left.count} e ${right.count}: iguais.`
+              : this.challenge.relation === 'more'
+                ? `Isso! ${larger} é mais que ${smaller}.`
+                : `Isso! ${smaller} é menos que ${larger}.`
+            : this.comparisonScaffoldShown ? 'Veja os pares. O que sobra?' : 'Conte os bichos de cada grupo.';
           this.statusText.setText(message);
           this.countStatus.textContent = message;
           return;
@@ -104,7 +109,8 @@
         ...metadata,
         relation: this.challenge.relation,
         firstCount: this.challenge.groups[0].count,
-        secondCount: this.challenge.groups[1].count
+        secondCount: this.challenge.groups[1].count,
+        scaffold: this.comparisonScaffoldShown === true
       }, {skillId: animalSkillFor(this.challenge)});
     }
 
@@ -120,8 +126,42 @@
       });
     }
 
+    showRoundAssistance() {
+      if (this.challenge?.type !== 'comparison') return super.showRoundAssistance();
+      if (this.comparisonScaffoldShown || !this.controls) return;
+
+      // Match one animal in the first group with one in the second.
+      // Repeated numbers mean a pair; plus signs mean unmatched animals.
+      // Do not point to a choice or change the underlying task.
+      this.comparisonScaffoldShown = true;
+      const pairs = Math.min(...this.challenge.groups.map(group => group.count));
+      this.comparisonAnimals.forEach((animals, groupIndex) => {
+        animals.forEach((animal, index) => {
+          const paired = index < pairs;
+          const badge = document.createElement('span');
+          badge.dataset.comparisonPair = paired ? String(index + 1) : 'extra';
+          badge.dataset.comparisonGroup = String(groupIndex);
+          badge.setAttribute('aria-hidden', 'true');
+          badge.textContent = paired ? String(index + 1) : '+';
+          const diameter = Math.max(16, Math.min(24, animal.size * 0.45));
+          const x = Math.max(animal.left + diameter / 2,
+            Math.min(animal.right - diameter / 2, animal.x + animal.size * 0.32));
+          const y = Math.max(animal.top + diameter / 2,
+            Math.min(animal.bottom - diameter / 2, animal.y - animal.size * 0.32));
+          badge.style.cssText = 'position:absolute;display:grid;place-items:center;box-sizing:border-box;pointer-events:none;border-radius:50%;border:1px solid #14213f;font:800 ' +
+            Math.max(11, diameter * 0.65) + 'px/1 system-ui,sans-serif;' +
+            (paired ? 'background:#166534;color:#fff' : 'background:#fff3cd;color:#78350f');
+          this.controls.append(badge);
+          this.controlTargets.push({ button: badge, x, y, width: diameter, height: diameter });
+        });
+      });
+      this.positionControls();
+    }
+
     comparisonRound(restoreFocus) {
       const {layout, challenge} = this;
+      this.comparisonScaffoldShown = false;
+      this.comparisonAnimals = [];
       const {stage} = layout;
       const relation = challenge.relation === 'more' ? 'mais' : 'menos';
       this.promptText.setText(`Qual grupo tem ${relation} bichos? Ou são iguais?`);
@@ -156,6 +196,8 @@
         this.roundGroup.add(panel);
         // Center each row, keeping count independent from the total occupied area.
         // Both panels use identical boundaries, animal type and neutral palette.
+        const animals = [];
+        this.comparisonAnimals.push(animals);
         const cols = Math.min(group.count, maxCols);
         const rows = Math.ceil(group.count / cols);
         const size = baseSize * group.scale;
@@ -165,9 +207,11 @@
           const n = Math.min(cols, group.count - row * cols);
           for (let col = 0; col < n; col++) {
             const art = this.add.graphics();
-            window.AprincarVectorArt.drawAnimal(art, animalType,
-              x + (col - (n - 1) / 2) * pitchX,
-              y + (row - (rows - 1) / 2) * pitchY, size);
+            const animalX = x + (col - (n - 1) / 2) * pitchX;
+            const animalY = y + (row - (rows - 1) / 2) * pitchY;
+            window.AprincarVectorArt.drawAnimal(art, animalType, animalX, animalY, size);
+            animals.push({x: animalX, y: animalY, size,
+              left: x - width / 2, right: x + width / 2, top: panelTop, bottom: panelTop + panelHeight});
             this.roundGroup.add(art);
           }
         }

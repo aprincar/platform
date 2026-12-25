@@ -316,6 +316,15 @@
       return this.recordOutcome(ok ? 'success' : 'failure', metadata);
     }
 
+    showRoundAssistance() {
+      const correctTarget = this.testTargets.find(
+        (target) => target.kind === 'choice' && target.value === this.challenge?.answer
+      );
+      if (correctTarget && window.AprincarFeedback) {
+        window.AprincarFeedback.showAssistanceHint(this, correctTarget);
+      }
+    }
+
     async submitResult(ok, metadata = {}) {
       if (this.locked) return;
       this.locked = true;
@@ -358,14 +367,7 @@
         this.locked = false;
         this.updateState({ inputReady: true });
 
-        if (this.consecutiveFailures >= 2) {
-          const correctTarget = this.testTargets.find(
-            (target) => target.kind === 'choice' && target.value === this.challenge?.answer
-          );
-          if (correctTarget && window.AprincarFeedback) {
-            window.AprincarFeedback.showAssistanceHint(this, correctTarget);
-          }
-        }
+        if (this.consecutiveFailures >= 2) this.showRoundAssistance();
       }
     }
   }
