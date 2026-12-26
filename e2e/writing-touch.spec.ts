@@ -266,6 +266,21 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
     await tap(page, f, 'Conferir', touch);
   };
   await writeA(frame);
+  await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
+  const pending = await getGameState(frame);
+  expect(pending.inputReady).toBe(false);
+  const portrait = page.viewportSize()!;
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(false);
+  const landscape = await getGameState(frame);
+  expect(landscape.challenge).toEqual(pending.challenge);
+  expect(landscape.inputReady).toBe(false);
+  expect(landscape.strokeCount).toBe(3);
+  await tap(page, frame, 'Conferir', touch);
+  await page.setViewportSize(portrait);
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(true);
+  expect((await getGameState(frame)).inputReady).toBe(false);
+  expect((await getGameState(frame)).strokeCount).toBe(3);
   await expect(frame.locator('.aprincar-game-feedback')).toContainText('Registro não confirmado', {
     timeout: 20000,
   });
@@ -301,4 +316,245 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
   await expect.poll(async () => (await getGameState(next.frame)).level).toBe(2);
   await expect.poll(counts).toEqual({ evidence: 2, rewards: 1 });
   expect(errors).toEqual([]);
+});
+
+test('rotation preserves completed ink and cancels the unfinished stroke', async ({ page, browserName }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize(
+    browserName === 'chromium' ? { width: 390, height: 844 } : { width: 320, height: 568 },
+  );
+  await completeOnboarding(page, 'Rotação');
+  const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  await waitForGameInput(frame);
+  const touch = browserName === 'chromium';
+  const original = await getGameState(frame);
+  const evidenceCount = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('aprincar');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise<number>((resolve, reject) => {
+          const request = db.transaction('evidence').objectStore('evidence').count();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      } finally {
+        db.close();
+      }
+    });
+  const initialEvidence = await evidenceCount();
+  const points = async (arr: number[][]) => {
+    const z = (await getGameState(frame)).targets.find((t) => t.kind === 'draw-zone')!;
+    return arr.map(([x, y]) => ({ x: z.x! - z.w! / 2 + x * z.w!, y: z.y! - z.h! / 2 + y * z.h! }));
+  };
+  await draw(
+    page,
+    frame,
+    await points([
+      [0.25, 0.78],
+      [0.5, 0.22],
+    ]),
+    touch,
+  );
+  const [start, end] = await points([
+    [0.5, 0.22],
+    [0.62, 0.5],
+  ]);
+  const box = (await frame.locator('canvas').boundingBox())!;
+  const xy = (p: Point) => ({
+    x: box.x + (p.x * box.width) / original.viewport!.width,
+    y: box.y + (p.y * box.height) / original.viewport!.height,
+  });
+  const cdp = touch ? await page.context().newCDPSession(page) : null;
+  if (cdp) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [xy(start!)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [xy(end!)] });
+  } else {
+    await page.mouse.move(xy(start!).x, xy(start!).y);
+    await page.mouse.down();
+    await page.mouse.move(xy(end!).x, xy(end!).y, { steps: 4 });
+  }
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(false);
+  if (cdp) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  } else await page.mouse.up();
+  const rotated = await getGameState(frame);
+  expect(rotated.challenge).toEqual(original.challenge);
+  expect(rotated.strokeCount).toBe(1);
+  expect(rotated.level).toBe(original.level);
+  expect(rotated.attempts).toBe(original.attempts);
+  expect(rotated.inputReady).toBe(true);
+  expect(await evidenceCount()).toBe(initialEvidence);
+  const portrait = browserName === 'chromium' ? { width: 390, height: 844 } : { width: 320, height: 568 };
+  await page.setViewportSize(portrait);
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(true);
+  expect((await getGameState(frame)).strokeCount).toBe(1);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(false);
+  expect((await getGameState(frame)).strokeCount).toBe(1);
+  expect(await evidenceCount()).toBe(initialEvidence);
+  await draw(
+    page,
+    frame,
+    await points([
+      [0.5, 0.22],
+      [0.75, 0.78],
+    ]),
+    touch,
+  );
+  await draw(
+    page,
+    frame,
+    await points([
+      [0.36, 0.56],
+      [0.64, 0.56],
+    ]),
+    touch,
+  );
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
+  await tap(page, frame, 'Conferir', touch);
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
+  expect(await evidenceCount()).toBe(initialEvidence + 1);
+});
+
+test('outside release or canceled touch abandons only the active stroke', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CDP touch cancellation plus real mouse release');
+  await completeOnboarding(page, 'Cancelamento');
+  const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  await waitForGameInput(frame);
+  const s = await getGameState(frame);
+  const z = s.targets.find((t) => t.kind === 'draw-zone')!;
+  const points = (arr: number[][]) =>
+    arr.map(([x, y]) => ({ x: z.x! - z.w! / 2 + x * z.w!, y: z.y! - z.h! / 2 + y * z.h! }));
+  await draw(
+    page,
+    frame,
+    points([
+      [0.25, 0.78],
+      [0.5, 0.22],
+    ]),
+    true,
+  );
+  const canvas = (await frame.locator('canvas').boundingBox())!;
+  const xy = (p: Point) => ({
+    x: canvas.x + (p.x * canvas.width) / s.viewport!.width,
+    y: canvas.y + (p.y * canvas.height) / s.viewport!.height,
+  });
+  const [start, middle] = points([
+    [0.5, 0.22],
+    [0.58, 0.44],
+  ]);
+  // Release the real mouse outside the game canvas.
+  await page.mouse.move(xy(start!).x, xy(start!).y);
+  await page.mouse.down();
+  await page.mouse.move(xy(middle!).x, xy(middle!).y, { steps: 4 });
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
+  await page.mouse.move(canvas.x + canvas.width / 2, Math.max(0, canvas.y - 5), { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  // A native touchcancel should equally discard the partial gesture.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [xy(start!)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [xy(middle!)] });
+    await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  } finally {
+    await cdp.detach();
+  }
+  await draw(
+    page,
+    frame,
+    points([
+      [0.5, 0.22],
+      [0.75, 0.78],
+    ]),
+    true,
+  );
+  await draw(
+    page,
+    frame,
+    points([
+      [0.36, 0.56],
+      [0.64, 0.56],
+    ]),
+    true,
+  );
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
+  await tap(page, frame, 'Conferir', true);
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
+});
+
+test('a secondary touch cannot add ink or finish the owning gesture', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CDP multi-touch');
+  await completeOnboarding(page, 'Multitoque');
+  const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  await waitForGameInput(frame);
+  const s = await getGameState(frame);
+  const z = s.targets.find((t) => t.kind === 'draw-zone')!;
+  const canvas = (await frame.locator('canvas').boundingBox())!;
+  const points = (arr: number[][]) =>
+    arr.map(([x, y]) => ({ x: z.x! - z.w! / 2 + x * z.w!, y: z.y! - z.h! / 2 + y * z.h! }));
+  const xy = (p: Point, id: number) => ({
+    x: canvas.x + (p.x * canvas.width) / s.viewport!.width,
+    y: canvas.y + (p.y * canvas.height) / s.viewport!.height,
+    id,
+  });
+  const [start, middle, end, stray, strayEnd] = points([
+    [0.25, 0.78],
+    [0.35, 0.55],
+    [0.5, 0.22],
+    [0.83, 0.18],
+    [0.12, 0.18],
+  ]);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [xy(start!, 1)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [xy(middle!, 1)] });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [xy(middle!, 1), xy(stray!, 2)],
+    });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [xy(middle!, 1), xy(strayEnd!, 2)],
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [xy(strayEnd!, 2)] });
+    // Releasing finger 2 must not finish finger 1.
+    await expect(frame.locator('.aprincar-game-feedback')).not.toContainText('Traço registrado');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [xy(end!, 1)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Traço registrado');
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  await draw(
+    page,
+    frame,
+    points([
+      [0.5, 0.22],
+      [0.75, 0.78],
+    ]),
+    true,
+  );
+  await draw(
+    page,
+    frame,
+    points([
+      [0.36, 0.56],
+      [0.64, 0.56],
+    ]),
+    true,
+  );
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
+  await tap(page, frame, 'Conferir', true);
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
 });

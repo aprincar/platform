@@ -5,6 +5,7 @@
 
   class HandwritingScene extends window.AprincarBaseScene {
     nextRound() {
+      if (this.writingPointerUp) this.detachWritingListeners();
       this.clearRound();
       this.pendingEvaluation = false;
       this.levelText.setText(`Fase ${this.level}`);
@@ -19,6 +20,61 @@
         this.challenge.answer = CFG.answer;
       }
 
+      this.strokes = [];
+      this.activeStroke = null;
+      this.strokePointerId = null;
+      this.renderRound();
+      this.observeWritingViewport();
+    }
+
+    observeWritingViewport() {
+      if (this.writingViewportObserver) return;
+      const parent = this.game.canvas.parentElement;
+      if (!parent) return;
+      this.writingViewportObserver = new ResizeObserver(() => {
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
+        this.scale.getParentBounds();
+        this.scale.refresh();
+      });
+      this.writingViewportObserver.observe(parent);
+      const cleanup = () => {
+        this.detachWritingListeners();
+        this.writingViewportObserver?.disconnect();
+        this.writingViewportObserver = null;
+      };
+      this.events.once('shutdown', cleanup);
+      this.events.once('destroy', cleanup);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.viewport?.width === this.layout.width &&
+          previous?.viewport?.height === this.layout.height) return;
+      // Normalized completed ink survives reflow. The interrupted gesture
+      // cannot continue with coordinates from the old drawing surface.
+      if (this.activeStroke) {
+        this.strokes = this.strokes.filter(stroke => stroke !== this.activeStroke);
+        this.activeStroke = null;
+        this.strokePointerId = null;
+        this.input.resetPointers();
+        this.statusText.setText('Continue o desenho.');
+      }
+      this.detachWritingListeners();
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderRound(previous);
+    }
+
+    detachWritingListeners() {
+      this.input.off('pointerup', this.writingPointerUp);
+      this.input.off('pointerupoutside', this.writingPointerUpOutside);
+    }
+
+    renderRound(previousState = {}) {
       const layout = this.layout;
       const guideAlpha = Math.max(0.12, 0.45 - (this.level - 1) * 0.06);
       this.promptText.setText(`Desenhe a letra ${this.challenge.answer}`);
@@ -106,11 +162,7 @@
         0.001
       ).setInteractive();
 
-      this.handwritingGraphics = this.add.graphics().lineStyle(
-        layout.portrait ? 10 : 12,
-        C.blue,
-        0.9
-      );
+      this.handwritingGraphics = this.add.graphics();
 
       this.roundGroup.add([
         refGfx,
@@ -130,13 +182,32 @@
         'draw-zone'
       );
 
-      this.strokes = [];
+      const redrawInk = () => {
+        this.handwritingGraphics.clear();
+        this.handwritingGraphics.lineStyle(layout.portrait ? 10 : 12, C.blue, 0.9);
+        // Reproject prior ink onto the current normalized bounds.
+        for (const stroke of this.strokes) {
+          for (let i = 1; i < stroke.length; i++) {
+            const a = stroke[i - 1], b = stroke[i];
+            this.handwritingGraphics.lineBetween(
+              drawingBounds.left + a.x * drawingBounds.width,
+              drawingBounds.top + a.y * drawingBounds.height,
+              drawingBounds.left + b.x * drawingBounds.width,
+              drawingBounds.top + b.y * drawingBounds.height
+            );
+          }
+        }
+      };
+      redrawInk();
+      let actionPointer = null;
       let current = null;
       let previous = null;
 
       zone.on('pointerdown', (pointer) => {
-        if (this.locked || this.pendingEvaluation) return;
+        if (this.locked || this.pendingEvaluation || this.activeStroke) return;
         current = [];
+        this.activeStroke = current;
+        this.strokePointerId = pointer.id;
         previous = { x: pointer.x, y: pointer.y };
         this.strokes.push(current);
         current.push(this.normPoint(pointer, zone));
@@ -149,7 +220,8 @@
           this.locked ||
           this.pendingEvaluation ||
           !pointer.isDown ||
-          !current ||
+          pointer.id !== this.strokePointerId ||
+          !current || this.activeStroke !== current ||
           !previous
         ) {
           return;
@@ -166,27 +238,56 @@
         previous = { x: pointer.x, y: pointer.y };
       });
 
-      this.input.on('pointerup', () => {
-        if (!this.locked && !this.pendingEvaluation && current?.length >= 2) {
+      const finishStroke = (pointer, outside) => {
+        if (actionPointer?.id === pointer.id) actionPointer = null;
+        if (pointer.id !== this.strokePointerId) return;
+        // Phaser delivers native touchcancel through the release path and
+        // exposes wasCanceled. A physical touch can also retain its original
+        // canvas target while its coordinates have left the canvas.
+        const cancelled = outside || pointer.wasCanceled ||
+          pointer.x < 0 || pointer.y < 0 || pointer.x > layout.width || pointer.y > layout.height;
+        if (cancelled) {
+          this.strokes = this.strokes.filter(stroke => stroke !== current);
+          redrawInk();
+          this.statusText.setText('Continue o desenho.');
+        } else if (!this.locked && !this.pendingEvaluation && current?.length >= 2) {
           this.statusText.setText('Traço registrado. Toque em Conferir.');
           this.gameFeedback?.removeAttribute('data-result');
         }
+        this.activeStroke = null;
+        this.strokePointerId = null;
         current = null;
         previous = null;
         this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked && !this.pendingEvaluation });
-      });
+      };
+      this.writingPointerUp = pointer => finishStroke(pointer, false);
+      this.writingPointerUpOutside = pointer => finishStroke(pointer, true);
+      this.input.on('pointerup', this.writingPointerUp);
+      this.input.on('pointerupoutside', this.writingPointerUpOutside);
 
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
       const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
         'Conferir', '__check__', C.sun, 'action');
+      const armAction = (pointer, button) => {
+        if (!this.locked && !this.pendingEvaluation && !this.activeStroke && !actionPointer) {
+          actionPointer = { id: pointer.id, button };
+        }
+      };
+      const releaseAction = (pointer, button) => {
+        if (actionPointer?.id !== pointer.id || actionPointer.button !== button) return false;
+        actionPointer = null;
+        return !pointer.wasCanceled && !this.locked && !this.pendingEvaluation && !this.activeStroke;
+      };
       clear.removeAllListeners('pointerup');
-      clear.on('pointerup', () => {
-        if (this.locked || this.pendingEvaluation) return;
-        this.handwritingGraphics.clear();
-        this.handwritingGraphics.lineStyle(layout.portrait ? 10 : 12, C.blue, .9);
+      clear.on('pointerdown', pointer => armAction(pointer, clear));
+      clear.on('pointerup', pointer => {
+        if (!releaseAction(pointer, clear)) return;
         this.strokes = [];
+        redrawInk();
+        this.activeStroke = null;
+        this.strokePointerId = null;
         current = null; previous = null;
         this.statusText.setText('');
         this.gameFeedback?.removeAttribute('data-result');
@@ -194,8 +295,9 @@
       });
 
       check.removeAllListeners('pointerup');
-      check.on('pointerup', async () => {
-        if (this.locked || this.pendingEvaluation) return;
+      check.on('pointerdown', pointer => armAction(pointer, check));
+      check.on('pointerup', async pointer => {
+        if (!releaseAction(pointer, check)) return;
 
         this.pendingEvaluation = true;
         this.updateState({ inputReady: false });
@@ -229,6 +331,7 @@
       });
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...previousState,
         mode: 'handwriting',
         variant: 'letters',
         familyId: 'literacy',
@@ -243,9 +346,9 @@
           height: layout.height,
           portrait: layout.portrait
         },
-        strokeCount: 0,
+        strokeCount: this.strokes.length,
         attempts: this.attempts,
-        inputReady: true
+        inputReady: !this.locked && !this.pendingEvaluation
       };
     }
 
