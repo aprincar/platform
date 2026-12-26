@@ -151,7 +151,9 @@ await scenario('Familia Quantidades: portrait mobile mantem alvos visiveis e toc
 });
 
 await scenario('Cesta de Frutas: tap fallback e remocao mantem visual e logica equivalentes', async () => {
-  await withGame('fruit-basket', {}, async (page) => {
+  await withGame('fruit-basket', { holdInitialRender: true }, async (page) => {
+    const probe = await waitFor(() => page.client.evaluate('window.__APRINCAR_INITIAL_RENDER_PROBE__'));
+    assert.deepEqual(probe, { readyBeforeRender: false }, 'inputReady must follow the first completed render');
     let state = await page.state();
     const sources = state.targets.filter((target) => target.kind === 'toggle');
 

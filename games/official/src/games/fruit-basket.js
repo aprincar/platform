@@ -278,7 +278,7 @@
         });
       });
 
-      window.__APRINCAR_GAME_STATE__ = {
+      const state = {
         mode: 'counting',
         variant: 'fruit',
         familyId: 'quantities',
@@ -295,8 +295,16 @@
           portrait: layout.portrait
         },
         attempts: this.attempts,
-        inputReady: true
+        inputReady: false
       };
+      // New interactive objects enter the InputPlugin on pre-update.
+      // Wait for the first completed render before advertising input readiness.
+      window.__APRINCAR_GAME_STATE__ = state;
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        if (window.__APRINCAR_GAME_STATE__ === state && this.scene.isActive() && !this.locked) {
+          this.updateState({ inputReady: true });
+        }
+      });
     }
 
     positionCounter() {

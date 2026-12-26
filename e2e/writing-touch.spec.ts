@@ -221,6 +221,10 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
   browserName,
 }) => {
   test.setTimeout(90000);
+  // Start in portrait even under the desktop-default CI project.
+  // Retain smaller mobile emulations when they are already portrait.
+  const initial = page.viewportSize();
+  if (!initial || initial.width > initial.height) await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
