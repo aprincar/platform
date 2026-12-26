@@ -54,6 +54,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
+      // Paint the opaque background and guide first, so the nonverbal start cue is visible.
+      this.roundGroup.add([background, guide]);
       const start = guidePixels[0]?.[0];
       if (start) {
         const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
@@ -76,7 +78,7 @@
       ).setInteractive();
 
       const ink = this.add.graphics();
-      this.roundGroup.add([background, guide, zone, ink]);
+      this.roundGroup.add([zone, ink]);
       this.target(
         'prewriting-zone',
         drawingBounds.left + drawingBounds.width / 2,
