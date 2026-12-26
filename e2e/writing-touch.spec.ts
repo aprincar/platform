@@ -215,3 +215,90 @@ for (const game of [
     },
   );
 }
+
+test('writing keeps the round locked when persisted evidence acknowledgement is lost', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const original = MessagePort.prototype.postMessage;
+    let dropped = false;
+    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+      const m = message as { type?: string; ok?: boolean; payload?: { accepted?: boolean } };
+      if (!dropped && m?.type === 'host.response' && m.ok && m.payload?.accepted === true) {
+        dropped = true;
+        return;
+      }
+      return Reflect.apply(original, this, [message, ...args]);
+    } as typeof original;
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const touch = browserName === 'chromium';
+  await completeOnboarding(page, 'Teste');
+  const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  const writeA = async (f: Frame) => {
+    await waitForGameInput(f);
+    const s = await getGameState(f);
+    const z = s.targets.find((t) => t.kind === 'draw-zone')!;
+    for (const line of [
+      [
+        [0.25, 0.78],
+        [0.5, 0.22],
+      ],
+      [
+        [0.5, 0.22],
+        [0.75, 0.78],
+      ],
+      [
+        [0.36, 0.56],
+        [0.64, 0.56],
+      ],
+    ])
+      await draw(
+        page,
+        f,
+        line.map(([x, y]) => ({ x: z.x! - z.w! / 2 + x! * z.w!, y: z.y! - z.h! / 2 + y! * z.h! })),
+        touch,
+      );
+    await tap(page, f, 'Conferir', touch);
+  };
+  await writeA(frame);
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Registro não confirmado', {
+    timeout: 20000,
+  });
+  expect((await getGameState(frame)).inputReady).toBe(false);
+  expect((await getGameState(frame)).level).toBe(1);
+  expect((await getGameState(frame)).lastResult).toBe('error');
+  await tap(page, frame, 'Conferir', touch);
+  const counts = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open('aprincar');
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      try {
+        const result: Record<string, number> = {};
+        for (const name of ['evidence', 'rewards'])
+          result[name] = await new Promise<number>((resolve, reject) => {
+            const r = db.transaction(name).objectStore(name).count();
+            r.onsuccess = () => resolve(r.result);
+            r.onerror = () => reject(r.error);
+          });
+        return result;
+      } finally {
+        db.close();
+      }
+    });
+  await expect.poll(counts).toEqual({ evidence: 1, rewards: 0 });
+  await page.getByRole('button', { name: 'Sair do jogo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sair e voltar', exact: true }).click();
+  const next = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  await writeA(next.frame);
+  await expect.poll(async () => (await getGameState(next.frame)).level).toBe(2);
+  await expect.poll(counts).toEqual({ evidence: 2, rewards: 1 });
+  expect(errors).toEqual([]);
+});

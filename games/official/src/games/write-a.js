@@ -213,6 +213,15 @@
           });
         } catch (error) {
           this.pendingEvaluation = false;
+          if (this.locked) {
+            // submitResult may have written evidence before the acknowledgement failed.
+            // Keep the round locked: retrying must not duplicate a learning record.
+            this.updateState({ inputReady: false, lastResult: 'error' });
+            this.gameFeedback?.removeAttribute('data-result');
+            this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
+            console.warn('Aprincar handwriting evidence could not be confirmed', error);
+            return;
+          }
           this.updateState({ inputReady: true });
           this.statusText.setText('Não foi possível conferir. Tente novamente.');
           console.warn('Aprincar handwriting evaluation unavailable', error);
