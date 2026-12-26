@@ -33,6 +33,6 @@ test.describe('Gameplay and Evidence Generation', () => {
     await page.goto('/parent');
     await confirmAdult(page);
     await expect(page.getByText('Painel do responsável')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Contar até 10')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Número e quantidade até 10')).toBeVisible({ timeout: 10000 });
   });
 });

@@ -1,17 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
-test('counting progresses to more, less and equal with separate persisted evidence', async ({ page }) => {
+test('numeral selection, partial counting and comparison persist distinct evidence', async ({ page }) => {
   test.setTimeout(120_000);
   await completeOnboarding(page, 'Teste');
   const { frame } = await openGame(page, 'aprincar.counting-animals', 'Conte os Bichos');
-  for (let level = 1; level <= 9; level++) {
+  for (let level = 1; level <= 10; level++) {
     await waitForGameInput(frame);
     const state = await getGameState(frame);
     expect(state.level).toBe(level);
     const chosen = state.targets.find((t) => t.kind === 'choice' && t.value === state.challenge.answer)!;
-    if (level <= 6) {
+    if (level <= 6 || level === 10) {
       expect(state.challenge.type).toBe('counting');
+      if (level === 10) {
+        const animals = frame.getByRole('button', { name: 'Contar bicho', exact: true });
+        expect(await animals.count()).toBeGreaterThan(1);
+        await animals.first().focus();
+        await page.keyboard.press('Space');
+        await page.keyboard.press('Enter');
+        await expect(frame.getByRole('status')).toContainText('Bichos contados: 1');
+      }
       await frame.getByRole('button', { name: 'Resposta: ' + state.challenge.answer, exact: true }).focus();
       await page.keyboard.press('Enter');
     } else {
@@ -27,6 +35,11 @@ test('counting progresses to more, less and equal with separate persisted eviden
       const controls = frame.getByRole('group', { name: /Compare os grupos/ });
       const buttons = controls.getByRole('button');
       await expect(buttons).toHaveCount(3);
+      const snapshot = await controls.ariaSnapshot();
+      for (const group of groups) {
+        expect(snapshot).toContain(`${group.count} ${group.count === 1 ? 'bicho' : 'bichos'}`);
+      }
+      expect(snapshot).toContain('Mesma quantidade');
       const bounds = (await frame.locator('canvas').boundingBox())!;
       for (const button of await buttons.all()) {
         const r = (await button.boundingBox())!;
@@ -73,21 +86,39 @@ test('counting progresses to more, less and equal with separate persisted eviden
       r.onerror = () => reject(r.error);
     });
     try {
-      return await new Promise<Array<{ skillId: string; gameId: string; result: string }>>(
-        (resolve, reject) => {
-          const r = db.transaction('evidence', 'readonly').objectStore('evidence').getAll();
-          r.onsuccess = () => resolve(r.result);
-          r.onerror = () => reject(r.error);
-        },
-      );
+      return await new Promise<
+        Array<{ skillId: string; gameId: string; result: string; metadata?: Record<string, unknown> }>
+      >((resolve, reject) => {
+        const r = db.transaction('evidence', 'readonly').objectStore('evidence').getAll();
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
     } finally {
       db.close();
     }
   });
   const game = rows.filter((row) => row.gameId === 'aprincar.counting-animals');
-  expect(game.filter((row) => row.skillId === 'math.counting.1-10' && row.result === 'success')).toHaveLength(
-    6,
-  );
+  expect(game.filter((row) => row.skillId === 'math.counting.1-10')).toHaveLength(0);
+  const numeral = game.filter((row) => row.skillId === 'math.number-symbol.1-10' && row.result === 'success');
+  expect(numeral).toHaveLength(7);
+  const none = numeral.filter((row) => row.metadata?.interactionCoverage === 'none');
+  expect(none).toHaveLength(6);
+  expect(
+    none.every(
+      (row) => row.metadata?.countedAnimals === 0 && row.metadata?.assessment === 'numeral-selection',
+    ),
+  ).toBe(true);
+  expect(numeral.find((row) => row.metadata?.interactionCoverage === 'partial')?.metadata).toMatchObject({
+    countedAnimals: 1,
+    assessment: 'numeral-selection',
+  });
+  for (const row of game.filter((row) => row.skillId === 'math.compare.quantities')) {
+    expect(row.metadata).toMatchObject({
+      assessment: 'quantity-comparison',
+      accessibleTotalsProvided: true,
+      matchingObserved: false,
+    });
+  }
   expect(
     game.filter((row) => row.skillId === 'math.compare.quantities' && row.result === 'success'),
   ).toHaveLength(3);

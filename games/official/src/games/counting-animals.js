@@ -104,13 +104,30 @@
     }
 
     async recordEvidence(ok, metadata = {}) {
-      if (this.challenge?.type !== 'comparison') return super.recordEvidence(ok, metadata);
+      if (this.challenge?.type !== 'comparison') {
+        const totalAnimals = this.challenge.items.length;
+        const countedAnimals = this.tappedAnimals;
+        const complete = countedAnimals === totalAnimals;
+        // A correct numeral alone does not establish one-to-one counting.
+        // Unique animal activations share the running total in canvas and status.
+        return this.recordOutcome(ok ? 'success' : 'failure', {
+          ...metadata,
+          assessment: complete ? 'counting-with-running-total' : 'numeral-selection',
+          interactionCoverage: complete ? 'complete' : countedAnimals > 0 ? 'partial' : 'none',
+          countedAnimals,
+          totalAnimals,
+          runningTotalProvided: countedAnimals > 0
+        }, {skillId: complete ? animalSkillFor(this.challenge) : 'math.number-symbol.1-10'});
+      }
       return this.recordOutcome(ok ? 'success' : 'failure', {
         ...metadata,
         relation: this.challenge.relation,
         firstCount: this.challenge.groups[0].count,
         secondCount: this.challenge.groups[1].count,
-        scaffold: this.comparisonScaffoldShown === true
+        scaffold: this.comparisonScaffoldShown === true,
+        assessment: 'quantity-comparison',
+        accessibleTotalsProvided: true,
+        matchingObserved: false
       }, {skillId: animalSkillFor(this.challenge)});
     }
 

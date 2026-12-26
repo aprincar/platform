@@ -33,20 +33,56 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await page.getByRole('button', { name: 'Sair do jogo' }).click();
   await page.getByRole('button', { name: 'Sair e voltar' }).click();
   await expect(page).toHaveURL(/\/world\/quantities$/);
+  await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
+  await trail.getByRole('link', { name: 'Continuar' }).click();
+  await expect(iframe).toBeVisible();
+  const countingFrame = await (await iframe.elementHandle())?.contentFrame();
+  if (!countingFrame) throw new Error('counting iframe missing');
+  await waitForGameInput(countingFrame);
+  const countingState = await getGameState(countingFrame);
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const canvas = (await countingFrame.locator('canvas').boundingBox())!;
+  const selectCountingTarget = async (target: (typeof countingState.targets)[number]) => {
+    if (!touch) return clickCanvasTarget(page, countingFrame, target);
+    const viewport = countingState.viewport!;
+    await page.touchscreen.tap(
+      canvas.x + (target.x! / viewport.width) * canvas.width,
+      canvas.y + (target.y! / viewport.height) * canvas.height,
+    );
+  };
+  for (const target of countingState.targets.filter((target) => target.kind === 'animal')) {
+    await selectCountingTarget(target);
+  }
+  await expect(countingFrame.getByRole('status')).toContainText(
+    `Bichos contados: ${countingState.challenge.answer}`,
+  );
+  await selectCountingTarget(
+    countingState.targets.find(
+      (target) => target.kind === 'choice' && target.value === countingState.challenge.answer,
+    )!,
+  );
+  await expect
+    .poll(async () => (await getGameState(countingFrame)).level)
+    .toBeGreaterThan(countingState.level);
+  await page.getByRole('button', { name: 'Sair do jogo' }).click();
+  await page.getByRole('button', { name: 'Sair e voltar' }).click();
+  await expect(page).toHaveURL(/\/world\/quantities$/);
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
   const next = trail.locator('.approved-trail-step').filter({ hasText: 'Encha a cesta' });
   await expect(next.getByRole('link', { name: 'Continuar' })).toBeVisible();
   await page.reload();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Menu de perfis' }).click();
+  const profileMenu = page.getByRole('button', { name: /Menu de perfis|Abrir perfil e controles/ });
+  await profileMenu.click();
   await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
   await page.getByLabel('Nome ou apelido').fill('Rui');
   await page.getByRole('button', { name: 'Criar perfil' }).click();
-  await expect(page.getByRole('button', { name: 'Menu de perfis' })).toContainText('Rui');
+  const desktopProfile = page.getByRole('button', { name: 'Menu de perfis' });
+  if (await desktopProfile.isVisible()) await expect(desktopProfile).toContainText('Rui');
   await page.goto('/world/quantities');
   await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
-  await page.getByRole('button', { name: 'Menu de perfis' }).click();
+  await profileMenu.click();
   await page.getByRole('menuitem', { name: 'Trilha' }).click();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
 

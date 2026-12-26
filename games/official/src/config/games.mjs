@@ -15,7 +15,7 @@ export const games = [
       scaffolding: 'Poucas quantidades primeiro; depois comparar mais, menos e igual.',
     },
     skillId: 'math.counting.1-10',
-    secondarySkills: ['math.compare.quantities'],
+    secondarySkills: ['math.compare.quantities', 'math.number-symbol.1-10'],
     ages: [4, 7],
     interests: ['math', 'counting', 'animals'],
     playType: 'learning',

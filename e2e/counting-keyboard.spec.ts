@@ -41,4 +41,33 @@ test('counts animals and answers using keyboard without duplicating pointer coun
   await expect(animals.first()).toBeFocused();
   await expect(animals.first()).toHaveAttribute('aria-pressed', 'false');
   await expect(frame.getByRole('status')).toContainText('Bichos contados: 0');
+  const evidence = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('aprincar');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise<
+        Array<{ skillId: string; result: string; metadata?: Record<string, unknown> }>
+      >((resolve, reject) => {
+        const req = db.transaction('evidence', 'readonly').objectStore('evidence').getAll();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  expect(evidence).toHaveLength(2);
+  for (const row of evidence) {
+    expect(row.skillId).toBe('math.counting.1-10');
+    expect(row.metadata).toMatchObject({
+      assessment: 'counting-with-running-total',
+      interactionCoverage: 'complete',
+      countedAnimals: animalTargets.length,
+      totalAnimals: animalTargets.length,
+    });
+  }
+  expect(evidence.map((row) => row.result).sort()).toEqual(['failure', 'success']);
 });
