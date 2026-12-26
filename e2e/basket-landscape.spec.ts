@@ -37,15 +37,19 @@ for (const viewport of [
           const actions = state.targets.filter((t) => t.kind === 'action');
           const basket = state.targets.find((t) => t.kind === 'drop-zone')!;
           const fruits = (state as unknown as { fruitStates: { id: string; picked: boolean }[] }).fruitStates;
+          // All targets belong to this same layout snapshot. Measure each DOM
+          // box once per check, not once per target through the browser protocol.
+          const canvas = await frame.locator('canvas').boundingBox();
+          const footer = await frame.locator('.aprincar-game-feedback-area').boundingBox();
+          expect(canvas).toBeTruthy();
+          expect(footer).toBeTruthy();
           for (const t of [...toggles, ...actions, basket]) {
             expect(t.x! - t.w! / 2).toBeGreaterThanOrEqual(0);
             expect(t.x! + t.w! / 2).toBeLessThanOrEqual(state.viewport!.width + 1);
             expect(t.y! - t.h! / 2).toBeGreaterThanOrEqual(0);
-            const canvas = (await frame.locator('canvas').boundingBox())!;
-            const footer = (await frame.locator('.aprincar-game-feedback-area').boundingBox())!;
             expect(
-              canvas.y + ((t.y! + t.h! / 2) * canvas.height) / state.viewport!.height,
-            ).toBeLessThanOrEqual(footer.y + 1);
+              canvas!.y + ((t.y! + t.h! / 2) * canvas!.height) / state.viewport!.height,
+            ).toBeLessThanOrEqual(footer!.y + 1);
           }
           for (const a of actions) {
             expect(overlap(a, basket)).toBe(false);

@@ -49,6 +49,10 @@ test('service worker update and rollback preserve local practice and prepared ga
       (target) => target.kind === 'choice' && target.value === initial.challenge.answer,
     );
     expect(answer).toBeTruthy();
+    const animals = initial.targets.filter((target) => target.kind === 'animal');
+    expect(animals).toHaveLength(Number(initial.challenge.answer));
+    for (const animal of animals) await clickCanvasTarget(app, frame!, animal);
+    await expect(frame!.getByRole('status')).toContainText(`Bichos contados: ${initial.challenge.answer}`);
     await clickCanvasTarget(app, frame!, answer!);
     await expect.poll(async () => (await getGameState(frame!)).level).toBeGreaterThan(initial.level);
     await app.getByRole('button', { name: 'Sair do jogo' }).click();
