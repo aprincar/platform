@@ -325,13 +325,13 @@
       }
     }
 
-    async submitResult(ok, metadata = {}) {
+    async submitResult(ok, metadata = {}, { retryMessage } = {}) {
       if (this.locked) return;
       this.locked = true;
       this.updateState({ lastResult: ok ? 'success' : 'failure', inputReady: false });
       window.AprincarInstructions.stop();
       this.gameFeedback?.removeAttribute('data-instruction-notice');
-      this.statusText.setText(ok ? 'Muito bem!' : 'Tente outra vez!');
+      this.statusText.setText(ok ? 'Muito bem!' : (retryMessage ?? 'Tente outra vez!'));
       if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
       await this.recordEvidence(ok, metadata);
 

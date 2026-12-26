@@ -127,11 +127,13 @@
   // alone accepts a dense scribble that happens to cross all reference points.
   // This is still a geometric practice score, not handwriting recognition,
   // pressure, direction, motor diagnosis, or proof of conventional writing.
-  function coverage(strokes, paths, tolerance = 0.13) {
+  function traceMetrics(strokes, paths, tolerance = 0.13) {
     const drawn = segments(strokes || []);
     const guide = segments(paths.map(stroke => stroke.map(([x,y]) => ({x,y}))));
     const targets = samplePaths(paths);
-    if (!drawn.length || !guide.length || !targets.length) return 0;
+    if (!drawn.length || !guide.length || !targets.length) {
+      return { score: 0, precision: 0, hasInk: drawn.length > 0 };
+    }
     const near = (point, lines) => lines.some(({a,b}) => distanceToSegment(point,a,b) <= tolerance);
     const recall = targets.filter(point => near(point, drawn)).length / targets.length;
     let tracedLength = 0;
@@ -147,7 +149,23 @@
       }
     }
     const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
-    return Math.min(recall, precision);
+    return { score: Math.min(recall, precision), precision, hasInk: true };
+  }
+
+  function coverage(strokes, paths, tolerance = 0.13) {
+    return traceMetrics(strokes, paths, tolerance).score;
+  }
+
+  // Describe only geometric observations, never handwriting ability or stroke order.
+  function assessTrace(strokes, paths, tolerance, threshold) {
+    const { score, precision, hasInk } = traceMetrics(strokes, paths, tolerance);
+    if (score >= threshold) return { score };
+    const retryMessage = !hasInk
+      ? 'Faça um traço no caminho.'
+      : precision < threshold
+        ? 'Trace mais perto da linha.'
+        : 'Tente completar o caminho.';
+    return { score, retryMessage };
   }
 
   window.AprincarTraceTools = {
@@ -157,6 +175,7 @@
     normalizePoint,
     writingLayout,
     appendPoint,
-    coverage
+    coverage,
+    assessTrace
   };
 })();

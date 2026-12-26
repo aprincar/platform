@@ -29,3 +29,19 @@ test('bounded samples retain the entire slow stroke instead of dropping its endi
   assert.equal(stroke.at(-1).x, 1);
   assert.ok(coverage([stroke], [[[0,.5],[1,.5]]], .1) >= .95);
 });
+
+test('guided trace feedback distinguishes missing ink, incomplete coverage and far ink without changing score', () => {
+  const { assessTrace } = context.window.AprincarTraceTools;
+  const threshold = .68, tolerance = .13;
+  const samples = [
+    { strokes: [], message: 'Faça um traço no caminho.' },
+    { strokes: [[{ x:.5,y:.1 }, { x:.5,y:.3 }]], message: 'Tente completar o caminho.' },
+    { strokes: [[{ x:.05,y:.1 }, { x:.05,y:.9 }]], message: 'Trace mais perto da linha.' },
+    { strokes: [[{ x:.5,y:.1 }, { x:.5,y:.9 }]], message: undefined },
+  ];
+  for (const { strokes, message } of samples) {
+    const result = assessTrace(strokes,line,tolerance,threshold);
+    assert.equal(result.score,coverage(strokes,line,tolerance));
+    assert.equal(result.retryMessage,message);
+  }
+});

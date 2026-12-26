@@ -562,3 +562,88 @@ test('a secondary touch cannot add ink or finish the owning gesture', async ({ p
   await tap(page, frame, 'Conferir', true);
   await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
 });
+
+for (const game of [
+  ['aprincar.prewriting-trails', 'Caminhos da Escrita'],
+  ['aprincar.print-letters', 'Letras de Forma'],
+  ['aprincar.cursive-letters', 'Oficina de Cursiva'],
+] as const) {
+  test(
+    game[1] + ' gives actionable feedback for distinct drawing attempts',
+    async ({ page, browserName }) => {
+      test.setTimeout(120000);
+      const touch = browserName === 'chromium';
+      await completeOnboarding(page, 'Traçado');
+      const { frame } = await openGame(page, game[0], game[1]);
+      await waitForGameInput(frame);
+      const status = frame.getByRole('status');
+      const initial = await getGameState(frame);
+      const zone = initial.targets.find((t) => t.kind === 'draw-zone')!;
+      const readCounts = () =>
+        page.evaluate(async () => {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open('aprincar');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          try {
+            const count = (name: string) =>
+              new Promise<number>((resolve, reject) => {
+                const req = db.transaction(name, 'readonly').objectStore(name).count();
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+              });
+            return { evidence: await count('evidence'), rewards: await count('rewards') };
+          } finally {
+            db.close();
+          }
+        });
+      const original = await readCounts();
+      const attempt = async (message: string, attempts: number) => {
+        await tap(page, frame, 'Conferir', touch);
+        await expect(status).toContainText(message);
+        await expect(status).toBeVisible();
+        expect(
+          await status.evaluate(
+            (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+          ),
+        ).toBe(true);
+        await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('failure');
+        await waitForGameInput(frame);
+        expect((await getGameState(frame)).level).toBe(initial.level);
+        await expect
+          .poll(readCounts)
+          .toEqual({ evidence: original.evidence + attempts, rewards: original.rewards });
+      };
+      const guide = await frame.evaluate(
+        () => (window.__APRINCAR_GAME_STATE__ as unknown as { guidePoints: Point[][] }).guidePoints,
+      );
+      await attempt('Faça um traço no caminho.', 1);
+      const a = guide[0]![0]!,
+        b = guide[0]![1]!;
+      await draw(page, frame, [a, { x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.2 }], touch);
+      await attempt('Tente completar o caminho.', 2);
+      expect((await getGameState(frame)).strokeCount).toBe(1);
+      await tap(page, frame, 'Limpar', touch);
+      await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
+      await draw(
+        page,
+        frame,
+        [
+          { x: zone.x! - zone.w! * 0.45, y: zone.y! - zone.h! * 0.48 },
+          { x: zone.x! + zone.w! * 0.45, y: zone.y! - zone.h! * 0.48 },
+        ],
+        touch,
+      );
+      await attempt('Trace mais perto da linha.', 3);
+      await tap(page, frame, 'Limpar', touch);
+      await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
+      for (const path of guide) await draw(page, frame, path, touch);
+      await tap(page, frame, 'Conferir', touch);
+      await expect.poll(async () => (await getGameState(frame)).level).toBe(initial.level + 1);
+      await expect
+        .poll(readCounts)
+        .toEqual({ evidence: original.evidence + 4, rewards: original.rewards + 1 });
+    },
+  );
+}

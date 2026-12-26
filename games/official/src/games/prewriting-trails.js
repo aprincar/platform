@@ -140,14 +140,14 @@
       check.on('pointerup', async () => {
         if (this.locked) return;
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
-        const score = TRACE.coverage(this.strokes, paths, tolerance);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
+        const { score, retryMessage } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
         await this.submitResult(score >= threshold, {
           traceKey: key,
           coverage: Number(score.toFixed(3)),
           threshold,
           tolerance
-        });
+        }, { retryMessage });
       });
 
       window.__APRINCAR_GAME_STATE__ = {

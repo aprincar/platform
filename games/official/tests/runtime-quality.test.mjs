@@ -101,9 +101,12 @@ test('registry publishes the canonical educational objective without changing Ma
 
 test('new writing progression shares path-based tracing and remains touch-first', () => {
   assert.match(traceToolsSource, /function coverage/);
+  assert.match(traceToolsSource, /function assessTrace/);
   for (const source of [prewriting, printLettersSource, cursiveSource]) {
     assert.match(source, /draw-zone/);
-    assert.match(source, /TRACE\.coverage/);
+    assert.match(source, /TRACE\.assessTrace\(this\.strokes, paths, tolerance, threshold\)/);
+    assert.match(source, /submitResult\(score >= threshold/);
+    assert.match(source, /\{ retryMessage \}\)/);
     assert.match(source, /inputReady:\s*true/);
   }
 });
