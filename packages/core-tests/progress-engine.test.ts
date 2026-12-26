@@ -68,3 +68,32 @@ test('experimental evidence does not mutate pedagogical skill state', () => {
   assert.equal(state.state, 'unknown');
   assert.equal(state.evidenceCount, 0);
 });
+
+test('duplicates, contradictory assistance and one session cannot inflate independent mastery', () => {
+  const engine = new ProgressEngine();
+  const first = ev('game-a', 'success');
+  const duplicate = engine.calculate('sofia', first.skillId, [first, first]);
+  assert.equal(duplicate.evidenceCount, 1);
+  const guided = engine.calculate('sofia', first.skillId, [{ ...first, assistance: 'hint' }]);
+  assert.equal(guided.independentSuccesses, 0);
+  assert.equal(guided.assistedSuccesses, 1);
+  const rounds = Array.from({ length: 10 }, (_, i) => ({
+    ...ev('game-a', 'success'),
+    sessionId: first.sessionId,
+    id: 'round-' + i,
+  }));
+  assert.notEqual(engine.calculate('sofia', first.skillId, rounds).state, 'comfortable');
+  const invalid = { ...ev('game-b', 'success'), confidence: Number.NaN };
+  assert.equal(engine.calculate('sofia', first.skillId, [first, invalid]).evidenceCount, 1);
+});
+
+test('failed or guided contexts do not qualify as independent mastery contexts', () => {
+  const engine = new ProgressEngine();
+  const rounds = Array.from({ length: 20 }, () => ev('game-a', 'success'));
+  const evidence = [
+    ...rounds,
+    ev('game-b', 'failure'),
+    { ...ev('game-c', 'success'), assistance: 'hint' as const },
+  ];
+  assert.notEqual(engine.calculate('sofia', rounds[0]!.skillId, evidence).state, 'consolidated');
+});

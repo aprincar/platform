@@ -48,3 +48,25 @@ test('capability request forwards the capability payload to the host', async () 
   channel.port1.close();
   channel.port2.close();
 });
+
+test('host requests time out and release the pending SDK request', async () => {
+  const fakeWindow = new EventTarget();
+  Object.assign(globalThis, { window: fakeWindow });
+
+  const client = new AprincarGameClient(20);
+  const channel = new MessageChannel();
+  channel.port2.onmessage = () => {
+    // Deliberately simulate a host that never answers the request.
+  };
+  channel.port2.start();
+  fakeWindow.dispatchEvent(
+    new MessageEvent('message', {
+      data: { type: 'APRINCAR_CONNECT', protocolVersion: PROTOCOL_VERSION },
+      ports: [channel.port1],
+    }),
+  );
+
+  await assert.rejects(client.rewards.request({ reason: 'test', amount: 1 }), /timed out/);
+  channel.port1.close();
+  channel.port2.close();
+});

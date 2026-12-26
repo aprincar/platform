@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { games } from '../src/config/games.mjs';
+import { execFileSync } from 'node:child_process';
+import { literacyGames } from '../src/config/literacy-games.mjs';
+import { readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
+import { loadReviewedInstructions } from './instruction-recordings.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const gamesDir = path.join(root, 'games');
@@ -10,6 +14,12 @@ const brand = fs.readFileSync(path.join(root, 'src/runtime/brand.js'), 'utf8');
 
 // Common infrastructure
 const audio = fs.readFileSync(path.join(root, 'src/common/audio.js'), 'utf8');
+const instructions = fs.readFileSync(path.join(root, 'src/common/instructions.js'), 'utf8');
+const instructionPlayer = fs.readFileSync(path.join(root, 'src/common/pedagogical-audio.mjs'), 'utf8').replace(/^export /gm, '');
+// The official build uses only reviewed, versioned material. Do not accept
+// an environment override that could inject an untracked recording into CI.
+const instructionDirectory = path.join(root, 'content', 'instruction-recordings');
+const reviewedInstructions = loadReviewedInstructions(instructionDirectory, games.map(game => game.slug));
 const vectorArt = fs.readFileSync(path.join(root, 'src/common/vector-art.js'), 'utf8');
 const feedback = fs.readFileSync(path.join(root, 'src/common/feedback.js'), 'utf8');
 const inputGestures = fs.readFileSync(path.join(root, 'src/common/input-gestures.js'), 'utf8');
@@ -22,7 +32,28 @@ const phaser = fs.readFileSync(path.join(root, 'vendor/phaser.min.js'), 'utf8');
 const three = fs.readFileSync(path.join(root, 'vendor/three.bundle.min.js'), 'utf8');
 
 const css = `
-*{box-sizing:border-box}html,body,#game{width:100%;height:100%;margin:0;overflow:hidden}body{font-family:Inter,ui-rounded,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f7f6f2;color:#242523}canvas{display:block;touch-action:none}.three-ui{position:absolute;z-index:3;left:0;right:0;top:0;padding:20px 28px;pointer-events:none;text-align:center}.three-brand{position:absolute;left:22px;top:14px}.aprincar-game-lockup{display:flex;align-items:center;gap:8px;color:#2563eb;font:900 18px/1 ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",Inter,system-ui,sans-serif}.aprincar-game-lockup svg{width:36px;height:36px;display:block}.aprincar-game-wordmark{display:inline-flex;letter-spacing:-.04em}.three-ui #three-level{position:absolute;right:26px;top:23px;color:#2563eb;font-weight:800}.three-ui h1{margin:28px auto 4px;font-size:clamp(24px,4vw,36px)}.three-ui p{margin:0;color:#6f716d;font-weight:700}#three-canvas{width:100%;height:100%}@media(max-width:600px){.three-ui{padding:12px 14px}.three-brand{left:12px;top:10px}.aprincar-game-lockup{font-size:14px;gap:5px}.aprincar-game-lockup svg{width:28px;height:28px}.three-ui #three-level{right:14px;top:15px;font-size:13px}.three-ui h1{margin:48px auto 4px;font-size:clamp(22px,7vw,30px);max-width:82vw}.three-ui p{font-size:13px;max-width:88vw;margin:0 auto;line-height:1.3}}@media(orientation:landscape) and (max-height:560px){.three-ui h1{margin:24px auto 2px}.three-ui p{font-size:12px}}`;
+*{box-sizing:border-box}html,body,#game{width:100%;height:100%;margin:0;overflow:hidden}body{font-family:"Poppins",Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8fbff;color:#14213f}canvas{display:block;touch-action:none}.three-ui{position:absolute;z-index:3;left:0;right:0;top:0;padding:20px 28px;pointer-events:none;text-align:center}.three-brand{position:absolute;left:22px;top:14px}.aprincar-game-lockup{display:flex;align-items:center;gap:8px;color:#2563eb;font:800 18px/1 "Poppins",Inter,system-ui,sans-serif}.aprincar-game-lockup svg{width:36px;height:36px;display:block}.aprincar-game-wordmark{display:inline-flex;letter-spacing:-.04em}.three-ui #three-level{position:absolute;right:26px;top:23px;color:#2563eb;font-weight:800}.three-ui h1{margin:28px auto 4px;font-size:clamp(24px,4vw,36px)}.three-ui p{margin:0;color:#6f716d;font-weight:700}#three-canvas{width:100%;height:100%}@media(max-width:600px){.three-ui{padding:12px 14px}.three-brand{left:12px;top:10px}.aprincar-game-lockup{font-size:14px;gap:5px}.aprincar-game-lockup svg{width:28px;height:28px}.three-ui #three-level{right:14px;top:15px;font-size:13px}.three-ui h1{margin:48px auto 4px;font-size:clamp(22px,7vw,30px);max-width:82vw}.three-ui p{font-size:13px;max-width:88vw;margin:0 auto;line-height:1.3}}@media(orientation:landscape) and (max-height:560px){.three-ui h1{margin:24px auto 2px}.three-ui p{font-size:12px}}
+.aprincar-embedded-hud{position:absolute;inset:0;z-index:5;pointer-events:none;color:#14213f;font-family:"Poppins",Inter,system-ui,sans-serif}
+.aprincar-game-progress{position:absolute;top:0;left:0;right:0;height:var(--game-hud-header);display:flex;align-items:center;justify-content:space-between;padding:1px 12px;border-bottom:1px solid #dce8f7;background:#fff}
+.aprincar-game-phase,.aprincar-game-stars{display:inline-flex;align-items:center;min-height:29px;padding:3px 12px;border-radius:18px;font-size:14px;font-weight:800;line-height:1.2}
+.aprincar-game-phase{color:#1745a5;background:#eaf2ff}
+.aprincar-game-stars{color:#835309;background:#fff3cd}
+.aprincar-instruction-replay{pointer-events:auto;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:78px;border:1px solid #c9d9f3;border-radius:14px;background:#f2f7ff;color:#1745a5;font:800 14px/1.1 system-ui,sans-serif;padding:5px 10px;cursor:pointer}
+.aprincar-instruction-replay svg{width:21px;height:21px}
+.aprincar-basket-counter{position:fixed;transform:translateX(-50%);z-index:3;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:12px;background:#fff3cd;color:#78350f;font:800 13px/1.1 system-ui,sans-serif;white-space:nowrap}
+.aprincar-instruction-replay:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.three-ui .aprincar-instruction-replay{position:absolute;left:50%;top:5px;transform:translateX(-50%)}
+.three-ui--embedded .three-brand{display:none}
+.three-ui--embedded #three-level{left:14px;right:auto}
+.three-ui h1{margin-top:48px}
+
+.aprincar-game-prompt{position:absolute;top:var(--game-hud-header);left:14px;right:14px;height:var(--game-hud-prompt);display:flex;align-items:center;justify-content:center;margin:0;text-align:center;font-size:clamp(17px,4.7vw,23px);font-weight:800;line-height:1.23}
+.aprincar-game-feedback-area{position:absolute;bottom:0;left:12px;right:12px;height:var(--game-hud-footer);display:flex;align-items:center;justify-content:center}
+.aprincar-game-feedback:not(:empty){padding:8px 16px;border-radius:18px;font-size:clamp(16px,4.4vw,21px);font-weight:800;line-height:1.2;text-align:center;color:#16439b;background:#eaf2ff}
+.aprincar-game-feedback[data-instruction-notice]{padding:5px 10px;font-size:14px;line-height:1.25}
+.aprincar-game-feedback[data-result="success"]{color:#166534;background:#dcfce7}
+.aprincar-game-feedback[data-result="retry"]{color:#854d0e;background:#fef3c7}
+`;
 
 for (const game of games) {
   const dir = path.join(gamesDir, game.slug);
@@ -45,20 +76,21 @@ for (const game of games) {
     mobileFirst: game.mobileFirst === true
   });
 
+  const reviewed = JSON.stringify(reviewedInstructions[game.slug] || {}).replaceAll('<', '\\u003c');
   let engine;
   if (game.mode === 'three') {
-    engine = `${three}\n${brand}\n${audio}\n${gameSpecificCode}`;
+    engine = `${three}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${gameSpecificCode}`;
   } else {
-    engine = `${phaser}\n${brand}\n${audio}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
+    engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
   }
 
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
 
   const manifest = {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.0',
+    version: '1.1.1',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },
@@ -84,3 +116,28 @@ for (const game of games) {
 }
 
 console.log(`Built ${games.length} official games (Modular Architecture)`);
+
+// Optional literacy additions are generated only from reviewed committed sources.
+const approval = readReleaseApproval();
+if (approval) {
+  const env = { ...process.env };
+  delete env.APRINCAR_RECORDINGS_DIR;
+  execFileSync(process.execPath, [path.join(root, 'scripts/build-literacy-preview.mjs'), '--candidate'], { env, stdio: 'inherit' });
+  const candidate = path.join(root, 'dist', 'release-candidate');
+  verifyApprovedArtifacts(candidate, approval);
+  for (const game of literacyGames) {
+    const destination = path.join(gamesDir, game.slug);
+    fs.mkdirSync(destination, { recursive: true });
+    for (const file of ['game.html', 'manifest.json']) {
+      fs.copyFileSync(path.join(candidate, game.slug, file), path.join(destination, file));
+    }
+    fs.writeFileSync(path.join(destination, 'README.md'), '# ' + game.name + '\n\nGenerated from reviewed literacy content.\n');
+  }
+} else {
+  // Revoke only generated literacy snapshots, never other source directories.
+  for (const game of literacyGames) {
+    const directory = path.join(gamesDir, game.slug);
+    for (const file of ['game.html', 'manifest.json', 'README.md']) fs.rmSync(path.join(directory, file), { force: true });
+    if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
+  }
+}

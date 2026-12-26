@@ -19,14 +19,7 @@
       const key = entries[(this.level - 1) % entries.length];
       const paths = PATHS[key];
       const layout = this.layout;
-      const stage = layout.stage;
-      const buttonHeight = Math.max(layout.touchTarget, 58);
-      const drawingBounds = {
-        left: stage.left,
-        top: stage.top + 8,
-        width: stage.width,
-        height: Math.max(220, stage.height - buttonHeight - 28)
-      };
+      const { drawingBounds, actions } = TRACE.writingLayout(layout);
       this.challenge = {
         answer: key,
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
@@ -61,6 +54,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
+      // Paint the opaque background and guide first, so the nonverbal start cue is visible.
+      this.roundGroup.add([background, guide]);
       const start = guidePixels[0]?.[0];
       if (start) {
         const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
@@ -83,7 +78,7 @@
       ).setInteractive();
 
       const ink = this.add.graphics();
-      this.roundGroup.add([background, guide, zone, ink]);
+      this.roundGroup.add([zone, ink]);
       this.target(
         'prewriting-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -102,52 +97,42 @@
         current = [];
         previous = { x: pointer.x, y: pointer.y };
         this.strokes.push(current);
-        current.push(TRACE.normalizePoint(pointer, drawingBounds));
+        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
         this.updateState({ strokeCount: this.strokes.length, lastGesture: 'draw' });
       });
 
       zone.on('pointermove', (pointer) => {
         if (this.locked || !pointer.isDown || !current || !previous) return;
-        current.push(TRACE.normalizePoint(pointer, drawingBounds));
+        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
         ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
         ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
         previous = { x: pointer.x, y: pointer.y };
       });
 
       this.input.on('pointerup', () => {
+        if (!this.locked && current?.length >= 2) {
+          this.statusText.setText('Traço registrado. Toque em Conferir.');
+          this.gameFeedback?.removeAttribute('data-result');
+        }
         current = null;
         previous = null;
-        this.updateState({ strokeCount: this.strokes.length, inputReady: true });
+        this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked });
       });
 
-      const actionWidth = Math.min((stage.width - 12) / 2, 220);
-      const buttonY = stage.bottom - buttonHeight / 2 - 2;
-      const clear = this.addCardButton(
-        stage.centerX - actionWidth / 2 - 6,
-        buttonY,
-        actionWidth,
-        buttonHeight,
-        'Limpar',
-        '__clear__',
-        C.white,
-        'action'
-      );
-      const check = this.addCardButton(
-        stage.centerX + actionWidth / 2 + 6,
-        buttonY,
-        actionWidth,
-        buttonHeight,
-        'Conferir',
-        '__check__',
-        C.sun,
-        'action'
-      );
+      const [clearAction, checkAction] = actions;
+      const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
+        'Limpar', '__clear__', C.white, 'action');
+      const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
+        'Conferir', '__check__', C.sun, 'action');
 
       clear.removeAllListeners('pointerup');
       clear.on('pointerup', () => {
         if (this.locked) return;
         ink.clear();
         this.strokes = [];
+        current = null; previous = null;
+        this.statusText.setText('');
+        this.gameFeedback?.removeAttribute('data-result');
         this.updateState({ strokeCount: 0, lastGesture: 'clear' });
       });
 

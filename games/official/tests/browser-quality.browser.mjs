@@ -75,7 +75,9 @@ async function assertEvidence(page, result) {
 }
 
 await scenario('Conte os Bichos: falha, retry e sucesso observavel', async () => {
-  await withGame('counting-animals', {}, async (page) => {
+  await withGame('counting-animals', { holdInitialRender: true }, async (page) => {
+    const probe = await waitFor(() => page.client.evaluate('window.__APRINCAR_INITIAL_RENDER_PROBE__'));
+    assert.deepEqual(probe, { readyBeforeRender: false }, 'inputReady must follow the first completed render');
     let state = await page.state();
     const wrong = wrongChoice(state);
     assert.ok(wrong, 'counting-animals: alternativa incorreta ausente');
@@ -97,6 +99,26 @@ await scenario('Conte os Bichos: falha, retry e sucesso observavel', async () =>
   });
 });
 
+
+await scenario('Counting Animals: game progression does not wait for reward persistence', async () => {
+  await withGame('counting-animals', { rewardResponse: false }, async (page) => {
+    const initial = await page.state();
+    const answer = targetBy(initial, 'choice', initial.challenge.answer);
+    await mouseTap(page.client, targetCenter(answer));
+    // Success feedback is transient (800ms); a busy runner can see phase 2
+    // before it polls lastResult. Require the durable evidence and the actual
+    // reward request instead of depending on a transient animation state.
+    const evidence = await waitForEvidenceCount(page, 1);
+    assert.equal(evidence[0].result, 'success');
+    assert.equal(evidence[0].metadata.target, initial.challenge.answer);
+    const next = await waitFor(async () => {
+      const current = await page.state();
+      return current.level > initial.level ? current : false;
+    }, { label: 'counting-animals: advance while reward host is unavailable', timeoutMs: 5000 });
+    assert.equal(next.level, initial.level + 1);
+    assert.ok((await page.host()).events.some(event => event.type === 'reward.request'));
+  });
+});
 
 await scenario('Familia Quantidades: portrait mobile mantem alvos visiveis e tocaveis', async () => {
   for (const slug of ['counting-animals', 'fruit-basket', 'block-tower']) {
@@ -129,7 +151,9 @@ await scenario('Familia Quantidades: portrait mobile mantem alvos visiveis e toc
 });
 
 await scenario('Cesta de Frutas: tap fallback e remocao mantem visual e logica equivalentes', async () => {
-  await withGame('fruit-basket', {}, async (page) => {
+  await withGame('fruit-basket', { holdInitialRender: true }, async (page) => {
+    const probe = await waitFor(() => page.client.evaluate('window.__APRINCAR_INITIAL_RENDER_PROBE__'));
+    assert.deepEqual(probe, { readyBeforeRender: false }, 'inputReady must follow the first completed render');
     let state = await page.state();
     const sources = state.targets.filter((target) => target.kind === 'toggle');
 
@@ -419,6 +443,22 @@ await scenario('Trem dos Padroes: attempts, assistance, drag e reset por rodada'
     assert.equal(evidence[3].attempts, 1);
     assert.equal(evidence[3].independent, true);
     assert.equal(evidence[3].assistance, 'none');
+  });
+});
+
+await scenario('Trem dos Padroes: AB e ABC produzem evidencia da habilidade correspondente', async () => {
+  await withGame('pattern-play', { touch: true, viewport: { width: 390, height: 844, mobile: true } }, async (page) => {
+    for (let level = 1; level <= 5; level++) {
+      const state = await waitFor(async () => {
+        const current = await page.state();
+        return current.level === level && current.inputReady ? current : false;
+      }, { label: 'pattern progression level ' + level, timeoutMs: 8000 });
+      assert.equal(state.challenge.motif.length, level < 5 ? 2 : 3);
+      await touchTap(page.client, targetCenter(targetBy(state, 'choice', state.challenge.answer)));
+      const events = await waitForEvidenceCount(page, level);
+      assert.equal(events[level - 1].result, 'success');
+      assert.equal(events[level - 1].skillId, level < 5 ? 'logic.patterns.ab' : 'logic.patterns.abc');
+    }
   });
 });
 
@@ -721,10 +761,65 @@ await scenario('Formas no Espaco 3D: mobile portrait suporta touch, rotacao, ret
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.attempts), [1, 2, 3]);
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.independent), [true, false, false]);
       assert.deepEqual(evidence.slice(0, 3).map((item) => item.assistance), ['none', 'none', 'visual-cue']);
+      const colors = new Map(shapes.map(shape => [shape.value, shape.color]));
+      const next = await waitFor(async () => {
+        const current = await page.state();
+        return current.level > state.level ? current : false;
+      }, { label: 'space-shapes-3d: next round' });
+      for (const shape of next.targets.filter(shape => colors.has(shape.value))) {
+        assert.notEqual(shape.color, colors.get(shape.value), 'solid color must change between rounds');
+      }
+      assert.equal(await page.client.evaluate("Boolean(document.querySelector('button[aria-label=\"Ouvir desafio\"]'))"), true);
     }
   );
 });
 
+
+await scenario('Formas no Espaco 3D: avanca mesmo sem confirmar recompensa', async () => {
+  for (const rewardResponse of [false, 'reject']) {
+    await withGame('space-shapes-3d',
+      { touch: true, viewport: { width: 320, height: 568, mobile: true }, rewardResponse },
+      async (page) => {
+        const initial = await page.state();
+        const correct = targetBy(initial, 'shape', initial.challenge.answer);
+        await touchTap(page.client, targetCenter(correct));
+        const evidence = await waitForEvidenceCount(page, 1);
+        assert.equal(evidence[0].result, 'success');
+        assert.equal(evidence[0].metadata.target, initial.challenge.answer);
+        assert.equal(evidence[0].metadata.selected, initial.challenge.answer);
+        const next = await waitFor(async () => {
+          const current = await page.state();
+          return current.level > initial.level && current.inputReady ? current : false;
+        }, { label: 'space-shapes-3d: next phase without reward confirmation', timeoutMs: 5000 });
+        assert.equal(next.level, initial.level + 1);
+        const host = await page.host();
+        assert.equal(host.events.filter(event => event.type === 'reward.request').length, 1);
+        assert.equal(host.events.filter(event => event.type === 'evidence.submit').length, 1);
+      },
+    );
+  }
+});
+
+await scenario('Formas no Espaco 3D: evidence rejection or silence never awards an unconfirmed answer', async () => {
+  for (const evidenceResponse of ['reject', false]) {
+    await withGame('space-shapes-3d', { evidenceResponse, viewport: {width: 320, height: 568} }, async (page) => {
+      const state = await page.state();
+      await mouseTap(page.client, targetCenter(state.targets.find(t => t.value === state.challenge.answer)));
+      await waitFor(async () => (await page.state()).evidenceStatus === 'unconfirmed',
+        {label: '3D unconfirmed evidence', timeoutMs: 20000});
+      const after = await page.state();
+      assert.equal(after.level, state.level);
+      assert.equal(after.inputReady, false);
+      assert.equal(after.lastResult, 'error');
+      assert.match(await page.client.evaluate('document.querySelector("#three-status").textContent'), /Registro não confirmado/);
+      await mouseTap(page.client, targetCenter(state.targets.find(t => t.value === state.challenge.answer)));
+      assert.equal((await page.state()).evidenceStatus, 'unconfirmed');
+      const events = (await page.host()).events;
+      assert.equal(events.filter(e => e.type === 'evidence.submit').length, 1);
+      assert.equal(events.filter(e => e.type === 'reward.request').length, 0);
+    });
+  }
+});
 
 await scenario('Matriz responsiva: 14 jogos permanecem utilizaveis em celular, landscape, tablet e desktop', async () => {
   const games = [

@@ -1,19 +1,20 @@
 {
   "name": "@aprincar/hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "predev": "npm --prefix ../.. run build:games",
     "dev": "vite --port 4174",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "preview": "vite preview --port 4174"
   },
   "dependencies": {
-    "@aprincar/extension-registry": "1.0.0",
-    "@aprincar/ui": "1.0.0",
-    "@mantine/core": "^9.5.0",
+    "@aprincar/extension-registry": "1.1.0",
+    "@aprincar/ui": "1.1.0",
+    "@mantine/core": "^9.8.2",
     "lucide-react": "^0.542.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

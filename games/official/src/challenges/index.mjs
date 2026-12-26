@@ -1,5 +1,5 @@
 const COLOR_POOL = ['violet','coral','sun','leaf','sky'];
-const COLOR_LABELS = {violet:'Roxo',coral:'Coral',sun:'Amarelo',leaf:'Verde',sky:'Azul'};
+const COLOR_LABELS = {violet:'Roxo',coral:'Vermelho',sun:'Amarelo',leaf:'Verde',sky:'Azul'};
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const MEMORY_POOLS = [
   ['🦕','🐼','🦊','🐯','🐸','🐙','🐶','🐱','🦁','🐵'],
@@ -43,15 +43,76 @@ export function validateChoiceChallenge(challenge) {
 }
 
 export function generateCountingChallenge({ rng = Math.random, seed = Date.now(), level = 1, theme = 'animals' } = {}) {
-  const max = Math.min(10, Math.max(3, 4 + Math.floor(level / 2)));
+  // Introduce small collections first; alternatives use the same numeral range.
+  const max = level <= 2 ? 3 : level <= 4 ? 5 : level <= 6 ? 7 : 10;
   const min = level > 8 ? 2 : 1;
   const answer = int(rng, min, max);
-  const options = shuffle(rng, [answer, ...uniqueDistractors(rng, answer, 1, 10, level < 5 ? 2 : 3)]);
+  const options = shuffle(rng, [answer, ...uniqueDistractors(rng, answer, 1, max, level < 5 ? 2 : 3)]);
   return {
     type: 'counting', seed, level, theme, answer, options,
     items: Array.from({ length: answer }, (_, i) => ({ id: `item-${i + 1}` })),
     difficulty: Math.min(1, 0.18 + level * 0.04),
   };
+}
+
+// Alternate counting practice with comparison of actual collections. The
+// introductory comparison sequence guarantees both relations and equality;
+// later rounds mix them. Size and spacing vary independently of cardinality.
+export function generateAnimalChallenge({rng = Math.random, seed = Date.now(), level = 1} = {}) {
+  if (level <= 6 || (level - 6) % 4 === 0) {
+    return generateCountingChallenge({rng, seed, level, theme: 'animals'});
+  }
+  const relation = level === 7 ? 'more' : level === 8 ? 'less' : pick(rng, ['more', 'less']);
+  const equal = level === 9 || (level > 9 && rng() < 0.33);
+  const count = int(rng, 1, 5);
+  const other = equal ? count : pick(rng, [1, 2, 3, 4, 5].filter(n => n !== count));
+  const counts = shuffle(rng, [count, other]);
+  const scales = shuffle(rng, [0.72, 1]);
+  const spreads = shuffle(rng, [0.82, 1]);
+  const groups = counts.map((count, i) => ({count, scale: scales[i], spread: spreads[i]}));
+  const [left, right] = groups;
+  const answer = left.count === right.count ? 'equal' :
+    (relation === 'more' ? left.count > right.count : left.count < right.count) ? 'left' : 'right';
+  return {type: 'comparison', theme: 'animals', seed, level, relation, groups,
+    answer, options: ['left', 'right', 'equal'], difficulty: Math.min(0.8, 0.35 + level * 0.025)};
+}
+
+export function animalSkillFor(challenge) {
+  if (challenge.type === 'counting') return 'math.counting.1-10';
+  if (challenge.type === 'comparison') return 'math.compare.quantities';
+  throw new Error('Unknown animal challenge');
+}
+
+// Concrete transformations of a collection, introduced after counting practice.
+export function generateBasketChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
+  if (level <= 4) {
+    const collection = generateCountingChallenge({ rng, seed, level, theme: 'fruit' });
+    return { ...collection, operation: 'collect', startCount: 0, change: collection.answer };
+  }
+  const operation = level < 7 || level % 2 === 0 ? 'add' : 'subtract';
+  const max = level <= 8 ? 7 : 10;
+  const change = int(rng, 1, Math.min(3, max - 1));
+  const startCount = operation === 'add' ? int(rng, 1, max - change) : int(rng, change + 1, max);
+  const answer = operation === 'add' ? startCount + change : startCount - change;
+  return {
+    type: 'collection-change', seed, level, theme: 'fruit', operation, startCount, change, answer,
+    difficulty: Math.min(1, 0.35 + level * 0.035),
+  };
+}
+
+export function basketSkillFor(challenge) {
+  if (challenge.operation === 'collect') return 'math.counting.1-10';
+  if (challenge.operation === 'add') return 'math.addition.concrete';
+  if (challenge.operation === 'subtract') return 'math.subtraction.concrete';
+  throw new Error('Unknown collection operation');
+}
+
+// Vary the palette independently of the solid's identity; a child must
+// recognize the geometry rather than associate a permanent color with it.
+export function spatialColorFor(shape, level) {
+  const index = ['cube', 'sphere', 'cone', 'cylinder'].indexOf(shape);
+  if (index < 0 || !Number.isInteger(level) || level < 1) throw new Error('Invalid spatial challenge');
+  return [0x6f5bd7, 0x62a6d8, 0xf07867, 0x65a67a][(index + level - 1) % 4];
 }
 
 export function generateColorChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
@@ -68,9 +129,10 @@ export function generateColorChallenge({ rng = Math.random, seed = Date.now(), l
 
 export function generatePatternChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
   const tokens = shuffle(rng, ['●','▲','■','◆','★']);
-  const patternLength = level < 7 ? 2 : level < 14 ? 3 : 4;
+  // Only AB and ABC are currently represented by the declared skills.
+  const patternLength = level < 5 ? 2 : 3;
   const motif = tokens.slice(0, patternLength);
-  const visible = Math.min(10, 5 + Math.floor(level / 3));
+  const visible = Math.min(8, Math.max(patternLength * 2, 5 + Math.floor(level / 3)));
   const sequence = Array.from({ length: visible }, (_, i) => motif[i % motif.length]);
   const answer = motif[visible % motif.length];
   const optionCount = Math.min(4, Math.max(2, patternLength));
@@ -82,10 +144,17 @@ export function generatePatternChallenge({ rng = Math.random, seed = Date.now(),
   };
 }
 
+export function patternSkillFor(challenge) {
+  if (challenge.motif.length === 2) return 'logic.patterns.ab';
+  if (challenge.motif.length === 3) return 'logic.patterns.abc';
+  throw new Error('Pattern has no declared pedagogical skill');
+}
+
 export function generateLetterChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
-  const answer = pick(rng, LETTERS);
-  const optionCount = level < 6 ? 4 : 6;
-  const distractors = shuffle(rng, LETTERS.filter((x) => x !== answer)).slice(0, optionCount - 1);
+  const pool = level <= 2 ? ['A', 'E', 'I', 'O', 'U'] : level <= 4 ? ['A', 'E', 'I', 'O', 'U', 'M', 'P', 'L', 'T', 'S'] : LETTERS;
+  const answer = pick(rng, pool);
+  const optionCount = level <= 2 ? 3 : level < 6 ? 4 : 6;
+  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, optionCount - 1);
   return {
     type: 'letter', seed, level, answer,
     options: shuffle(rng, [answer, ...distractors]),
@@ -93,9 +162,9 @@ export function generateLetterChallenge({ rng = Math.random, seed = Date.now(), 
   };
 }
 
-export function generateMemoryChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
+export function generateMemoryChallenge({ rng = Math.random, seed = Date.now(), level = 1, theme = 'animals' } = {}) {
   const pairs = Math.min(10, Math.max(3, 3 + Math.floor((level - 1) / 3)));
-  const pool = pick(rng, MEMORY_POOLS);
+  const pool = theme === 'animals' ? MEMORY_POOLS[0] : pick(rng, MEMORY_POOLS);
   const values = shuffle(rng, pool).slice(0, pairs);
   const cards = shuffle(rng, values.flatMap((value, pairIndex) => [
     { id: `${pairIndex}-a`, pairId: String(pairIndex), value },

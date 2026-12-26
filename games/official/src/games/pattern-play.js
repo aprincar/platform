@@ -2,49 +2,175 @@
 (() => {
   const { C, FONT } = window.AprincarConstants;
   const PALETTE = [C.purple, C.coral, C.sun, C.leaf, C.sky];
+  // White on purple, dark ink on the brighter colors; the symbol still matters independently of color.
+  const symbolInk = color => color === C.purple ? '#ffffff' : '#111827';
   const TOKEN_COLORS = { '●': 0, '▲': 1, '■': 2, '◆': 3, '★': 4 };
 
   class PatternPlayScene extends window.AprincarBaseScene {
+    recordEvidence(ok, metadata = {}) {
+      return this.recordOutcome(ok ? 'success' : 'failure', { ...metadata, patternLength: this.challenge.motif.length, scaffold: Boolean(this.patternHintLayer) }, { skillId: patternSkillFor(this.challenge) });
+    }
+
+    clearPatternHint() {
+      this.patternHintObserver?.disconnect();
+      this.patternHintLayer?.remove();
+      this.patternHintLayer = null;
+    }
+
+    async submitResult(ok, metadata = {}) {
+      if (this.locked) return;
+      await super.submitResult(ok, metadata);
+      if (this.patternRenderPending) this.updateState({ inputReady: false });
+      if (!this.statusText?.active) return;
+      this.statusText.setText(ok ? `Isso! Repete de ${this.challenge.motif.length} em ${this.challenge.motif.length}.`
+        : this.patternHintLayer ? 'Veja o grupo que se repete.' : 'Olhe o começo do trem.');
+    }
+
+    showRoundAssistance() {
+      if (this.patternHintLayer) return;
+      const { startX, carWidth, carHeight, gap, railY, sequenceLength } = this.patternGeometry;
+      const motifLength = this.challenge.motif.length;
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      layer.setAttribute('aria-hidden', 'true');
+      const units = [];
+      // Outline each visible repetition, never the empty answer slot.
+      for (let start = 0; start < sequenceLength; start += motifLength) {
+        const count = Math.min(motifLength, sequenceLength - start);
+        const bar = document.createElement('span');
+        bar.dataset.patternUnit = String(units.length + 1);
+        bar.dataset.complete = String(count === motifLength);
+        bar.style.cssText = 'position:absolute;pointer-events:none;box-sizing:border-box;border:3px ' +
+          (count === motifLength ? 'solid' : 'dashed') + ' #166534;border-bottom:0;border-radius:5px 5px 0 0';
+        layer.append(bar);
+        units.push({bar, left: startX + start * (carWidth + gap) - carWidth / 2,
+          top: railY - carHeight / 2 - 14, width: count * carWidth + (count - 1) * gap});
+      }
+      document.body.append(layer);
+      this.patternHintLayer = layer;
+      const position = () => {
+        const rect = this.game.canvas.getBoundingClientRect();
+        const sx = rect.width / this.scale.gameSize.width;
+        const sy = rect.height / this.scale.gameSize.height;
+        units.forEach(({bar, left, top, width}) => Object.assign(bar.style, {
+          left: rect.left + left * sx + 'px', top: rect.top + top * sy + 'px',
+          width: width * sx + 'px', height: 10 * sy + 'px'
+        }));
+      };
+      this.patternHintObserver = new ResizeObserver(position);
+      this.patternHintObserver.observe(this.game.canvas);
+      position();
+      if (!this.patternHintCleanupRegistered) {
+        this.patternHintCleanupRegistered = true;
+        this.events.once('shutdown', () => { this.clearPatternHint(); this.patternHintCleanupRegistered = false; });
+        this.events.once('destroy', () => this.clearPatternHint());
+      }
+    }
+
     nextRound() {
+      this.clearPatternHint();
+      this.patternGestures = [];
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
       this.challenge = generatePatternChallenge({ rng, seed, level: this.level });
+      this.promptText.setText('Qual peça continua o padrão?');
+      this.renderRound();
+      this.observePatternViewport();
+    }
 
+    observePatternViewport() {
+      if (this.patternViewportObserver) return;
+      const parent = this.game.canvas.parentElement;
+      if (!parent) return;
+      // Some embedded browsers miss Phaser's window resize notification.
+      // Observe the actual game surface, not the canvas we resize ourselves.
+      this.patternViewportObserver = new ResizeObserver(() => {
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
+        this.scale.getParentBounds();
+        this.scale.refresh();
+      });
+      this.patternViewportObserver.observe(parent);
+      const cleanup = () => {
+        this.patternViewportObserver?.disconnect();
+        this.patternViewportObserver = null;
+      };
+      this.events.once('shutdown', cleanup);
+      this.events.once('destroy', cleanup);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.viewport?.width === this.layout.width &&
+          previous?.viewport?.height === this.layout.height) return;
+
+      // Rebuild only the visual objects. clearRound would reset learning
+      // evidence, attempts, feedback, and the in-flight submission lock.
+      const restoreHint = Boolean(this.patternHintLayer);
+      this.clearPatternHint();
+      const cancelGesture = this.patternGestures.some(gesture => gesture.isDown);
+      this.patternGestures.forEach(gesture => gesture.destroy());
+      this.patternGestures = [];
+      this.roundGroup.destroy(true);
+      if (cancelGesture) {
+        this.input.resetPointers();
+        for (const pointer of this.input.manager.pointers) this.input.setDragState(pointer, 0);
+      }
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderRound(previous);
+      if (restoreHint) this.showRoundAssistance();
+    }
+
+    renderRound(previous = {}) {
+      this.patternRenderPending = true;
       const layout = this.layout;
       const stage = layout.stage;
       const sequence = this.challenge.sequence || [];
       const options = this.challenge.options || [];
 
-      this.promptText.setText('Qual peça continua o padrão?');
-
+      // In a short landscape iframe, a second vertical row falls under the
+      // footer. Use the horizontal room for the train and choices side by side.
+      const actualStageHeight = stage.bottom - stage.top;
+      const compactLandscape = !layout.portrait && actualStageHeight < 230;
+      const optionAreaWidth = compactLandscape
+        ? options.length * Math.max(layout.touchTarget, 68) + Math.max(0, options.length - 1) * 12 + 8
+        : stage.width;
+      const trainWidth = compactLandscape ? stage.width - optionAreaWidth - 12 : stage.width;
       const stripTop = stage.top + 20;
       const stripHeight = window.AprincarLayout.clamp(
         stage.height * 0.28,
         120,
         layout.portrait ? 170 : 150
       );
-      const railY = stripTop + stripHeight * 0.55;
-      const totalCars = sequence.length + 1;
-      const availableWidth = stage.width - 12;
-      const carWidth = window.AprincarLayout.clamp(
-        availableWidth / Math.max(totalCars, 1) - 4,
-        26,
-        layout.portrait ? 52 : 62
-      );
+      const railY = compactLandscape ? stage.top + actualStageHeight / 2 + 6 : stripTop + stripHeight * 0.55;
+      const visibleCars = sequence.length;
+      const availableWidth = trainWidth - 12;
+      // Reserve the full hit area of the empty wagon before distributing
+      // visible wagons, so the last symbol cannot be obscured by the slot.
+      const minGap = 4;
+      const carWidth = window.AprincarLayout.clamp(Math.min(
+        (availableWidth - layout.touchTarget - minGap * visibleCars) / visibleCars,
+        (availableWidth - 12 - minGap * visibleCars) / (visibleCars + 1)
+      ), 18, layout.portrait ? 52 : 62);
       const carHeight = window.AprincarLayout.clamp(carWidth * 0.72, 24, 48);
-      const gap = Math.max(3, (availableWidth - carWidth * totalCars) / Math.max(totalCars - 1, 1));
-      const totalWidth = carWidth * totalCars + gap * Math.max(totalCars - 1, 0);
-      const startX = stage.centerX - totalWidth / 2 + carWidth / 2;
+      const targetSize = Math.max(layout.touchTarget, carWidth + 12);
+      const gap = Math.max(minGap, (availableWidth - carWidth * visibleCars - targetSize) / visibleCars);
+      const totalWidth = carWidth * visibleCars + targetSize + gap * visibleCars;
+      const startX = stage.left + trainWidth / 2 - totalWidth / 2 + carWidth / 2;
+      this.patternGeometry = {startX, carWidth, carHeight, gap, railY, sequenceLength: visibleCars};
 
       const track = this.add.graphics();
       track.lineStyle(layout.portrait ? 3 : 4, 0x94a3b8, 0.8);
       track.lineBetween(
         stage.left + 4,
         railY + carHeight * 0.46,
-        stage.right - 4,
+        stage.left + trainWidth - 4,
         railY + carHeight * 0.46
       );
       this.roundGroup.add(track);
@@ -67,15 +193,14 @@
           fontFamily: FONT,
           fontSize: `${Math.round(window.AprincarLayout.clamp(carHeight * 0.56, 16, 28))}px`,
           fontStyle: 'bold',
-          color: '#ffffff'
+          color: symbolInk(color)
         }).setOrigin(0.5);
 
         this.roundGroup.add([wagon, symbol]);
       });
 
-      const targetX = startX + sequence.length * (carWidth + gap);
+      const targetX = startX + sequence.length * (carWidth + gap) + (targetSize - carWidth) / 2;
       const targetY = railY;
-      const targetSize = Math.max(layout.touchTarget, carWidth + 12);
 
       const targetGfx = this.add.graphics();
       targetGfx.fillStyle(0xe2e8f0, 0.78);
@@ -105,17 +230,12 @@
       this.target('pattern-slot', targetX, targetY, targetSize, targetSize, 'drop-zone');
 
       const optionsTop = stripTop + stripHeight + 24;
-      const optionBounds = {
-        left: stage.left,
-        top: optionsTop,
-        width: stage.width,
-        height: Math.max(
-          layout.touchTarget + 24,
-          stage.bottom - optionsTop - 12
-        )
-      };
+      const optionBounds = compactLandscape
+        ? { left: stage.right - optionAreaWidth, top: stage.top, width: optionAreaWidth, height: actualStageHeight }
+        : { left: stage.left, top: optionsTop, width: stage.width,
+          height: Math.max(layout.touchTarget + 24, stage.bottom - optionsTop - 12) };
       const optionSlots = window.AprincarLayout.row(options.length, optionBounds, {
-        gap: layout.portrait ? 12 : 18,
+        gap: layout.portrait || compactLandscape ? 12 : 18,
         minWidth: layout.touchTarget,
         maxWidth: layout.portrait ? 82 : 96
       });
@@ -131,7 +251,7 @@
           fontFamily: FONT,
           fontSize: `${Math.round(size * 0.46)}px`,
           fontStyle: 'bold',
-          color: '#ffffff'
+          color: symbolInk(color)
         }).setOrigin(0.5);
 
         tokenContainer.add([circle, tokenText]);
@@ -147,7 +267,7 @@
           tokenContainer.setScale(1);
         };
 
-        window.AprincarInputGestures.attachTapOrDrag(this, tokenContainer, {
+        this.patternGestures.push(window.AprincarInputGestures.attachTapOrDrag(this, tokenContainer, {
           threshold: 10,
           onDragStart: () => {
             if (!this.locked) tokenContainer.setScale(1.06);
@@ -188,10 +308,11 @@
               interaction: 'tap'
             });
           }
-        });
+        }));
       });
 
-      window.__APRINCAR_GAME_STATE__ = {
+      const state = {
+        ...previous,
         mode: 'pattern',
         variant: 'train',
         familyId: 'logic',
@@ -205,8 +326,15 @@
           portrait: layout.portrait
         },
         attempts: this.attempts,
-        inputReady: true
+        inputReady: false,
+        patternGeometry: this.patternGeometry
       };
+      window.__APRINCAR_GAME_STATE__ = state;
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        if (window.__APRINCAR_GAME_STATE__ !== state || !this.scene.isActive()) return;
+        this.patternRenderPending = false;
+        if (!this.locked) this.updateState({ inputReady: true });
+      });
     }
   }
 

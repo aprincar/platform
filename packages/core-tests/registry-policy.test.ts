@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { RegistryEntry, TrustLevel } from '../extension-contracts/src/types.ts';
-import { mergeRegistries, visibleForChild } from '../extension-registry/src/index.ts';
+import { mergeChildCatalog, mergeRegistries, visibleForChild } from '../extension-registry/src/index.ts';
 
 function entry(trust: TrustLevel, publisher = trust): RegistryEntry {
   return {
@@ -36,4 +36,16 @@ test('experimental entries never appear in child registry', () => {
     visibleForChild(entries, true).map((item) => item.trust),
     ['official', 'curated', 'community'],
   );
+});
+
+test('external catalogs cannot impersonate official games or self-assign trust', () => {
+  const official = entry('official', 'aprincar');
+  const impersonator = { ...official, version: '9.0.0', integrity: 'a'.repeat(64) };
+  const external = { ...official, id: 'author.demo', integrity: 'b'.repeat(64) };
+  const merged = mergeChildCatalog([official], [[impersonator, external]]);
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find((item) => item.id === official.id)?.version, official.version);
+  assert.equal(merged.find((item) => item.id === external.id)?.trust, 'community');
+  assert.equal(visibleForChild(merged, false).length, 1);
+  assert.equal(mergeChildCatalog([], [[impersonator]]).length, 0);
 });

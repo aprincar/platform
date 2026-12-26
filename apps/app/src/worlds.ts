@@ -143,4 +143,57 @@ export const MISSIONS: MissionItem[] = [
     worldId: 'spatial',
     icon: '◇',
   },
+  {
+    id: 'mission-quantities-2',
+    title: 'Mais ou menos?',
+    prompt:
+      'Com um adulto, coloque três brinquedos grandes de um lado e cinco do outro. Compare os grupos e descubra qual tem mais.',
+    category: 'Números e Quantidades',
+    worldId: 'quantities',
+    icon: '123',
+  },
+  {
+    id: 'mission-quantities-3',
+    title: 'Junte e conte',
+    prompt:
+      'Separe dois livros e depois junte mais um. Conte todos juntos. Experimente com outras quantidades.',
+    category: 'Números e Quantidades',
+    worldId: 'quantities',
+    icon: '123',
+  },
+  {
+    id: 'mission-logic-2',
+    title: 'Palma, pausa, palma',
+    prompt: 'Façam uma sequência de duas palmas e uma pausa. Repitam e inventem juntos uma nova sequência.',
+    category: 'Lógica e Memória',
+    worldId: 'logic',
+    icon: '◌',
+  },
+  {
+    id: 'mission-logic-3',
+    title: 'O que mudou?',
+    prompt:
+      'Observe três brinquedos grandes sobre a mesa. Feche os olhos enquanto um adulto muda a posição de um deles. Descubra o que mudou.',
+    category: 'Lógica e Memória',
+    worldId: 'logic',
+    icon: '◌',
+  },
+  {
+    id: 'mission-literacy-2',
+    title: 'Sílabas com palmas',
+    prompt:
+      'Diga o nome de um brinquedo conhecido com um adulto. Batam palmas para cada sílaba e experimentem outras palavras.',
+    category: 'Letras e Escrita',
+    worldId: 'literacy',
+    icon: 'Aa',
+  },
+  {
+    id: 'mission-spatial-2',
+    title: 'Caminhos e posições',
+    prompt:
+      'Com um adulto, escolha um brinquedo grande e coloque-o ao lado, em frente e atrás de uma caixa apoiada no chão.',
+    category: 'Formas e Espaço',
+    worldId: 'spatial',
+    icon: '◇',
+  },
 ];

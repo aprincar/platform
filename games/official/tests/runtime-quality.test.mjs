@@ -15,6 +15,18 @@ const printLettersSource = fs.readFileSync(new URL('../src/games/print-letters.j
 const cursiveSource = fs.readFileSync(new URL('../src/games/cursive-letters.js', import.meta.url), 'utf8');
 const guidedPaintingSource = fs.readFileSync(new URL('../src/games/guided-painting.js', import.meta.url), 'utf8');
 const traceToolsSource = fs.readFileSync(new URL('../src/common/trace-tools.js', import.meta.url), 'utf8');
+const baseSceneSource = fs.readFileSync(new URL('../src/common/base-scene.js', import.meta.url), 'utf8');
+const sdkBridgeSource = fs.readFileSync(new URL('../src/runtime/sdk-bridge.js', import.meta.url), 'utf8');
+
+test('reward persistence is non-blocking and SDK host requests have bounded lifetimes', () => {
+  assert.match(baseSceneSource, /rewardStatus: 'pending'/);
+  assert.match(baseSceneSource, /void Promise\.resolve\(\)/);
+  assert.match(baseSceneSource, /window\.setTimeout\(\(\) =>/);
+  assert.doesNotMatch(baseSceneSource, /this\.time\.delayedCall\(800/);
+  assert.doesNotMatch(baseSceneSource, /await aprincar\.rewards\.request/);
+  assert.match(sdkBridgeSource, /REQUEST_TIMEOUT_MS=15000/);
+  assert.match(sdkBridgeSource, /Game host request timed out/);
+});
 
 test('Phaser rounds clean global input listeners before installing new round handlers', () => {
   assert.match(runtime, /this\.input\.off\(['"]drag['"]\)/);
@@ -47,11 +59,11 @@ test('Three.js distinguishes drag using total pointer distance and does not shuf
 });
 
 
-test('game runtime uses Aprincar portal brand v4 without the legacy star identity', () => {
-  assert.match(brand, /data-brand-version="4"/);
-  assert.match(brand, /aprincar-portal/);
-  assert.match(brand, /#4F6EF7/i);
-  assert.match(brand, /#FFC83D/i);
+test('game runtime uses the locked approved Aprincar identity', () => {
+  assert.match(brand, /data-brand-version="approved-v1"/);
+  assert.match(brand, /aprincar-approved/);
+  assert.match(brand, /#2563EB/i);
+  assert.match(brand, /#FBBF24/i);
   assert.doesNotMatch(brand, /aprincar-star/);
   assert.doesNotMatch(brand, /brandVersion', 3/);
 });
@@ -77,7 +89,9 @@ test('browser harness waits for Chrome exit and retries temporary directory clea
 
 
 test('registry publishes the canonical educational objective without changing Manifest Schema 1', () => {
-  assert.match(registryBuilder, /gameConfigs/);
+  assert.match(registryBuilder, /expectedOfficialGames/);
+  assert.match(registryBuilder, /bySlug\.get\(slug\)/);
+  assert.match(registryBuilder, /assertOfficialCatalog\(registry, expected\)/);
   assert.match(registryBuilder, /objective:\s*gameConfig\?\.objective/);
   assert.match(registryBuilder, /secondarySkills:\s*manifest\.contributes\.secondarySkills/);
   assert.match(registryBuilder, /\{ 'pt-BR': gameConfig\.objective \}/);
@@ -98,4 +112,29 @@ test('guided painting pairs color with symbols and exposes large paint regions',
   assert.match(guidedPaintingSource, /paint-region/);
   assert.match(guidedPaintingSource, /symbol/);
   assert.match(guidedPaintingSource, /Conferir pintura/);
+});
+
+
+test('approved game artwork exposes the complete fruit set without emoji fallbacks', () => {
+  const vectorArt = fs.readFileSync(new URL('../src/common/vector-art.js', import.meta.url), 'utf8');
+  for (const fruit of ['apple','banana','grape','orange','pear','strawberry','watermelon','pineapple','mango','kiwi']) {
+    assert.match(vectorArt, new RegExp(`type === ['"]${fruit}['"]|type === ['"][^'"]+['"] \\|\\| type === ['"]${fruit}['"]`));
+  }
+  assert.match(vectorArt, /Approved glossy fruit set/);
+  assert.match(fruitBasket, /FRUIT_TYPES = \['apple', 'banana', 'grape', 'orange', 'pear', 'strawberry', 'watermelon', 'pineapple', 'mango', 'kiwi'\]/);
+});
+
+
+test('approved Phaser brand avoids unsupported Graphics curve APIs', () => {
+  assert.doesNotMatch(brand, /quadraticBezierTo/);
+  assert.match(brand, /glyph\.lineTo\(20, 4\)/);
+});
+
+test('browser cleanup retries whole profile removal after Chrome exits', () => {
+  assert.match(browserHarness, /Browser\.close/);
+  assert.match(browserHarness, /processRef\.signalCode/);
+  assert.match(browserHarness, /await fs\.promises\.rm\(userDataDir/);
+  const retries = Number(browserHarness.match(/maxRetries:\s*(\d+)/)?.[1]);
+  const delay = Number(browserHarness.match(/retryDelay:\s*(\d+)/)?.[1]);
+  assert.ok(retries >= 8 && delay >= 75, 'profile cleanup must retain bounded filesystem retries');
 });

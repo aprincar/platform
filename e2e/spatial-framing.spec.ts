@@ -1,0 +1,166 @@
+import { expect, test, type Frame, type Page } from '@playwright/test';
+import {
+  clickCanvasTarget,
+  completeOnboarding,
+  dragCanvasTarget,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
+
+type Bounds = { x: number; y: number; right: number; bottom: number; area: number };
+
+// Measure the actually rendered, colored silhouettes, not the clamped hit targets.
+async function silhouettes(page: Page, frame: Frame) {
+  await frame.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  const canvas = frame.locator('#three-canvas');
+  const rect = (await canvas.boundingBox())!;
+  const hud = (await frame.locator('.three-ui').boundingBox())!;
+  const top = Math.ceil(hud.y + hud.height - rect.y);
+  const png = await canvas.screenshot({ scale: 'css' });
+  return page.evaluate(
+    async ({ data, top }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const { width, height } = canvas;
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      const mask = new Uint8Array(width * height);
+      // The extreme bottom-left corner is outside every valid shape.
+      const bg = (height - 1) * width * 4;
+      for (let y = top; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const p = (y * width + x) * 4;
+          // Hint lighting can desaturate a solid. Compare with the actual
+          // neutral background, rather than splitting it by saturation.
+          const delta = Math.max(
+            Math.abs(pixels[p]! - pixels[bg]!),
+            Math.abs(pixels[p + 1]! - pixels[bg + 1]!),
+            Math.abs(pixels[p + 2]! - pixels[bg + 2]!),
+          );
+          if (delta > 16) mask[y * width + x] = 1;
+        }
+      const boxes: Bounds[] = [];
+      for (let start = 0; start < mask.length; start++) {
+        if (!mask[start]) continue;
+        mask[start] = 0;
+        const stack = [start];
+        let x = width,
+          y = height,
+          right = 0,
+          bottom = 0,
+          area = 0;
+        while (stack.length) {
+          const p = stack.pop()!;
+          const px = p % width,
+            py = Math.floor(p / width);
+          x = Math.min(x, px);
+          y = Math.min(y, py);
+          right = Math.max(right, px + 1);
+          bottom = Math.max(bottom, py + 1);
+          area++;
+          for (const [dx, dy] of [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+          ]) {
+            const nx = px + dx!,
+              ny = py + dy!;
+            if (nx < 0 || nx >= width || ny < top || ny >= height) continue;
+            const next = ny * width + nx;
+            if (mask[next]) {
+              mask[next] = 0;
+              stack.push(next);
+            }
+          }
+        }
+        if (area >= 150) boxes.push({ x, y, right, bottom, area });
+      }
+      return { width, height, top, boxes };
+    },
+    { data: png.toString('base64'), top },
+  );
+}
+
+async function checkFraming(page: Page, frame: Frame) {
+  const rendered = await silhouettes(page, frame);
+  expect(rendered.boxes, 'four visibly distinct colored solids').toHaveLength(4);
+  for (const b of rendered.boxes) {
+    expect(b.x, 'left margin').toBeGreaterThanOrEqual(8);
+    expect(b.right, 'right margin').toBeLessThanOrEqual(rendered.width - 8);
+    expect(b.y, 'clear of HUD').toBeGreaterThanOrEqual(rendered.top + 6);
+    expect(b.bottom, 'bottom margin').toBeLessThanOrEqual(rendered.height - 8);
+    expect(b.right - b.x, 'recognizable width').toBeGreaterThanOrEqual(34);
+    expect(b.bottom - b.y, 'recognizable height').toBeGreaterThanOrEqual(34);
+  }
+  for (let i = 0; i < rendered.boxes.length; i++)
+    for (let j = i + 1; j < rendered.boxes.length; j++) {
+      const a = rendered.boxes[i]!,
+        b = rendered.boxes[j]!;
+      const gap = Math.max(b.x - a.right, a.x - b.right, b.y - a.bottom, a.y - b.bottom);
+      expect(gap, 'visible separation').toBeGreaterThanOrEqual(5);
+    }
+  const state = await getGameState(frame);
+  for (const t of state.targets) {
+    expect(t.w).toBeGreaterThanOrEqual(64);
+    expect(t.h).toBeGreaterThanOrEqual(64);
+  }
+}
+
+test.use({ reducedMotion: 'reduce' });
+test('four 3D solids remain visible and apart after rotation and hint', async ({ page }) => {
+  test.setTimeout(120_000);
+  await completeOnboarding(page, 'Teste');
+  const { frame } = await openGame(page, 'aprincar.space-shapes-3d', 'Formas no Espaço 3D');
+  for (let level = 1; level < 5; level++) {
+    await waitForGameInput(frame);
+    const s = await getGameState(frame);
+    expect(s.level).toBe(level);
+    await clickCanvasTarget(
+      page,
+      frame,
+      s.targets.find((t) => t.value === s.challenge.answer)!,
+    );
+    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+  }
+  await waitForGameInput(frame);
+  await page.screenshot({ path: test.info().outputPath('phase5.png'), scale: 'css' });
+  await checkFraming(page, frame);
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width < 500 && viewport.height > viewport.width) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(false);
+    await checkFraming(page, frame);
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(true);
+    await checkFraming(page, frame);
+    expect((await getGameState(frame)).level).toBe(5);
+  }
+  const s = await getGameState(frame);
+  const start = s.targets[0]!;
+  await dragCanvasTarget(page, frame, start, { ...start, x: start.x! + 70, y: start.y! + 36 });
+  await checkFraming(page, frame);
+  const wrong = s.targets.find((t) => t.value !== s.challenge.answer)!;
+  for (let i = 0; i < 2; i++) {
+    await waitForGameInput(frame);
+    await clickCanvasTarget(page, frame, wrong);
+    await expect.poll(async () => (await getGameState(frame)).attempts).toBe(i + 1);
+  }
+  await waitForGameInput(frame);
+  await expect(frame.locator('#three-status')).toContainText('Dica');
+  await checkFraming(page, frame);
+  await page.screenshot({ path: test.info().outputPath('hint.png'), scale: 'css' });
+  await clickCanvasTarget(
+    page,
+    frame,
+    s.targets.find((t) => t.value === s.challenge.answer)!,
+  );
+  await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(5);
+});

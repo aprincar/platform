@@ -6,7 +6,7 @@
   const BRAND = window.APRINCAR_BRAND;
 
   root.innerHTML = `
-    <div class="three-ui">
+    <div class="three-ui${window.parent !== window ? ' three-ui--embedded' : ''}">
       <div class="three-brand">${BRAND.lockupHtml}</div>
       <div id="three-level">Fase 1</div>
       <h1 id="three-prompt"></h1>
@@ -16,12 +16,44 @@
   `;
 
   const canvas = document.getElementById('three-canvas');
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: true
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true
+    });
+  } catch {
+    // There is no usable WebGL context on this device. Do not start a session.
+    canvas.remove();
+    document.getElementById('three-level').remove();
+    document.getElementById('three-prompt').textContent = 'Este jogo 3D não está disponível';
+    const status = document.getElementById('three-status');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Toque na seta para voltar e escolha outra brincadeira.';
+    return;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const prompt = document.getElementById('three-prompt');
+  const status = document.getElementById('three-status');
+  status.setAttribute('role', 'status');
+  status.style.minHeight = '2.6em';
+  status.style.lineHeight = '1.3';
+  const replay = window.AprincarInstructions.createReplayButton(
+    () => prompt.textContent || '',
+    message => {
+      if (status.textContent !== 'Arraste para observar e toque na forma correta.' &&
+          !status.hasAttribute('data-instruction-notice')) return;
+      status.textContent = message;
+      status.setAttribute('data-instruction-notice', '');
+    },
+    () => {
+      if (!status.hasAttribute('data-instruction-notice')) return;
+      status.textContent = 'Arraste para observar e toque na forma correta.';
+      status.removeAttribute('data-instruction-notice');
+    }
+  );
+  root.querySelector('.three-ui').append(replay);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf7f6f2);
@@ -40,36 +72,34 @@
   let level = 1;
   let answer = '';
   let locked = false;
+  let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
   let downPoint;
   let lastPoint;
   let dragging = false;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const defs = [
     {
       id: 'cube',
       label: 'cubo',
-      geom: () => new THREE.BoxGeometry(1.6, 1.6, 1.6),
-      color: 0x6f5bd7
+      geom: () => new THREE.BoxGeometry(1.6, 1.6, 1.6)
     },
     {
       id: 'sphere',
       label: 'esfera',
-      geom: () => new THREE.SphereGeometry(1.05, 40, 24),
-      color: 0x62a6d8
+      geom: () => new THREE.SphereGeometry(1.05, 40, 24)
     },
     {
       id: 'cone',
       label: 'cone',
-      geom: () => new THREE.ConeGeometry(1.05, 1.9, 40),
-      color: 0xf07867
+      geom: () => new THREE.ConeGeometry(1.05, 1.9, 40)
     },
     {
       id: 'cylinder',
       label: 'cilindro',
-      geom: () => new THREE.CylinderGeometry(0.95, 0.95, 1.8, 40),
-      color: 0x65a67a
+      geom: () => new THREE.CylinderGeometry(0.95, 0.95, 1.8, 40)
     }
   ];
 
@@ -86,87 +116,179 @@
     };
   }
 
-  function positions(count, portrait) {
-    if (!portrait) {
-      return Array.from({ length: count }, (_, index) => ({
-        x: (index - (count - 1) / 2) * 2.4,
-        y: -0.15
-      }));
-    }
+  // Native keyboard targets follow the projected shapes; pointer gestures
+  // continue through the original canvas and raycaster.
+  const controls = document.createElement('div');
+  controls.setAttribute('role', 'group');
+  controls.setAttribute('aria-label', 'Formas para escolher');
+  controls.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:2';
+  const keyboardHelp = document.createElement('span');
+  keyboardHelp.id = 'three-keyboard-help';
+  keyboardHelp.textContent = 'Setas: gire. Enter ou Espaço: escolha.';
+  keyboardHelp.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
+  controls.append(keyboardHelp);
+  root.append(controls);
+  let shapeButtons = [];
 
-    if (count <= 3) {
-      return [
-        { x: -1.28, y: 0.72 },
-        { x: 1.28, y: 0.72 },
-        { x: 0, y: -1.45 }
-      ].slice(0, count);
-    }
-
-    return [
-      { x: -1.28, y: 0.92 },
-      { x: 1.28, y: 0.92 },
-      { x: -1.28, y: -1.38 },
-      { x: 1.28, y: -1.38 }
-    ].slice(0, count);
+  function positionControls() {
+    const view = viewport();
+    const targets = publishedTargets();
+    shapeButtons.forEach((button, index) => {
+      const t = targets[index];
+      if (!t) return;
+      const mesh = objects[index];
+      // The hit target is at least 64px, but the solid can render larger.
+      // Keep the focus outline outside the visible shape and inside the stage.
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      const radius = mesh.geometry.boundingSphere.radius * 1.08;
+      const focal = playArea.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      const radiusPixels = focal * radius / Math.max(0.1, camera.position.z - radius);
+      const half = Math.min(t.w, t.h) / 2;
+      const room = Math.min(t.x - t.w / 2 - 4, view.width - t.x - t.w / 2 - 4,
+        t.y - t.h / 2 - playArea.y - 4, view.height - t.y - t.h / 2 - 4);
+      const outlineOffset = Math.max(0, Math.min(room, Math.ceil(radiusPixels - half + 4)));
+      Object.assign(button.style, {
+        outlineOffset: outlineOffset + 'px',
+        left: (view.rect.left + t.x - t.w / 2) + 'px',
+        top: (view.rect.top + t.y - t.h / 2) + 'px',
+        width: t.w + 'px',
+        height: t.h + 'px'
+      });
+    });
   }
 
-  function layoutObjects() {
-    const view = viewport();
-    const layout = positions(objects.length, view.portrait);
-
-    objects.forEach((object, index) => {
-      const point = layout[index] || { x: 0, y: 0 };
-      object.userData.baseX = point.x;
-      object.userData.baseY = point.y;
-      object.position.x = point.x;
-      object.position.y = point.y;
-      object.position.z = 0;
+  function createShapeControls(restoreFocus) {
+    for (const button of shapeButtons) button.remove();
+    shapeButtons = objects.map((object, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      // Naming the solid would give away the answer to this visual task.
+      button.setAttribute('aria-label', 'Forma ' + (index + 1));
+      button.setAttribute('aria-describedby', keyboardHelp.id);
+      button.style.cssText = 'position:fixed;background:transparent;border:0;padding:0;border-radius:14px;pointer-events:none';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        if (!locked && status.textContent === 'Arraste para observar e toque na forma correta.') {
+          status.textContent = keyboardHelp.textContent;
+        }
+      });
+      button.addEventListener('blur', () => {
+        button.style.outline = '';
+        if (status.textContent === keyboardHelp.textContent) {
+          status.textContent = 'Arraste para observar e toque na forma correta.';
+        }
+      });
+      button.addEventListener('click', () => choose(object));
+      button.addEventListener('keydown', (event) => {
+        const angles = {ArrowLeft: [0, -0.25], ArrowRight: [0, 0.25],
+          ArrowUp: [-0.25, 0], ArrowDown: [0.25, 0]};
+        const angle = angles[event.key];
+        if (angle) {
+          event.preventDefault();
+          if (!locked) {
+            objects.forEach(mesh => {
+              mesh.rotation.x += angle[0];
+              mesh.rotation.y += angle[1];
+            });
+            publish({ lastGesture: 'keyboard-rotate' });
+          }
+        } else if (event.key === 'Enter' && event.repeat) {
+          event.preventDefault();
+        }
+      });
+      controls.append(button);
+      return button;
     });
+    positionControls();
+    if (restoreFocus) shapeButtons[0]?.focus({preventScroll: true});
+  }
+
+  // Conservative clearance includes rotation, the 1.08 hint scale and idle float.
+  const clearanceRadius = 1.60;
+  const separation = 3.75;
+  let playArea;
+
+  function stageFor(view) {
+    const hud = root.querySelector('.three-ui').getBoundingClientRect();
+    const margin = 12;
+    const top = Math.min(view.height - margin - 1,
+      Math.max(margin, Math.ceil(hud.bottom - view.rect.top) + 10));
+    return {
+      x: margin,
+      y: top,
+      width: Math.max(1, view.width - margin * 2),
+      height: Math.max(1, view.height - top - margin)
+    };
+  }
+
+  function positions(count, area) {
+    const half = separation / 2;
+    // Use the usable aspect, not the device orientation: the HUD occupies
+    // proportionally more space in a short landscape viewport.
+    if (area.width / area.height >= 1.55) {
+      return Array.from({length: count}, (_, index) => ({
+        x: (index - (count - 1) / 2) * separation,
+        y: 0
+      }));
+    }
+    if (count <= 3) return [
+      {x: -half, y: half}, {x: half, y: half}, {x: 0, y: -half}
+    ].slice(0, count);
+    return [
+      {x: -half, y: half}, {x: half, y: half},
+      {x: -half, y: -half}, {x: half, y: -half}
+    ].slice(0, count);
   }
 
   function resize() {
     const view = viewport();
-    renderer.setSize(view.width, view.height, false);
+    playArea = stageFor(view);
+    const layout = positions(objects.length, playArea);
+    objects.forEach((object, index) => {
+      const point = layout[index];
+      object.userData.baseX = point.x;
+      object.userData.baseY = point.y;
+      object.position.set(point.x, point.y, 0);
+    });
 
-    camera.aspect = view.width / view.height;
-    if (view.portrait) {
-      camera.position.set(0, 0.05, 9.4);
-    } else {
-      camera.position.set(0, 0.35, 8.2);
-    }
-    camera.lookAt(0, -0.1, 0);
+    renderer.setSize(view.width, view.height, false);
+    // WebGL viewport origin is bottom-left; all game coordinates and pointer
+    // positions are top-left CSS pixels. Render only into the playable area.
+    renderer.setViewport(playArea.x, view.height - playArea.y - playArea.height,
+      playArea.width, playArea.height);
+    camera.aspect = playArea.width / playArea.height;
+    const maxX = Math.max(0, ...layout.map(p => Math.abs(p.x))) + clearanceRadius;
+    const maxY = Math.max(0, ...layout.map(p => Math.abs(p.y))) + clearanceRadius;
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    // Account for the closest surface of the rotating geometry, not just its
+    // center. This guarantees margin at all orientations and with the hint.
+    const distance = clearanceRadius + Math.max(maxX / (tan * camera.aspect), maxY / tan);
+    camera.position.set(0, 0, distance);
+    camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
-
-    layoutObjects();
     publish();
+    positionControls();
   }
 
   addEventListener('resize', resize);
 
   function publishedTargets() {
     const view = viewport();
+    const area = playArea || stageFor(view);
     camera.updateMatrixWorld(true);
 
     return objects.map((object) => {
       const projected = object.position.clone().project(camera);
-      const rawX = ((projected.x + 1) / 2) * view.width;
-      const rawY = (1 - (projected.y + 1) / 2) * view.height;
+      const x = area.x + ((projected.x + 1) / 2) * area.width;
+      const y = area.y + (1 - (projected.y + 1) / 2) * area.height;
       const size = view.touchTarget;
-      const x = Math.max(size / 2, Math.min(view.width - size / 2, rawX));
-      const y = Math.max(size / 2, Math.min(view.height - size / 2, rawY));
-
       return {
         value: object.userData.id,
         kind: 'shape',
-        x,
-        y,
-        w: size,
-        h: size,
-        normalized: {
-          x: x / view.width,
-          y: y / view.height
-        }
+        color: object.material.color.getHex(),
+        x, y, w: size, h: size,
+        normalized: { x: x / view.width, y: y / view.height }
       };
     });
   }
@@ -187,12 +309,16 @@
         portrait: view.portrait
       },
       inputReady: !locked,
+      evidenceStatus,
+      ...(evidenceStatus === 'unconfirmed' ? { lastResult: 'error' } : {}),
       attempts,
       ...values
     };
   }
 
   function round() {
+    const restoreFocus = controls.contains(document.activeElement);
+    window.AprincarInstructions.stop();
     objects.forEach((object) => {
       scene.remove(object);
       object.geometry.dispose();
@@ -201,6 +327,7 @@
 
     objects = [];
     locked = false;
+    evidenceStatus = 'idle';
     attempts = 0;
     consecutiveFailures = 0;
 
@@ -226,7 +353,7 @@
 
     const answerDef = pool.find((item) => item.id === answer);
     document.getElementById('three-prompt').textContent =
-      `Encontre o ${answerDef.label}`;
+      `Encontre ${answerDef.id === 'sphere' ? 'a' : 'o'} ${answerDef.label}`;
     document.getElementById('three-status').textContent =
       'Arraste para observar e toque na forma correta.';
 
@@ -234,11 +361,15 @@
       const mesh = new THREE.Mesh(
         definition.geom(),
         new THREE.MeshStandardMaterial({
-          color: definition.color,
+          color: spatialColorFor(definition.id, level),
           roughness: 0.45,
           metalness: 0.04
         })
       );
+      // Show depth from the first frame, even for reduced-motion users.
+      // A cylinder in the upper row is viewed from below the center of
+      // its mesh; a shallow tilt can cancel out and make it look flat.
+      mesh.rotation.set(definition.id === 'cylinder' ? 0.52 : 0.22, 0.45, 0);
       mesh.userData = {
         ...definition,
         baseX: 0,
@@ -249,6 +380,7 @@
     });
 
     resize();
+    createShapeControls(restoreFocus);
     publish({ seed });
   }
 
@@ -266,7 +398,7 @@
   }
 
   async function choose(mesh) {
-    if (locked) return;
+    if (locked || !objects.includes(mesh)) return;
 
     const failuresBeforeAttempt = consecutiveFailures;
     const assistance =
@@ -274,46 +406,58 @@
     const independent = failuresBeforeAttempt === 0;
     const ok = mesh.userData.id === answer;
 
+    window.AprincarInstructions.stop();
     locked = true;
+    shapeButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
     attempts += 1;
 
-    document.getElementById('three-status').textContent =
-      ok
-        ? 'Isso! Você reconheceu a forma ✨'
-        : 'Quase! Gire e observe de novo.';
+    status.textContent = 'Guardando resposta...';
+    evidenceStatus = 'pending';
+    publish({ assistance, independent });
 
-    publish({
-      lastResult: ok ? 'success' : 'failure',
-      assistance,
-      independent
-    });
+    try {
+      await aprincar.evidence.submit({
+        skillId: CFG.skillId,
+        result: ok ? 'success' : 'failure',
+        independent,
+        assistance,
+        difficulty: Math.min(1, 0.25 + level * 0.045),
+        confidence: ok ? 0.95 : 0.8,
+        attempts,
+        metadata: {
+          level,
+          target: answer,
+          selected: mesh.userData.id
+        }
+      });
+    } catch (error) {
+      // The host may have persisted the evidence even if its reply was lost.
+      // Do not resubmit, award a star, advance, or leave false feedback visible.
+      status.textContent = 'Registro não confirmado. Saia e tente de novo.';
+      evidenceStatus = 'unconfirmed';
+      publish({ assistance, independent: false });
+      console.warn('Aprincar 3D evidence could not be confirmed', error);
+      return;
+    }
+
+    status.textContent = ok
+      ? 'Isso! Você reconheceu a forma ✨'
+      : 'Quase! Gire e observe de novo.';
+    evidenceStatus = 'confirmed';
+    publish({ lastResult: ok ? 'success' : 'failure', assistance, independent });
 
     if (window.AprincarAudio) {
       if (ok) window.AprincarAudio.success();
       else window.AprincarAudio.softError();
     }
 
-    await aprincar.evidence.submit({
-      skillId: CFG.skillId,
-      result: ok ? 'success' : 'failure',
-      independent,
-      assistance,
-      difficulty: Math.min(1, 0.25 + level * 0.045),
-      confidence: ok ? 0.95 : 0.8,
-      attempts,
-      metadata: {
-        level,
-        target: answer,
-        selected: mesh.userData.id
-      }
-    });
-
     if (ok) {
       consecutiveFailures = 0;
-      await aprincar.rewards.request({
-        reason: 'geometry-3d',
-        amount: 2
-      });
+      // A reward is secondary to the persisted learning evidence. A slow or
+      // unavailable reward host must not strand the child in a locked round.
+      void Promise.resolve()
+        .then(() => aprincar.rewards.request({ reason: 'geometry-3d', amount: 2 }))
+        .catch((error) => console.warn('Aprincar 3D reward could not be persisted', error));
       setTimeout(() => {
         level += 1;
         round();
@@ -323,6 +467,7 @@
 
     consecutiveFailures += 1;
     locked = false;
+    shapeButtons.forEach(button => button.removeAttribute('aria-disabled'));
 
     if (consecutiveFailures >= 2) showAnswerHint();
 
@@ -335,6 +480,7 @@
   }
 
   canvas.addEventListener('pointerdown', (event) => {
+    if (locked) return;
     dragging = false;
     downPoint = { x: event.clientX, y: event.clientY };
     lastPoint = { ...downPoint };
@@ -342,7 +488,7 @@
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (!downPoint || !lastPoint) return;
+    if (locked || !downPoint || !lastPoint) return;
 
     const dx = (event.clientX - lastPoint.x) * 0.012;
     const dy = (event.clientY - lastPoint.y) * 0.008;
@@ -370,15 +516,18 @@
 
   function objectAt(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const area = playArea;
+    if (!area || localX < area.x || localX > area.x + area.width ||
+        localY < area.y || localY > area.y + area.height) return null;
+    pointer.x = ((localX - area.x) / area.width) * 2 - 1;
+    pointer.y = -((localY - area.y) / area.height) * 2 + 1;
 
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(objects)[0];
     if (hit) return hit.object;
 
-    const localX = clientX - rect.left;
-    const localY = clientY - rect.top;
     const targets = publishedTargets();
 
     let nearest = null;
@@ -405,7 +554,7 @@
     dragging = false;
     canvas.releasePointerCapture?.(event.pointerId);
 
-    if (wasDragging) return;
+    if (wasDragging || locked) return;
 
     publish({ lastGesture: 'tap' });
 
@@ -426,10 +575,9 @@
 
   function loop(time) {
     objects.forEach((object, index) => {
-      object.rotation.y += 0.004 + index * 0.001;
-      object.position.y =
-        object.userData.baseY +
-        Math.sin(time * 0.001 + index) * 0.07;
+      if (!reducedMotion.matches) object.rotation.y += 0.004 + index * 0.001;
+      object.position.y = object.userData.baseY +
+        (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);
     });
 
     renderer.render(scene, camera);

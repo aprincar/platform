@@ -1,0 +1,57 @@
+name: Dependency repair proposal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/dependency-repair.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-repair-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  propose:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Baseline audit
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+      - name: Propose compatible lockfile repairs
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high
+          git diff --stat
+          git diff --exit-code -- package.json
+          git diff --no-color --no-ext-diff -- package-lock.json > /tmp/aprincar-dependency-repair.patch
+          cat /tmp/aprincar-dependency-repair.patch
+      - name: Verify proposed dependency tree
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run verify:release-version
+          npm run typecheck
+          npm run verify:official
+          npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-repair-${{ github.event.pull_request.head.sha }}
+          path: /tmp/aprincar-dependency-repair.patch
+          if-no-files-found: ignore
+          retention-days: 14

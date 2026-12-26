@@ -480,6 +480,26 @@ export const SKILLS: SkillDefinition[] = [
     evidenceMode: 'assessable',
     ageGuidance: { min: 5, max: 10 },
   },
+  {
+    id: 'literacy.syllable.sound-match',
+    domain: 'literacy',
+    area: 'letters',
+    label: { 'pt-BR': 'Relacionar som e sílaba escrita' },
+    description: { 'pt-BR': 'Escolhe a sílaba escrita correspondente a uma gravação ouvida.' },
+    prerequisites: ['literacy.letter.recognition'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 5, max: 8 },
+  },
+  {
+    id: 'literacy.word.assemble-model',
+    domain: 'literacy',
+    area: 'words',
+    label: { 'pt-BR': 'Montar palavras com modelo' },
+    description: { 'pt-BR': 'Ordena sílabas para reproduzir uma palavra apresentada como modelo visual.' },
+    prerequisites: ['literacy.letter.recognition'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 5, max: 8 },
+  },
 ];
 
 const INDEX = new Map(SKILLS.map((skill) => [skill.id, skill]));

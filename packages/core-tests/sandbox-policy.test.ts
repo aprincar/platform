@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildIframePermissionsPolicy, buildSandboxDocument } from '../extension-host/src/sandbox.ts';
 
 const manifest: any = { permissions: [], optionalPermissions: [] };
@@ -63,4 +64,21 @@ test('sandbox tag parsing respects greater-than signs inside quoted attributes',
     manifest,
   );
   assert.match(html, /<head data-example="a>b"><meta http-equiv="Content-Security-Policy"/i);
+});
+
+test('host exit bridge is opt-in and does not change the game CSP', () => {
+  const input = '<html><head></head><body>ok</body></html>';
+  const plain = buildSandboxDocument(input, manifest);
+  const bridged = buildSandboxDocument(input, manifest, [], true);
+  assert.doesNotMatch(plain, /APRINCAR_REQUEST_EXIT/);
+  assert.match(bridged, /APRINCAR_REQUEST_EXIT/);
+  assert.match(bridged, /event\.source === window\.parent/);
+  assert.match(bridged, /!event\.isTrusted/);
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/;
+  assert.equal(bridged.match(csp)?.[1], plain.match(csp)?.[1]);
+});
+
+test('app shell keeps an explicit frame content policy', () => {
+  const html = readFileSync(new URL('../../apps/app/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<meta http-equiv="Content-Security-Policy" content="frame-src 'none'"\s*\/>/);
 });

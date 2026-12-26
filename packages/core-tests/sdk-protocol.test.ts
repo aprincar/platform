@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isGameMessage, PROTOCOL_VERSION } from '../extension-sdk/src/protocol.ts';
+import { isGameMessage, PROTOCOL_VERSION, normalizeEvidenceOutcome } from '../extension-sdk/src/protocol.ts';
 import * as protocol from '../extension-sdk/src/protocol.ts';
 
 test('accepts known SDK protocol messages and rejects arbitrary messages', () => {
@@ -62,4 +62,35 @@ test('runtime budget blocks extension flooding within one session', () => {
   assert.throws(() => budget.consume('reward'), /quota/i);
   budget.consume('storageWrite');
   assert.throws(() => budget.consume('storageWrite'), /quota/i);
+});
+
+test('evidence must declare a result, and legacy cues are normalized conservatively', () => {
+  const validate = protocol.validateGameMessagePayload;
+  const base = { type: 'evidence.submit', payload: { skillId: 'math.counting.1-10' } };
+  assert.equal(validate(base).ok, false);
+  assert.equal(validate({ ...base, payload: { ...base.payload, result: ['success'] } }).ok, false);
+  const payload = {
+    ...base.payload,
+    result: 'success',
+    independent: true,
+    assistance: 'visual-cue',
+    attempts: 51,
+  };
+  assert.equal(validate({ ...base, payload }).ok, true);
+  assert.deepEqual(normalizeEvidenceOutcome(payload), {
+    result: 'success',
+    independent: false,
+    assistance: 'hint',
+  });
+  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success' }), {
+    result: 'success',
+    independent: false,
+    assistance: 'guided',
+  });
+  assert.deepEqual(normalizeEvidenceOutcome({ result: 'success', independent: true }, true), {
+    result: 'observed',
+    independent: true,
+    assistance: 'none',
+  });
+  assert.throws(() => normalizeEvidenceOutcome({}), /explicit/);
 });

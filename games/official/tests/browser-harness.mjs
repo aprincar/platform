@@ -187,8 +187,8 @@ function hostPrelude(options = {}) {
     '        respond(channel.port1, message, { granted: true }); return;',
     '      }',
     '      if (message.type === "session.start") { respond(channel.port1, message, { sessionId: "browser-quality-session" }); return; }',
-    '      if (message.type === "evidence.submit") { respond(channel.port1, message, { accepted: true }); return; }',
-    '      if (message.type === "reward.request") { respond(channel.port1, message, { granted: true }); return; }',
+    '      if (message.type === "evidence.submit") { ' + (options.evidenceResponse === false ? 'return;' : options.evidenceResponse === 'reject' ? 'channel.port1.postMessage({type:"host.response",requestId:message.requestId,ok:false,error:"Synthetic evidence rejection"}); return;' : 'respond(channel.port1, message, { accepted: true }); return;') + ' }',
+    '      if (message.type === "reward.request") { ' + (options.rewardResponse === false ? 'return;' : options.rewardResponse === 'reject' ? 'channel.port1.postMessage({ type: "host.response", requestId: message.requestId, ok: false, error: "Reward unavailable" }); return;' : 'respond(channel.port1, message, { granted: true }); return;') + ' }',
     '      respond(channel.port1, message, {});',
     '    };',
     '    channel.port1.start();',
@@ -218,6 +218,10 @@ async function launchChrome() {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-browser-quality-'));
   const args = [
     '--headless=new',
+    // Use software GL in the isolated, loopback-only game harness.
+    // Recent Chromium releases no longer supply a software WebGL fallback by default.
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--disable-background-networking',
@@ -329,6 +333,26 @@ export async function startBrowserHarness() {
         enabled: true,
         maxTouchPoints: 5,
       });
+    }
+    if (options.holdInitialRender) {
+      // Test-only fixture: delay the first frame after round targets exist.
+      // Phaser queues interactive objects until its next pre-update.
+      await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        (() => {
+          const original = window.requestAnimationFrame.bind(window);
+          let released = false;
+          window.requestAnimationFrame = (callback) => original((time) => {
+            const state = window.__APRINCAR_GAME_STATE__;
+            if (!released && state?.targets?.length) {
+              window.__APRINCAR_INITIAL_RENDER_PROBE__ = { readyBeforeRender: state.inputReady };
+              released = true;
+              setTimeout(() => original(callback), 250);
+              return;
+            }
+            callback(time);
+          });
+        })()
+      ` });
     }
     const url = server.baseUrl + '/games/' + slug + '/game.html';
     await client.send('Page.navigate', { url });

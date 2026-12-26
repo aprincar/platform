@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, CheckCircle, Clock, Sparkles, Star } from 'lucide-
 import { Link, useParams, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { db } from '@aprincar/storage';
-import type { SkillState } from '@aprincar/extension-contracts';
+import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressState, SkillEvidenceList } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
@@ -13,42 +13,56 @@ export function ParentSkillDetail() {
   const navigate = useNavigate();
   const { profile, registry } = useAppStore();
 
-  const [state, setState] = useState<SkillState | null>(null);
-  const [evidences, setEvidences] = useState<any[]>([]);
+  const [snapshot, setSnapshot] = useState<{
+    profileId: string;
+    skillId: string;
+    state: SkillState | null;
+    evidence: EvidenceEvent[];
+  } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const key = profile ? profile.id + ':' + skillId : null;
+  const current = snapshot?.profileId === profile?.id && snapshot?.skillId === skillId ? snapshot : null;
+  const state = current?.state ?? null;
+  const evidences = (current?.evidence ?? []).map((ev) => ({
+    id: ev.id,
+    gameTitle: registry.find((game) => game.id === ev.gameId)?.name['pt-BR'] ?? ev.gameId,
+    date: new Date(ev.occurredAt).toLocaleString('pt-BR'),
+    result: ev.result,
+    independent: ev.independent,
+  }));
 
   const skill = getSkill(skillId);
 
   useEffect(() => {
     if (!profile || !skillId) return;
-
-    db.skillStates
-      .where('[profileId+skillId]')
-      .equals([profile.id, skillId])
-      .first()
-      .then((s) => setState(s ?? null));
-
-    db.evidence
-      .where('profileId')
-      .equals(profile.id)
-      .filter((e) => e.skillId === skillId)
-      .toArray()
-      .then((evList) => {
-        const mapped = evList.map((ev) => {
-          const game = registry.find((g) => g.id === ev.gameId);
-          return {
-            id: ev.id,
-            gameTitle: game?.name?.['pt-BR'] ?? ev.gameId,
-            date: new Date(ev.occurredAt).toLocaleDateString('pt-BR', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            result: ev.result,
-            independent: ev.independent,
-          };
-        });
-        setEvidences(mapped);
+    const profileId = profile.id;
+    let active = true;
+    setFailedKey(null);
+    void db
+      .transaction('r', [db.skillStates, db.evidence], async () => {
+        const [state, evidence] = await Promise.all([
+          db.skillStates.where('[profileId+skillId]').equals([profileId, skillId]).first(),
+          db.evidence.where('[profileId+skillId]').equals([profileId, skillId]).toArray(),
+        ]);
+        return {
+          profileId,
+          skillId,
+          state: state ?? null,
+          evidence: evidence
+            .filter((ev) => ev.trust !== 'experimental')
+            .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
+        };
+      })
+      .then((value) => {
+        if (active) setSnapshot(value);
+      })
+      .catch(() => {
+        if (active) setFailedKey(profileId + ':' + skillId);
       });
-  }, [profile?.id, skillId, registry]);
+    return () => {
+      active = false;
+    };
+  }, [profile?.id, skillId]);
 
   const skillTitle = skill?.label['pt-BR'] ?? skillId;
   const skillDesc = skill?.description['pt-BR'] ?? 'Habilidade de desenvolvimento na infância.';
@@ -61,6 +75,9 @@ export function ParentSkillDetail() {
     'perception.shapes.match': 'Procure objetos circulares e quadrados ao redor da sala.',
     'math.counting.1-10': 'Peça para contar 5 brinquedos e depois adicionar mais 2.',
     'literacy.letter.recognition': 'Procure as letras do nome da criança em placas ou embalagens.',
+    'literacy.syllable.sound-match':
+      'Escolha uma sílaba em cartões de papel depois de ouvir um adulto pronunciá-la.',
+    'literacy.word.assemble-model': 'Monte uma palavra conhecida com cartões de sílabas e um modelo escrito.',
     'writing.trace-letter': 'Faça traçados na areia, farinha ou no papel com giz de cera.',
     'logic.patterns.ab': 'Monte uma sequência de garfo, colher, garfo, colher na mesa.',
     'creativity.visual-expression': 'Desenhe livremente no papel com tintas guache ou lápis de cor.',
@@ -70,8 +87,8 @@ export function ParentSkillDetail() {
     offscreenSuggestions[skillId] ?? 'Explore atividades práticas e conversas em família no dia a dia.';
 
   return (
-    <div className="aprincar-page">
-      <section className="section-head">
+    <div className="aprincar-page approved-parent-page">
+      <section className="section-head approved-parent-header">
         <div>
           <Button
             variant="subtle"
@@ -82,61 +99,72 @@ export function ParentSkillDetail() {
           >
             Voltar para Visão Geral do Responsável
           </Button>
-          <div className="child-eyebrow">Detalhe pedagógico da habilidade</div>
+          <div className="approved-kicker">Detalhe pedagógico</div>
           <h2 style={{ fontSize: 32 }}>{skillTitle}</h2>
           <p>{skillDesc}</p>
         </div>
-        <ProgressState state={currentState} />
+        {current && <ProgressState state={currentState} />}
       </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
-        <div className="parent-card">
-          <h3>Estado de Domínio</h3>
-          <Text size="sm" c="dimmed">
-            O Aprincar avalia consistência em múltiplos contextos, sem notas escolares ou punições.
-          </Text>
-          <div style={{ marginTop: 16 }}>
-            <Progress value={confidence * 100} color="violet" radius="xl" size="lg" />
-            <Group justify="space-between" mt="xs">
-              <Text size="xs" c="dimmed">
-                Confiança pedagógica: {Math.round(confidence * 100)}%
+      {!current ? (
+        <p role={failedKey === key ? 'alert' : 'status'}>
+          {failedKey === key ? 'Não foi possível carregar esta habilidade.' : 'Carregando habilidade…'}
+        </p>
+      ) : (
+        <>
+          <div
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}
+          >
+            <div className="parent-card approved-parent-card">
+              <h3>Indícios de aprendizagem</h3>
+              <Text size="sm" c="dimmed">
+                Estimativa baseada nas atividades registradas. Não é uma avaliação clínica ou nota escolar.
               </Text>
-              <Text size="xs" c="dimmed">
-                {state?.contextCount ?? 0} contextos observados
+              <div style={{ marginTop: 16 }}>
+                <Progress value={confidence * 100} color="violet" radius="xl" size="lg" />
+                <Group justify="space-between" mt="xs">
+                  <Text size="xs" c="dimmed">
+                    Indicador interno de consistência: {Math.round(confidence * 100)}%
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {state?.contextCount ?? 0} contextos observados
+                  </Text>
+                </Group>
+              </div>
+            </div>
+
+            <div className="parent-card approved-parent-card" style={{ background: 'var(--ap-purple-soft)' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Sparkles size={20} color="var(--ap-purple)" />
+                <h3 style={{ margin: 0 }}>Sugestão fora da tela</h3>
+              </div>
+              <Text size="md" mt="sm" fw={600}>
+                {suggestion}
               </Text>
-            </Group>
+              <Text size="xs" c="dimmed" mt="xs">
+                Conectar a habilidade digital ao mundo real reforça a aprendizagem natural.
+              </Text>
+            </div>
           </div>
-        </div>
 
-        <div className="parent-card" style={{ background: 'var(--ap-purple-soft)' }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <Sparkles size={20} color="var(--ap-purple)" />
-            <h3 style={{ margin: 0 }}>Sugestão fora da tela</h3>
+          <div className="parent-card approved-parent-card">
+            <h3>Histórico de evidências registradas ({evidences.length})</h3>
+            <Text size="sm" c="dimmed" mb="md">
+              O histórico distingue tentativas, prática com apoio e observações. Atividades experimentais não
+              entram nesta avaliação.
+            </Text>
+
+            {evidences.length === 0 ? (
+              <div className="empty-state">
+                Ainda não há evidências registradas para esta habilidade. Continue brincando com atividades
+                relacionadas!
+              </div>
+            ) : (
+              <SkillEvidenceList evidences={evidences} />
+            )}
           </div>
-          <Text size="md" mt="sm" fw={600}>
-            {suggestion}
-          </Text>
-          <Text size="xs" c="dimmed" mt="xs">
-            Conectar a habilidade digital ao mundo real reforça a aprendizagem natural.
-          </Text>
-        </div>
-      </div>
-
-      <div className="parent-card">
-        <h3>Histórico de evidências registradas ({evidences.length})</h3>
-        <Text size="sm" c="dimmed" mb="md">
-          Cada rodada concluída com sucesso ou autonomia gera uma evidência pedagógica local.
-        </Text>
-
-        {evidences.length === 0 ? (
-          <div className="empty-state">
-            Ainda não há evidências registradas para esta habilidade. Continue brincando com atividades
-            relacionadas!
-          </div>
-        ) : (
-          <SkillEvidenceList evidences={evidences} />
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

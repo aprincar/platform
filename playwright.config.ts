@@ -12,7 +12,14 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   webServer: [
     { command: 'npm --prefix apps/app run dev', port: 4173, reuseExistingServer: true, timeout: 120_000 },
-    { command: 'npm --prefix apps/hub run dev', port: 4174, reuseExistingServer: true, timeout: 120_000 },
+    // The App predev above generates both snapshots before either Vite server
+    // is serving tests. Running Hub predev again would erase App's live assets.
+    {
+      command: 'npm --ignore-scripts --prefix apps/hub run dev',
+      port: 4174,
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
   ],
   use: {
     baseURL: 'http://localhost:4173',

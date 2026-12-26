@@ -31,12 +31,22 @@ export function validateExtensionManifest(input: unknown): {
   if (typeof m.version !== 'string' || !VERSION.test(m.version))
     errors.push('version must use semantic versioning');
   if (typeof m.publisher !== 'string' || m.publisher.trim().length < 2) errors.push('publisher is required');
-  if (!m.name || typeof m.name !== 'object' || Object.keys(m.name).length === 0)
+  if (
+    !m.name ||
+    typeof m.name !== 'object' ||
+    Array.isArray(m.name) ||
+    Object.keys(m.name).length === 0 ||
+    !Object.values(m.name).every((value) => typeof value === 'string' && value.trim())
+  )
     errors.push('name requires at least one locale');
   if (!m.engines || typeof m.engines.aprincar !== 'string' || m.engines.sdkProtocol !== 1)
     errors.push('engines must target Aprincar and sdkProtocol 1');
   if (m.kind === 'game') {
-    if (!m.entrypoints || typeof m.entrypoints.game !== 'string' || !m.entrypoints.game.endsWith('.html'))
+    if (
+      !m.entrypoints ||
+      typeof m.entrypoints.game !== 'string' ||
+      !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.html$/.test(m.entrypoints.game)
+    )
       errors.push('game entrypoint must be a local HTML file');
     if (typeof m.entrypoints?.game === 'string' && /^(https?:)?\/\//i.test(m.entrypoints.game))
       errors.push('game entrypoint cannot be remote');
@@ -59,8 +69,14 @@ export function validateExtensionManifest(input: unknown): {
     !m.optionalPermissions.every((p: unknown) => PERMISSIONS.includes(p as Permission))
   )
     errors.push('optionalPermissions contains unsupported permission');
-  if (!m.contributes || !Array.isArray(m.contributes.skills))
-    errors.push('contributes.skills must be an array');
+  const validSkills = (value: unknown) =>
+    Array.isArray(value) &&
+    value.every((skill) => typeof skill === 'string' && ID.test(skill)) &&
+    new Set(value).size === value.length;
+  if (!m.contributes || !validSkills(m.contributes.skills))
+    errors.push('contributes.skills must be an array of unique skill IDs');
+  if (m.contributes?.secondarySkills !== undefined && !validSkills(m.contributes.secondarySkills))
+    errors.push('contributes.secondarySkills must be an array of unique skill IDs');
   const age = m.contributes?.ageGuidance;
   if (
     age &&

@@ -88,3 +88,168 @@ test('rejects non-finite or out-of-range handwriting points', () => {
     false,
   );
 });
+
+const paths = (strokes: number[][][]) => strokes.map((stroke) => stroke.map(([x, y]) => ({ x: x!, y: y! })));
+test('accepts a natural three-stroke A, a reversed V, and separate loops and leg', () => {
+  const examples = [
+    {
+      symbol: 'A',
+      strokes: paths([
+        [
+          [0.25, 0.78],
+          [0.5, 0.22],
+        ],
+        [
+          [0.5, 0.22],
+          [0.75, 0.78],
+        ],
+        [
+          [0.36, 0.56],
+          [0.64, 0.56],
+        ],
+      ]),
+    },
+    {
+      symbol: 'V',
+      strokes: paths([
+        [
+          [0.74, 0.25],
+          [0.5, 0.75],
+          [0.26, 0.25],
+        ],
+      ]),
+    },
+    {
+      symbol: 'B',
+      strokes: paths([
+        [
+          [0.3, 0.78],
+          [0.3, 0.22],
+        ],
+        [
+          [0.3, 0.22],
+          [0.57, 0.22],
+          [0.71, 0.33],
+          [0.57, 0.48],
+          [0.3, 0.5],
+        ],
+        [
+          [0.3, 0.5],
+          [0.58, 0.5],
+          [0.74, 0.63],
+          [0.6, 0.78],
+          [0.3, 0.78],
+        ],
+      ]),
+    },
+    {
+      symbol: 'R',
+      strokes: paths([
+        [
+          [0.3, 0.22],
+          [0.3, 0.78],
+        ],
+        [
+          [0.3, 0.22],
+          [0.57, 0.22],
+          [0.71, 0.35],
+          [0.56, 0.5],
+          [0.3, 0.5],
+        ],
+        [
+          [0.48, 0.5],
+          [0.74, 0.78],
+        ],
+      ]),
+    },
+    {
+      symbol: 'T',
+      strokes: paths([
+        [
+          [0.26, 0.28],
+          [0.74, 0.28],
+        ],
+        [
+          [0.5, 0.28],
+          [0.5, 0.73],
+        ],
+      ]),
+    },
+  ];
+  for (const sample of examples) assert.equal(evaluateHandwriting(sample).recognized, true, sample.symbol);
+});
+
+test('shape scoring rejects missing essential strokes, tiny marks and scribbles', () => {
+  const examples = [
+    {
+      symbol: 'A',
+      strokes: paths([
+        [
+          [0.25, 0.78],
+          [0.5, 0.22],
+          [0.75, 0.78],
+        ],
+      ]),
+    },
+    {
+      symbol: 'B',
+      strokes: paths([
+        [
+          [0.3, 0.78],
+          [0.3, 0.22],
+        ],
+        [
+          [0.3, 0.22],
+          [0.57, 0.22],
+          [0.71, 0.33],
+          [0.57, 0.48],
+          [0.3, 0.5],
+        ],
+      ]),
+    },
+    {
+      symbol: 'R',
+      strokes: paths([
+        [
+          [0.3, 0.22],
+          [0.3, 0.78],
+        ],
+        [
+          [0.3, 0.22],
+          [0.57, 0.22],
+          [0.71, 0.35],
+          [0.56, 0.5],
+          [0.3, 0.5],
+        ],
+      ]),
+    },
+    {
+      symbol: 'A',
+      strokes: paths([
+        [
+          [0.46, 0.54],
+          [0.5, 0.46],
+          [0.54, 0.54],
+        ],
+        [
+          [0.48, 0.51],
+          [0.52, 0.51],
+        ],
+      ]),
+    },
+    {
+      symbol: 'B',
+      strokes: paths([
+        [
+          [0.1, 0.1],
+          [0.9, 0.9],
+          [0.1, 0.9],
+          [0.9, 0.1],
+          [0.1, 0.5],
+          [0.9, 0.5],
+        ],
+      ]),
+    },
+  ];
+  for (const sample of examples) assert.equal(evaluateHandwriting(sample).recognized, false, sample.symbol);
+});

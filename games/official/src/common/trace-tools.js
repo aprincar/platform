@@ -26,12 +26,61 @@
     return pixels;
   }
 
+  // Fit the actual visible stage (which excludes the HTML header and footer),
+  // not a minimum height that may extend under the action buttons.
+  function writingLayout(layout, withReference = false) {
+    const stage = layout.stage;
+    const actualHeight = stage.bottom - stage.top;
+    const buttonHeight = Math.max(layout.touchTarget, 58);
+    const gap = 8;
+    const side = !layout.portrait && actualHeight >= buttonHeight * 2 + gap + 8;
+    let drawingBounds, referenceBounds, actions;
+    if (side) {
+      const actionWidth = Math.min(148, stage.width * .22);
+      const referenceWidth = withReference ? Math.min(130, stage.width * .18) : 0;
+      const availableLeft = stage.left + (referenceWidth ? referenceWidth + gap : 0);
+      const availableWidth = stage.width - (availableLeft - stage.left) - actionWidth - gap;
+      const height = actualHeight - 12;
+      const width = Math.min(availableWidth, height * (withReference ? 1.75 : 2.4));
+      drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + 6, width, height };
+      if (withReference) referenceBounds = { left: stage.left, top: stage.top + 6, width: referenceWidth, height };
+      const x = stage.right - actionWidth / 2;
+      const y = (stage.top + stage.bottom) / 2;
+      actions = [{ x, y: y - (buttonHeight + gap) / 2, width: actionWidth, height: buttonHeight },
+        { x, y: y + (buttonHeight + gap) / 2, width: actionWidth, height: buttonHeight }];
+    } else {
+      const top = stage.top + 6;
+      const referenceHeight = withReference ? clamp(actualHeight * .20, 52, 110) : 0;
+      if (withReference) referenceBounds = { left: stage.left, top, width: stage.width, height: referenceHeight };
+      const drawingTop = top + (withReference ? referenceHeight + gap : 0);
+      const buttonY = stage.bottom - buttonHeight / 2 - 2;
+      drawingBounds = { left: stage.left, top: drawingTop, width: stage.width,
+        height: Math.max(1, buttonY - buttonHeight / 2 - gap - drawingTop) };
+      const width = Math.min((stage.width - 12) / 2, 220);
+      actions = [{ x: stage.centerX - width / 2 - 6, y: buttonY, width, height: buttonHeight },
+        { x: stage.centerX + width / 2 + 6, y: buttonY, width, height: buttonHeight }];
+    }
+    return { drawingBounds, referenceBounds, actions };
+  }
+
   function normalizePoint(pointer, bounds) {
     return {
       x: clamp((pointer.x - bounds.left) / bounds.width, 0, 1),
       y: clamp((pointer.y - bounds.top) / bounds.height, 0, 1),
       t: Date.now()
     };
+  }
+
+  function appendPoint(stroke, point) {
+    // Keep both endpoints of a slow stroke; thinning old intermediate samples
+    // avoids a fixed cap that silently cuts off the end of the drawing.
+    if (stroke.length >= 220) {
+      const last = stroke[stroke.length - 1];
+      const reduced = stroke.filter((_, i) => i % 2 === 0);
+      stroke.splice(0, stroke.length, ...reduced);
+      if (stroke[stroke.length - 1] !== last) stroke.push(last);
+    }
+    stroke.push(point);
   }
 
   function samplePaths(paths, samplesPerSegment = 8) {
@@ -52,21 +101,53 @@
     return samples;
   }
 
-  function coverage(strokes, paths, tolerance = 0.13) {
-    const drawn = (strokes || []).flat().filter((point) =>
-      Number.isFinite(point?.x) && Number.isFinite(point?.y)
-    );
-    const targets = samplePaths(paths);
-    if (!drawn.length || !targets.length) return 0;
+  function distanceToSegment(point, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const fraction = lengthSquared ? clamp(((point.x-a.x)*dx + (point.y-a.y)*dy) / lengthSquared, 0, 1) : 0;
+    return Math.hypot(point.x - (a.x + fraction * dx), point.y - (a.y + fraction * dy));
+  }
 
-    let matched = 0;
-    for (const target of targets) {
-      const found = drawn.some(
-        (point) => Math.hypot(point.x - target.x, point.y - target.y) <= tolerance
-      );
-      if (found) matched += 1;
+  function segments(strokes) {
+    const result = [];
+    for (const stroke of strokes) {
+      for (let index = 1; index < stroke.length; index++) {
+        const a = stroke[index - 1];
+        const b = stroke[index];
+        if (![a?.x,a?.y,b?.x,b?.y].every(Number.isFinite)) continue;
+        const length = Math.hypot(b.x-a.x,b.y-a.y);
+        if (length > 0) result.push({a,b,length});
+      }
     }
-    return matched / targets.length;
+    return result;
+  }
+
+  // A good guided trace both covers the reference and stays near it. Coverage
+  // alone accepts a dense scribble that happens to cross all reference points.
+  // This is still a geometric practice score, not handwriting recognition,
+  // pressure, direction, motor diagnosis, or proof of conventional writing.
+  function coverage(strokes, paths, tolerance = 0.13) {
+    const drawn = segments(strokes || []);
+    const guide = segments(paths.map(stroke => stroke.map(([x,y]) => ({x,y}))));
+    const targets = samplePaths(paths);
+    if (!drawn.length || !guide.length || !targets.length) return 0;
+    const near = (point, lines) => lines.some(({a,b}) => distanceToSegment(point,a,b) <= tolerance);
+    const recall = targets.filter(point => near(point, drawn)).length / targets.length;
+    let tracedLength = 0;
+    let closeLength = 0;
+    for (const {a,b,length} of drawn) {
+      const steps = Math.max(1, Math.ceil(length / 0.035));
+      const weight = length / steps;
+      for (let i = 0; i < steps; i++) {
+        const t = (i + 0.5) / steps;
+        const point = { x: a.x + (b.x-a.x)*t, y: a.y + (b.y-a.y)*t };
+        tracedLength += weight;
+        if (near(point, guide)) closeLength += weight;
+      }
+    }
+    const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
+    return Math.min(recall, precision);
   }
 
   window.AprincarTraceTools = {
@@ -74,6 +155,8 @@
     toPixels,
     drawGuide,
     normalizePoint,
+    writingLayout,
+    appendPoint,
     coverage
   };
 })();
