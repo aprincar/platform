@@ -1,5 +1,6 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+test.use({ hasTouch: true });
 type Target = { value: string | number; x?: number; y?: number; w?: number; h?: number; kind?: string };
 function overlap(a: Target, b: Target) {
   return Math.abs(a.x! - b.x!) < (a.w! + b.w!) / 2 - 0.5 && Math.abs(a.y! - b.y!) < (a.h! + b.h!) / 2 - 0.5;
