@@ -2766,6 +2766,19 @@ a {
 .approved-topbar .aprincar-topbar-inner {
   min-height: 76px;
 }
+@media (min-width: 981px) {
+  /* Keep the decorative gradients independent of the number of rows as
+     the catalog fills or filters. The desktop shell is capped at --ap-max. */
+  :root .approved-app:has(.approved-catalog) {
+    background-size: 100% min(150vw, calc(1.5 * var(--ap-max)));
+    background-repeat: no-repeat;
+  }
+  /* Scrolling cards should not repaint through the sticky navigation. */
+  :root .approved-app .approved-topbar {
+    background: var(--ap-surface);
+    backdrop-filter: none;
+  }
+}
 .approved-search-link,
 .approved-icon-button {
   width: 44px;
