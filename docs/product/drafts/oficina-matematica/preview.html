@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Oficina de Matemática — prévia interna</title>
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão. Conteúdo não aprovado; não salva respostas nem mede aprendizagem.
+      </p>
+      <header>
+        <p class="eyebrow">Oficina de Matemática</p>
+        <h1>Organizando coleções</h1>
+        <p>Explore uma forma de reunir quantidades. Você pode usar papel ou objetos para pensar.</p>
+      </header>
+      <section aria-labelledby="problem-title">
+        <p id="progress" class="progress">Etapa 1 de 2 · Planejar</p>
+        <h2 id="problem-title" tabindex="-1">Uma exposição de plantas</h2>
+        <p id="problem"></p>
+        <form id="form" novalidate>
+          <fieldset id="strategy-fields">
+            <legend>Como você quer organizar as cestas?</legend>
+            <label class="choice"
+              ><input type="radio" name="strategy" value="multiplicar" checked /> Calcular a quantidade nas
+              cestas</label
+            >
+            <label class="choice"
+              ><input type="radio" name="strategy" value="somar-grupos" /> Somar a quantidade de cada
+              cesta</label
+            >
+          </fieldset>
+          <div id="multiplication">
+            <label for="groups">Quantos cartões há nas sete cestas?</label
+            ><input id="groups" type="number" inputmode="numeric" min="0" max="10000" step="1" />
+          </div>
+          <fieldset id="addition" hidden>
+            <legend>Quantos cartões há em cada cesta?</legend>
+            <div class="fields" id="basket-fields"></div>
+          </fieldset>
+          <div id="answer-area" hidden>
+            <label for="answer">Quantos cartões há ao todo, incluindo os três separados?</label
+            ><input id="answer" type="number" inputmode="numeric" min="0" max="10000" step="1" />
+          </div>
+          <p id="feedback" role="status" aria-live="polite"></p>
+          <div class="actions">
+            <button type="submit" id="submit">Continuar</button
+            ><button type="button" id="back" hidden>Voltar à estratégia</button
+            ><button type="button" id="restart" hidden>Começar novamente</button>
+          </div>
+        </form>
+        <details>
+          <summary>Pensei de outra maneira</summary>
+          <p>
+            Existem outras estratégias. Converse sobre a sua com uma pessoa de confiança; esta prévia ainda
+            não consegue analisá-la.
+          </p>
+        </details>
+      </section>
+      <p class="footnote">
+        Uma resposta isolada não demonstra domínio. Esta atividade ainda precisa de revisão pedagógica e de
+        acessibilidade.
+      </p>
+    </main>
+  </body>
+</html>

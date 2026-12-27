@@ -1,0 +1,216 @@
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../apps/app/src/assets/fonts/poppins-400-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../apps/app/src/assets/fonts/poppins-400-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../../../apps/app/src/assets/fonts/poppins-700-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../../../apps/app/src/assets/fonts/poppins-700-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  font-family: 'Poppins', system-ui, sans-serif;
+  color: #0f172a;
+  background: #f8fbff;
+  line-height: 1.5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+main {
+  max-width: 720px;
+  margin: auto;
+}
+header {
+  padding: 16px 4px;
+}
+h1 {
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  line-height: 1.15;
+  margin: 8px 0;
+}
+h2 {
+  font-size: clamp(1.3rem, 4vw, 1.65rem);
+  line-height: 1.25;
+  margin: 8px 0;
+}
+.eyebrow,
+.progress {
+  font-weight: 700;
+  color: #1745a5;
+}
+.eyebrow {
+  margin: 0;
+}
+.progress {
+  font-size: 0.95rem;
+  margin: 0;
+}
+.notice {
+  background: #fff3d9;
+  border: 1px solid #e9c77c;
+  padding: 12px 16px;
+  border-radius: 14px;
+  margin: 0;
+}
+section {
+  background: #fff;
+  border: 1px solid #dce8f7;
+  border-radius: 24px;
+  box-shadow: 0 8px 26px #2563eb14;
+  padding: clamp(16px, 4vw, 28px);
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 20px 0;
+}
+legend,
+label {
+  font-weight: 650;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border: 1px solid #b5c9e6;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.choice input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: #2563eb;
+}
+input[type='number'] {
+  display: block;
+  width: min(100%, 180px);
+  min-height: 52px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 2px solid #8fa7cc;
+  border-radius: 12px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 12px;
+}
+.fields input {
+  width: 100%;
+}
+button,
+summary {
+  font: inherit;
+  font-weight: 700;
+  min-height: 52px;
+  cursor: pointer;
+}
+button {
+  border: 2px solid #1d4ed8;
+  border-radius: 12px;
+  padding: 10px 18px;
+  background: #fff;
+  color: #1745a5;
+}
+button[type='submit'] {
+  background: #1d4ed8;
+  color: #fff;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+summary {
+  display: flex;
+  align-items: center;
+  color: #1745a5;
+}
+summary::before {
+  content: '▸';
+  margin-right: 8px;
+}
+details[open] summary::before {
+  content: '▾';
+}
+details p {
+  margin: 0 0 8px;
+}
+#feedback {
+  min-height: 1.5em;
+  color: #163b80;
+  font-weight: 650;
+}
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+h2:focus-visible {
+  outline: 3px solid #245cf6;
+  outline-offset: 3px;
+}
+.footnote {
+  font-size: 0.9rem;
+  color: #425572;
+}
+.notice,
+.footnote {
+  overflow-wrap: anywhere;
+}
+[hidden] {
+  display: none !important;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body {
+    padding: 12px 16px;
+  }
+  header {
+    padding: 8px 4px;
+  }
+  section {
+    padding: 16px;
+  }
+}
