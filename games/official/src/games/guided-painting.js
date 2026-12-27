@@ -10,8 +10,7 @@
     { name: 'coral', color: C.coral, symbol: '■' }
   ];
 
-  // Match the centered touch area published for accessible controls, even
-  // when the visible ink is inset or the region is a smaller circle.
+  // Match the published touch area even where palette ink is inset for its outline.
   function enableTarget(shape, width, height) {
     shape.setInteractive({
       useHandCursor: true,
@@ -20,10 +19,20 @@
     });
   }
 
-  // Phaser dispatches pointerup for both touchend and touchcancel.
-  const onTap = (action) => (pointer) => {
-    if (!pointer.wasCanceled) action();
-  };
+  function bindTap(target, action) {
+    // Phaser sends pointerup to the release target, even on touchcancel.
+    // It also reuses pointers, so a press released elsewhere must not arm
+    // this target for the next gesture.
+    const presses = new WeakMap();
+    target.on('pointerdown', (pointer) => {
+      if (pointer.primaryDown) presses.set(pointer, pointer.downTime);
+    });
+    target.on('pointerup', (pointer) => {
+      const beganHere = presses.get(pointer) === pointer.downTime;
+      presses.delete(pointer);
+      if (beganHere && !pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) action();
+    });
+  }
 
   class GuidedPaintingScene extends window.AprincarBaseScene {
     createControls() {
@@ -219,7 +228,7 @@
         const button = this.addControl(`Tinta ${entry.name}`, cell.x, cell.y, size, size, () => select('keyboard-color'));
         button.setAttribute('aria-pressed', String(entry === this.selected));
         paletteControls.push({ entry, swatch, button });
-        swatch.on('pointerup', onTap(() => select('tap-color')));
+        bindTap(swatch, () => select('tap-color'));
       });
 
       const roundShift = (this.level - 1) % PALETTE.length;
@@ -231,7 +240,7 @@
 
       const regions = [
         { id: 'circulo', type: 'circle', x: 0.24, y: 0.42, w: 0.25, h: 0.34, target: requirements[0] },
-        { id: 'quadrado', type: 'rect', x: 0.72, y: 0.40, w: 0.30, h: 0.30, target: requirements[1] },
+        { id: 'quadrado', type: 'square', x: 0.72, y: 0.40, w: 0.30, h: 0.30, target: requirements[1] },
         { id: 'jardim', type: 'rect', x: 0.50, y: 0.78, w: 0.58, h: 0.20, target: requirements[2] }
       ];
 
@@ -245,12 +254,17 @@
       for (const [index, region] of regions.entries()) {
         const x = canvasBounds.left + (singleRow ? (index + 0.5) / regions.length : region.x) * canvasBounds.width;
         const y = canvasBounds.top + (singleRow ? 0.5 : region.y) * canvasBounds.height;
-        const w = Math.max(layout.touchTarget, (singleRow ? 0.24 : region.w) * canvasBounds.width);
-        const h = singleRow ? Math.max(layout.touchTarget, Math.min(w, canvasBounds.height * 0.64))
+        const slotWidth = Math.max(layout.touchTarget, (singleRow ? 0.24 : region.w) * canvasBounds.width);
+        const slotHeight = singleRow ? Math.max(layout.touchTarget, Math.min(slotWidth, canvasBounds.height * 0.64))
           : Math.max(layout.touchTarget, region.h * canvasBounds.height);
+        // Only the garden stretches. Draw the shape, its cue and its controls
+        // from the same dimensions in both orientations.
+        const side = Math.min(slotWidth, slotHeight);
+        const w = region.type === 'rect' ? slotWidth : side;
+        const h = region.type === 'rect' ? slotHeight : side;
         let shape;
         if (region.type === 'circle') {
-          shape = this.add.circle(x, y, Math.min(w, h) / 2, 0xf8fafc)
+          shape = this.add.circle(x, y, side / 2, 0xf8fafc)
             .setStrokeStyle(4, 0x94a3b8);
         } else {
           shape = this.add.rectangle(x, y, w, h, 0xf8fafc)
@@ -283,7 +297,7 @@
           this.publish(regions, canvasBounds, 'paint-region');
         };
         const button = this.addControl(label(), x, y, w, h, paint);
-        shape.on('pointerup', onTap(paint));
+        bindTap(shape, paint);
       }
 
       const checkLabel = 'Conferir pintura';
@@ -312,7 +326,7 @@
           paintedRegions: Object.keys(this.painted).length
         });
       };
-      check.on('pointerup', onTap(checkPainting));
+      bindTap(check, checkPainting);
       this.addControl('Conferir pintura', checkPosition.x, checkPosition.y, checkPosition.width, buttonHeight, checkPainting);
       this.positionControls();
       if (focusedIndex >= 0) this.controlTargets[resizing ? focusedIndex : 0]?.button.focus({ preventScroll: true });

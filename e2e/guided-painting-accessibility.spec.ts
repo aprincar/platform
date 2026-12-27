@@ -13,7 +13,43 @@ for (const [width, height] of [
     await completeOnboarding(page, 'Teste', 5);
     const { frame } = await openGame(page, 'aprincar.guided-painting', 'Pintura por Cores');
     await waitForGameInput(frame);
-    await page.screenshot({ path: test.info().outputPath(`painting-${width}x${height}.png`) });
+    const shot = await page.screenshot({
+      path: test.info().outputPath(`painting-${width}x${height}.png`),
+      scale: 'css',
+    });
+    const circle = (await frame.getByRole('button', { name: /Região círculo/ }).boundingBox())!;
+    const square = (await frame.getByRole('button', { name: /Região quadrado/ }).boundingBox())!;
+    for (const box of [circle, square]) expect.soft(Math.abs(box.width - box.height)).toBeLessThan(1);
+    // Check actual pixels too. A long thin rectangle can otherwise announce
+    // itself as a square, and a cue can drift above the circle after reflow.
+    const pixels = await page.evaluate(
+      async ({ data, circle, square }) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const surface = document.createElement('canvas');
+        surface.width = image.width;
+        surface.height = image.height;
+        const ctx = surface.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const at = (x: number, y: number) => ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
+        const radius = Math.min(circle.width, circle.height) / 2;
+        const [r, g, b] = at(circle.x + circle.width / 2 - 8, circle.y + circle.height / 2 - radius + 18);
+        const side = Math.min(square.width, square.height);
+        const cx = square.x + square.width / 2;
+        const cy = square.y + square.height / 2;
+        const edges = [at(cx + side / 2, cy), at(cx, cy + side / 2)];
+        return {
+          blueInside: r! < 80 && g! < 145 && b! > 185,
+          squareEdges: edges.every(
+            ([red, green, blue]) =>
+              Math.abs(red! - 148) < 20 && Math.abs(green! - 163) < 20 && Math.abs(blue! - 184) < 20,
+          ),
+        };
+      },
+      { data: shot.toString('base64'), circle, square },
+    );
+    expect(pixels).toEqual({ blueInside: true, squareEdges: true });
     const state = await getGameState(frame);
     const targets = state.targets.filter((target) =>
       ['palette-choice', 'paint-region', 'action'].includes(target.kind || ''),

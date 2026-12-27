@@ -62,3 +62,41 @@ test('canceled touches never select, paint or submit an attempt', async ({ page,
   await tap('jardim');
   await expect(frame.getByRole('button', { name: /Região jardim.*pintada de verde/ })).toBeAttached();
 });
+
+test('a release over another painting control never submits, paints or changes ink', async ({
+  page,
+  browserName,
+}) => {
+  const { frame, point, tap } = await openPainting(page);
+  const check = point('Conferir pintura');
+  const garden = point('jardim');
+  const yellow = point('amarelo');
+  const green = point('verde');
+  const gap = { x: (green.x + point('coral').x) / 2, y: green.y };
+  const before = await getGameState(frame);
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+  for (const mode of cdp ? ['touch', 'mouse'] : ['mouse']) {
+    for (const [from, to] of [
+      [garden, check],
+      [check, gap],
+      [gap, check],
+      [yellow, garden],
+      [garden, yellow],
+    ] as const) {
+      if (mode === 'touch' && cdp) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 4 });
+        await page.mouse.up();
+      }
+      await frame.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      expect(await getGameState(frame), mode).toEqual(before);
+    }
+  }
+  await tap('Conferir pintura');
+  await expect.poll(() => getGameState(frame)).toMatchObject({ attempts: 1, lastResult: 'failure' });
+});
