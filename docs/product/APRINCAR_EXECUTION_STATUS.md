@@ -243,3 +243,5 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - `845127e` separa o teste 3D de ACK perdido em dois casos: perda de todas as respostas mantém o jogo bloqueado, enquanto perda da primeira permite retry com uma evidência e recompensa únicas. Passou 2/2 em preview isolado com Chrome sandbox; log `/projetos/kiver/aprincar-audit/ack-reward/spatial-retry.log`. Regressão integrada completa ainda deve ser repetida.
 
 - A divisão 6/8 iniciada em `8fb4f22` foi interrompida por SIGTERM (exit 143) após 27/31 casos aprovados e nenhum erro até então; não é PASS. Log `/projetos/kiver/aprincar-audit/integrado-8fb4f22/e2e-shard-6-of-8.log`. Os servidores dessa execução foram encerrados para evitar reutilização de bundle antigo.
+
+- Os retestes de painel, trilha e ACK 3D no código de `147c29e` passaram 5/5 em prévia local com Chrome sandbox; log `/projetos/kiver/aprincar-audit/integrado-147c29e/regression-preview.log`. A tentativa anterior não iniciou por `EMFILE` nos observadores do Vite (`regression.log`); usou-se build e prévia local, sem alterar limites globais. Isso fecha essas regressões focadas, não as shards completas.
