@@ -172,27 +172,7 @@
       this.locked = true;
       await super.create();
       try {
-        let index = await aprincar.storage.get('paint:index');
-        const legacy = await aprincar.storage.get('paint:last');
-        if (index != null && (!Array.isArray(index.ids) || index.ids.some(id => typeof id !== 'string'))) {
-          throw new Error('Invalid drawing index');
-        }
-        // Resume an interrupted deletion before exposing the gallery again.
-        if (index?.pendingDelete != null) {
-          if (typeof index.pendingDelete !== 'string' || !index.ids.includes(index.pendingDelete)) {
-            throw new Error('Invalid pending deletion');
-          }
-          await aprincar.storage.remove(`paint:${index.pendingDelete}`);
-          index = { version: 1, ids: index.ids.filter(id => id !== index.pendingDelete) };
-          await aprincar.storage.set('paint:index', index);
-        }
-        this.paintIds = index?.ids ?? [];
-        // Legacy drawings are kept under their original key until explicitly deleted.
-        if (legacy && !Array.isArray(index?.ids)) this.paintIds.unshift('last');
-        this.paintId = this.paintIds.at(-1) ?? null;
-        const saved = this.paintId === 'last' ? legacy : this.paintId ? await aprincar.storage.get(`paint:${this.paintId}`) : null;
-        if (this.paintId && !saved) throw new Error('Drawing missing from storage');
-        this.loadPainting(saved);
+        await this.restorePaintGallery();
         this.onViewportResize();
       } catch (error) {
         this.statusText.setText('Não foi possível recuperar o desenho.');
@@ -202,6 +182,60 @@
       }
       this.locked = false;
       this.updateState({ inputReady: true });
+    }
+
+    async restorePaintGallery() {
+      let index = await aprincar.storage.get('paint:index');
+      const validId = id => typeof id === 'string' && id.length > 0 && id !== 'index';
+      if (index != null && (!Array.isArray(index.ids) || index.ids.some(id => !validId(id)) ||
+        new Set(index.ids).size !== index.ids.length || (index.pendingDelete != null && index.pendingSave != null))) {
+        throw new Error('Invalid drawing index');
+      }
+      // The SDK writes one key at a time. Resume an interrupted operation
+      // before presenting the gallery, without inventing evidence on reload.
+      if (index?.pendingDelete != null) {
+        if (!index.ids.includes(index.pendingDelete)) throw new Error('Invalid pending deletion');
+        await aprincar.storage.remove(`paint:${index.pendingDelete}`);
+        index = { version: 1, ids: index.ids.filter(id => id !== index.pendingDelete) };
+        await aprincar.storage.set('paint:index', index);
+      }
+      if (index?.pendingSave != null) {
+        const id = index.pendingSave;
+        if (!validId(id) || index.ids.includes(id)) throw new Error('Invalid pending save');
+        const recovered = await aprincar.storage.get(`paint:${id}`);
+        if (recovered != null) this.loadPainting(recovered);
+        index = { version: 1, ids: recovered == null ? index.ids : [...index.ids, id] };
+        await aprincar.storage.set('paint:index', index);
+      }
+      const legacy = !index || index.ids.at(-1) === 'last' ? await aprincar.storage.get('paint:last') : null;
+      this.legacyWithoutIndex = Boolean(legacy && !index);
+      this.paintIds = index?.ids ?? (legacy ? ['last'] : []);
+      this.paintId = this.paintIds.at(-1) ?? null;
+      const saved = this.paintId === 'last' ? legacy : this.paintId ? await aprincar.storage.get(`paint:${this.paintId}`) : null;
+      if (this.paintId && !saved) throw new Error('Drawing missing from storage');
+      this.loadPainting(saved);
+    }
+
+    async storePainting() {
+      const id = this.paintId || crypto.randomUUID();
+      const creating = !this.paintIds.includes(id);
+      if (creating) {
+        await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds, pendingSave: id });
+      } else if (this.legacyWithoutIndex) {
+        await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds });
+      }
+      await aprincar.storage.set(`paint:${id}`, {
+        version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
+      });
+      if (creating) {
+        const ids = [...this.paintIds, id];
+        await aprincar.storage.set('paint:index', { version: 1, ids });
+        this.paintIds = ids;
+      }
+      this.paintId = id;
+      this.legacyWithoutIndex = false;
+      this.paintDirty = false;
+      this.confirmDelete = false;
     }
 
     loadPainting(saved) {
@@ -268,9 +302,9 @@
         const id = this.paintIds[next];
         const saved = await aprincar.storage.get(`paint:${id}`);
         if (!saved || !Array.isArray(saved.strokes)) throw new Error('Drawing not available');
+        this.loadPainting(saved);
         this.paintId = id;
         this.selectedColor = C.blue;
-        this.loadPainting(saved);
         this.onViewportResize();
         this.statusText.setText(`Desenho ${next + 1} de ${this.paintIds.length}.`);
       } catch (error) {
@@ -664,16 +698,7 @@
           this.updateState({ inputReady: false });
           let confirmed = false;
           try {
-            const id = this.paintId || crypto.randomUUID();
-            const ids = this.paintIds.includes(id) ? this.paintIds : [...this.paintIds, id];
-            await aprincar.storage.set(`paint:${id}`, {
-              version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
-            });
-            await aprincar.storage.set('paint:index', { version: 1, ids });
-            this.paintId = id;
-            this.paintIds = ids;
-            this.paintDirty = false;
-            this.confirmDelete = false;
+            await this.storePainting();
             const hasInk = this.paintStrokes.some(stroke => stroke.color !== 0xffffff && stroke.points.length > 1);
             if (hasInk) await this.recordOutcome(
               'observed', { creative: true, strokeCount: this.paintStrokes.length },
@@ -681,7 +706,7 @@
             );
             confirmed = true;
             this.statusText.setText('Desenho guardado com carinho! ✨');
-            this.updateState({ paintSaved: true, paintId: id, paintCount: ids.length, lastResult: hasInk ? 'observed' : 'saved' });
+            this.updateState({ paintSaved: true, paintId: this.paintId, paintCount: this.paintIds.length, lastResult: hasInk ? 'observed' : 'saved' });
           } catch (error) {
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
