@@ -4,7 +4,8 @@ import early from '../../docs/product/drafts/jornadas-iniciais/jornadas.json';
 import * as workshop from '../../docs/product/drafts/oficina-matematica/desafios.mjs';
 import * as lab from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
 import {
-  historia,
+  leituras,
+  opcoesEmOrdem,
   localizar,
   producaoAberta,
 } from '../../docs/product/drafts/oficina-leitura-espaco/atividades.mjs';
@@ -14,6 +15,7 @@ import {
   mostrarEmprestimos,
 } from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
 import { route, net } from './space.js';
+import { extraWorkshop } from './workshop.js';
 import { numbers } from './numbers.js';
 
 const main = document.querySelector('main');
@@ -69,12 +71,13 @@ function open(title, render) {
   root = add('article');
   message = document.createElement('div');
   message.setAttribute('role', 'status');
-  render(ui);
-  root.append(message);
+  render({ ...ui, feedback: message });
+  if (!message.parentNode) root.append(message);
 }
-function group(title) {
+function group(title, layout = '') {
   add('h2', title);
   const grid = add('div', '', root, 'grid');
+  if (layout) grid.classList.add(layout);
   return (label, render) => button(label, () => open(label, render), grid);
 }
 function observe() {
@@ -182,20 +185,46 @@ function rotation(items) {
   const n = Math.floor(Math.random() * items.length);
   return items.slice(n).concat(items.slice(0, n));
 }
+const previousOrder = new Map();
 function workshopView() {
-  const read = group('Leitura e espaço');
-  read(historia.titulo, () => {
-    add('p', historia.texto);
-    for (const item of historia.perguntas) {
-      add('h2', item.pergunta);
-      const row = add('div', '', root, 'row');
-      const feedback = add('p');
-      feedback.setAttribute('role', 'status');
-      for (const option of rotation(item.opcoes))
-        button(option, () => (feedback.textContent = localizar(item.id, option).mensagem), row);
-    }
-    add('aside', historia.producao + ' ' + producaoAberta().mensagem);
-  });
+  const read = group('Leitura e espaço', 'workshop-grid');
+  for (const story of leituras)
+    read(story.titulo, () => {
+      add('p', story.texto);
+      for (const item of story.perguntas) {
+        add('h2', item.pergunta);
+        const row = add('div', '', root, 'row reading');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', item.pergunta);
+        const feedback = add('p');
+        feedback.setAttribute('role', 'status');
+        const previous = previousOrder.get(item.id);
+        const n = item.opcoes.length;
+        const start = previous === undefined ? Math.floor(Math.random() * n) : (previous + 1) % n;
+        previousOrder.set(item.id, start);
+        for (const option of opcoesEmOrdem(item, start)) {
+          const choice = button(
+            option,
+            () => {
+              for (const control of row.children)
+                control.setAttribute('aria-pressed', String(control === choice));
+              feedback.textContent = localizar(item.id, option).mensagem;
+            },
+            row,
+          );
+          choice.setAttribute('aria-pressed', 'false');
+        }
+      }
+      add('h2', 'Converse sobre o texto');
+      add('p', story.justificativa);
+      if (story.producao) add('aside', story.producao + ' ' + producaoAberta().mensagem);
+      add(
+        'p',
+        'Explique sua ideia em voz alta ou no papel. A justificativa aguarda revisão humana.',
+        root,
+        'hint',
+      );
+    });
   read('Caminho até a biblioteca', route);
   read('Planificação do cubo', net);
   const math = group('Matemática em situações');
@@ -207,6 +236,7 @@ function workshopView() {
     'Complete a igualdade',
   ];
   workshop.situacoes.forEach((task, i) => math(names[i], () => numbers(task, workshop.avaliar, ui)));
+  extraWorkshop(group);
 }
 function labView() {
   const media = group('Leitura, mídia e investigação');

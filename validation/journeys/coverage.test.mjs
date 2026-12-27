@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { atividades } from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
 import { titulos, variantes } from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
-import { historia } from '../../docs/product/drafts/oficina-leitura-espaco/atividades.mjs';
+import { casos } from '../../docs/product/drafts/oficina-matematica/gabaritos.fixture.mjs';
+import { percursos } from '../../docs/product/drafts/oficina-matematica/percursos.mjs';
+import { leituras } from '../../docs/product/drafts/oficina-leitura-espaco/atividades.mjs';
 
 const read = (file) => readFileSync('docs/product/drafts/' + file, 'utf8');
 const early = JSON.parse(read('jornadas-iniciais/jornadas.json'));
@@ -92,9 +94,10 @@ const lab = variantes.map((task) => ({
 // The existing browser suite covers real touch, keyboard and geometry.
 // This sweep exercises every listed choice and numeric path via DOM events
 // against the exact single-file review artifact with networking disabled.
-function checkPackage({ cards, early, workshop, lab, historia, atividades }) {
+function checkPackage({ cards, early, workshop, lab, leituras, atividades, casos, percursos }) {
   const main = document.querySelector('main');
-  const status = () => main.querySelector('article > [role="status"]:last-child').textContent;
+  const status = () =>
+    main.querySelector('article > [role="status"]:last-child, .path-step + [role="status"]').textContent;
   const check = (ok, description) => {
     if (!ok) throw new Error(main.querySelector('h1').textContent + ' — ' + description);
   };
@@ -161,6 +164,10 @@ function checkPackage({ cards, early, workshop, lab, historia, atividades }) {
       back();
     }
   }
+  const fill = (control, value) => {
+    control.value = String(value);
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  };
   const verifyPaths = (pairs, success) => {
     const strategy = Array.from(main.querySelectorAll('select')).at(-1);
     check(strategy.options.length === pairs.length, 'strategy count');
@@ -168,10 +175,6 @@ function checkPackage({ cards, early, workshop, lab, historia, atividades }) {
       change(strategy, index);
       const input = Array.from(main.querySelectorAll('input'));
       check(!status() && input.length === values.length, 'initial fields for strategy ' + index);
-      const fill = (control, value) => {
-        control.value = String(value);
-        control.dispatchEvent(new Event('input', { bubbles: true }));
-      };
       input.forEach((field, i) => fill(field, values[i]));
       click('Conferir');
       check(status() === success, 'valid attempt ' + values.join('/') + ' got ' + status());
@@ -183,22 +186,116 @@ function checkPackage({ cards, early, workshop, lab, historia, atividades }) {
     }
   };
   click('8–10 anos');
-  click(historia.titulo);
-  includes(historia.texto);
-  includes(historia.producao);
-  for (const q of historia.perguntas) {
+  const answers = { objeto: 'biblioteca', dia: 'sexta-feira', material: 'papel', apoio: 'duas caixas' };
+  const readingOrder = (q) => {
     const question = Array.from(main.querySelectorAll('h2')).find((node) => node.textContent === q.pergunta);
-    const feedback = question.nextElementSibling.nextElementSibling;
-    for (const option of q.opcoes) {
-      click(option);
-      const correct = option === { objeto: 'biblioteca', dia: 'sexta-feira' }[q.id];
+    const row = question.nextElementSibling;
+    return { row, feedback: row.nextElementSibling, first: row.firstElementChild.textContent };
+  };
+  for (const story of leituras) {
+    click(story.titulo);
+    includes(story.texto);
+    if (story.producao) includes(story.producao);
+    includes(story.justificativa);
+    includes('revisão humana');
+    const initial = new Map();
+    for (const q of story.perguntas) {
+      const { row, feedback, first } = readingOrder(q);
+      initial.set(q.id, first);
+      for (const option of q.opcoes) {
+        const selected = click(option);
+        const correct = option === answers[q.id];
+        check(
+          feedback.textContent.includes(correct ? 'aparece no texto' : 'Releia'),
+          'reading feedback for ' + option,
+        );
+        check(
+          selected.getAttribute('aria-pressed') === 'true' &&
+            row.querySelectorAll('[aria-pressed=true]').length === 1,
+          'reading choice',
+        );
+      }
+    }
+    back();
+    click(story.titulo);
+    for (const q of story.perguntas) {
+      const { row, feedback, first } = readingOrder(q);
       check(
-        feedback.textContent.includes(correct ? 'aparece no texto' : 'Releia'),
-        'reading feedback for ' + option,
+        first !== initial.get(q.id) && !feedback.textContent && !row.querySelector('[aria-pressed=true]'),
+        'rotate and clear ' + q.id,
       );
     }
+    back();
   }
-  back();
+  for (const task of percursos) {
+    const [, answer, plans] = casos.find(([id]) => id === task.id);
+    click(task.title);
+    const picker = main.querySelector('select');
+    check(picker.options.length === 2, 'quantity variations');
+    change(picker, task.variante - 1);
+    includes(task.enunciado);
+    includes(task.requisito);
+    if (task.reta) {
+      const { inicio, fim, marca, intervalos } = task.reta;
+      const ruler = main.querySelector('[role=img]');
+      const description = ruler.getAttribute('aria-label');
+      for (const part of [inicio, fim, intervalos + ' intervalos', marca + 'º intervalo'])
+        check(description.includes(part), 'ruler description');
+      const ticks = ruler.querySelectorAll('.ticks > span');
+      check(ticks.length === intervalos + 1 && ticks[marca].classList.contains('mark'), 'ruler ticks');
+    }
+    for (const strategy of task.strategies) {
+      const fields = Object.entries(plans[strategy.id]);
+      const selected = click(strategy.label);
+      check(selected.getAttribute('aria-pressed') === 'true', 'strategy choice');
+      const input = Array.from(main.querySelectorAll('input'));
+      check(input.length === fields.length && !status(), 'step count');
+      for (const [i, [key, value]] of fields.entries()) {
+        const field = strategy.fields[i];
+        check(field.key === key && input[i].labels[0].textContent === field.label, 'field order');
+        fill(input[i], value);
+      }
+      fill(input[0], fields[0][1] + 1);
+      click('Continuar');
+      check(
+        status() && !main.textContent.includes('Conferir') && !main.textContent.includes(task.transferencia),
+        'incorrect plan',
+      );
+      fill(input[0], fields[0][1]);
+      check(!status(), 'stale plan feedback');
+      click('Continuar');
+      const result = main.querySelector('input');
+      check(
+        result.labels[0].textContent === task.answers[0].label && result === document.activeElement,
+        'answer focus',
+      );
+      fill(result, typeof answer === 'string' ? '1,11' : answer + 1);
+      click('Conferir');
+      const wrong = status();
+      check(wrong && !main.textContent.includes(task.transferencia), 'incorrect result');
+      fill(result, answer);
+      check(!status(), 'stale result feedback');
+      click('Conferir');
+      check(
+        status() === 'A estratégia e o resultado combinam.' && status() !== wrong,
+        'correct plan and result ' + task.id,
+      );
+      includes(task.transferencia);
+      includes('Compare os caminhos');
+      fill(result, '');
+      check(!status() && !main.textContent.includes(task.transferencia), 'stale comparison');
+      click('Rever a estratégia');
+      check(main.querySelector('input').value === String(fields[0][1]), 'return to plan');
+    }
+    for (const strategy of task.strategies) {
+      click(strategy.label);
+      const values = Array.from(main.querySelectorAll('input'), (input) => input.value);
+      check(values.join('/') === Object.values(plans[strategy.id]).join('/'), 'plan retained per strategy');
+    }
+    change(picker, 2 - task.variante);
+    check(!status() && !main.querySelector('input').value, 'variant resets attempt');
+    back();
+  }
   for (const [title, a, b] of workshop) {
     click(title);
     verifyPaths([a, b], 'A estratégia e o resultado combinam.');
@@ -246,12 +343,24 @@ function checkPackage({ cards, early, workshop, lab, historia, atividades }) {
 for (const engine of [chromium, webkit]) {
   test(
     engine.name() +
-      ' • private package retains every physical prompt, all 154 numeric paths and the human review gate offline',
+      ' • private package retains every physical prompt, all 202 numeric paths and the human review gate offline',
     async (t) => {
       assert.equal(cards.length, 12);
       assert.equal(early.physicalMissions.length, 17);
       assert.equal(early.tracks.length, 10);
       assert.ok(early.tracks.every((track) => track.contexts.length === 3));
+      assert.equal(leituras.length, 2);
+      assert.equal(workshop.length, 5);
+      assert.equal(percursos.length, 24);
+      assert.deepEqual(
+        percursos.map(({ id }) => id),
+        casos.map(([id]) => id),
+      );
+      assert.ok(
+        percursos.every(
+          (task) => task.privado && task.revisao === 'pendente' && task.strategies.length === 2,
+        ),
+      );
       assert.equal(lab.length, 72);
       assert.equal(atividades.length, 5);
       const browser = await engine.launch(
@@ -280,7 +389,16 @@ for (const engine of [chromium, webkit]) {
         Storage.prototype.setItem = forbidden;
       });
       await page.goto(pathToFileURL('dist/journeys/index.html').href);
-      await page.evaluate(checkPackage, { cards, early, workshop, lab, historia, atividades });
+      await page.evaluate(checkPackage, {
+        cards,
+        early,
+        workshop,
+        lab,
+        leituras,
+        atividades,
+        casos,
+        percursos,
+      });
       assert.deepEqual(errors, []);
     },
   );

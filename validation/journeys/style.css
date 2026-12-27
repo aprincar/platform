@@ -318,3 +318,71 @@ article > .row {
   flex: 1 1 6rem;
   margin-block: 0;
 }
+@media (min-width: 38rem) {
+  .workshop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .workshop-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.prior summary {
+  min-height: 52px;
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ap-action);
+}
+.strategies [aria-pressed='true'],
+.reading [aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ruler {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 700;
+  padding: 32px 16px 12px;
+  border-radius: 12px;
+  background: var(--ap-soft);
+}
+.ticks {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: space-between;
+  position: relative;
+  margin-bottom: 8px;
+}
+.ticks::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  border-top: 2px solid;
+}
+.ticks span {
+  width: 3px;
+  height: 16px;
+  border-inline-start: 3px solid;
+}
+.ticks .mark::before {
+  content: '';
+  display: block;
+  margin: -18px 0 0 -9px;
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-top: 14px solid var(--ap-action);
+}
+
+.path-step,
+.path-discussion:not(:empty) {
+  margin-top: 24px;
+}
+.path-discussion h2:focus-visible {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+}

@@ -12,16 +12,22 @@ Abra `dist/journeys/index.html` no navegador sem rede. O arquivo reúne os dados
 
 O teste requer Chromium com sandbox e WebKit. Se necessário, indique o executável Chrome em `PLAYWRIGHT_EXECUTABLE_PATH`. As variáveis opcionais `WEBKIT_LIBRARY_PATH` e `WEBKIT_PRELOAD` destinam-se a bibliotecas locais verificadas. As capturas ficam em `test-results/journeys`, ou no local definido por `JOURNEY_REPORT`. Use uma pasta externa ao Playwright para conservar as provas entre execuções.
 
-| Faixa     | Material para o revisor                                                            | Limite                                                                                       |
-| --------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 2–3       | 12 cartões físicos e três propostas mediadas                                       | O adulto opera a tela. Sons são imitados em família, sem clipes aprovados.                   |
-| 4–5 e 6–7 | Dez trilhas, três contextos por trilha, 17 convites físicos                        | Mediação presencial. Sem pontuação, narração aprovada ou prontidão inferida.                 |
-| 8–10      | Cinco situações matemáticas com duas estratégias, bilhete, trajetos e planificação | O gabarito cobre apenas os passos modelados. A produção aberta requer leitura humana.        |
-| 11–14     | Seis temas com três conjuntos por ano proposto e cinco investigações de mídia      | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
+| Faixa     | Material para o revisor                                                                        | Limite                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2–3       | 12 cartões físicos e três propostas mediadas                                                   | O adulto opera a tela. Sons são imitados em família, sem clipes aprovados.                   |
+| 4–5 e 6–7 | Dez trilhas, três contextos por trilha, 17 convites físicos                                    | Mediação presencial. Sem pontuação, narração aprovada ou prontidão inferida.                 |
+| 8–10      | 29 situações matemáticas com duas estratégias, duas leituras, bilhete, trajetos e planificação | O gabarito cobre apenas os passos modelados. A produção aberta requer leitura humana.        |
+| 11–14     | Seis temas com três conjuntos por ano proposto e cinco investigações de mídia                  | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
 
 O adulto seleciona o contexto e pode encerrar a qualquer momento. As observações ficam apenas na tela atual. Não há conta, acesso ao perfil, telemetria, certificado, gravação de voz, escrita de evidências ou integração com o SDK. Os testes verificam interação por toque emulado, teclado, recuperação, contraste das faces selecionadas, dimensões, bloqueio de APIs de armazenamento e ausência de pedidos HTTP. Eles não certificam aprendizagem, segurança de materiais físicos ou acessibilidade em dispositivo real.
 
 As etapas 39–45 continuam abertas até completar as famílias e variantes do plano, a integração por prontidão, o áudio, as atividades de transferência, a homologação dos conteúdos e a validação de cada percurso. A disponibilidade deste arquivo não autoriza piloto com crianças.
+
+### Oficina de 8 a 10 anos
+
+A coleção inicial mantém suas cinco situações. As 24 situações adicionais ficam agrupadas por ano proposto, com escolha livre, duas variações por contexto e duas estratégias por variação. A revisão confere os passos antes de pedir o resultado. Voltar à estratégia mantém a tentativa enquanto a variação estiver aberta. Trocar o conjunto ou sair da atividade descarta os valores. As comparações e os convites fora da tela aparecem após conferir o raciocínio e o resultado. A indicação de ano aguarda avaliação.
+
+Nas duas leituras, a posição das opções muda a cada abertura durante a mesma sessão. A resposta fechada remete ao texto. A justificativa é oral ou em papel e aguarda revisão humana. A prévia não avalia nem armazena essa produção.
 
 ### Projeto de mural
 
