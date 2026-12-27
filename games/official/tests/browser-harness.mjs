@@ -222,7 +222,6 @@ async function launchChrome() {
     // Recent Chromium releases no longer supply a software WebGL fallback by default.
     '--use-gl=angle',
     '--use-angle=swiftshader',
-    '--no-sandbox',
     '--disable-dev-shm-usage',
     '--disable-background-networking',
     '--disable-default-apps',

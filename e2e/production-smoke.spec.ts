@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Production Live Smoke Test', () => {
-  test('opens published app, passes local onboarding, and views Child Home', async ({ page }) => {
+test.describe('Local smoke test', () => {
+  test('opens the app, completes onboarding, and views Child Home', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('https://aprincar.github.io/platform/app/');
+    await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Quem vai brincar?' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Vamos criar seu espaço' })).toBeVisible({
+      timeout: 15000,
+    });
     await page.getByLabel('Nome ou apelido').fill('Alice');
     await page.getByRole('button', { name: 'Continuar' }).click();
 
@@ -13,16 +15,17 @@ test.describe('Production Live Smoke Test', () => {
     await page.getByRole('button', { name: '6', exact: true }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
 
-    await expect(page.getByRole('heading', { name: 'O que já gosta de explorar?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O que gosta de explorar?' })).toBeVisible();
     await page.getByRole('button', { name: 'Continuar' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Interesses' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O que desperta curiosidade?' })).toBeVisible();
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page.getByRole('heading', { name: 'Tempo para brincar' })).toBeVisible();
     await page.getByRole('button', { name: 'Criar meu espaço' }).click();
 
-    await expect(page.getByText('Oi, Alice!')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Mundos de Descoberta' })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir perfil e controles' }).click();
+    await expect(page.getByRole('menuitem', { name: /Alice/ })).toBeVisible();
+    await expect(page.getByText('Categorias em destaque')).toBeVisible();
   });
 });
