@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { literacyDraft } from '../src/challenges/literacy.mjs';
-import { loadReviewedRecordings, recordingChecklist, validateWav } from '../scripts/literacy-recordings.mjs';
+import { isCalendarDate, loadReviewedRecordings, recordingChecklist, validateWav } from '../scripts/literacy-recordings.mjs';
 
 // Synthetic alternating PCM is a parser fixture only, never pedagogical audio.
 function fixtureWav() {
@@ -64,4 +66,41 @@ test('only reviewed unchanged audio is embedded; draft and original remain untou
     row.status = 'pending'; write();
     assert.equal(loadReviewedRecordings(literacyDraft, directory).clips[row.id].status, 'draft');
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('impossible calendar dates do not approve a recording', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-audio-date-'));
+  try {
+    const bytes = fixtureWav();
+    const row = { ...recordingChecklist(literacyDraft)[0], status: 'approved',
+      recordedBy: 'fixture-author', reviewedBy: 'fixture-reviewer', reviewedAt: '2026-02-30',
+      license: 'fixture', sha256: createHash('sha256').update(bytes).digest('hex') };
+    fs.writeFileSync(path.join(directory, row.file), bytes);
+    fs.writeFileSync(path.join(directory, 'recordings.json'), JSON.stringify({version:1,locale:'pt-BR',recordings:[row]}));
+    assert.throws(() => loadReviewedRecordings(literacyDraft, directory), /review/);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test('impossible calendar dates do not approve the content review', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-content-date-'));
+  try {
+    const script = fileURLToPath(new URL('../scripts/literacy-review-kit.mjs', import.meta.url));
+    const env = { ...process.env, APRINCAR_RECORDINGS_DIR: directory };
+    execFileSync(process.execPath, [script, '--export'], { env });
+    const file = path.join(directory, 'content-review.json');
+    const sheet = JSON.parse(fs.readFileSync(file, 'utf8'));
+    sheet.status = 'approved'; sheet.reviewedBy = 'fixture-reviewer'; sheet.reviewedAt = '2026-02-30';
+    fs.writeFileSync(file, JSON.stringify(sheet));
+    const report = JSON.parse(execFileSync(process.execPath, [script], { env, encoding: 'utf8' }));
+    assert.ok(report.issues.includes('Catalog approval missing'));
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test('review date accepts valid leap days and rejects malformed or impossible dates', () => {
+  assert.equal(isCalendarDate('2024-02-29'), true);
+  for (const value of ['2025-02-29', '2026-02-30', '2026-04-31', '2026-13-01', '2026-2-01', '', null]) {
+    assert.equal(isCalendarDate(value), false, String(value));
+  }
 });

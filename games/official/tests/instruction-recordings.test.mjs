@@ -42,6 +42,9 @@ test('instruction bank binds only approved local recordings to the exact game an
     assert.equal(approved[slug][prompt].sha256, row.sha256);
     assert.equal(approved[slug]['Toque em outros bichos.'], undefined);
     assert.equal(approved['memory-animals'], undefined);
+    row.reviewedAt = '2026-02-30'; write();
+    assert.throws(() => loadReviewedInstructions(directory, [slug]), /review/i);
+    row.reviewedAt = '2026-12-02';
     row.status = 'pending'; write();
     assert.deepEqual(Object.keys(loadReviewedInstructions(directory, [slug])), []);
     row.status = 'approved'; row.reviewedBy = row.recordedBy; write();

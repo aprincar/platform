@@ -5,6 +5,13 @@ import { createHash } from 'node:crypto';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 
+// Date.parse normalizes impossible dates (for example 30 February).
+export function isCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value + 'T00:00:00Z');
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 // Limit recordings to simple PCM WAV, which can be produced by free tools
 // and decoded by supported browsers without a separate codec or network.
 export function validateWav(bytes) {
@@ -80,8 +87,7 @@ export function loadReviewedRecordings(catalog, directory) {
     if (row.status === 'pending') continue;
     if (row.status !== 'approved' || !nonempty(row.recordedBy) || !nonempty(row.reviewedBy) ||
         !nonempty(row.license) || row.recordedBy.trim() === row.reviewedBy.trim() ||
-        typeof row.reviewedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.reviewedAt) ||
-        !Number.isFinite(Date.parse(row.reviewedAt)) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
+        !isCalendarDate(row.reviewedAt) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
       throw new Error('Missing independent review or license: ' + row.id);
     }
     const audioPath = path.join(directory, item.file);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { validateWav } from './literacy-recordings.mjs';
+import { isCalendarDate, validateWav } from './literacy-recordings.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
@@ -69,8 +69,7 @@ export function loadReviewedInstructions(directory, officialSlugs) {
     if (row.status === 'pending') continue;
     if (row.status !== 'approved' || !nonempty(row.recordedBy) || !nonempty(row.reviewedBy) ||
         row.recordedBy.trim() === row.reviewedBy.trim() || !nonempty(row.license) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(row.reviewedAt ?? '') ||
-        !Number.isFinite(Date.parse(row.reviewedAt)) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
+        !isCalendarDate(row.reviewedAt) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
       throw new Error('Missing independent instruction review or license: ' + row.id);
     }
     const audioPath = path.join(directory, row.file);
