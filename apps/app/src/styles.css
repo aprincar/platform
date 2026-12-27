@@ -1273,6 +1273,15 @@ a {
   :root {
     --ap-bottom-nav-height: 72px;
   }
+  /* Keep keyboard focus clear of the sticky header and fixed navigation. */
+  :root:has(.approved-bottom-nav) {
+    scroll-padding-block-start: calc(66px + env(safe-area-inset-top));
+    scroll-padding-block-end: calc(var(--ap-bottom-nav-height) + 8px + env(safe-area-inset-bottom));
+  }
+  .approved-mobile-topbar .brand-link {
+    align-items: center;
+    min-height: var(--ap-touch-target);
+  }
   .desktop-topbar {
     display: none;
   }
@@ -3414,6 +3423,9 @@ a {
     font-size: 15px;
   }
   .approved-bottom-nav {
+    /* Keep scrolled headings and actions from showing through the controls. */
+    background: var(--ap-surface);
+    backdrop-filter: none;
     grid-template-columns: repeat(5, 1fr) !important;
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
