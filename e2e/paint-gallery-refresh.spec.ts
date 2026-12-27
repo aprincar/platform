@@ -71,10 +71,46 @@ test('an interrupted gallery operation leaves the current draft untouched', asyn
   });
   state = await getGameState(frame);
   await clickCanvasTarget(page, frame, state.targets.find(item => item.value === 'Galeria')!);
-  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Não foi possível atualizar a galeria');
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Galeria indisponível. Tente de novo.');
   state = await getGameState(frame);
   expect(state.paintStrokeCount).toBe(1);
   expect(state.paintSaved).toBe(false);
   expect(state.inputReady).toBe(true);
   await expect(frame.getByRole('button', { name: 'Guardar', exact: true })).toBeVisible();
 });
+
+for (const viewport of [
+  { width: 320, height: 720 },
+  { width: 568, height: 320 },
+  { width: 820, height: 1180 },
+  { width: 1280, height: 800 },
+]) {
+  test(`gallery refresh error remains usable at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await completeOnboarding(page, 'Teste');
+    const { frame } = await openGame(page, 'aprincar.paint-free', 'Pintura Livre');
+    await waitForGameInput(frame);
+    const initial = await getGameState(frame);
+    await drawCanvasStrokeInTarget(page, frame, initial.targets.find(item => item.value === 'paint-zone')!, [{x: .2, y: .2}, {x: .7, y: .2}]);
+    await frame.evaluate(() => {
+      const storage = (window as any).aprincar.storage;
+      const get = storage.get.bind(storage);
+      storage.get = (key: string) => key === 'paint:index' ? Promise.reject(new Error('test read failure')) : get(key);
+    });
+    const gallery = frame.getByRole('button', { name: 'Galeria', exact: true });
+    await gallery.focus();
+    await expect(gallery).toBeFocused();
+    await page.keyboard.press('Enter');
+    const feedback = frame.locator('.aprincar-game-feedback');
+    await expect(feedback).toContainText('Galeria indisponível. Tente de novo.');
+    await expect(gallery).toBeFocused();
+    expect((await getGameState(frame)).paintStrokeCount).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('gallery-error.png'), fullPage: true });
+    const feedbackBox = await feedback.boundingBox();
+    for (const label of ['Desfazer', 'Novo', 'Galeria', 'Guardar']) {
+      const box = await frame.getByRole('button', { name: label, exact: true }).boundingBox();
+      expect(box && feedbackBox && (box.y + box.height <= feedbackBox.y + 1 || feedbackBox.y + feedbackBox.height <= box.y + 1), label).toBe(true);
+    }
+  });
+}

@@ -681,7 +681,7 @@
             this.statusText.setText(this.paintIds.length ? `Desenhos guardados: ${this.paintIds.length}.` : 'Nenhum desenho guardado.');
           } catch (error) {
             if (epoch !== this.sceneEpoch) return;
-            this.statusText.setText('Não foi possível atualizar a galeria. Tente novamente.');
+            this.statusText.setText('Galeria indisponível. Tente de novo.');
             console.warn('Could not refresh drawing gallery', error);
           } finally {
             if (epoch === this.sceneEpoch) {
