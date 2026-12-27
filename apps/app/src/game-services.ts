@@ -318,6 +318,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   '1.1.46-basket.1',
                   '1.1.47-recovery.1',
                   '1.1.48-gallery.1',
+                  '1.1.49-gesture.1',
                 ].includes(manifest.version);
                 if (!requiresProof && !legacyVersions.has(manifest.version))
                   throw new Error('Unrecognized official reward contract');
