@@ -21,13 +21,15 @@
           "id": "rimas-2",
           "setting": "roupas",
           "invitation": "O adulto apresenta mão, pão e meia numa conversa sobre um passeio.",
-          "observableAction": "Escolhe ou propõe uma palavra para brincar com mão."
+          "observableAction": "Escolhe ou propõe uma palavra para brincar com mão.",
+          "support": { "modelar": "Diga mão e pão devagar. Repita o final de cada uma e faça uma pausa." }
         },
         {
           "id": "rimas-3",
           "setting": "personagens",
           "invitation": "O adulto inventa um sapo e propõe sapato, papo e casa, convidando a comparar sons.",
-          "observableAction": "Escolhe uma palavra e pode explicar com suas palavras."
+          "observableAction": "Escolhe uma palavra e pode explicar com suas palavras.",
+          "support": { "modelar": "Diga sapo e papo devagar. Repita o final de cada uma e faça uma pausa." }
         }
       ],
       "transferMissionId": "J45-01",

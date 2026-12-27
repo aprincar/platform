@@ -35,10 +35,26 @@ test('cada faixa possui cinco objetivos distintos e três contextos com ação o
         assert.ok(!contextIds.has(context.id), `contexto duplicado: ${context.id}`);
         contextIds.add(context.id);
         assert.ok(text(context.invitation) && text(context.observableAction));
+        if (context.support !== undefined) {
+          assert.ok(
+            context.support && typeof context.support === 'object' && !Array.isArray(context.support),
+          );
+          for (const [mode, value] of Object.entries(context.support)) {
+            assert.ok(['modelar', 'experimentar', 'transferir'].includes(mode));
+            assert.ok(text(value));
+          }
+        }
       }
     }
   }
   assert.equal(data.tracks.length, 10);
+});
+
+test('the rhyme examples use the existing pair for the selected context', () => {
+  const rimas = data.tracks.find((track) => track.id === 'rimas');
+  assert.match(rimas.support.modelar, /bola e mola/);
+  assert.match(rimas.contexts[1].support.modelar, /mão e pão/);
+  assert.match(rimas.contexts[2].support.modelar, /sapo e papo/);
 });
 
 test('toda trilha aponta para transferência física apropriada e 4–5 tem doze missões', () => {

@@ -148,9 +148,11 @@ function starters(i) {
       }
       const suggestion = add('p', track.support.modelar);
       suggestion.setAttribute('role', 'status');
-      support.onchange = () => {
-        suggestion.textContent = track.support[support.value];
-      };
+      function updateSuggestion() {
+        const text = track.contexts[cursor].support?.[support.value] ?? track.support[support.value];
+        if (suggestion.textContent !== text) suggestion.textContent = text;
+      }
+      support.onchange = updateSuggestion;
       const content = add('div');
       content.setAttribute('aria-live', 'polite');
       function show() {
@@ -159,6 +161,7 @@ function starters(i) {
         add('h2', c.setting[0].toUpperCase() + c.setting.slice(1), content);
         add('p', c.invitation, content);
         add('aside', c.observableAction, content);
+        updateSuggestion();
       }
       show();
       button('Outro contexto', () => {
