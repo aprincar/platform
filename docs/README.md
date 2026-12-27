@@ -1,5 +1,14 @@
 # Aprincar Platform documentation
 
+## Plano diretor aprovado (2–14 anos)
+
+- [Plano de conclusão — 56 etapas](product/APRINCAR_PLANO_DIRETOR_2_A_14.md)
+- [Design e revisão visual](../DESIGN.md)
+- [Skill de qualidade frontend](../skills/frontend-design-quality/SKILL.md)
+- [Prompt de execução local/autônoma](../prompts/APRINCAR_AUTOPILOT_2_A_14.md)
+
+A aprovação do plano autoriza execução local incremental; não equivale a homologação externa, merge em main ou publicação.
+
 ## Scope
 
 The platform repository contains the React + TypeScript + Vite PWA, the standalone Hub and the shared packages that implement the extension boundary.
