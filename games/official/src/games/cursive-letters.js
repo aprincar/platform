@@ -14,6 +14,19 @@
   };
 
   class CursiveLettersScene extends window.AprincarBaseScene {
+    updateState(values) {
+      super.updateState(values);
+      const unavailable = this.locked || this.roundPauseOpen || this.traceActionIsDrawing?.();
+      for (const button of this.traceActionButtons ?? []) {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
+
+    configureTraceActions(actions) {
+      TRACE.configureTraceActions(this, actions);
+    }
+
     // Include inconclusive checks, which bypass recordEvidence.
     recordOutcome(result, metadata, options) {
       const skillId = ['li', 'le', 'mi'].includes(this.challenge.answer)
@@ -98,6 +111,7 @@
         'draw-zone'
       );
 
+      this.traceActionGeometry = actions;
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
