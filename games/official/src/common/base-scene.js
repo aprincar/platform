@@ -51,8 +51,9 @@
         });
       }
 
-      await aprincar.session.start({ mode: CFG.mode });
+      const session = await aprincar.session.start({ mode: CFG.mode });
       if (epoch !== this.sceneEpoch) return;
+      this.configurePractice?.(session);
       if (CFG.roundSession) {
         try {
           const previous = await window.AprincarRoundSession.restore();

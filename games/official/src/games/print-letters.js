@@ -11,7 +11,76 @@
     E: [[[0.30, 0.18], [0.30, 0.82]], [[0.30, 0.20], [0.76, 0.20]], [[0.30, 0.50], [0.66, 0.50]], [[0.30, 0.80], [0.76, 0.80]]]
   };
 
+  // Copies may be offset or smaller. Preserve aspect, discontinuities,
+  // retracing and stroke order. Never enlarge a short mark into a letter.
+  function centerCopy(strokes, paths) {
+    let left = 1, right = 0, top = 1, bottom = 0;
+    for (const stroke of strokes) for (const { x, y } of stroke) {
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    if (bottom - top < 0.32) return strokes;
+    const model = paths.flat();
+    const xs = model.map(([x]) => x), ys = model.map(([, y]) => y);
+    const scale = (Math.max(...ys) - Math.min(...ys)) / (bottom - top);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return strokes.map(stroke => stroke.map(({ x, y }) => ({
+      x: cx + (x - (left + right) / 2) * scale,
+      y: cy + (y - (top + bottom) / 2) * scale
+    })));
+  }
+
   class PrintLettersScene extends window.AprincarBaseScene {
+    configurePractice(session) {
+      if (!this.gameHud || session?.copyPractice !== true) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'aprincar-writing-mode';
+      button.addEventListener('click', () => {
+        if (this.locked || this.roundPauseOpen || this.strokes.length || this.attempts) return;
+        this.copyPractice = !this.copyPractice;
+        this.nextRound();
+      });
+      this.gameHud.classList.add('has-copy');
+      this.gameHud.append(button);
+      this.modeButton = button;
+    }
+
+    updateState(values) {
+      super.updateState(values);
+      this.syncModeButton();
+    }
+
+    syncModeButton() {
+      if (!this.modeButton) return;
+      this.modeButton.disabled = Boolean(this.locked || this.roundPauseOpen || this.strokes.length || this.attempts);
+      this.modeButton.textContent = this.copyPractice ? 'Com guia' : 'Copiar';
+    }
+
+    showModel(key) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      for (const stroke of PATHS[key]) {
+        const line = document.createElementNS(svg.namespaceURI, 'polyline');
+        line.setAttribute('points', stroke.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', 'currentColor');
+        line.setAttribute('stroke-width', '8');
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('stroke-linejoin', 'round');
+        svg.append(line);
+      }
+      this.gameHud.querySelector('.aprincar-game-prompt').append(svg);
+    }
+
+    recordOutcome(result, metadata, options) {
+      if (!this.challenge?.copy) return super.recordOutcome(result, metadata, options);
+      return super.recordOutcome(result, { ...metadata, interaction: 'copy-model' },
+        { ...options, skillId: 'writing.copy-letter', independent: false });
+    }
+
     nextRound() {
       this.detachTraceInput?.();
       this.clearRound();
@@ -21,9 +90,12 @@
       const key = entries[(this.level - 1) % entries.length];
       this.challenge = {
         answer: key,
+        ...(this.copyPractice ? { copy: true } : {}),
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
       };
-      this.promptText.setText(`Trace a letra de forma ${key}`);
+      this.promptText.setText(this.copyPractice ? `Copie a letra ${key}` : `Trace a letra de forma ${key}`);
+      if (this.copyPractice) this.showModel(key);
+      this.syncModeButton();
 
       this.renderTraceRound();
     }
@@ -57,7 +129,7 @@
 
       const guide = this.add.graphics();
       const guideAlpha = Math.max(0.13, 0.42 - (this.level - 1) * 0.035);
-      const guidePixels = TRACE.drawGuide(
+      const guidePixels = this.challenge.copy ? [] : TRACE.drawGuide(
         guide,
         paths,
         drawingBounds,
@@ -97,7 +169,10 @@
       TRACE.bindTraceInput(this, { zone, ink, caption, drawingBounds, clear, check }, async () => {
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
-        const { score, retryMessage, outcome } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
+        const strokes = this.challenge.copy ? centerCopy(this.strokes, paths) : this.strokes;
+        const verdict = TRACE.assessTrace(strokes, paths, tolerance, threshold);
+        const { score, outcome } = verdict;
+        const retryMessage = this.challenge.copy ? 'Olhe o modelo e complete a letra.' : verdict.retryMessage;
         await this.submitResult(score >= threshold, {
           assessment: outcome,
           traceKey: key,
@@ -127,6 +202,7 @@
         strokeCount: this.strokes.length,
         inputReady: !this.locked && previousState.inputReady
       };
+      this.syncModeButton();
     }
   }
 

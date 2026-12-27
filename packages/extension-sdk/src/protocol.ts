@@ -255,6 +255,13 @@ export function evidenceMetadataForStorage(
   for (const [key, item] of Object.entries(metadata)) {
     // Numeric selections and targets from counting, basket and tower keep their v1 values.
     if (typeof item !== 'string') continue;
+    if (
+      key === 'interaction' &&
+      item === 'copy-model' &&
+      gameId === 'aprincar.print-letters' &&
+      skillId === 'writing.copy-letter'
+    )
+      continue;
     if (STORED_TEXT_DOMAINS[key]?.has(item) || game?.[key]?.has(item)) continue;
     if (exactReference && (key === 'mechanic' || key === 'targetId' || key === 'catalogVersion')) continue;
     delete metadata[key];

@@ -73,7 +73,15 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);
 
       if (manifest.id !== gameId) throw new Error('Game manifest identity mismatch');
-      if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+      const profile = await db.profiles.get(profileId);
+      if (!profile) throw new Error('Profile is no longer available');
+      const canCopy =
+        trust === 'official' &&
+        gameId === 'aprincar.print-letters' &&
+        typeof profile.age === 'number' &&
+        Number.isInteger(profile.age) &&
+        profile.age >= 5 &&
+        profile.age <= 7;
       const p = message.payload ?? {};
       const requestId =
         message.type === 'evidence.submit' || message.type === 'reward.request'
@@ -112,7 +120,8 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         case 'game.ready':
           return { profile: { id: profileId }, gameId, trust };
         case 'session.start': {
-          if (sessionId) return { sessionId };
+          const started = () => (canCopy ? { sessionId, copyPractice: true } : { sessionId });
+          if (sessionId) return started();
           const id = crypto.randomUUID();
           await db.transaction('rw', [db.profiles, db.sessions], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
@@ -128,7 +137,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           await preparePractice(id, manifest).catch(() => {
             if (sessionId === id) practice.clear();
           });
-          return { sessionId };
+          return started();
         }
         case 'session.complete':
         case 'session.abandon': {
@@ -144,6 +153,17 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             !manifest.contributes.secondarySkills?.includes(skillId)
           )
             throw new Error('Game cannot emit evidence for undeclared skill');
+          if (
+            gameId === 'aprincar.print-letters' &&
+            skillId === 'writing.copy-letter' &&
+            (!canCopy ||
+              p.metadata?.interaction !== 'copy-model' ||
+              p.independent !== false ||
+              !['matched', 'retry', 'inconclusive'].includes(p.metadata?.assessment))
+          )
+            throw new Error('Copy practice requires an eligible separate model');
+          if (p.metadata?.interaction === 'copy-model' && (!canCopy || skillId !== 'writing.copy-letter'))
+            throw new Error('Copy practice cannot be credited as tracing');
           const skill = getSkill(skillId);
           if (!skill) throw new Error('Unknown skill');
           const outcome = normalizeEvidenceOutcome(p, skill.evidenceMode === 'observational');

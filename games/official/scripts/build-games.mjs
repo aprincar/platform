@@ -49,6 +49,11 @@ const css = `
 .three-ui h1{margin-top:48px}
 
 .aprincar-game-prompt{position:absolute;top:var(--game-hud-header);left:14px;right:14px;height:var(--game-hud-prompt);display:flex;align-items:center;justify-content:center;margin:0;text-align:center;font-size:clamp(17px,4.7vw,23px);font-weight:800;line-height:1.23}
+.aprincar-embedded-hud.has-copy .aprincar-game-prompt{right:116px;gap:6px}
+.aprincar-game-prompt svg{height:52px;width:52px;flex:none;color:#1745a5;background:#eaf2ff;border-radius:12px}
+.aprincar-writing-mode{pointer-events:auto;position:absolute;right:10px;top:calc(var(--game-hud-header) + (var(--game-hud-prompt) - 48px)/2);min-height:48px;width:98px;border:2px solid #1745a5;background:#fff;color:#1745a5;border-radius:14px;font:800 15px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.aprincar-writing-mode:focus-visible{outline:3px solid #14213f;outline-offset:2px}
+.aprincar-writing-mode:disabled{cursor:default;color:#475569;background:#f1f5f9;border-color:#64748b}
 .aprincar-game-feedback-area{position:absolute;bottom:0;left:12px;right:12px;height:var(--game-hud-footer);display:flex;align-items:center;justify-content:center}
 .aprincar-game-feedback:not(:empty){padding:8px 16px;border-radius:18px;font-size:clamp(16px,4.4vw,21px);font-weight:800;line-height:1.2;text-align:center;color:#16439b;background:#eaf2ff}
 .aprincar-game-feedback[data-instruction-notice]{padding:5px 10px;font-size:14px;line-height:1.25}
