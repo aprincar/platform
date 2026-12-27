@@ -4,7 +4,7 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
   'aprincar.fruit-basket':
     'Toque ou arraste as frutas para a cesta. Nas próximas fases, junte ou retire frutas conforme o desafio. Depois, confira.',
   'aprincar.block-tower': 'Veja quantos blocos o jogo pede. Monte a torre com essa quantidade e confira.',
-  'aprincar.color-match': 'Observe as cores. Leve cada peça até o lugar que tem a mesma cor.',
+  'aprincar.color-match': 'Leve a peça até a mesma cor. Para combinar formas, ative Formas.',
   'aprincar.pattern-play': 'Observe as peças da sequência. Escolha a peça que vem depois.',
   'aprincar.letter-hunt': 'Veja a letra pedida. Encontre a mesma letra entre as opções.',
   'aprincar.write-a': 'Observe a letra e desenhe por cima do guia. Experimente com calma.',
