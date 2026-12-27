@@ -1,3 +1,4 @@
+import { setInitialPin } from './helpers';
 import { test, expect } from '@playwright/test';
 
 async function createProfile(page: import('@playwright/test').Page, age: string) {
@@ -6,6 +7,7 @@ async function createProfile(page: import('@playwright/test').Page, age: string)
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Idade aproximada').fill(age);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continuar' }).click();
+  await setInitialPin(page);
   await page.getByRole('button', { name: 'Criar meu espaço' }).click();
   await expect(page.getByRole('heading', { name: 'Jogos educativos', exact: true })).toBeVisible();
 }

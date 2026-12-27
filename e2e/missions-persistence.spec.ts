@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { completeOnboarding } from './helpers';
+import { completeOnboarding, confirmAdult } from './helpers';
 
 test('offline missions persist and remain isolated between child profiles', async ({ page }) => {
   await completeOnboarding(page, 'Sofia');
@@ -15,12 +15,15 @@ test('offline missions persist and remain isolated between child profiles', asyn
   await expect(card.getByRole('button', { name: /Missão concluída/ })).toBeVisible();
   await page.getByRole('button', { name: 'Menu de perfis' }).click();
   await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
+  await confirmAdult(page);
   await page.getByLabel('Nome ou apelido').fill('Lucas');
   await page.getByRole('button', { name: 'Criar perfil' }).click();
   await expect(page.getByRole('button', { name: 'Menu de perfis' })).toContainText('Lucas');
   await expect(card.getByRole('button', { name: /Fizemos/ })).toBeVisible();
   await page.getByRole('button', { name: 'Menu de perfis' }).click();
   await page.getByRole('menuitem', { name: 'Sofia' }).click();
+  await confirmAdult(page);
+  await page.getByRole('button', { name: 'Confirmar troca' }).click();
   await expect(card.getByRole('button', { name: /Missão concluída/ })).toBeVisible();
 });
 

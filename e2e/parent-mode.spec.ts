@@ -9,8 +9,11 @@ test.describe('Parent Mode, Screen Time and PIN Protection', () => {
     await confirmAdult(page);
     await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
     await page.getByPlaceholder('Definir PIN').fill('4321');
+    await page.getByLabel('Confirme o novo PIN').fill('4321');
     await page.getByRole('button', { name: 'Salvar PIN' }).click();
-    await expect(page.getByRole('button', { name: 'Salvo!' })).toBeVisible();
+    await expect(page.getByText('O PIN foi alterado. Entre novamente para continuar.')).toBeVisible();
+    await confirmAdult(page, '4321');
+    await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Início', exact: true }).click();
     await page.getByLabel('Menu de perfis').click();

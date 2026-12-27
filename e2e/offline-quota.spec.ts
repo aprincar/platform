@@ -45,7 +45,7 @@ test('offline download recovers from a full extension cache without losing anoth
   await page.getByRole('link', { name: /Área do responsável/ }).click();
   await confirmAdult(page);
   await page.getByRole('link', { name: /Gerenciador Offline/ }).click();
-  const adultGate = page.getByRole('textbox', { name: /Quanto é/ });
+  const adultGate = page.getByLabel('PIN do responsável');
   if (await adultGate.isVisible()) await confirmAdult(page);
   await expect(page.getByRole('heading', { name: 'Gerenciador Offline' })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'Conte os Bichos' });

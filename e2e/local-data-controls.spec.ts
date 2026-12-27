@@ -18,6 +18,7 @@ test('adult can export and erase one profile without affecting another', async (
   ).toBeVisible();
   await page.getByRole('button', { name: 'Menu de perfis' }).click();
   await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
+  await confirmAdult(page);
   await page.getByLabel('Nome ou apelido').fill('Lucas');
   await page.getByRole('button', { name: 'Criar perfil' }).click();
   await expect(page.getByRole('button', { name: 'Menu de perfis' })).toContainText('Lucas');

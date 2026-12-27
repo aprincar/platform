@@ -1,3 +1,4 @@
+import { setInitialPin } from './helpers';
 import { test, expect } from '@playwright/test';
 
 test.describe('Onboarding and Profile Creation', () => {
@@ -26,6 +27,7 @@ test.describe('Onboarding and Profile Creation', () => {
 
     await expect(page.getByRole('heading', { name: 'Tempo para brincar' })).toBeVisible();
     await page.getByRole('button', { name: /30 min/ }).click();
+    await setInitialPin(page);
     await page.getByRole('button', { name: 'Criar meu espaço' }).click();
 
     await expect(page.getByRole('button', { name: 'Menu de perfis' })).toContainText('Sofia');

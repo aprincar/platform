@@ -1,10 +1,11 @@
 import { Button, Group, PasswordInput, Select, Text } from '@mantine/core';
-import { db } from '@aprincar/storage';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Contrast, Download, LockKeyhole, Moon, ShieldCheck, Smartphone, Sun } from 'lucide-react';
 import { useAppStore } from '../app-store';
 import { normalizeThemePreference } from '../theme';
 import { LocalDataControls } from '../components/LocalDataControls';
+import { setParentPin, validParentPin } from '../parent-pin';
+import { useParentAuthorization } from '../parent-auth-context';
 
 const themeCards = [
   { value: 'light', label: 'Claro', Icon: Sun },
@@ -14,14 +15,12 @@ const themeCards = [
 ] as const;
 
 export function Settings() {
+  const authorization = useParentAuthorization();
   const { themePreference, setThemePreference } = useAppStore();
   const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
-  const [hasPin, setHasPin] = useState(false);
-
-  useEffect(() => {
-    db.settings.get('parentPin').then((record) => setHasPin(Boolean(record?.value)));
-  }, []);
+  const [pinError, setPinError] = useState('');
 
   return (
     <div className="aprincar-page approved-settings-page">
@@ -81,43 +80,59 @@ export function Settings() {
             <LockKeyhole size={22} />
             <div>
               <strong>PIN do responsável</strong>
-              <span>Protege controles e dados pedagógicos.</span>
+              <span>Ajuda a evitar acesso acidental aos controles neste aparelho.</span>
             </div>
           </div>
           <PasswordInput
+            rightSectionWidth={48}
+            visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+            styles={{ visibilityToggle: { width: 44, height: 44 } }}
             placeholder="Definir PIN"
             value={pin}
             onChange={(e) => setPin(e.currentTarget.value)}
             maxLength={8}
+            label="Novo PIN do responsável"
+            error={pinError}
+            size="lg"
+          />
+          <PasswordInput
+            rightSectionWidth={48}
+            visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+            styles={{ visibilityToggle: { width: 44, height: 44 } }}
+            label="Confirme o novo PIN"
+            value={confirmPin}
+            onChange={(e) => setConfirmPin(e.currentTarget.value)}
+            maxLength={8}
+            mt="sm"
+            size="lg"
           />
           <Group mt="md">
             <Button
               className="ap-primary"
+              size="lg"
               onClick={async () => {
-                if (pin.trim()) {
-                  await db.settings.put({ key: 'parentPin', value: pin.trim() });
-                  setHasPin(true);
+                if (!validParentPin(pin)) {
+                  setPinError('Use de 4 a 8 dígitos.');
+                  return;
+                }
+                if (pin !== confirmPin) {
+                  setPinError('Os PINs não coincidem.');
+                  return;
+                }
+                try {
+                  await setParentPin(pin, false, authorization);
+                  setPinError('');
                   setPin('');
+                  setConfirmPin('');
                   setPinSaved(true);
                   setTimeout(() => setPinSaved(false), 1800);
+                } catch {
+                  setPinError('Não foi possível salvar o PIN.');
                 }
               }}
             >
               {pinSaved ? 'Salvo!' : 'Salvar PIN'}
             </Button>
-            {hasPin && (
-              <Button
-                variant="subtle"
-                color="red"
-                onClick={async () => {
-                  await db.settings.delete('parentPin');
-                  setPin('');
-                  setHasPin(false);
-                }}
-              >
-                Remover
-              </Button>
-            )}
           </Group>
         </div>
 

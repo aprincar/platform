@@ -243,6 +243,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       async createProfile(input, legacyAge) {
         const normalized: CreateProfileInput =
           typeof input === 'string' ? { name: input, age: legacyAge } : input;
+        const dailyGoalMinutes = normalized.dailyGoalMinutes ?? 30;
         const p: ChildProfile = {
           id: crypto.randomUUID(),
           name: normalized.name.trim(),
@@ -250,15 +251,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           avatar: normalized.avatar ?? '⭐',
           interests: normalized.interests ?? [],
           focusSkills: normalized.focusSkills ?? [],
-          dailyGoalMinutes: normalized.dailyGoalMinutes,
+          dailyGoalMinutes,
           createdAt: new Date().toISOString(),
         };
         if (!p.name) throw new Error('Profile name required');
         await db.transaction('rw', [db.profiles, db.settings], async () => {
           await db.profiles.add(p);
           await db.settings.put({ key: 'selectedProfile', value: p.id });
-          if (typeof normalized.dailyGoalMinutes === 'number' && normalized.dailyGoalMinutes > 0) {
-            await db.settings.put({ key: `dailyLimit:${p.id}`, value: normalized.dailyGoalMinutes });
+          if (typeof dailyGoalMinutes === 'number' && dailyGoalMinutes > 0) {
+            await db.settings.put({ key: `dailyLimit:${p.id}`, value: dailyGoalMinutes });
           }
         });
         await refresh();

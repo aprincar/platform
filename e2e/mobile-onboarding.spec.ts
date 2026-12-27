@@ -1,3 +1,4 @@
+import { setInitialPin } from './helpers';
 import { test, expect } from '@playwright/test';
 
 for (const width of [320, 390, 430]) {
@@ -51,6 +52,7 @@ for (const width of [320, 390, 430]) {
     await form.getByRole('button', { name: /Letras/ }).click();
     await form.getByRole('button', { name: 'Continuar' }).click();
     await form.getByRole('button', { name: 'Continuar' }).click();
+    await setInitialPin(page);
     await form.getByRole('button', { name: 'Criar meu espaço' }).click();
     await expect(page.getByRole('heading', { name: 'Descobrir é uma grande aventura!' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);

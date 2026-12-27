@@ -44,13 +44,15 @@ const childItems = [
 export function RootLayout() {
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   const [newName, setNewName] = useState('');
+  const [pendingProfile, setPendingProfile] = useState<string | null>(null);
   const [newAge, setNewAge] = useState<number | string>(5);
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const { profile, profiles, selectProfile, createProfile, initialized } = useAppStore();
   const playing = path.startsWith('/play/');
-  const adultRoute = path === '/settings' || path === '/parent' || path.startsWith('/parent/');
+  const adultRoute =
+    path === '/settings' || path === '/parent' || path.startsWith('/parent/') || path === '/onboarding';
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -109,7 +111,9 @@ export function RootLayout() {
         {profiles.map((p) => (
           <Menu.Item
             key={p.id}
-            onClick={() => selectProfile(p.id)}
+            onClick={() => {
+              if (p.id !== profile?.id) setPendingProfile(p.id);
+            }}
             leftSection={
               <Avatar size="sm" color="yellow">
                 {p.avatar}
@@ -201,20 +205,41 @@ export function RootLayout() {
         centered
         radius="xl"
       >
-        <Stack>
-          <TextInput
-            label="Nome ou apelido"
-            placeholder="Ex: Lucas"
-            value={newName}
-            onChange={(e) => setNewName(e.currentTarget.value)}
-            required
-            autoFocus
-          />
-          <NumberInput label="Idade aproximada" min={2} max={14} value={newAge} onChange={setNewAge} />
-          <Button className="ap-primary" fullWidth onClick={handleCreateProfile} disabled={!newName.trim()}>
-            Criar perfil
+        <ParentGate>
+          <Stack>
+            <TextInput
+              label="Nome ou apelido"
+              placeholder="Ex: Lucas"
+              value={newName}
+              onChange={(e) => setNewName(e.currentTarget.value)}
+              required
+              autoFocus
+            />
+            <NumberInput label="Idade aproximada" min={2} max={14} value={newAge} onChange={setNewAge} />
+            <Button className="ap-primary" fullWidth onClick={handleCreateProfile} disabled={!newName.trim()}>
+              Criar perfil
+            </Button>
+          </Stack>
+        </ParentGate>
+      </Modal>
+      <Modal
+        opened={pendingProfile !== null}
+        onClose={() => setPendingProfile(null)}
+        title="Trocar perfil"
+        centered
+        radius="xl"
+      >
+        <ParentGate>
+          <Button
+            size="lg"
+            onClick={async () => {
+              if (pendingProfile) await selectProfile(pendingProfile);
+              setPendingProfile(null);
+            }}
+          >
+            Confirmar troca
           </Button>
-        </Stack>
+        </ParentGate>
       </Modal>
     </div>
   );

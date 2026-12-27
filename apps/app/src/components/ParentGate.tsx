@@ -1,25 +1,33 @@
-import { Button, PasswordInput, Text, TextInput } from '@mantine/core';
-import { db } from '@aprincar/storage';
+import { Button, PasswordInput, Text } from '@mantine/core';
+import { liveQuery } from '@aprincar/storage';
+import { ParentAuthContext } from '../parent-auth-context';
 import { useEffect, useState, type ReactNode } from 'react';
+import {
+  hasParentPin,
+  parentPinFingerprint,
+  setParentPin,
+  validParentPin,
+  verifyParentPin,
+} from '../parent-pin';
 
-// Local parental control against accidental access, not an authentication boundary
-// against someone who can inspect or modify the device's browser storage.
+const UNLOCK_MS = 5 * 60_000;
+
+// A local barrier against accidental access, not device-level authentication.
 export function ParentGate({ children }: { children: ReactNode }) {
-  const [pin, setPin] = useState<string | null>(null);
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [answer, setAnswer] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [unlocked, setUnlocked] = useState(false);
-  const [challenge] = useState(() => ({
-    a: 4 + Math.floor(Math.random() * 5),
-    b: 3 + Math.floor(Math.random() * 5),
-  }));
+  const [fingerprint, setFingerprint] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    db.settings
-      .get('parentPin')
-      .then((record) => {
-        if (active) setPin(String(record?.value ?? ''));
+    void hasParentPin()
+      .then((value) => {
+        if (active) setHasPin(value);
       })
       .catch(() => {
         if (active) setError('Não foi possível verificar o acesso. Tente recarregar a página.');
@@ -28,21 +36,70 @@ export function ParentGate({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!unlocked) return;
+    const timer = window.setTimeout(() => setUnlocked(false), UNLOCK_MS);
+    const subscription = liveQuery(parentPinFingerprint).subscribe({
+      next: (value) => {
+        if (value !== fingerprint) {
+          setNotice('O PIN foi alterado. Entre novamente para continuar.');
+          setUnlocked(false);
+        }
+      },
+      error: () => setUnlocked(false),
+    });
+    const lock = () => {
+      if (document.visibilityState !== 'visible') setUnlocked(false);
+    };
+    document.addEventListener('visibilitychange', lock);
+    return () => {
+      subscription.unsubscribe();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', lock);
+    };
+  }, [unlocked, fingerprint]);
 
-  if (unlocked) return children;
-  if (pin === null) return <Text role="status">{error || 'Verificando acesso do responsável…'}</Text>;
+  if (unlocked)
+    return <ParentAuthContext.Provider value={fingerprint}>{children}</ParentAuthContext.Provider>;
+  if (hasPin === null) return <Text role="status">{error || 'Verificando acesso do responsável…'}</Text>;
 
-  function unlock() {
-    const valid = pin
-      ? answer.trim() === pin
-      : answer.trim() !== '' && Number(answer) === challenge.a + challenge.b;
-    if (!valid) {
-      setError(pin ? 'PIN incorreto. Tente novamente.' : 'Resposta incorreta. Tente novamente.');
-      return;
-    }
-    setAnswer('');
+  async function unlock() {
+    if (busy) return;
+    setBusy(true);
     setError('');
-    setUnlocked(true);
+    setNotice('');
+    try {
+      if (!hasPin) {
+        if (!validParentPin(answer)) {
+          setError('Use de 4 a 8 dígitos.');
+          return;
+        }
+        if (answer !== confirmation) {
+          setError('Os PINs não coincidem.');
+          return;
+        }
+        const createdFingerprint = await setParentPin(answer, true);
+        setFingerprint(createdFingerprint);
+        setHasPin(true);
+        setUnlocked(true);
+      } else {
+        const result = await verifyParentPin(answer);
+        if (result === 'locked') setError('Muitas tentativas. Aguarde um minuto e tente novamente.');
+        else if (result === 'invalid') setError('PIN incorreto. Tente novamente.');
+        else if (result === 'unavailable')
+          setError('Não foi possível verificar o PIN. Recarregue e tente novamente.');
+        else {
+          setFingerprint(result.fingerprint);
+          setUnlocked(true);
+        }
+      }
+    } catch {
+      setError('Não foi possível verificar o acesso. Tente novamente.');
+    } finally {
+      setAnswer('');
+      setConfirmation('');
+      setBusy(false);
+    }
   }
 
   return (
@@ -52,32 +109,47 @@ export function ParentGate({ children }: { children: ReactNode }) {
         style={{ maxWidth: 440, width: '100%' }}
         onSubmit={(event) => {
           event.preventDefault();
-          unlock();
+          void unlock();
         }}
       >
-        <h2>{pin ? 'Acesso do responsável' : 'Confirmação do adulto'}</h2>
+        <h2>{hasPin ? 'Acesso do responsável' : 'Crie o PIN do responsável'}</h2>
         <Text size="sm" c="dimmed" mb="md">
-          {pin ? 'Digite o PIN para acessar os controles.' : 'Responda para evitar acessos acidentais.'}
+          {hasPin
+            ? 'Digite o PIN para acessar os controles.'
+            : 'Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho.'}
         </Text>
-        {pin ? (
+        {notice && (
+          <Text role="status" mb="sm">
+            {notice}
+          </Text>
+        )}
+        <PasswordInput
+          rightSectionWidth={48}
+          visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+          styles={{ visibilityToggle: { width: 44, height: 44 } }}
+          size="lg"
+          label="PIN do responsável"
+          value={answer}
+          onChange={(event) => setAnswer(event.currentTarget.value)}
+          error={error}
+          autoFocus
+          autoComplete="off"
+        />
+        {!hasPin && (
           <PasswordInput
-            label="PIN do responsável"
-            value={answer}
-            onChange={(event) => setAnswer(event.currentTarget.value)}
-            error={error}
-            autoFocus
-          />
-        ) : (
-          <TextInput
-            label={`Quanto é ${challenge.a} + ${challenge.b}?`}
-            value={answer}
-            onChange={(event) => setAnswer(event.currentTarget.value)}
-            error={error}
-            autoFocus
+            rightSectionWidth={48}
+            visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+            styles={{ visibilityToggle: { width: 44, height: 44 } }}
+            size="lg"
+            label="Confirme o PIN"
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.currentTarget.value)}
+            autoComplete="off"
+            mt="sm"
           />
         )}
-        <Button type="submit" className="ap-primary" fullWidth mt="md">
-          Entrar
+        <Button type="submit" className="ap-primary" fullWidth mt="md" loading={busy}>
+          {hasPin ? 'Entrar' : 'Criar PIN'}
         </Button>
       </form>
     </div>

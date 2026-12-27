@@ -1,3 +1,4 @@
+import { setInitialPin } from './helpers';
 import { test, expect } from '@playwright/test';
 
 test.describe('Local smoke test', () => {
@@ -22,6 +23,7 @@ test.describe('Local smoke test', () => {
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page.getByRole('heading', { name: 'Tempo para brincar' })).toBeVisible();
+    await setInitialPin(page);
     await page.getByRole('button', { name: 'Criar meu espaço' }).click();
 
     await page.getByRole('button', { name: 'Abrir perfil e controles' }).click();

@@ -88,6 +88,7 @@ export async function completeOnboarding(page: Page, name: string) {
   await expect(page.getByRole('heading', { name: 'Tempo para brincar' })).toBeVisible({
     timeout: 10000,
   });
+  await setInitialPin(page);
   await page.getByRole('button', { name: 'Criar meu espaço' }).click();
   await expect(page.getByRole('heading', { name: 'Descobrir é uma grande aventura!' })).toBeVisible({
     timeout: 15000,
@@ -232,15 +233,17 @@ export async function clickThreeTarget(page: Page, frame: Frame, target: GameTar
   await page.mouse.click(box.x + target.normalized!.x * box.width, box.y + target.normalized!.y * box.height);
 }
 
-export async function confirmAdult(page: Page) {
-  const input = page.getByRole('textbox', { name: /Quanto é/ });
+export async function setInitialPin(page: Page) {
+  const pin = page.getByLabel('PIN do responsável');
+  if (await pin.isVisible()) {
+    await pin.fill('2468');
+    await page.getByLabel('Confirme o PIN').fill('2468');
+  }
+}
+
+export async function confirmAdult(page: Page, pin = '2468') {
+  const input = page.getByLabel('PIN do responsável');
   await expect(input).toBeVisible();
-  const label = await page
-    .locator('label')
-    .filter({ hasText: /Quanto é/ })
-    .innerText();
-  const numbers = label.match(/\d+/g)?.map(Number) ?? [];
-  expect(numbers).toHaveLength(2);
-  await input.fill(String(numbers[0]! + numbers[1]!));
+  await input.fill(pin);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }

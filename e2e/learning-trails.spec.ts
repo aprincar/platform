@@ -76,6 +76,7 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   const profileMenu = page.getByRole('button', { name: /Menu de perfis|Abrir perfil e controles/ });
   await profileMenu.click();
   await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
+  await confirmAdult(page);
   await page.getByLabel('Nome ou apelido').fill('Rui');
   await page.getByRole('button', { name: 'Criar perfil' }).click();
   const desktopProfile = page.getByRole('button', { name: 'Menu de perfis' });
@@ -84,6 +85,8 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
   await profileMenu.click();
   await page.getByRole('menuitem', { name: 'Trilha' }).click();
+  await confirmAdult(page);
+  await page.getByRole('button', { name: 'Confirmar troca' }).click();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
 
   await page.goto('/parent');

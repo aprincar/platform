@@ -1,9 +1,10 @@
-import { Button, NumberInput, Text, TextInput } from '@mantine/core';
+import { Button, NumberInput, PasswordInput, Text, TextInput } from '@mantine/core';
 import { ArrowLeft, ArrowRight, Check, Palette, Puzzle, Sparkles, Type, WholeWord } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { AprincarMascot, Brand, AvatarPicker, AgePicker, InterestPicker } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
+import { hasParentPin, setParentPin, validParentPin } from '../parent-pin';
 
 export const ONBOARDING_STEPS = ['Perfil', 'Idade', 'Habilidades', 'Interesses', 'Tempo'] as const;
 const focusOptions = [
@@ -13,7 +14,7 @@ const focusOptions = [
   ['motor', Sparkles, 'Coordenação e Traçado'],
   ['creative', Palette, 'Criatividade e Cores'],
 ] as const;
-const timeOptions = [15, 30, 45, 0] as const;
+const timeOptions = [15, 30, 45, 60] as const;
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
@@ -31,6 +32,14 @@ export function Onboarding() {
   const [focusSkills, setFocusSkills] = useState<string[]>([]);
   const [interests, setInterests] = useState<string[]>(['animals']);
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(30);
+  const [requiresPin, setRequiresPin] = useState<boolean | null>(null);
+  const [parentPin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  useEffect(() => {
+    void hasParentPin()
+      .then((has) => setRequiresPin(!has))
+      .catch(() => setSaveError('Não foi possível verificar o PIN.'));
+  }, []);
   const canContinue = useMemo(
     () => (step === 0 ? name.trim().length > 0 : step === 1 ? Number(age) >= 2 && Number(age) <= 14 : true),
     [step, name, age],
@@ -50,6 +59,17 @@ export function Onboarding() {
     setSaving(true);
     setSaveError('');
     try {
+      if (requiresPin === null) throw new Error('PIN indisponível.');
+      if (requiresPin) {
+        if (!validParentPin(parentPin) || parentPin !== confirmPin) {
+          setSaveError('Informe e confirme um PIN de 4 a 8 dígitos.');
+          return;
+        }
+        await setParentPin(parentPin, true);
+        setRequiresPin(false);
+        setPin('');
+        setConfirmPin('');
+      }
       await store.createProfile({
         name: name.trim() || 'Criança Aprincar',
         age: Number(age),
@@ -181,11 +201,38 @@ export function Onboarding() {
                     className={`time-choice ${dailyGoalMinutes === minutes ? 'selected' : ''}`}
                     onClick={() => setDailyGoalMinutes(minutes)}
                   >
-                    <strong>{minutes === 0 ? 'Livre' : `${minutes} min`}</strong>
-                    <span>{minutes === 0 ? 'sem limite' : 'por dia'}</span>
+                    <strong>{minutes} min</strong>
+                    <span>por dia</span>
                   </button>
                 ))}
               </div>
+              {requiresPin && (
+                <>
+                  <PasswordInput
+                    rightSectionWidth={48}
+                    visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+                    styles={{ visibilityToggle: { width: 44, height: 44 } }}
+                    size="lg"
+                    label="PIN do responsável"
+                    description="Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho."
+                    value={parentPin}
+                    onChange={(e) => setPin(e.currentTarget.value)}
+                    autoComplete="off"
+                    mt="lg"
+                  />
+                  <PasswordInput
+                    rightSectionWidth={48}
+                    visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+                    styles={{ visibilityToggle: { width: 44, height: 44 } }}
+                    size="lg"
+                    label="Confirme o PIN"
+                    value={confirmPin}
+                    onChange={(e) => setConfirmPin(e.currentTarget.value)}
+                    autoComplete="off"
+                    mt="sm"
+                  />
+                </>
+              )}
             </section>
           )}
 

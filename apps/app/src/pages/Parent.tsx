@@ -38,9 +38,12 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../app-store';
 import { LocalDataControls } from '../components/LocalDataControls';
+import { setParentPin, validParentPin } from '../parent-pin';
+import { useParentAuthorization } from '../parent-auth-context';
 import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
 
 export function Parent() {
+  const authorization = useParentAuthorization();
   const { profile, profiles, registry, selectProfile, createProfile } = useAppStore();
   const navigate = useNavigate();
 
@@ -63,8 +66,6 @@ export function Parent() {
     [current, registry],
   );
 
-  const [pinRequired, setPinRequired] = useState(false);
-
   // Add profile modal
   const [addProfileModalOpened, { open: openAddProfileModal, close: closeAddProfileModal }] = useDisclosure();
   const [newChildName, setNewChildName] = useState('');
@@ -73,11 +74,9 @@ export function Parent() {
 
   // PIN settings state
   const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
-
-  useEffect(() => {
-    db.settings.get('parentPin').then((record) => setPinRequired(Boolean(record?.value)));
-  }, []);
+  const [pinError, setPinError] = useState('');
 
   useEffect(() => {
     if (!profile) return;
@@ -532,41 +531,59 @@ export function Parent() {
               <div className="parent-card approved-parent-card">
                 <h3>PIN de Segurança do Adulto</h3>
                 <Text size="sm" c="dimmed" mb="md">
-                  Proteja a área do responsável contra acessos acidentais.
+                  O PIN ajuda a evitar acesso acidental. Quem controla o navegador pode alterar os dados
+                  locais.
                 </Text>
                 <PasswordInput
+                  rightSectionWidth={48}
+                  visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+                  styles={{ visibilityToggle: { width: 44, height: 44 } }}
                   placeholder="Definir PIN (ex: 1234)"
                   value={newPin}
                   onChange={(e) => setNewPin(e.currentTarget.value)}
                   maxLength={8}
+                  label="Novo PIN do responsável"
+                  error={pinError}
+                  size="lg"
+                />
+                <PasswordInput
+                  rightSectionWidth={48}
+                  visibilityToggleButtonProps={{ 'aria-label': 'Mostrar ou ocultar PIN' }}
+                  styles={{ visibilityToggle: { width: 44, height: 44 } }}
+                  label="Confirme o novo PIN"
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.currentTarget.value)}
+                  maxLength={8}
+                  mt="sm"
+                  size="lg"
                 />
                 <Group mt="md">
                   <Button
                     className="ap-primary"
+                    size="lg"
                     onClick={async () => {
-                      if (newPin.trim()) {
-                        await db.settings.put({ key: 'parentPin', value: newPin.trim() });
-                        setPinRequired(true);
+                      if (!validParentPin(newPin)) {
+                        setPinError('Use de 4 a 8 dígitos.');
+                        return;
+                      }
+                      if (newPin !== confirmPin) {
+                        setPinError('Os PINs não coincidem.');
+                        return;
+                      }
+                      try {
+                        await setParentPin(newPin, false, authorization);
+                        setNewPin('');
+                        setConfirmPin('');
+                        setPinError('');
                         setPinSaved(true);
                         setTimeout(() => setPinSaved(false), 2000);
+                      } catch {
+                        setPinError('Não foi possível salvar o PIN.');
                       }
                     }}
                   >
                     {pinSaved ? 'Salvo!' : 'Salvar PIN'}
                   </Button>
-                  {pinRequired && (
-                    <Button
-                      variant="subtle"
-                      color="red"
-                      onClick={async () => {
-                        await db.settings.delete('parentPin');
-                        setPinRequired(false);
-                        setNewPin('');
-                      }}
-                    >
-                      Remover PIN
-                    </Button>
-                  )}
                 </Group>
               </div>
 
