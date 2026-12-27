@@ -287,3 +287,9 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - O jogo ainda começa com três pares; o plano pede dois. A cobertura de até dez pares em paisagem, rotação ao vivo, leitor de tela, dispositivos reais e revisão pedagógica/inclusiva permanece pendente. Etapa 32 IN_PROGRESS.
 
 - No código de `6ff76d3`, `game-ux.spec.ts` passou 2/2 em Chrome sandbox, incluindo painel único nos 13 jogos Phaser e feedback; log `/projetos/kiver/aprincar-audit/integrado-773a0ac/game-ux.log`. Novas alterações de jogos exigem repetição.
+
+## Continuidade do ambiente e Home
+
+- Uma frente iniciou `npm ci` por engano no checkout principal e o interrompeu, deixando `node_modules` incompleto durante o primeiro reteste de Home. O lock e arquivos rastreados não foram alterados. `npm ci` foi repetido com sucesso (627 pacotes, zero vulnerabilidades relatadas), Playwright 1.65.1 e typecheck foram verificados, e a build do código de `14b9cb3` concluiu (`/projetos/kiver/aprincar-audit/integrado-2d92a36/build-restored.log`). Os resultados anteriores à restauração não substituem os retestes.
+- `14b9cb3` evita exibir uma ordem provisória de recomendações enquanto a consulta é calculada, mantendo fallback e proteção etária. Em três amostras sintéticas com CPU emulada 4×, o CLS em 2 s passou de cerca de 0,1006 para 0–0,000061; não é p75 de campo. Capturas inspecionadas e método em `/projetos/kiver/aprincar-audit/perf-160837c/`. Etapa 48 continua sem homologação em aparelho real.
+- O teste offline da Home falhou em Vite dev por aguardar service worker que não é registrado nesse modo; passou 1/1 em prévia com build restaurada (`home-offline-preview.log`). Um reteste dev posterior não iniciou por `EMFILE` (`home-dev-restored.log`); reteste completo em prévia em andamento.
