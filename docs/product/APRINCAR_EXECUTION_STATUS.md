@@ -141,3 +141,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - Esses resultados se referem ao commit `9a42006`; não certificam commits posteriores nem a matriz completa de jogos, plataformas e dispositivos físicos.
 
 - `232d644`: sincroniza catálogo curricular com as 50 habilidades do Skill Graph, acrescentando os dois IDs de cursiva que faltavam. As seis relações existentes passaram a ser parciais ou de apoio, com notas e sem confiança numérica. Testes de alinhamento 3/3 e validador curricular 5/5 passaram. Isso não constitui revisão pedagógica nem completa os vínculos, metadados de fonte, ações físicas ou aprovação externa da etapa 10.
+
+## Bloqueio de isolamento em WebKit
+
+- A investigação da etapa 06 identificou uma condição de isolamento preexistente na abertura de conteúdo em iframe. A correção experimental para iniciar jogos em WebKit foi mantida fora do checkout enquanto não houver revisão de segurança e teste de regressão adequados.
+- A execução do subagente foi interrompida por revisão automática que classificou a análise como possível risco de segurança. As evidências locais para revisão privada ficam em `/projetos/kiver/aprincar-audit/pintura31-webkit`. Não abrir issue pública com detalhes exploráveis. A etapa 06 permanece IN_PROGRESS/FAIL, e o início de jogos Phaser no WebKit permanece não homologado.
