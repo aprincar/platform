@@ -178,7 +178,15 @@
             );
           });
 
-          const selected = hit?.getData('color') ?? null;
+          if (!hit) {
+            this.restorePiece(pieceContainer, stage.centerX, sourceY, true);
+            this.statusText.setText('Peça devolvida. Escolha uma cor para continuar.');
+            this.gameFeedback?.removeAttribute('data-result');
+            this.updateState({ lastGesture: 'drop-outside' });
+            return;
+          }
+
+          const selected = hit.getData('color');
           const ok = selected === this.challenge.answer;
           this.submitResult(ok, {
             target: this.challenge.answer,
