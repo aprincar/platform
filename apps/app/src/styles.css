@@ -3847,6 +3847,17 @@ a {
   border-radius: 20px;
   box-shadow: var(--ap-shadow-soft);
 }
+.parent-history-scroll-hint {
+  display: none;
+}
+@media (max-width: 767px) {
+  .parent-history-scroll-hint {
+    display: block;
+  }
+  .approved-parent-sidebar {
+    margin-inline: 0;
+  }
+}
 .approved-parent-sidebar a,
 .approved-parent-sidebar button {
   border-radius: 14px;

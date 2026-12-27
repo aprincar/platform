@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { completeOnboarding } from './helpers';
+import { completeOnboarding, confirmAdult } from './helpers';
 
 for (const behavior of ['omits', 'closes'] as const) {
   test(`host enforces the daily limit when a game ${behavior} its SDK session`, async ({ page }) => {
@@ -157,4 +157,30 @@ test('overlapping tabs count elapsed time once and both stop at the limit', asyn
     timeout: 15_000,
   });
   await other.close();
+});
+
+test('parent history does not duplicate host time and remains reachable on mobile', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeOnboarding(page, 'Teste');
+  await page.goto('/play/aprincar.counting-animals');
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: 'Sair do jogo' }).click();
+  await page.getByRole('button', { name: 'Sair e voltar' }).click();
+  await page.goto('/parent');
+  await confirmAdult(page);
+  await page.getByRole('button', { name: 'Linha do Tempo' }).click();
+  const region = page.getByRole('region', { name: 'Histórico de brincadeiras' });
+  await expect(region.locator('tbody tr')).toHaveCount(1);
+  await expect(region).toBeVisible();
+  await expect(page.getByText('Deslize para ver todas as colunas.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('history-initial.png'), fullPage: true });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
+  await region.focus();
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(region.getByRole('columnheader', { name: 'Situação' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('history-scrolled.png'), fullPage: true });
 });

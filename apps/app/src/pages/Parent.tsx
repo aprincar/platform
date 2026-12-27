@@ -473,36 +473,49 @@ export function Parent() {
               {sessions.filter((session) => session.source !== 'host').length === 0 ? (
                 <div className="empty-state">Nenhuma sessão registrada recentemente.</div>
               ) : (
-                <Table verticalSpacing="sm">
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Jogo / Brincadeira</Table.Th>
-                      <Table.Th>Início</Table.Th>
-                      <Table.Th>Duração</Table.Th>
-                      <Table.Th>Situação</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {sessions
-                      .filter((session) => session.source !== 'host')
-                      .slice(0, 15)
-                      .map((s) => (
-                        <Table.Tr key={s.id} data-game-id={s.extensionId}>
-                          <Table.Td>
-                            <strong>
-                              {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
-                                s.extensionId}
-                            </strong>
-                          </Table.Td>
-                          <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
-                          <Table.Td>
-                            {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
-                          </Table.Td>
-                          <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
+                <>
+                  <Text size="sm" c="dimmed" className="parent-history-scroll-hint">
+                    Deslize para ver todas as colunas.
+                  </Text>
+                  <Table.ScrollContainer
+                    minWidth={480}
+                    type="native"
+                    role="region"
+                    aria-label="Histórico de brincadeiras"
+                    tabIndex={0}
+                  >
+                    <Table verticalSpacing="sm">
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>Jogo / Brincadeira</Table.Th>
+                          <Table.Th>Início</Table.Th>
+                          <Table.Th>Duração</Table.Th>
+                          <Table.Th>Situação</Table.Th>
                         </Table.Tr>
-                      ))}
-                  </Table.Tbody>
-                </Table>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {sessions
+                          .filter((session) => session.source !== 'host')
+                          .slice(0, 15)
+                          .map((s) => (
+                            <Table.Tr key={s.id} data-game-id={s.extensionId}>
+                              <Table.Td>
+                                <strong>
+                                  {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
+                                    s.extensionId}
+                                </strong>
+                              </Table.Td>
+                              <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
+                              <Table.Td>
+                                {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
+                              </Table.Td>
+                              <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
+                            </Table.Tr>
+                          ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                </>
               )}
             </div>
           )}
