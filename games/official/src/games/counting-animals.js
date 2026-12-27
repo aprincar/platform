@@ -283,9 +283,19 @@
       this.tappedAnimals = 0;
       this.promptText.setText('Toque nos bichos. Quantos são?');
 
-      const choiceHeight = Math.max(layout.touchTarget, 58);
-      const choiceTop = stage.bottom - choiceHeight - 8;
-      const animalArea = {
+      // On a short landscape stage, stack the answers in a separate side
+      // panel so neither the animals nor their hit targets sit beneath them.
+      const compactLandscape = layout.landscape && stage.bottom - stage.top < 190;
+      const compactGap = 8;
+      const choiceHeight = compactLandscape ? 48 : Math.max(layout.touchTarget, 58);
+      const choicePanelWidth = compactLandscape ? 112 : 0;
+      const choiceTop = compactLandscape ? stage.top : stage.bottom - choiceHeight - 8;
+      const animalArea = compactLandscape ? {
+        left: stage.left,
+        top: stage.top,
+        width: stage.width - choicePanelWidth - compactGap,
+        height: stage.bottom - stage.top,
+      } : {
         left: stage.left,
         top: stage.top + 8,
         width: stage.width,
@@ -318,18 +328,18 @@
       );
       const grid = window.AprincarLayout.grid(count, animalArea, {
         cols,
-        gapX: layout.portrait ? 8 : 14,
-        gapY: layout.portrait ? 8 : 12
+        gapX: compactLandscape ? compactGap : layout.portrait ? 8 : 14,
+        gapY: compactLandscape ? compactGap : layout.portrait ? 8 : 12
       });
 
       items.forEach((_, index) => {
         const cell = grid.points[index];
         const visualSize = window.AprincarLayout.clamp(
           Math.min(cell.width, cell.height) * 0.72,
-          52,
+          compactLandscape ? 32 : 52,
           layout.portrait ? (count <= 3 ? 108 : 76) : 88
         );
-        const hitSize = Math.max(layout.touchTarget, visualSize + 10);
+        const hitSize = Math.max(compactLandscape ? 48 : layout.touchTarget, visualSize + 10);
 
         const animalContainer = this.add.container(cell.x, cell.y);
         const animalGfx = this.add.graphics();
@@ -412,16 +422,20 @@
 
       const options = this.challenge.options || [count];
       const choiceBounds = {
-        left: stage.left,
+        left: compactLandscape ? animalArea.left + animalArea.width + compactGap : stage.left,
         top: choiceTop,
-        width: stage.width,
-        height: choiceHeight
+        width: compactLandscape ? choicePanelWidth : stage.width,
+        height: compactLandscape ? stage.bottom - stage.top : choiceHeight
       };
-      const choices = window.AprincarLayout.row(options.length, choiceBounds, {
-        gap: layout.portrait ? 8 : 14,
-        minWidth: layout.touchTarget,
-        maxWidth: layout.portrait ? 82 : 108
-      });
+      const choices = compactLandscape
+        ? window.AprincarLayout.grid(options.length, choiceBounds, {
+            cols: 2, gapX: compactGap, gapY: compactGap
+          }).points.map(slot => ({ ...slot, height: choiceHeight }))
+        : window.AprincarLayout.row(options.length, choiceBounds, {
+            gap: layout.portrait ? 8 : 14,
+            minWidth: layout.touchTarget,
+            maxWidth: layout.portrait ? 82 : 108
+          });
 
       options.forEach((value, index) => {
         const slot = choices[index];

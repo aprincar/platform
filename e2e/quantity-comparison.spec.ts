@@ -77,7 +77,13 @@ test('numeral selection, partial counting and comparison persist distinct eviden
         await page.keyboard.press('Space');
       } else await select(chosen);
     }
-    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level % 3 === 0) {
+      const choice = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(choice).toBeVisible();
+      expect((await getGameState(frame)).level).toBe(level);
+      await choice.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
   }
   const rows = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
