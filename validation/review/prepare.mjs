@@ -103,13 +103,28 @@ write(
   ].join('\n'),
 );
 for (const id of drafts) write(id + '.html', renderPreview(id));
+// Keep relative links inside the private archive, including the entry point
+// used by earlier review sheets.
+mkdirSync(join(destination, 'docs'));
+write('docs/OPERATIONS.md', readFileSync('docs/OPERATIONS.md'));
+write('docs/CLOUDFLARE_DEPLOYMENT.md', readFileSync('docs/CLOUDFLARE_DEPLOYMENT.md'));
+write(
+  'OPERACAO.md',
+  readFileSync('docs/OPERATIONS.md', 'utf8')
+    .replaceAll('](../SUPPORT.md)', '](SUPPORT.md)')
+    .replaceAll('](../SECURITY.md)', '](SECURITY.md)')
+    .replaceAll('](CLOUDFLARE_DEPLOYMENT.md)', '](docs/CLOUDFLARE_DEPLOYMENT.md)'),
+);
 for (const [name, path] of Object.entries({
   'OFL.txt': 'apps/app/src/assets/fonts/OFL.txt',
   'ROTEIRO.md': 'validation/review/README.md',
   'JORNADAS.html': 'dist/journeys/index.html',
   'INVENTARIO.md': 'docs/privacy/INVENTARIO_TRATAMENTO.md',
   'DADOS.md': 'docs/privacy/LOCAL_DATA.md',
-  'OPERACAO.md': 'docs/OPERATIONS.md',
+  'SUPPORT.md': 'SUPPORT.md',
+  'SECURITY.md': 'SECURITY.md',
+  'CHANGELOG.md': 'CHANGELOG.md',
+  'LITERACY.md': 'validation/review/LITERACY.md',
   'CRITERIOS.md': 'docs/product/APRINCAR_PLANO_DIRETOR_2_A_14.md',
   'REGISTRY.json': join(bundle, 'registry.json'),
 }))
