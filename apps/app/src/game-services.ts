@@ -203,7 +203,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
               async () => {
                 if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
                 const legacyVersions = new Set(['1.1.0', '1.1.1', '1.1.2', '1.1.3', '1.1.4']);
-                const requiresProof = ['1.1.5', '1.1.6'].includes(manifest.version);
+                const requiresProof = ['1.1.5', '1.1.6', '1.1.7'].includes(manifest.version);
                 if (!requiresProof && !legacyVersions.has(manifest.version))
                   throw new Error('Unrecognized official reward contract');
                 if (requiresProof && p.proofVersion !== 2)
