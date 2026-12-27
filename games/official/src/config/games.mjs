@@ -118,11 +118,11 @@ export const games = [
     slug: 'pattern-play',
     id: 'aprincar.pattern-play',
     name: 'Trem dos Padrões',
-    description: 'Descubra qual peça continua cada sequência.',
+    description: 'Complete o trem ou crie um grupo de peças que se repete.',
     mode: 'pattern',
     variant: 'train',
     familyId: 'logic',
-    objective: 'Identificar a regra de uma sequência e prever o próximo elemento.',
+    objective: 'Identificar ou construir uma sequência que repete um grupo de duas ou três peças.',
     mobileFirst: true,
     ageDesign: {
       literacyDependency: 'none',

@@ -17,7 +17,7 @@ const prompts = {
   'fruit-basket': basket,
   'block-tower': Array.from({length:10},(_,index)=>`Toque ou arraste ${index+1} ${index===0?'bloco':'blocos'} para a torre`),
   'color-match': [...['Roxo','Vermelho','Amarelo','Verde','Azul'].map(color=>`Leve a peça até a cor ${color}`), 'Encontre a mesma forma'],
-  'pattern-play': ['Qual peça continua o padrão?', 'Qual peça falta no padrão?'],
+  'pattern-play': ['Qual peça continua o padrão?', 'Qual peça falta no padrão?', 'Escolha duas peças diferentes. Repita a dupla duas vezes.', 'Escolha três peças diferentes. Repita o trio duas vezes.'],
   'letter-hunt': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`Encontre a letra ${letter}`),
   'write-a': lettersFor('write-a').map(letter=>`Desenhe a letra ${letter}`),
   'paint-free': ['Crie do seu jeito — solte a imaginação!'],
@@ -26,7 +26,7 @@ const prompts = {
   'prewriting-trails': ['linha','subida','montanha','onda','curva','espiral'].map(key=>`Siga o caminho: ${key}`),
   'print-letters': lettersFor('print-letters').map(letter=>`Trace a letra de forma ${letter}`),
   'cursive-letters': lettersFor('cursive-letters').map(letter=>`Acompanhe o movimento da cursiva: ${letter}`),
-  'guided-painting': ['Escolha a tinta e pinte cada desenho pela pista de cor e símbolo'],
+  'guided-painting': ['Escolha a tinta e pinte cada desenho pela pista de cor e símbolo', 'Escolha o símbolo igual ao da pista e marque o desenho'],
 };
 
 export function instructionReviewRows() {
