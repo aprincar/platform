@@ -64,7 +64,17 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  const eligible = registry.filter((entry) => entry.trust !== 'experimental');
+  // An age range is an eligibility constraint before interests or focus can
+  // affect ranking. Preserve the legacy behavior when age is not supplied.
+  const eligible = registry.filter(
+    (entry) =>
+      entry.trust !== 'experimental' &&
+      (profile?.age === undefined ||
+        (Number.isFinite(profile.age) &&
+          entry.ageGuidance !== undefined &&
+          profile.age >= entry.ageGuidance.min &&
+          profile.age <= entry.ageGuidance.max)),
+  );
   const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
   const reviewIds = new Set<string>();
   if (profile && evidence.length) {
@@ -218,7 +228,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
       ? top.reason
       : isOffline
         ? 'Nenhum jogo preparado para uso offline.'
-        : 'Explore as novidades do dia',
+        : 'Nenhuma atividade adequada disponível para este perfil.',
     ranked,
   };
 }

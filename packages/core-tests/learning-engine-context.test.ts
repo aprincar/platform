@@ -149,3 +149,42 @@ test('review recommendations use only the active profile and available official 
     mockRegistry[2]!.id,
   );
 });
+
+test('age eligibility is applied before focus, interest, and offline ranking', () => {
+  const letters = {
+    ...mockRegistry[0]!,
+    id: 'letters',
+    skills: ['literacy.letter.recognition'],
+    tags: ['letters'],
+  };
+  const registry = [letters, mockRegistry[2]!];
+  const profile = { id: 'p1', name: 'Teste', age: 2, focusSkills: ['letters'], interests: ['letters'] };
+  const online = recommendNextExperience({ profile, registry });
+  assert.deepEqual(
+    online.ranked.map(({ entry }) => entry.id),
+    ['aprincar.color-match'],
+  );
+  const offline = recommendNextExperience({
+    profile,
+    registry,
+    isOffline: true,
+    offlineReadyIds: new Set(['letters']),
+  });
+  assert.equal(offline.recommended, null);
+  assert.deepEqual(offline.ranked, []);
+});
+
+test('age boundaries are inclusive and an unmatched age receives no recommendation', () => {
+  for (let age = 2; age <= 14; age++) {
+    const result = recommendNextExperience({
+      profile: { id: 'p1', name: 'Teste', age },
+      registry: mockRegistry,
+    });
+    assert.ok(
+      result.ranked.every(
+        ({ entry }) => entry.ageGuidance && age >= entry.ageGuidance.min && age <= entry.ageGuidance.max,
+      ),
+    );
+    if (age > 7) assert.equal(result.recommended, null);
+  }
+});
