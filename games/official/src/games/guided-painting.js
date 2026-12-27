@@ -11,7 +11,61 @@
   ];
 
   class GuidedPaintingScene extends window.AprincarBaseScene {
+    createControls() {
+      const restoreFocus = this.controls?.contains(document.activeElement);
+      this.controlObserver?.disconnect();
+      this.controls?.remove();
+      const controls = document.createElement('div');
+      controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      controls.setAttribute('role', 'group');
+      controls.setAttribute('aria-label', 'Pintura por cores');
+      document.body.append(controls);
+      this.controls = controls;
+      this.controlTargets = [];
+      this.controlObserver = new ResizeObserver(() => this.positionControls());
+      this.controlObserver.observe(this.game.canvas);
+      if (!this.cleanupRegistered) {
+        this.cleanupRegistered = true;
+        const cleanup = () => {
+          this.controlObserver?.disconnect();
+          this.controls?.remove();
+          this.cleanupRegistered = false;
+        };
+        this.events.once('shutdown', cleanup);
+      }
+      return restoreFocus;
+    }
+
+    addControl(label, x, y, width, height, action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        button.style.boxShadow = '0 0 0 6px #fff';
+      });
+      button.addEventListener('blur', () => { button.style.outline = ''; button.style.boxShadow = ''; });
+      button.addEventListener('click', () => { if (!this.locked) action(); });
+      this.controls.append(button);
+      this.controlTargets.push({ button, x, y, width, height });
+      return button;
+    }
+
+    positionControls() {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, width, height } of this.controlTargets) {
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`, top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      }
+    }
+
     nextRound() {
+      const restoreFocus = this.createControls();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
       this.promptText.setText('Escolha a tinta e pinte cada desenho pela pista de cor e símbolo');
@@ -31,11 +85,12 @@
         const gap = 10;
         const paletteWidth = Math.min(190, Math.max(150, stage.width * 0.24));
         const checkWidth = Math.min(170, Math.max(140, stage.width * 0.20));
+        const availableHeight = Math.min(stage.height, layout.height - stage.top - 4);
         paletteBounds = {
           left: stage.left,
           top: stage.top,
           width: paletteWidth,
-          height: stage.height
+          height: availableHeight
         };
         const paletteGrid = window.AprincarLayout.grid(PALETTE.length, paletteBounds, {
           cols: 2,
@@ -46,12 +101,12 @@
         canvasBounds = {
           left: stage.left + paletteWidth + gap,
           top: stage.top,
-          width: Math.max(260, stage.width - paletteWidth - checkWidth - gap * 2),
-          height: stage.height
+          width: stage.width - paletteWidth - checkWidth - gap * 2,
+          height: availableHeight
         };
         checkPosition = {
           x: stage.right - checkWidth / 2,
-          y: stage.centerY,
+          y: stage.top + availableHeight / 2,
           width: checkWidth
         };
       } else {
@@ -85,11 +140,12 @@
       this.painted = {};
       this.regionObjects = new Map();
 
+      const paletteControls = [];
       PALETTE.forEach((entry, index) => {
         const cell = cells[index];
         const size = Math.max(layout.touchTarget, Math.min(cell.width, cell.height, 64));
         const swatch = this.add.circle(cell.x, cell.y, size / 2 - 3, entry.color)
-          .setStrokeStyle(3, entry.name === this.selected.name ? C.ink : 0xffffff)
+          .setStrokeStyle(3, entry.name === this.selected.name ? 0x14213f : 0xffffff)
           .setInteractive({ useHandCursor: true });
         const label = this.add.text(cell.x, cell.y, entry.symbol, {
           fontFamily: FONT,
@@ -99,11 +155,20 @@
         }).setOrigin(0.5);
         this.roundGroup.add([swatch, label]);
         this.target(entry.name, cell.x, cell.y, size, size, 'palette-choice');
-        swatch.on('pointerup', () => {
+        const select = (gesture) => {
           if (this.locked) return;
           this.selected = entry;
-          this.updateState({ selectedColor: entry.name, lastGesture: 'tap-color' });
-        });
+          for (const item of paletteControls) {
+            const selected = item.entry === entry;
+            item.swatch.setStrokeStyle(3, selected ? 0x14213f : 0xffffff);
+            item.button.setAttribute('aria-pressed', String(selected));
+          }
+          this.updateState({ selectedColor: entry.name, lastGesture: gesture });
+        };
+        const button = this.addControl(`Tinta ${entry.name}`, cell.x, cell.y, size, size, () => select('keyboard-color'));
+        button.setAttribute('aria-pressed', String(entry === this.selected));
+        paletteControls.push({ entry, swatch, button });
+        swatch.on('pointerup', () => select('tap-color'));
       });
 
       const roundShift = (this.level - 1) % PALETTE.length;
@@ -154,12 +219,17 @@
         this.regionObjects.set(region.id, shape);
         this.target(region.id, x, y, w, h, 'paint-region');
 
-        shape.on('pointerup', () => {
+        const regionName = { circulo: 'círculo', quadrado: 'quadrado', jardim: 'jardim' }[region.id];
+        const label = () => `Região ${regionName}, pista ${region.target.name} ${region.target.symbol}, ${this.painted[region.id] ? `pintada de ${this.painted[region.id]}` : 'não pintada'}`;
+        const paint = () => {
           if (this.locked) return;
           shape.setFillStyle(this.selected.color, 1);
           this.painted[region.id] = this.selected.name;
+          button.setAttribute('aria-label', label());
           this.publish(regions, canvasBounds, 'paint-region');
-        });
+        };
+        const button = this.addControl(label(), x, y, w, h, paint);
+        shape.on('pointerup', paint);
       }
 
       const check = this.addCardButton(
@@ -172,8 +242,9 @@
         C.sun,
         'action'
       );
+      if (compactLandscape) this.roundGroup.list.at(-1).setFontSize('16px');
       check.removeAllListeners('pointerup');
-      check.on('pointerup', async () => {
+      const checkPainting = async () => {
         if (this.locked) return;
         const correct = regions.filter((region) => this.painted[region.id] === region.target.name).length;
         const score = correct / regions.length;
@@ -182,7 +253,11 @@
           totalRegions: regions.length,
           paintedRegions: Object.keys(this.painted).length
         });
-      });
+      };
+      check.on('pointerup', checkPainting);
+      this.addControl('Conferir pintura', checkPosition.x, checkPosition.y, checkPosition.width, buttonHeight, checkPainting);
+      this.positionControls();
+      if (restoreFocus) this.controlTargets[0]?.button.focus();
 
       this.challenge = {
         answer: 'all-regions-correct',
