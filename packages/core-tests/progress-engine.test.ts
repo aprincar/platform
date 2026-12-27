@@ -14,6 +14,7 @@ const ev = (gameId: string, result: 'success' | 'failure', independent = true): 
   assistance: independent ? 'none' : 'hint',
   difficulty: 0.5,
   confidence: 0.9,
+  attempts: 1,
   occurredAt: new Date().toISOString(),
 });
 
@@ -96,4 +97,27 @@ test('failed or guided contexts do not qualify as independent mastery contexts',
     { ...ev('game-c', 'success'), assistance: 'hint' as const },
   ];
   assert.notEqual(engine.calculate('sofia', rounds[0]!.skillId, evidence).state, 'consolidated');
+});
+
+test('retries and legacy attempts of unknown count cannot count as independent successes', () => {
+  const engine = new ProgressEngine();
+  const firstTry = { ...ev('game-a', 'success'), attempts: 1 };
+  const retried = { ...ev('game-b', 'success'), attempts: 3 };
+  const legacy = { ...ev('game-c', 'success'), attempts: undefined };
+  const state = engine.calculate('sofia', firstTry.skillId, [firstTry, retried, legacy]);
+  assert.equal(state.independentSuccesses, 1);
+  assert.equal(state.assistedSuccesses, 0);
+  assert.notEqual(state.state, 'consolidated');
+});
+
+test('retries reported as independent across games cannot establish consolidated progress', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 8 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    attempts: 2,
+  }));
+  const state = engine.calculate('sofia', evidence[0]!.skillId, evidence);
+  assert.equal(state.independentSuccesses, 0);
+  assert.notEqual(state.state, 'consolidated');
+  assert.equal(state.evidenceCount, evidence.length);
 });

@@ -32,12 +32,18 @@ export class ProgressEngine {
         seen.add(item.id);
         return true;
       });
-    const isIndependent = (item: EvidenceEvent) => item.independent && item.assistance === 'none';
+    // A first attempt must be explicit. A retry or legacy event without an
+    // attempt count cannot establish independent success, even if the game
+    // claimed it was independent. Keep the event as practice evidence.
+    const isIndependent = (item: EvidenceEvent) =>
+      item.independent && item.assistance === 'none' && item.attempts === 1;
     const independentSuccesses = relevant.filter((e) => e.result === 'success' && isIndependent(e)).length;
     const trustedIndependentSuccesses = relevant.filter(
       (e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community',
     ).length;
-    const assistedSuccesses = relevant.filter((e) => e.result === 'success' && !isIndependent(e)).length;
+    const assistedSuccesses = relevant.filter(
+      (e) => e.result === 'success' && (!e.independent || e.assistance !== 'none'),
+    ).length;
     const failures = relevant.filter((e) => e.result === 'failure').length;
     const contexts = new Set(relevant.map((e) => e.gameId));
     const independentSessions = new Set(
