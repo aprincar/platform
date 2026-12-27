@@ -1,6 +1,7 @@
 import { RouterProvider } from '@tanstack/react-router';
 import { Center, Loader } from '@mantine/core';
 import { useAppStore } from './app-store';
+import { ParentGate } from './components/ParentGate';
 import { Onboarding } from './pages/Onboarding';
 import { router } from './router';
 export function App() {
@@ -11,6 +12,11 @@ export function App() {
         <Loader />
       </Center>
     );
-  if (!profile) return <Onboarding />;
+  if (!profile)
+    return (
+      <ParentGate initialSetup>
+        <Onboarding />
+      </ParentGate>
+    );
   return <RouterProvider router={router} />;
 }

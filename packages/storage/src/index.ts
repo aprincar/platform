@@ -122,45 +122,74 @@ export async function persistStorage() {
   return false;
 }
 
-// Profile data is removed as a single transaction; downloaded public game assets
-// are shared by all profiles and deliberately retained.
-export async function deleteChildProfile(profileId: string) {
-  await db.transaction(
-    'rw',
-    [
-      db.profiles,
-      db.library,
-      db.evidence,
-      db.skillStates,
-      db.rewards,
-      db.gameState,
-      db.sessions,
-      db.missionHistory,
-      db.mutationReceipts,
-      db.settings,
-    ],
-    async () => {
-      await db.library.where('profileId').equals(profileId).delete();
-      await db.evidence.where('profileId').equals(profileId).delete();
-      await db.skillStates.where('profileId').equals(profileId).delete();
-      await db.rewards.where('profileId').equals(profileId).delete();
-      await db.gameState.filter((row) => row.profileId === profileId).delete();
-      await db.sessions.where('profileId').equals(profileId).delete();
-      await db.missionHistory.where('profileId').equals(profileId).delete();
-      await db.mutationReceipts.where('profileId').equals(profileId).delete();
-      await db.settings.delete(`dailyLimit:${profileId}`);
-      await db.settings.delete(`usageClock:${profileId}`);
-      await db.profiles.delete(profileId);
-      if ((await db.settings.get('selectedProfile'))?.value === profileId) {
-        const next = await db.profiles.toCollection().first();
-        if (next) await db.settings.put({ key: 'selectedProfile', value: next.id });
-        else await db.settings.delete('selectedProfile');
-      }
-    },
-  );
+// These stores contain only profile data. Shared downloads and the parent's
+// device settings must survive even when deleting the last profile.
+const profileStores = [
+  db.profiles,
+  db.library,
+  db.evidence,
+  db.skillStates,
+  db.rewards,
+  db.gameState,
+  db.sessions,
+  db.missionHistory,
+  db.mutationReceipts,
+];
+
+async function checkAuthorization(authorization: string | null | undefined) {
+  const saved = (await db.settings.get('parentPin'))?.value;
+  if (JSON.stringify(saved) !== authorization) throw new Error('Parent authorization expired');
 }
 
-export async function exportLocalProfileData() {
+export class ProfileListChangedError extends Error {}
+
+export async function deleteAllChildProfiles(
+  confirmedProfiles: ReadonlyArray<Pick<ChildProfile, 'id' | 'name'>>,
+  authorization: string,
+) {
+  await db.transaction('rw', [...profileStores, db.settings], async () => {
+    if (!authorization) throw new Error('Parent authorization required');
+    await checkAuthorization(authorization);
+    // Compare under the same write lock as deletion. A new profile in another
+    // tab must never be included in a confirmation the adult already gave.
+    const expected = new Map(confirmedProfiles.map(({ id, name }) => [id, name]));
+    const current = await db.profiles.toArray();
+    if (
+      !expected.size ||
+      current.length !== expected.size ||
+      current.some(({ id, name }) => expected.get(id) !== name)
+    ) {
+      throw new ProfileListChangedError();
+    }
+    for (const table of profileStores) await table.clear();
+    await db.settings.delete('selectedProfile');
+    await db.settings.where('key').startsWithAnyOf('dailyLimit:', 'usageClock:').delete();
+  });
+}
+
+export async function deleteChildProfile(profileId: string, authorization?: string) {
+  await db.transaction('rw', [...profileStores, db.settings], async () => {
+    await checkAuthorization(authorization);
+    await db.library.where('profileId').equals(profileId).delete();
+    await db.evidence.where('profileId').equals(profileId).delete();
+    await db.skillStates.where('profileId').equals(profileId).delete();
+    await db.rewards.where('profileId').equals(profileId).delete();
+    await db.gameState.filter((row) => row.profileId === profileId).delete();
+    await db.sessions.where('profileId').equals(profileId).delete();
+    await db.missionHistory.where('profileId').equals(profileId).delete();
+    await db.mutationReceipts.where('profileId').equals(profileId).delete();
+    await db.settings.delete(`dailyLimit:${profileId}`);
+    await db.settings.delete(`usageClock:${profileId}`);
+    await db.profiles.delete(profileId);
+    if ((await db.settings.get('selectedProfile'))?.value === profileId) {
+      const next = await db.profiles.toCollection().first();
+      if (next) await db.settings.put({ key: 'selectedProfile', value: next.id });
+      else await db.settings.delete('selectedProfile');
+    }
+  });
+}
+
+export async function exportLocalProfileData(authorization: string) {
   return db.transaction(
     'r',
     [
@@ -175,7 +204,8 @@ export async function exportLocalProfileData() {
       db.settings,
     ],
     async () => {
-      const settings = await db.settings.toArray();
+      await checkAuthorization(authorization);
+      const dailyLimits = await db.settings.where('key').startsWith('dailyLimit:').toArray();
       return {
         schemaVersion: 1,
         exportedAt: new Date().toISOString(),
@@ -187,7 +217,7 @@ export async function exportLocalProfileData() {
         gameState: await db.gameState.toArray(),
         sessions: await db.sessions.toArray(),
         missionHistory: await db.missionHistory.toArray(),
-        dailyLimits: settings.filter((row) => row.key.startsWith('dailyLimit:')),
+        dailyLimits,
       };
     },
   );
