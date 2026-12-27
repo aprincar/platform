@@ -74,6 +74,12 @@ test('comparison teaches one-to-one matching after two errors and records assist
         level === 9 ? 'iguais' : s.challenge.relation === 'more' ? 'mais que' : 'menos que',
       );
     }
+    if (level % 3 === 0) {
+      const choice = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(choice).toBeVisible();
+      expect((await getGameState(frame)).level).toBe(level);
+      await choice.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
     await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
   }
   const rows = await page.evaluate(async () => {
