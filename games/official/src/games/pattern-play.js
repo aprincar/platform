@@ -5,8 +5,73 @@
   // White on purple, dark ink on the brighter colors; the symbol still matters independently of color.
   const symbolInk = color => color === C.purple ? '#ffffff' : '#111827';
   const TOKEN_COLORS = { '●': 0, '▲': 1, '■': 2, '◆': 3, '★': 4 };
+  const TOKEN_NAMES = { '●': 'círculo', '▲': 'triângulo', '■': 'quadrado', '◆': 'losango', '★': 'estrela' };
 
   class PatternPlayScene extends window.AprincarBaseScene {
+    clearPatternControls() {
+      this.patternControlObserver?.disconnect();
+      this.patternControls?.remove();
+      this.patternControls = null;
+    }
+
+    createPatternControls(sequence) {
+      const focused = this.patternControls?.contains(document.activeElement);
+      const selected = focused ? document.activeElement.getAttribute('aria-label') : null;
+      this.clearPatternControls();
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      const description = document.createElement('p');
+      description.setAttribute('aria-label', 'Peças do trem');
+      description.textContent = `Peças do trem: ${sequence.map(token => TOKEN_NAMES[token] || token).join(', ')}. Falta uma peça.`;
+      description.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+      const choices = document.createElement('div');
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-label', 'Opções do padrão');
+      choices.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+      layer.append(description, choices);
+      document.body.append(layer);
+      this.patternControls = layer;
+      this.patternChoices = choices;
+      this.patternControlTargets = [];
+      this.patternControlObserver = new ResizeObserver(() => this.positionPatternControls());
+      this.patternControlObserver.observe(this.game.canvas);
+      if (!this.patternControlCleanupRegistered) {
+        this.patternControlCleanupRegistered = true;
+        this.events.once('shutdown', () => { this.clearPatternControls(); this.patternControlCleanupRegistered = false; });
+        this.events.once('destroy', () => this.clearPatternControls());
+      }
+      return { focused, selected };
+    }
+
+    addPatternControl(token, x, y, size) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Escolher ${TOKEN_NAMES[token] || token}`);
+      button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:50%;pointer-events:none';
+      button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.boxShadow = '0 0 0 6px #fff'; });
+      button.addEventListener('blur', () => { button.style.outline = ''; button.style.boxShadow = ''; });
+      button.addEventListener('click', () => {
+        if (this.locked || this.patternRenderPending) return;
+        this.updateState({ lastGesture: 'keyboard' });
+        this.submitResult(token === this.challenge.answer, {
+          selected: token, target: this.challenge.answer, interaction: 'keyboard'
+        });
+      });
+      this.patternChoices.append(button);
+      this.patternControlTargets.push({ button, x, y, size });
+    }
+
+    positionPatternControls() {
+      if (!this.patternControlTargets) return;
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, size } of this.patternControlTargets) {
+        Object.assign(button.style, { left: `${rect.left + (x - size / 2) * sx}px`,
+          top: `${rect.top + (y - size / 2) * sy}px`, width: `${size * sx}px`, height: `${size * sy}px` });
+      }
+    }
+
     recordEvidence(ok, metadata = {}) {
       return this.recordOutcome(ok ? 'success' : 'failure', { ...metadata, patternLength: this.challenge.motif.length, scaffold: Boolean(this.patternHintLayer) }, { skillId: patternSkillFor(this.challenge) });
     }
@@ -135,6 +200,7 @@
       const stage = layout.stage;
       const sequence = this.challenge.sequence || [];
       const options = this.challenge.options || [];
+      const restoreFocus = this.createPatternControls(sequence);
 
       // In a short landscape iframe, a second vertical row falls under the
       // footer. Use the horizontal room for the train and choices side by side.
@@ -262,6 +328,7 @@
 
         this.target(tokenValue, slot.x, slot.y, size, size, 'choice');
         this.target(tokenValue, slot.x, slot.y, size, size, 'drag-source');
+        this.addPatternControl(tokenValue, slot.x, slot.y, size);
 
         const restore = () => {
           tokenContainer.x = slot.x;
@@ -332,6 +399,11 @@
         patternGeometry: this.patternGeometry
       };
       window.__APRINCAR_GAME_STATE__ = state;
+      this.positionPatternControls();
+      if (restoreFocus.focused) {
+        const match = this.patternControlTargets.find(({button}) => button.getAttribute('aria-label') === restoreFocus.selected);
+        (match || this.patternControlTargets[0])?.button.focus();
+      }
       this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
         if (window.__APRINCAR_GAME_STATE__ !== state || !this.scene.isActive()) return;
         this.patternRenderPending = false;

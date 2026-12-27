@@ -15,6 +15,11 @@ test('the ABC pattern and final wagon stay reachable in later rounds on small sc
     expect(slot.x! + slot.w! / 2).toBeLessThanOrEqual(state.viewport!.width + 1);
     const correct = state.targets.find((t) => t.kind === 'choice' && t.value === state.challenge.answer)!;
     await clickCanvasTarget(page, frame, correct);
-    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level % 3 === 0) {
+      const pause = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(pause).toBeVisible();
+      await pause.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
   }
 });

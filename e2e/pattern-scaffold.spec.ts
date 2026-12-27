@@ -79,7 +79,12 @@ test('pattern explains the repeating unit after errors', async ({ page }) => {
     }
     if (level === 5) await dragCanvasTarget(page, frame, correct, slot);
     else await clickCanvasTarget(page, frame, correct);
-    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level % 3 === 0) {
+      const pause = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(pause).toBeVisible();
+      await pause.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
   }
   const rows = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

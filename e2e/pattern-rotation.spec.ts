@@ -76,7 +76,12 @@ test('rotating the train preserves the challenge, attempts, hint and evidence', 
         s.targets.find((t) => t.kind === 'drop-zone')!,
       );
     else await clickCanvasTarget(page, frame, correct);
-    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level % 3 === 0) {
+      const pause = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(pause).toBeVisible();
+      await pause.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
     if (level === 1 || level === 5 || level === 9) await resize(page, frame, 320, 568);
   }
   const rows = await page.evaluate(async () => {
