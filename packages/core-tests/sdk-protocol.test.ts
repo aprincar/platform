@@ -365,3 +365,33 @@ test('generated official color, letter, pattern and comparison answers remain st
     }
   }
 });
+
+test('literacy metadata stores only known catalog identifiers and mechanics', async () => {
+  const metadata = {
+    targetId: 'Pessoa Exemplo',
+    catalogVersion: 'pessoa@example.test',
+    mechanic: 'texto livre',
+  };
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 's', result: 'observed', metadata },
+    }).ok,
+    true,
+  );
+  assert.deepEqual(protocol.evidenceMetadataForStorage(metadata), {});
+  const { literacyDraft } = await import('../../games/official/src/challenges/literacy.mjs');
+  for (const item of [
+    ...literacyDraft.letters,
+    ...literacyDraft.phonemes,
+    ...literacyDraft.syllables,
+    ...literacyDraft.words,
+  ]) {
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ targetId: item.id }), { targetId: item.id });
+  }
+  for (const mechanic of ['explore', 'listen', 'word'])
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ mechanic }), { mechanic });
+  assert.deepEqual(protocol.evidenceMetadataForStorage({ catalogVersion: String(literacyDraft.version) }), {
+    catalogVersion: String(literacyDraft.version),
+  });
+});

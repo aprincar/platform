@@ -103,12 +103,43 @@ const EVIDENCE_STRINGS = new Set([
   'mechanic',
 ]);
 const HANDWRITING_NUMBERS = new Set(['confidence', 'shape', 'coverage', 'structure']);
+// Values are identifiers in the internal literacy catalog, not free-form text.
+// Extend this allowlist with each reviewed catalog version before release.
+const LITERACY_FAMILIES = ['m', 'p', 'l', 't', 'b', 'v'];
+const LITERACY_TARGETS = new Set([
+  ...LITERACY_FAMILIES.flatMap((family) => [
+    `letter-${family}`,
+    `phoneme-${family}-initial`,
+    ...['a', 'e', 'i', 'o', 'u'].map((vowel) => `${family}${vowel}`),
+  ]),
+  'mala',
+  'mola',
+  'mimo',
+  'mamute',
+  'pipa',
+  'pato',
+  'pote',
+  'lata',
+  'lupa',
+  'lima',
+  'tatu',
+  'teto',
+  'bola',
+  'bolo',
+  'bala',
+  'bule',
+  'vela',
+  'vila',
+]);
 const STORED_TEXT_DOMAINS: Readonly<Record<string, ReadonlySet<string>>> = {
   assessment: new Set(['numeral-selection', 'counting-with-running-total', 'quantity-comparison']),
   interactionCoverage: new Set(['none', 'partial', 'complete']),
   relation: new Set(['more', 'less']),
   interaction: new Set(['tap', 'drag', 'keyboard', 'accessible-control']),
   operation: new Set(['collect', 'add', 'subtract']),
+  targetId: LITERACY_TARGETS,
+  catalogVersion: new Set(['1']),
+  mechanic: new Set(['explore', 'listen', 'word']),
   symbol: new Set(['A', 'B', 'V', 'R', 'T']),
   traceKey: new Set([
     'linha',
