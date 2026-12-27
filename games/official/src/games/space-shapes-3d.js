@@ -122,6 +122,11 @@
   let contextNotice;
   let previousFocus;
   let pendingFrame;
+  // Show depth briefly, then leave the solid at the angle being inspected.
+  // Motion is time-based so a slow device sees the same initial rotation.
+  const introMs = 1600;
+  let introStart;
+  let lastIntroAngle = 0;
   let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
@@ -238,6 +243,7 @@
           event.preventDefault();
           if (!locked && !contextLost) {
             cancelGesture();
+            introStart = undefined;
             objects.forEach(mesh => {
               mesh.rotation.x += angle[0];
               mesh.rotation.y += angle[1];
@@ -392,6 +398,8 @@
   }
 
   function round() {
+    introStart = renderer && !reducedMotion.matches ? performance.now() : undefined;
+    lastIntroAngle = 0;
     const restoreFocus = controls.contains(document.activeElement);
     const previous = new Map(objects.map(mesh => [mesh.userData.id, mesh.material.color.getHex()]));
     cancelGesture();
@@ -595,6 +603,7 @@
     if (event.target !== canvas || !event.isPrimary || event.button !== 0 || locked || contextLost) return;
     const x = event.clientX;
     const y = event.clientY;
+    introStart = undefined;
     canvas.setPointerCapture(event.pointerId);
     gesture = { id: event.pointerId, x, y, lastX: x, lastY: y, start: objectAt(x, y), dragging: false };
   });
@@ -788,15 +797,17 @@
     pendingFrame = requestAnimationFrame(time => {
       pendingFrame = undefined;
       if (document.hidden || contextLost || roundPauseOpen) return;
-      // Canvas 2D and reduced motion redraw on changes only.
-      const animate = renderer && !reducedMotion.matches && !locked;
-      if (animate) objects.forEach((object, index) => {
-        object.rotation.y += 0.005;
-        object.position.y = object.userData.baseY + Math.sin(time * 0.001 + index) * 0.07;
-      });
+      if (locked || reducedMotion.matches) introStart = undefined;
+      if (introStart !== undefined) {
+        const progress = Math.min(1, Math.max(0, time - introStart) / introMs);
+        const angle = 0.48 * (1 - (1 - progress) ** 2);
+        objects.forEach(object => { object.rotation.y += angle - lastIntroAngle; });
+        lastIntroAngle = angle;
+        if (progress === 1) introStart = undefined;
+      }
       if (surface) drawProjection();
       else renderer.render(scene, camera);
-      if (animate) requestDraw();
+      if (introStart !== undefined) requestDraw();
     });
   }
 
