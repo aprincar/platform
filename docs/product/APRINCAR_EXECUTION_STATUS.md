@@ -654,6 +654,10 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - A repetição PWA isolada de `c0082320fdbea13053ee93733864c608e5003bde`, bundles `1.1.54-tower.1`, passou 14/14 em Chrome sandbox e Service Worker (`/projetos/kiver/aprincar-audit/pwa-c008232-ZQaQQ3/matrix-rerun.log`); SHA-256 `ec73012edf654ae33d94bcad79c18a5842c24a6212c713e4d59edca461a252f2`. A primeira execução interrompida permanece não conclusiva; não comprova estados de acessibilidade, WebKit ou aparelhos físicos. Etapa 46 IN_PROGRESS.
 
+- A partição `28/32` na revisão de produto `db17e44` passou 16/16 em Chromium, incluindo perfis, acessibilidade de progresso e recompensas (`/projetos/kiver/aprincar-audit/tower-access-integrado/shard28.log`). É somente uma partição da suíte.
+
+- `396039b` reconcilia o teste concorrente que verifica recusa de início de sessão para perfil inativo, preservando também o fixture corrigido; 3/3 testes direcionados, typecheck e lint passaram (`/projetos/kiver/aprincar-audit/memory-availability-integrado/profile-trace-merge.log` e arquivos `*-profile-merge.log`). A falha anterior da suíte principal permanece registrada.
+
 - `0f1f5d1` preserva feedback provisório da alternativa ao marcar fontes na jornada interna de mídia 11–14, sem avaliar automaticamente a justificativa. Na integração passaram 2/2 testes Chromium/WebKit (`/projetos/kiver/aprincar-audit/gesture-integrado/media.log`); a cópia isolada passou cobertura offline e gate humano (`/projetos/kiver/aprincar-audit/media-choice/`). Conteúdo permanece interno e sem aprovação pedagógica; etapa 44 IN_PROGRESS.
 
 - `15e730a` aceita inteiros positivos equivalentes com zeros à esquerda no mural interno 11–14, mantendo limite 1–9999 e rejeição de formatos inválidos. Na integração passaram 6/6 testes de domínio e navegador (`/projetos/kiver/aprincar-audit/gesture-integrado/leading.log`); a cópia isolada reproduziu a falha e passou cenários Chromium/WebKit em quatro tamanhos (`/projetos/kiver/aprincar-audit/leading-zero/`). O conteúdo não foi promovido nem aprovado. Etapa 43 IN_PROGRESS.
