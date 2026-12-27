@@ -600,6 +600,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - `7c23bcb` encurta aviso de erro da galeria que encobria ações em 568×320; testes e capturas isolados passaram em 320/568/820/1280 em Chromium e WebKit (`/projetos/kiver/aprincar-audit/paint-gallery-review/`). `4783de9` exige início e fim na mesma opção em Caça às Letras; a cópia isolada passou 6/6 Chromium e 4/4 WebKit, com dois skips explícitos dependentes de CDP (`/projetos/kiver/aprincar-audit/3f335-access/`). `edfde5b` identifica a combinação como `1.1.49-gesture.1`; build e integração seguem em validação. Não há testes em aparelho físico. Etapas 20, 26 e 31 IN_PROGRESS.
 
+- Em `edfde5b`, build, 222/222 testes principais, typecheck, lint e 16/16 testes integrados Chromium de gestos, erro de galeria e recompensa passaram (`/projetos/kiver/aprincar-audit/gesture-integrado/`). A matriz PWA ainda está em execução; os limites de dispositivo físico, revisão pedagógica e os skips WebKit acima permanecem.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
