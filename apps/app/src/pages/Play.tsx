@@ -19,6 +19,9 @@ import {
   type UsageClockState,
 } from '@aprincar/storage';
 
+const storageRecoveryMessage =
+  'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.';
+
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const { profile, registry } = useAppStore();
@@ -158,9 +161,7 @@ function PlayRuntime() {
             stopLocalInstruction();
             setHelpOpen(false);
             setExitDialogOpen(false);
-            setError(
-              'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.',
-            );
+            setError(storageRecoveryMessage);
           }
           throw cause;
         }
@@ -277,8 +278,16 @@ function PlayRuntime() {
       if (active) setTrackingReady(true);
     };
     const schedule = () => {
-      queue = queue.then(check).catch(() => {
-        if (active) setError('Não foi possível conferir o tempo de brincadeira.');
+      queue = queue.then(check).catch((cause: unknown) => {
+        if (!active) return;
+        // The first heartbeat can reach storage before session.start. A full
+        // disk after reservation needs the same recovery whichever write wins.
+        if (segment && cause instanceof Error && cause.name === 'QuotaExceededError') {
+          stopLocalInstruction();
+          setError(storageRecoveryMessage);
+          return;
+        }
+        setError('Não foi possível conferir o tempo de brincadeira.');
       });
     };
     schedule();

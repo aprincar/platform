@@ -255,3 +255,31 @@ test('failed drawing persistence exits without claiming the drawing was saved', 
   expect(await countStore(page, 'evidence')).toBe(0);
   await restoreWrites(page);
 });
+
+test('quota on an active host heartbeat keeps the storage recovery action', async ({ page }) => {
+  await completeOnboarding(page, 'Teste cronômetro');
+  await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+  await page
+    .locator('[data-game-id="aprincar.counting-animals"]')
+    .getByRole('link', { name: 'Jogar Conte os Bichos' })
+    .click();
+  await expect
+    .poll(async () => (await sessionRows(page)).filter((row) => row.source === 'sdk').length, {
+      timeout: 15000,
+    })
+    .toBe(1);
+  const initial = await sessionRows(page);
+  await failWritesTo(page, 'sessions');
+  await expect(page.getByText(recoveryMessage)).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect((await sessionRows(page)).length).toBe(initial.length);
+  expect(await countStore(page, 'evidence')).toBe(0);
+  await restoreWrites(page);
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect
+    .poll(async () => (await sessionRows(page)).filter((row) => row.source === 'sdk').length, {
+      timeout: 15000,
+    })
+    .toBe(2);
+  await expect(page.locator('iframe')).toBeVisible();
+});
