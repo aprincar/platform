@@ -107,12 +107,15 @@ test.describe('touch interaction', () => {
     };
     // A stale outline can mislead a child even if the accessible buttons update.
     const outlinedColors = async (filename: string) => {
-      const shot = await frame.locator('canvas').screenshot({
+      // A clipped screenshot can shift the next touch in Chrome's sandboxed
+      // iframe by the height of the host header. Capture the whole viewport
+      // and crop the same canvas pixels after decoding, outside the game.
+      const shot = await page.screenshot({
         path: test.info().outputPath(filename),
         scale: 'css',
       });
       return page.evaluate(
-        async ({ data, targets, viewport }) => {
+        async ({ data, targets, viewport, box }) => {
           const image = new Image();
           image.src = 'data:image/png;base64,' + data;
           await image.decode();
@@ -120,7 +123,9 @@ test.describe('touch interaction', () => {
           surface.width = viewport.width;
           surface.height = viewport.height;
           const ctx = surface.getContext('2d')!;
-          ctx.drawImage(image, 0, 0, surface.width, surface.height);
+          if (box.x < 0 || box.y < 0 || box.x + box.width > image.width || box.y + box.height > image.height)
+            throw new Error('Painting canvas is not fully visible');
+          ctx.drawImage(image, box.x, box.y, box.width, box.height, 0, 0, surface.width, surface.height);
           return targets
             .filter(({ x, y, w, h }) => {
               const { data } = ctx.getImageData(x! - w! / 2, y! - h! / 2, w!, h!);
@@ -135,6 +140,7 @@ test.describe('touch interaction', () => {
         },
         {
           data: shot.toString('base64'),
+          box: canvas!,
           targets: state.targets.filter((t) => t.kind === 'palette-choice'),
           viewport: state.viewport!,
         },
