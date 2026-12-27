@@ -50,6 +50,15 @@
     updateState(values) {
       super.updateState(values);
       this.syncModeButton();
+      const unavailable = this.locked || this.roundPauseOpen || this.traceActionIsDrawing?.();
+      for (const button of this.traceActionButtons ?? []) {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
+
+    configureTraceActions(actions) {
+      TRACE.configureTraceActions(this, actions);
     }
 
     syncModeButton() {
@@ -160,6 +169,7 @@
         'draw-zone'
       );
 
+      this.traceActionGeometry = actions;
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');

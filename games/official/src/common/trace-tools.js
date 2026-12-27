@@ -129,6 +129,63 @@
     scene.renderTraceRound(state);
   }
 
+  function positionTraceActions(scene) {
+    const rect = scene.game.canvas.getBoundingClientRect();
+    const sx = rect.width / scene.scale.gameSize.width;
+    const sy = rect.height / scene.scale.gameSize.height;
+    scene.traceActionButtons?.forEach((button, index) => {
+      const { x, y, width, height } = scene.traceActionGeometry[index];
+      Object.assign(button.style, {
+        left: `${rect.left + (x - width / 2) * sx}px`,
+        top: `${rect.top + (y - height / 2) * sy}px`,
+        width: `${width * sx}px`, height: `${height * sy}px`
+      });
+    });
+  }
+
+  function configureTraceActions(scene, { clearDrawing, checkDrawing, isDrawing }) {
+    if (!scene.gameHud) return;
+    scene.traceActionIsDrawing = isDrawing;
+    if (!scene.traceActionLayer) {
+      const layer = document.createElement('div');
+      layer.setAttribute('role', 'group');
+      layer.setAttribute('aria-label', 'Ações do desenho');
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      scene.traceActionButtons = ['Limpar', 'Conferir'].map(label => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.style.cssText = 'position:fixed;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+        button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.boxShadow = '0 0 0 3px #fff'; });
+        button.addEventListener('blur', () => { button.style.outline = ''; button.style.boxShadow = ''; });
+        button.addEventListener('click', () => button.activate?.());
+        layer.append(button);
+        return button;
+      });
+      document.body.append(layer);
+      scene.traceActionLayer = layer;
+      scene.traceActionObserver = new ResizeObserver(() => positionTraceActions(scene));
+      scene.traceActionObserver.observe(scene.game.canvas);
+      if (scene.game.canvas.parentElement) scene.traceActionObserver.observe(scene.game.canvas.parentElement);
+      const cleanup = () => {
+        scene.traceActionObserver?.disconnect();
+        scene.traceActionLayer?.remove();
+        scene.traceActionLayer = null;
+        scene.traceActionButtons = [];
+      };
+      scene.events.once('shutdown', cleanup);
+      scene.events.once('destroy', cleanup);
+    }
+    scene.traceActionButtons[0].activate = clearDrawing;
+    scene.traceActionButtons[1].activate = checkDrawing;
+    positionTraceActions(scene);
+    const unavailable = scene.locked || scene.roundPauseOpen || isDrawing();
+    scene.traceActionButtons.forEach(button => {
+      if (unavailable) button.setAttribute('aria-disabled', 'true');
+      else button.removeAttribute('aria-disabled');
+    });
+  }
+
   function bindTraceInput(scene, { zone, ink, caption, drawingBounds, clear, check }, onCheck) {
     const { C } = window.AprincarConstants;
     const layout = scene.layout;
@@ -446,6 +503,7 @@
     writingLayout,
     resizeTraceBoard,
     bindTraceInput,
+    configureTraceActions,
     appendPoint,
     coverage,
     assessTrace
