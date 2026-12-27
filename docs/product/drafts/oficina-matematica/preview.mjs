@@ -205,6 +205,9 @@ form.addEventListener('change', (event) => {
     render();
   }
 });
+form.addEventListener('input', () => {
+  feedback.textContent = '';
+});
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const passos = readFields(planInputs.get(strategy()));
