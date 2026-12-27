@@ -588,6 +588,10 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - Reproduzida nova lacuna de galeria: após outra sessão salvar, a lista mantida em memória não refletia o desenho ao abrir Galeria; após exclusão concorrente, uma gravação do desenho aberto requer conflito, não recriação. Correção em validação isolada; não presumir a lista atualizada até integrá-la. Etapa 31 IN_PROGRESS.
 
+- `60ba748` atualiza o índice ao abrir Galeria sem descartar o rascunho e mantém como conflito a edição de desenho excluído em outra sessão. Os cenários novos passaram em Chromium e WebKit (`/projetos/kiver/aprincar-audit/paint-gallery-review/`); `8020def` identifica bundles `1.1.48-gallery.1`, com integração em validação. Não há sincronização contínua, inspeção específica do novo texto de erro ou teste em aparelho físico. Etapa 31 IN_PROGRESS.
+
+- A matriz PWA de `3f335ce` exibiu 14/14 PASS e os testes de rede 15/15 na cópia isolada. Um teste adicional de cópia a 390 px falhou por contexto sem toque, mesma configuração já corrigida em `6d0b2cd`; a falha original não é PASS e os traces devem permanecer preservados. Repetição do candidato posterior está em andamento.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
