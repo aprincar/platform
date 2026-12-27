@@ -94,6 +94,11 @@ export class AprincarDatabase extends Dexie {
     this.version(3).stores({
       mutationReceipts: '[profileId+gameId+requestId],profileId',
     });
+    // Additive only. Older Workers can still read and write the same rows.
+    this.version(4).stores({
+      evidence:
+        'id,[profileId+skillId],profileId,skillId,gameId,occurredAt,[profileId+id],[profileId+skillId+occurredAt+id],[profileId+skillId+trust]',
+    });
   }
 }
 export const db = new AprincarDatabase();
@@ -224,3 +229,5 @@ export async function exportLocalProfileData(authorization: string) {
 }
 
 export * from './usage.ts';
+
+export { visitProfileEvidence, readSkillHistory, type HistoryRequest } from './evidence.ts';
