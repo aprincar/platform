@@ -3,6 +3,21 @@
   const { C, FONT } = window.AprincarConstants;
   const ANIMAL_TYPES = ['lion', 'elephant', 'monkey', 'giraffe', 'panda'];
 
+  function bindIntentionalTap(scene, control, activate) {
+    const presses = new WeakMap();
+    control.removeAllListeners('pointerup');
+    control.on('pointerdown', pointer => {
+      if (!scene.locked && pointer.primaryDown) presses.set(pointer, pointer.downTime);
+    });
+    control.on('pointerout', pointer => presses.delete(pointer));
+    control.on('pointerup', pointer => {
+      const pressedHere = presses.has(pointer) && presses.get(pointer) === pointer.downTime;
+      presses.delete(pointer);
+      if (pressedHere && !scene.locked && !window.AprincarInputGestures.isCancelled(pointer) &&
+          (pointer.wasTouch || pointer.button === 0)) activate();
+    });
+  }
+
   class CountingAnimalsScene extends window.AprincarBaseScene {
     // Keep the original canvas input and game rules; native buttons provide
     // focus and keyboard/assistive-technology activation of the same actions.
@@ -461,7 +476,7 @@
         const button = this.addRoundControl(
           'Contar bicho', cell.x, cell.y, hitSize, hitSize, countAnimal, Boolean(counted)
         );
-        hitZone.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) countAnimal(); });
+        bindIntentionalTap(this, hitZone, countAnimal);
       });
 
       const options = this.challenge.options || [count];
@@ -493,6 +508,7 @@
           C.white,
           'choice'
         );
+        bindIntentionalTap(this, box, () => this.choose(value, box));
         this.addRoundControl(
           `Resposta: ${value}`, slot.x, slot.y, box.width, box.height,
           () => this.choose(value, box)
