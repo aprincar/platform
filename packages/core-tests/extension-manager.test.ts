@@ -29,6 +29,7 @@ async function entry(html: string) {
     manifestUrl: '/m.json',
     entryUrl: '/game.html',
     integrity: await sha256(html),
+    manifestIntegrity: await sha256(JSON.stringify(manifest)),
   };
 }
 
@@ -44,6 +45,49 @@ class MemoryCache {
     this.map.delete(key);
   }
 }
+
+test('does not fetch a new official download without a manifest digest', async () => {
+  const registration = { ...(await entry('<h1>New download</h1>')), manifestIntegrity: undefined };
+  let calls = 0;
+  const manager = new ExtensionManager(new MemoryCache(), {
+    fetch: async () => {
+      calls++;
+      return { ok: true, text: async () => '<h1>New download</h1>', json: async () => manifest };
+    },
+  });
+  await assert.rejects(manager.resolve(registration), /manifest integrity/i);
+  assert.equal(calls, 0);
+});
+
+test('keeps a valid legacy official cache available offline without a manifest digest', async () => {
+  const html = '<h1>Prepared before manifest digests</h1>';
+  const registration = { ...(await entry(html)), manifestIntegrity: undefined };
+  const cache = new MemoryCache();
+  await cache.put('aprincar.demo@1.0.0', { manifest, html, source: 'cache' });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      throw new Error('offline');
+    },
+  });
+  assert.equal((await manager.resolve(registration)).html, html);
+});
+
+test('does not replace an invalid legacy cache without a manifest digest', async () => {
+  const registration = { ...(await entry('<h1>Expected</h1>')), manifestIntegrity: undefined };
+  const cache = new MemoryCache();
+  const old = { manifest, html: '<h1>Old bytes</h1>', source: 'cache' };
+  await cache.put('aprincar.demo@1.0.0', old);
+  let calls = 0;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      calls++;
+      throw new Error('unexpected');
+    },
+  });
+  await assert.rejects(manager.refreshPreviouslyCached(registration), /manifest integrity/i);
+  assert.equal(calls, 0);
+  assert.deepEqual(await cache.get('aprincar.demo@1.0.0'), old);
+});
 
 test('resolves a cached extension without remote access', async () => {
   const cache = new MemoryCache();

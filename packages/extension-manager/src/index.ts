@@ -105,6 +105,10 @@ export class ExtensionManager {
     if (!/^[a-f0-9]{64}$/.test(entry.integrity)) throw new Error('Missing or invalid extension integrity');
     const cached = await this.cached(entry);
     if (cached) return cached;
+    // Keep previously prepared legacy packages usable offline, but never
+    // download new official metadata without a catalog digest.
+    if (entry.trust === 'official' && !/^[a-f0-9]{64}$/.test(entry.manifestIntegrity ?? ''))
+      throw new Error('Missing or invalid manifest integrity for an official download');
     const [manifestResponse, htmlResponse] = await Promise.all([
       this.network.fetch(entry.manifestUrl),
       this.network.fetch(entry.entryUrl),
