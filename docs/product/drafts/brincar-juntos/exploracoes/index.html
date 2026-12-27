@@ -56,9 +56,19 @@
       <section aria-labelledby="sound-title">
         <h2 id="sound-title">Sons do cotidiano</h2>
         <p>
-          Esta exploração ainda não está disponível: gravações locais e revisão adulta continuam pendentes. Se
-          quiserem, escutem juntos sons seguros do ambiente, sem usar a tela.
+          O adulto escolhe uma ideia e guarda a tela. Vocês podem fazer sons suaves, observar os gestos ou
+          parar quando quiserem. O aparelho fica em silêncio.
         </p>
+        <div class="actions" role="group" aria-label="Escolher uma brincadeira de sons ou gestos">
+          <button type="button" data-sound="hands" aria-pressed="false">Mãos</button>
+          <button type="button" data-sound="rain" aria-pressed="false">Chuva</button>
+          <button type="button" data-sound="quiet" aria-pressed="false">Sem som</button>
+        </div>
+        <p class="result" id="sound-result" role="status">Escolham como brincar ou inventem outra ideia.</p>
+        <div class="actions">
+          <button type="button" id="sound-swap" hidden>Trocar a vez</button>
+          <button type="button" id="sound-clear">Encerrar a brincadeira</button>
+        </div>
       </section>
       <p class="footnote">
         Nenhuma resposta é salva ou enviada. A prévia não coleta nomes, imagem ou voz. A idade, mediação,

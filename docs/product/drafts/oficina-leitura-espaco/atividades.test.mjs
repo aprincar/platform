@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   historia,
+  leituras,
+  opcoesEmOrdem,
+  percorrer,
+  instrucoes,
+  facesOpostas,
+  ladoDaMalha,
   localizar,
   producaoAberta,
   verificarPlanificacao,
@@ -150,4 +156,97 @@ test('rejeita malhas desconectadas ou sobrepostas e trata dados incompletos como
     ]).estado,
     'inconclusivo',
   );
+});
+
+test('a leitura alterna textos originais, pistas e a posição das respostas', () => {
+  assert.equal(leituras[0], historia);
+  assert.ok(leituras.length >= 2);
+  const ids = new Set();
+  for (const leitura of leituras) {
+    assert.ok(leitura.justificativa.includes('?'));
+    for (const pergunta of leitura.perguntas) {
+      assert.equal(ids.has(pergunta.id), false);
+      ids.add(pergunta.id);
+      const opcoes = [...pergunta.opcoes];
+      const acertos = opcoes.filter((valor) => localizar(pergunta.id, valor).estado === 'correto');
+      assert.equal(acertos.length, 1);
+      assert.ok(leitura.texto.includes(acertos[0]));
+      const posicoes = new Set();
+      for (let i = 0; i < opcoes.length; i++) {
+        const ordem = opcoesEmOrdem(pergunta, i);
+        posicoes.add(ordem.indexOf(acertos[0]));
+        assert.deepEqual([...ordem].sort(), [...opcoes].sort());
+      }
+      assert.equal(posicoes.size, opcoes.length);
+      assert.deepEqual(pergunta.opcoes, opcoes);
+    }
+  }
+});
+
+test('o percurso conserva visitas, indica o passo impossível e não atravessa barreiras', () => {
+  const inicio = percorrer([]);
+  assert.deepEqual(inicio.caminho, [[0, 3]]);
+  const erro = percorrer(['norte', 'norte', 'leste']);
+  assert.deepEqual(erro.caminho, [
+    [0, 3],
+    [0, 2],
+  ]);
+  assert.equal(erro.erro, 2);
+  assert.match(erro.mensagem, /bloqueado/);
+  assert.equal(instrucoes(['norte', 'norte']), null);
+  const passos = ['leste', 'norte', 'sul', 'leste', 'leste', 'norte', 'norte', 'norte'];
+  assert.equal(percorrer(passos).visitouJardim, true);
+  assert.deepEqual(instrucoes(passos), [
+    'Vá 1 casa para leste.',
+    'Vá 1 casa para norte.',
+    'Vá 1 casa para sul.',
+    'Vá 2 casas para leste.',
+    'Vá 3 casas para norte.',
+  ]);
+  assert.equal(instrucoes(passos.slice(0, -1)), null);
+  assert.equal(percorrer(['oeste']).erro, 1);
+  assert.match(percorrer(['norte', 'leste']).mensagem, /biblioteca/);
+  for (const malformado of [new Array(2), [['norte']], [null], Array(33).fill('sul')])
+    assert.equal(verificarTrajeto(malformado).estado, 'inconclusivo');
+});
+
+test('as onze malhas cabem em cinco por cinco e dão três pares de faces opostas', () => {
+  assert.equal(ladoDaMalha, 5);
+  let validas = 0;
+  for (const pontos of formasLivres()) {
+    const pares = facesOpostas(pontos);
+    if (verificarPlanificacao(pontos).estado !== 'correto') {
+      assert.deepEqual(pares, []);
+      continue;
+    }
+    validas++;
+    assert.equal(pares.length, 3);
+    assert.deepEqual(pares.flat().sort(), [0, 1, 2, 3, 4, 5]);
+    for (const [a, b] of pares) {
+      const [x, y] = pontos[a];
+      const [u, v] = pontos[b];
+      assert.ok(Math.abs(x - u) + Math.abs(y - v) >= 2);
+    }
+    for (const eixo of [0, 1]) {
+      const valores = pontos.map((p) => p[eixo]);
+      assert.ok(Math.max(...valores) - Math.min(...valores) < ladoDaMalha);
+    }
+    assert.deepEqual(facesOpostas(pontos.map(([x, y]) => [10 - y, 20 + x])), pares);
+  }
+  assert.equal(validas, 11);
+  const cruz = [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [1, 2],
+    [1, 3],
+  ];
+  assert.deepEqual(facesOpostas(cruz), [
+    [0, 4],
+    [1, 3],
+    [2, 5],
+  ]);
+  assert.equal(verificarPlanificacao(Array(6)).estado, 'inconclusivo');
+  assert.equal(verificarPlanificacao([...cruz.slice(0, 5), Array(2)]).estado, 'inconclusivo');
 });

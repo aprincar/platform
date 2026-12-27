@@ -7,13 +7,49 @@ for (const [width, height] of [
   [568, 320],
   [820, 1180],
   [1280, 800],
-]) {
+] as const) {
   test(`guided painting layout ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await completeOnboarding(page, 'Teste', 5);
     const { frame } = await openGame(page, 'aprincar.guided-painting', 'Pintura por Cores');
     await waitForGameInput(frame);
-    await page.screenshot({ path: test.info().outputPath(`painting-${width}x${height}.png`) });
+    const shot = await page.screenshot({
+      path: test.info().outputPath(`painting-${width}x${height}.png`),
+      scale: 'css',
+    });
+    const circle = (await frame.getByRole('button', { name: /Região círculo/ }).boundingBox())!;
+    const square = (await frame.getByRole('button', { name: /Região quadrado/ }).boundingBox())!;
+    for (const box of [circle, square]) expect.soft(Math.abs(box.width - box.height)).toBeLessThan(1);
+    // Check actual pixels too. A long thin rectangle can otherwise announce
+    // itself as a square, and a cue can drift above the circle after reflow.
+    const pixels = await page.evaluate(
+      async ({ data, circle, square }) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const surface = document.createElement('canvas');
+        surface.width = image.width;
+        surface.height = image.height;
+        const ctx = surface.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const at = (x: number, y: number) => ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
+        const radius = Math.min(circle.width, circle.height) / 2;
+        const [r, g, b] = at(circle.x + circle.width / 2 - 8, circle.y + circle.height / 2 - radius + 18);
+        const side = Math.min(square.width, square.height);
+        const cx = square.x + square.width / 2;
+        const cy = square.y + square.height / 2;
+        const edges = [at(cx + side / 2, cy), at(cx, cy + side / 2)];
+        return {
+          blueInside: r! < 80 && g! < 145 && b! > 185,
+          squareEdges: edges.every(
+            ([red, green, blue]) =>
+              Math.abs(red! - 148) < 20 && Math.abs(green! - 163) < 20 && Math.abs(blue! - 184) < 20,
+          ),
+        };
+      },
+      { data: shot.toString('base64'), circle, square },
+    );
+    expect(pixels).toEqual({ blueInside: true, squareEdges: true });
     const state = await getGameState(frame);
     const targets = state.targets.filter((target) =>
       ['palette-choice', 'paint-region', 'action'].includes(target.kind || ''),
@@ -105,8 +141,52 @@ test.describe('touch interaction', () => {
         canvas!.y + (target.y! * canvas!.height) / state.viewport!.height,
       );
     };
+    // A stale outline can mislead a child even if the accessible buttons update.
+    const outlinedColors = async (filename: string) => {
+      // A clipped screenshot can shift the next touch in Chrome's sandboxed
+      // iframe by the height of the host header. Capture the whole viewport
+      // and crop the same canvas pixels after decoding, outside the game.
+      const shot = await page.screenshot({
+        path: test.info().outputPath(filename),
+        scale: 'css',
+      });
+      return page.evaluate(
+        async ({ data, targets, viewport, box }) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          const surface = document.createElement('canvas');
+          surface.width = viewport.width;
+          surface.height = viewport.height;
+          const ctx = surface.getContext('2d')!;
+          if (box.x < 0 || box.y < 0 || box.x + box.width > image.width || box.y + box.height > image.height)
+            throw new Error('Painting canvas is not fully visible');
+          ctx.drawImage(image, box.x, box.y, box.width, box.height, 0, 0, surface.width, surface.height);
+          return targets
+            .filter(({ x, y, w, h }) => {
+              const { data } = ctx.getImageData(x! - w! / 2, y! - h! / 2, w!, h!);
+              let navyPixels = 0;
+              for (let i = 0; i < data.length; i += 4) {
+                if (data[i]! < 70 && data[i + 1]! < 70 && data[i + 2]! < 110 && data[i + 3]! > 200)
+                  navyPixels++;
+              }
+              return navyPixels > 100;
+            })
+            .map((target) => target.value);
+        },
+        {
+          data: shot.toString('base64'),
+          box: canvas!,
+          targets: state.targets.filter((t) => t.kind === 'palette-choice'),
+          viewport: state.viewport!,
+        },
+      );
+    };
+    await expect.poll(() => outlinedColors('selected-blue.png')).toEqual(['azul']);
     await tap('palette-choice', 'verde');
     await expect(frame.getByRole('button', { name: 'Tinta verde' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(frame.getByRole('button', { name: 'Tinta azul' })).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => outlinedColors('selected-green.png')).toEqual(['verde']);
     await tap('paint-region', 'jardim');
     await expect(frame.getByRole('button', { name: /Região jardim.*pintada de verde/ })).toBeAttached();
     await page.screenshot({ path: test.info().outputPath('painting-touch.png') });

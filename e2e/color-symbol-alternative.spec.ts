@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 const symbols: Record<string, string> = {
-  violet: 'círculo',
-  coral: 'triângulo',
-  sun: 'quadrado',
-  leaf: 'losango',
-  sky: 'estrela',
+  circle: 'círculo',
+  triangle: 'triângulo',
+  square: 'quadrado',
+  diamond: 'losango',
+  star: 'estrela',
 };
 for (const [width, height] of [
   [320, 720],
@@ -28,7 +28,7 @@ for (const [width, height] of [
     expect(bb.height).toBeGreaterThanOrEqual(48);
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(frame.getByText('Leve a peça até o símbolo igual')).toBeVisible();
+    await expect(frame.getByText('Encontre a mesma forma')).toBeVisible();
     await expect(frame.getByRole('button', { name: 'Usar formas' })).toBeFocused();
     await expect(frame.getByRole('button', { name: 'Usar formas' })).toHaveAttribute('aria-pressed', 'true');
     const state = await getGameState(frame);
@@ -63,7 +63,7 @@ for (const [width, height] of [
     });
     const rows = evidence.filter((e: any) => e.gameId === 'aprincar.color-match');
     expect(rows.map((r: any) => r.result).sort()).toEqual(['failure', 'success']);
-    expect(rows.every((r: any) => r.skillId === 'logic.classification.one-attribute')).toBe(true);
+    expect(rows.every((r: any) => r.skillId === 'perception.shapes.match')).toBe(true);
   });
 }
 
@@ -164,7 +164,7 @@ test.describe('touch and switching', () => {
         .map((row: any) => row.skillId)
         .sort();
     });
-    expect(skills).toEqual(['logic.classification.one-attribute', 'perception.colors.match']);
+    expect(skills).toEqual(['perception.colors.match', 'perception.shapes.match']);
     await cdp.detach();
   });
 });

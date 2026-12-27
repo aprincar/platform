@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import {
+  allowCursivePractice,
   completeOnboarding,
   openGame,
   getGameState,
   clickCanvasTarget,
   clickThreeTarget,
   dragCanvasTarget,
+  drawCanvasStroke,
   drawCanvasStrokeInTarget,
   waitForGameInput,
 } from './helpers';
@@ -56,6 +58,7 @@ test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
         fs.mkdirSync(gameDir, { recursive: true });
 
         await page.setViewportSize({ width: vp.width, height: vp.height });
+        if (game.id === 'aprincar.cursive-letters') await allowCursivePractice(page);
         const { frame } = await openGame(page, game.id, game.title);
         await waitForGameInput(frame);
         await page.waitForTimeout(300);
@@ -71,10 +74,16 @@ test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
         await expect(exitBtn).toBeVisible();
 
         // 1. Start Screenshot
-        await page.screenshot({ path: path.join(gameDir, `${vp.name}-01-start.png`) });
+        const start = await page.screenshot({ path: path.join(gameDir, `${vp.name}-01-start.png`) });
 
         // 2. Mid Interaction
         const state = await getGameState(frame);
+        const clickTarget = async (kind: string, value: string) => {
+          const target = state.targets.find((t) => t.kind === kind && t.value === value);
+          expect(target, `Missing ${kind}: ${value}`).toBeDefined();
+          await clickCanvasTarget(page, frame, target!);
+        };
+        let confirm: string | undefined;
         if (game.slug === 'counting-animals' || game.slug === 'pattern-play' || game.slug === 'letter-hunt') {
           const choice = state.targets.find((t) => t.kind === 'choice');
           if (choice) await clickCanvasTarget(page, frame, choice);
@@ -101,6 +110,23 @@ test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
             (t) => t.kind === 'action' && (t.value === 'Conferir' || t.value === '__check__'),
           );
           if (checkBtn) await clickCanvasTarget(page, frame, checkBtn);
+        } else if (['cursive-letters', 'print-letters', 'prewriting-trails'].includes(game.slug)) {
+          const { guidePoints } = state as typeof state & { guidePoints: { x: number; y: number }[][] };
+          expect(guidePoints.length).toBeGreaterThan(0);
+          for (const stroke of guidePoints) await drawCanvasStroke(page, frame, stroke);
+          const feedback = frame.locator('.aprincar-game-feedback');
+          await expect(feedback).toBeVisible();
+          await expect(feedback).toContainText('Traço registrado');
+          expect((await getGameState(frame)).strokeCount).toBe(guidePoints.length);
+          confirm = 'Conferir';
+        } else if (game.slug === 'guided-painting') {
+          const colors = { circulo: 'azul', quadrado: 'amarelo', jardim: 'verde' };
+          for (const [region, color] of Object.entries(colors)) {
+            await clickTarget('palette-choice', color);
+            await clickTarget('paint-region', region);
+          }
+          await expect.poll(() => getGameState(frame)).toMatchObject({ painted: colors });
+          confirm = 'Conferir pintura';
         } else if (game.slug === 'paint-free') {
           const drawZone = state.targets.find((t) => t.kind === 'draw-zone' && t.value === 'paint-zone');
           if (drawZone) {
@@ -127,14 +153,31 @@ test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
         } else if (game.slug === 'space-shapes-3d') {
           const tgt = state.targets[0];
           if (tgt && tgt.normalized) await clickThreeTarget(page, frame, tgt);
+        } else {
+          throw new Error(`No interaction defined for ${game.slug}`);
         }
 
         await page.waitForTimeout(300);
-        await page.screenshot({ path: path.join(gameDir, `${vp.name}-02-mid.png`) });
+        const mid = await page.screenshot({ path: path.join(gameDir, `${vp.name}-02-mid.png`) });
 
-        // 3. Final screenshot (not proof of semantic success)
-        await page.waitForTimeout(400);
-        await page.screenshot({ path: path.join(gameDir, `${vp.name}-03-after-interaction.png`) });
+        // 3. Capture the next visible phase only after the guided activity is confirmed.
+        if (confirm) {
+          expect(mid.equals(start), 'The stroke or paint must change the screen').toBe(false);
+          const phase = frame.locator('.aprincar-game-phase');
+          await expect(phase).toHaveText('Fase 1');
+          await clickTarget('action', confirm);
+          await expect(phase).toHaveText('Fase 2');
+          await expect(phase).toBeVisible();
+          await waitForGameInput(frame);
+        } else {
+          await page.waitForTimeout(400);
+        }
+        const after = await page.screenshot({
+          path: path.join(gameDir, `${vp.name}-03-after-interaction.png`),
+        });
+        if (confirm) {
+          expect(after.equals(start) || after.equals(mid), 'The next phase must be distinct').toBe(false);
+        }
       });
     }
   }

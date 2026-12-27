@@ -99,7 +99,8 @@ const metadata = {
   bindings: [{ name: 'ASSETS', type: 'assets' }],
   assets: {
     jwt: completion,
-    config: { html_handling: 'none', not_found_handling: 'none', run_worker_first: false },
+    // Static assets need the same response policy as SPA navigations.
+    config: { html_handling: 'none', not_found_handling: 'none', run_worker_first: true },
   },
 };
 form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));

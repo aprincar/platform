@@ -192,3 +192,48 @@ test('pattern challenges alternate final and internal gaps without losing the re
   assert.deepEqual([...positions].sort(), ['final', 'internal']);
   assert.ok(internalPositions.size >= 2);
 });
+
+test('letter rounds vary script and position without making a symbol the target', () => {
+  const positions = new Map();
+  for (let seed = 1; seed <= 12000; seed++) {
+    const level = 6 + seed % 9;
+    const c = generateLetterChallenge({ rng: createSeededRandom(seed), seed, level });
+    assert.match(c.answer, /^[A-Z]$/);
+    assert.equal(c.options.filter(item => ['▲', '■', '★', '◆'].includes(item)).length, 1);
+    assert.equal(new Set(c.options).size, 6);
+    assert.ok(['sans', 'serif'].includes(c.typeface));
+    const key = c.answer + c.typeface;
+    if (!positions.has(key)) positions.set(key, new Set());
+    positions.get(key).add(c.options.indexOf(c.answer));
+  }
+  assert.equal(positions.size, 52);
+  for (const slots of positions.values()) assert.equal(slots.size, 6);
+});
+
+test('color matching varies the object independently of its color and supports shape matching', () => {
+  const examples = new Map();
+  const positions = new Map();
+  for (let seed = 1; seed <= 6000; seed++) {
+    const level = 1 + seed % 12;
+    const c = generateColorChallenge({ rng: createSeededRandom(seed), seed, level });
+    assert.ok(['car', 'boat', 'duck', 'grape', 'leaf'].includes(c.item));
+    const symbols = generateColorChallenge({ rng: createSeededRandom(seed), seed, level, criterion: 'shape' });
+    assert.equal(symbols.criterion, 'shape');
+    assert.equal(c.criterion, 'color');
+    assert.ok(symbols.options.every(s => ['circle', 'triangle', 'square', 'diamond', 'star'].includes(s)));
+    assert.equal(symbols.options.length, level < 5 ? 3 : 4);
+    assert.equal(new Set(symbols.options).size, symbols.options.length);
+    assert.ok(symbols.options.includes(symbols.answer));
+    for (const round of [c, symbols]) {
+      const key = round.answer;
+      if (!positions.has(key)) positions.set(key, new Set());
+      positions.get(key).add(round.options.indexOf(key));
+    }
+    if (!examples.has(c.answer)) examples.set(c.answer, new Set());
+    examples.get(c.answer).add(c.item);
+  }
+  assert.equal(examples.size, 5);
+  assert.equal(positions.size, 10);
+  for (const variants of examples.values()) assert.equal(variants.size, 5);
+  for (const slots of positions.values()) assert.equal(slots.size, 4);
+});

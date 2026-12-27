@@ -36,12 +36,14 @@ export function createWordSession(word, distractors, random = Math.random) {
 
 export function createListeningSession(challenge, player) {
   let generation = 0;
+  let lastHeardAttempt = -1;
+  let audioReplayed = false;
   let ready = false;
   let pending = false;
   let complete = false;
   let attempts = 0;
   return {
-    get state() { return { ready, pending, complete, attempts }; },
+    get state() { return { ready, pending, complete, attempts, audioReplayed }; },
     cancel() {
       generation++;
       ready = false;
@@ -65,6 +67,11 @@ export function createListeningSession(challenge, player) {
         result = { status: 'unavailable', clipId: challenge.audioId };
       }
       ready = result.status === 'played' && result.clipId === challenge.audioId;
+      if (ready) {
+        // The required playback after a wrong answer starts a new attempt.
+        audioReplayed = lastHeardAttempt === attempts;
+        lastHeardAttempt = attempts;
+      }
       return result;
     },
     choose(id) {

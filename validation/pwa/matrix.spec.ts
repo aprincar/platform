@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame } from '../../e2e/helpers';
+import { allowCursivePractice, completeOnboarding, getGameState, openGame } from '../../e2e/helpers';
 
-// Ages are within each published game's range. The cursive game requires age six.
+// Cursive practice additionally requires the adult to opt in within the age range.
 const games = [
   ['aprincar.counting-animals', 'Conte os Bichos', 5],
   ['aprincar.fruit-basket', 'Cesta de Frutas', 5],
@@ -26,7 +26,8 @@ for (const [id, title, age] of games) {
       await navigator.serviceWorker.ready;
     });
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+    if (id === 'aprincar.cursive-letters') await allowCursivePractice(page);
+    else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     const card = page.locator(`[data-game-id="${id}"]`);
     await expect(card).toBeVisible();
     await card.getByRole('button', { name: 'Biblioteca' }).click();

@@ -42,6 +42,7 @@ export function Settings() {
           {themeCards.map(({ value, label, Icon }) => (
             <button
               key={value}
+              aria-pressed={themePreference === value}
               className={themePreference === value ? 'active' : ''}
               onClick={() => void setThemePreference(value)}
             >

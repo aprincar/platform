@@ -4,8 +4,8 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
   'aprincar.fruit-basket':
     'Toque ou arraste as frutas para a cesta. Nas próximas fases, junte ou retire frutas conforme o desafio. Depois, confira.',
   'aprincar.block-tower': 'Veja quantos blocos o jogo pede. Monte a torre com essa quantidade e confira.',
-  'aprincar.color-match': 'Observe as cores. Leve cada peça até o lugar que tem a mesma cor.',
-  'aprincar.pattern-play': 'Observe as peças da sequência. Escolha a peça que vem depois.',
+  'aprincar.color-match': 'Leve a peça até a mesma cor. Para combinar formas, ative Formas.',
+  'aprincar.pattern-play': 'Complete o lugar vazio ou crie um grupo de peças e repita na mesma ordem.',
   'aprincar.letter-hunt': 'Veja a letra pedida. Encontre a mesma letra entre as opções.',
   'aprincar.write-a': 'Observe a letra e desenhe por cima do guia. Experimente com calma.',
   'aprincar.paint-free': 'Escolha uma cor e desenhe do seu jeito. Você pode experimentar outras cores.',
@@ -19,7 +19,8 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
     'Escolha uma família de sílabas. Toque nas letras e nos sons para explorar.',
   'aprincar.syllable-listening': 'Toque em ouvir som. Escute até o fim e escolha a sílaba que ouviu.',
   'aprincar.word-builder': 'Observe a figura e a palavra. Escolha as sílabas em ordem e confira.',
-  'aprincar.guided-painting': 'Observe as cores e os símbolos. Escolha a tinta e pinte a região indicada.',
+  'aprincar.guided-painting':
+    'Observe a pista de cada desenho. Escolha a tinta ou o símbolo igual e toque na região.',
 };
 
 // Use only voices explicitly marked as local. Never send child information

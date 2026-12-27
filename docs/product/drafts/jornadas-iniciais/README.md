@@ -6,6 +6,8 @@ Cada contexto descreve um convite e uma ação observável; a criança pode resp
 
 Os exemplos de decodificação têm palavras escritas e contexto, não somente figura; são propostas de exploração mediada. Respostas abertas e possíveis estratégias distintas exigem escuta e revisão humana. O material ainda não implementa experiências digitais, parametrização, seleção por prontidão, trilhas, eventos, acessibilidade no App, áudio offline aprovado, nem os testes de transferência com pessoas. Não é um currículo integral.
 
+As dez trilhas incluem trinta sugestões de mediação. O adulto pode demonstrar a ideia, abrir espaço para uma tentativa ou propor outro contexto. As sugestões são reversíveis, não medem prontidão nem exigem concluir um nível. A troca de trilha restaura a primeira sugestão. Permanecem pendentes as gravações e as revisões independentes.
+
 ## Revisão necessária antes de qualquer integração
 
 Um profissional independente de educação infantil e anos iniciais deve revisar cada convite, a adequação e segurança dos materiais, as respostas e alternativas, comunicação acessível, linguagem, mediação e possível transferência. Confirmar a pertinência por ano/etapa e os vínculos propostos no plano, incluindo EI03EF02, EF01LP06, EF12LP01 e EF01MA08 **somente quando a ação os sustentar**; conferir fonte oficial e página específica antes de registrar qualquer vínculo. Não foi atribuída aqui nenhuma relação BNCC aprovada. O áudio deve ser gravado ou produzido com direitos claros, revisado por pessoa adulta distinta e aprovado para os textos finais. Registrar profissional, data, versão/hash, decisões e pendências; uma mudança posterior exige nova revisão do que foi afetado. A revisão não equivale a consentimento para piloto ou autorização para publicar.

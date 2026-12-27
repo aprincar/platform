@@ -47,34 +47,135 @@ const conjuntos = [
   },
 ];
 
-export const situacoes = Object.freeze(
-  conjuntos.flatMap((c) => {
-    const comum = { anoProposto: c.ano, revisao: 'pendente' };
-    return [
-      Object.freeze({
-        ...comum,
-        id: `orcamento-${c.ano}`,
-        tipo: 'percentual',
-        enunciado: `Um coletivo tem ${c.total} pontos fictícios para um projeto e reserva ${c.percentual}% para materiais. Quantos pontos ficam reservados? Não há compra ou dinheiro real.`,
-        dados: Object.freeze({ total: c.total, percentual: c.percentual }),
-      }),
-      Object.freeze({
-        ...comum,
-        id: `proporcao-${c.ano}`,
-        tipo: 'proporcao',
-        enunciado: `Uma montagem usa ${c.itens} peças em ${c.grupos} módulos iguais. Mantendo a mesma quantidade por módulo, quantas peças serão usadas em ${c.alvo} módulos?`,
-        dados: Object.freeze({ grupos: c.grupos, itens: c.itens, alvo: c.alvo }),
-      }),
-      Object.freeze({
-        ...comum,
-        id: `igualdade-${c.ano}`,
-        tipo: 'algebra',
-        enunciado: `Qual é o valor de x na igualdade ${c.coeficiente} × x + ${c.termo} = ${c.igualdade}?`,
-        dados: Object.freeze({ coeficiente: c.coeficiente, termo: c.termo, igualdade: c.igualdade }),
-      }),
-    ];
-  }),
+export const titulos = Object.freeze({
+  percentual: 'Orçamento',
+  proporcao: 'Proporção',
+  algebra: 'Equação',
+  fracao: 'Frações e decimais',
+  programa: 'Programa no papel',
+  malha: 'Estruturas em malha',
+});
+
+export const estrategiasExtras = {
+  fracao: [
+    [
+      'unidade',
+      'Calcular uma parte',
+      {
+        unidade: 'Quantos centímetros mede uma parte igual?',
+        inicial: 'Quantos centímetros havia antes do corte?',
+      },
+    ],
+    [
+      'centesimos',
+      'Converter as medidas',
+      {
+        inicial: 'Quantos centésimos de metro havia no começo?',
+        retirada: 'Quantos centímetros foram retirados?',
+      },
+    ],
+  ],
+  programa: [
+    [
+      'ciclo',
+      'Analisar uma repetição',
+      { saldo: 'Quantas casas você ganha por repetição?', deslocamento: 'Quantas casas ganha no total?' },
+    ],
+    [
+      'movimentos',
+      'Separar os movimentos',
+      { ida: 'Quantas casas avança ao todo?', recuo: 'Quantas casas recua ao todo?' },
+    ],
+  ],
+  malha: [
+    [
+      'linhas',
+      'Contar por direção',
+      { horizontais: 'Quantas peças horizontais?', verticais: 'Quantas peças verticais?' },
+    ],
+    [
+      'vizinhos',
+      'Unir quadrados',
+      {
+        isoladas: 'Quantas peças em quadrados separados?',
+        compartilhadas: 'Quantas peças deixam de ser necessárias ao unir os lados?',
+      },
+    ],
+  ],
+};
+
+export const variantes = Object.freeze(
+  conjuntos.flatMap((base) =>
+    [0, 1, 2].flatMap((indice) => {
+      const c = {
+        ...base,
+        total: base.total + indice * 200,
+        itens: base.itens + indice * base.grupos,
+        alvo: base.alvo + indice,
+        igualdade: base.igualdade + indice * base.coeficiente,
+      };
+      const comum = { anoProposto: c.ano, revisao: 'pendente', variante: indice + 1 };
+      const sufixo = indice === 0 ? '' : '-v' + (indice + 1);
+      const nivel = c.ano - 6;
+      const denominador = [4, 5, 10, 20][nivel];
+      const numerador = denominador - 1 - indice;
+      const corte = 5 + nivel * 3 + indice * 2;
+      const decimal = '0,' + String(corte).padStart(2, '0');
+      const inicio = 2 + indice,
+        vezes = 3 + nivel + indice,
+        avanco = 4 + 2 * nivel + indice,
+        volta = nivel + 1;
+      const colunas = 3 + nivel + indice,
+        linhas = 2 + nivel;
+
+      return [
+        Object.freeze({
+          ...comum,
+          id: `orcamento-${c.ano}` + sufixo,
+          tipo: 'percentual',
+          enunciado: `Um coletivo tem ${c.total} pontos fictícios para um projeto e reserva ${c.percentual}% para materiais. Quantos pontos ficam reservados? Não há compra ou dinheiro real.`,
+          dados: Object.freeze({ total: c.total, percentual: c.percentual }),
+        }),
+        Object.freeze({
+          ...comum,
+          id: `proporcao-${c.ano}` + sufixo,
+          tipo: 'proporcao',
+          enunciado: `Uma montagem usa ${c.itens} peças em ${c.grupos} módulos iguais. Mantendo a mesma quantidade por módulo, quantas peças serão usadas em ${c.alvo} módulos?`,
+          dados: Object.freeze({ grupos: c.grupos, itens: c.itens, alvo: c.alvo }),
+        }),
+        Object.freeze({
+          ...comum,
+          id: `igualdade-${c.ano}` + sufixo,
+          tipo: 'algebra',
+          enunciado: `Qual é o valor de x na igualdade ${c.coeficiente} × x + ${c.termo} = ${c.igualdade}?`,
+          dados: Object.freeze({ coeficiente: c.coeficiente, termo: c.termo, igualdade: c.igualdade }),
+        }),
+        Object.freeze({
+          ...comum,
+          id: 'fita-' + c.ano + sufixo,
+          tipo: 'fracao',
+          enunciado: `Uma fita mede ${numerador}/${denominador} de metro. Para marcar uma página, retiramos ${decimal} m. Quantos centímetros sobram? Desenhe uma régua de um metro e marque as duas medidas.`,
+          dados: Object.freeze({ numerador, denominador, corte, decimal }),
+        }),
+        Object.freeze({
+          ...comum,
+          id: 'programa-' + c.ano + sufixo,
+          tipo: 'programa',
+          enunciado: `Desenhe uma reta numerada no papel. Comece na casa ${inicio}. Repita ${vezes} vezes as duas instruções em ordem. Avance ${avanco} casas e depois recue ${volta} ${volta === 1 ? 'casa' : 'casas'}. Em qual casa termina? Marque a posição depois de cada repetição.`,
+          dados: Object.freeze({ inicio, vezes, avanco, volta }),
+        }),
+        Object.freeze({
+          ...comum,
+          id: 'malha-' + c.ano + sufixo,
+          tipo: 'malha',
+          enunciado: `Um painel tem ${linhas} linhas de ${colunas} quadrados iguais, sem espaços. Cada lado de quadrado usa uma peça. Quadrados vizinhos compartilham a peça da borda comum. Quantas peças formam o painel inteiro, incluindo o contorno? Desenhe outra montagem no papel para comparar.`,
+          dados: Object.freeze({ linhas, colunas }),
+        }),
+      ];
+    }),
+  ),
 );
+export const situacoes = Object.freeze(variantes.filter((t) => t.variante === 1));
 
 const inteiro = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
 const objeto = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -94,7 +195,7 @@ const concluida = () =>
 
 /** Resposta construída e passos estruturados; nenhuma resposta aberta é julgada automaticamente. */
 export function avaliar(id, tentativa) {
-  const tarefa = situacoes.find((item) => item.id === id);
+  const tarefa = variantes.find((item) => item.id === id);
   if (!tarefa) return retorno('indisponivel', null, 'Situação não encontrada.');
   if (!objeto(tentativa)) return incompleto();
   const { estrategia, passos, resposta } = tentativa;
@@ -104,6 +205,42 @@ export function avaliar(id, tentativa) {
     proporcao: ['valor-unitário', 'produto-cruzado'],
     algebra: ['operações-inversas', 'substituição'],
   };
+  if (estrategiasExtras[tarefa.tipo]) {
+    const metodo = estrategiasExtras[tarefa.tipo].find(([id]) => id === estrategia);
+    if (!metodo) return outraEstrategia();
+    if (!objeto(passos) || !inteiro(resposta) || !Object.keys(metodo[2]).every((key) => inteiro(passos[key])))
+      return incompleto();
+    const d = tarefa.dados;
+    let valor, esperados, dica;
+    if (tarefa.tipo === 'fracao') {
+      const unidade = 100 / d.denominador,
+        inicial = unidade * d.numerador;
+      valor = inicial - d.corte;
+      esperados = estrategia === 'unidade' ? { unidade, inicial } : { inicial, retirada: d.corte };
+      dica = 'Use a mesma unidade nas duas medidas. Um metro tem cem centímetros.';
+    } else if (tarefa.tipo === 'programa') {
+      const saldo = d.avanco - d.volta,
+        deslocamento = saldo * d.vezes;
+      valor = d.inicio + deslocamento;
+      esperados =
+        estrategia === 'ciclo'
+          ? { saldo, deslocamento }
+          : { ida: d.avanco * d.vezes, recuo: d.volta * d.vezes };
+      dica = 'Em cada repetição, faça os dois movimentos. Marque onde você para antes de repetir.';
+    } else {
+      const horizontais = (d.linhas + 1) * d.colunas,
+        verticais = (d.colunas + 1) * d.linhas;
+      valor = horizontais + verticais;
+      const isoladas = d.colunas * d.linhas * 4;
+      esperados =
+        estrategia === 'linhas' ? { horizontais, verticais } : { isoladas, compartilhadas: isoladas - valor };
+      dica = 'Confira os lados do contorno e conte cada borda compartilhada uma vez.';
+    }
+    if (Object.entries(esperados).some(([k, v]) => passos[k] !== v)) return processoIncorreto(dica);
+    return resposta === valor
+      ? concluida()
+      : resultadoIncorreto('Revise a operação final e a quantidade pedida.');
+  }
   if (!suportadas[tarefa.tipo].includes(estrategia)) return outraEstrategia();
   if (!objeto(passos) || !inteiro(resposta)) return incompleto();
   const d = tarefa.dados;
@@ -169,4 +306,37 @@ export function avaliar(id, tentativa) {
     : resultadoIncorreto(
         'O resultado final não corresponde aos passos apresentados. Confira a quantidade pedida.',
       );
+}
+
+// A figura reproduz o enunciado sem exibir a quantidade a calcular.
+export function desenharMalha(tarefa, container) {
+  container.replaceChildren();
+  container.hidden = tarefa.tipo !== 'malha';
+  if (container.hidden) return;
+  const { colunas, linhas } = tarefa.dados;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `-0.1 -0.1 ${colunas + 0.2} ${linhas + 0.2}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute(
+    'aria-label',
+    `Painel com ${linhas} linhas e ${colunas} colunas de quadrados que compartilham lados`,
+  );
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '180');
+  for (let y = 0; y < linhas; y++)
+    for (let x = 0; x < colunas; x++) {
+      const cell = document.createElementNS(svg.namespaceURI, 'rect');
+      for (const [k, v] of Object.entries({
+        x,
+        y,
+        width: 1,
+        height: 1,
+        fill: (x + y) % 2 ? '#eef4ff' : '#ffffff',
+        stroke: '#173b84',
+        'stroke-width': 0.06,
+      }))
+        cell.setAttribute(k, String(v));
+      svg.append(cell);
+    }
+  container.append(svg);
 }

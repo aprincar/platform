@@ -1,5 +1,6 @@
 // Rascunho interno: todos os textos, locais, instituições e dados abaixo são fictícios.
 // Este módulo não grava respostas, não acessa rede e não avalia justificativas abertas.
+const emprestimos = Object.freeze([12, 15, 9, 15]);
 export const atividades = [
   {
     id: 'comparar-relatos',
@@ -138,10 +139,14 @@ export const atividades = [
       {
         id: 'a',
         origem: 'Tabela fictícia Biblioteca da Praça, exemplo simulado',
-        texto: 'Empréstimos por semana: semana 1 = 12; semana 2 = 15; semana 3 = 9; semana 4 = 15.',
+        texto:
+          'Empréstimos por semana. ' +
+          emprestimos.map((n, i) => 'semana ' + (i + 1) + ' = ' + n).join(', ') +
+          '.',
+        emprestimos,
       },
     ],
-    pergunta: 'Qual afirmação corresponde à tabela?',
+    pergunta: 'Qual afirmação corresponde aos dados do gráfico e da tabela?',
     opcoes: [
       { id: 'a', texto: 'A semana 3 teve mais empréstimos que a semana 2.' },
       { id: 'b', texto: 'As semanas 2 e 4 tiveram a mesma quantidade de empréstimos.' },
@@ -173,4 +178,44 @@ export function conferirEscolha(id, escolha) {
     justificativa: 'não avaliada',
     avaliacaoFinal: 'pendente de revisão',
   };
+}
+
+// A tabela preserva os valores sem exigir percepção de cor ou de comprimento.
+// Cada barra começa no zero e tem a mesma escala nas quatro semanas.
+export function mostrarEmprestimos(fonte, container) {
+  if (!fonte.emprestimos) return;
+  const tabela = document.createElement('table');
+  tabela.setAttribute('width', '100%');
+  tabela.createCaption().textContent = 'Empréstimos por semana';
+  const linha = tabela.createTHead().insertRow();
+  for (const texto of ['Semana', 'Total']) {
+    const coluna = document.createElement('th');
+    coluna.scope = 'col';
+    coluna.textContent = texto;
+    linha.append(coluna);
+  }
+  const corpo = tabela.createTBody();
+  const escala = Math.max(...fonte.emprestimos);
+  fonte.emprestimos.forEach((total, indice) => {
+    const row = corpo.insertRow();
+    const semana = document.createElement('th');
+    semana.scope = 'row';
+    semana.textContent = String(indice + 1);
+    row.append(semana);
+    const value = row.insertCell();
+    value.textContent = String(total);
+    const chart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chart.setAttribute('aria-hidden', 'true');
+    chart.setAttribute('width', '100%');
+    chart.setAttribute('height', '16');
+    chart.setAttribute('viewBox', '0 0 ' + escala + ' 1');
+    chart.setAttribute('preserveAspectRatio', 'none');
+    const barra = document.createElementNS(chart.namespaceURI, 'rect');
+    barra.setAttribute('width', String(total));
+    barra.setAttribute('height', '1');
+    barra.setAttribute('fill', '#2450bc');
+    chart.append(barra);
+    value.append(chart);
+  });
+  container.append(tabela);
 }

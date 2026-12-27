@@ -9,12 +9,28 @@
     if(event.source!==window.parent||port||event.data?.type!=='APRINCAR_CONNECT'||event.data?.protocolVersion!==1||!event.ports?.[0]) return;
     port=event.ports[0];
     window.AprincarAudio?.setMuted(event.data.muted===true);
-    port.onmessage=ev=>{const m=ev.data;if(m?.type==='host.audio'){window.AprincarAudio?.setMuted(m.muted===true);return;}if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);clearTimeout(p.retryTimer);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
+    port.onmessage=ev=>{const m=ev.data;
+      if(m?.type==='host.mouseCancel'){
+        window.dispatchEvent(new CustomEvent('aprincar-mouse-cancel'));
+        return;
+      }
+      if(m?.type==='host.audio'){window.AprincarAudio?.setMuted(m.muted===true);return;}if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);clearTimeout(p.retryTimer);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
     port.onmessageerror=()=>{for(const [id,p] of pending){clearTimeout(p.timer);clearTimeout(p.retryTimer);p.reject(new Error('Game host connection failed'));pending.delete(id);}};
     port.start();readyResolve();port.postMessage({type:'game.ready',payload:{protocolVersion:1}});
   });
   async function request(type,payload={},stableRequestId){
-    await Promise.race([connected,new Promise(r=>setTimeout(r,350))]);
+    // In the sandbox even session.start must reach the host. A busy parent
+    // can deliver the channel after Phaser has already initialized.
+    if(!port && window.parent!==window){
+      let timer;
+      try{
+        await Promise.race([connected,new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(new Error('Game host connection timed out')),REQUEST_TIMEOUT_MS);
+        })]);
+      }finally{clearTimeout(timer);}
+    }else if(!port){
+      await Promise.race([connected,new Promise(r=>setTimeout(r,350))]);
+    }
     if(!port){emitDemo(type,payload);return {demo:true};}
     const requestId=stableRequestId??crypto.randomUUID();
     if(typeof requestId!=='string'||!requestId.length||requestId.length>128)throw new Error('Invalid request ID');

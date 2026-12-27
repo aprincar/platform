@@ -44,3 +44,94 @@ test('native worker serves bundles and does not mask missing files or unsafe req
   const post = new Request('https://example.test/app/', { method: 'POST' });
   assert.equal((await worker.fetch(post, env)).status, 405);
 });
+
+test('routes, assets, redirects, errors and HEAD use the same security boundary', async () => {
+  for (const pathname of [
+    '/app/',
+    '/app/index.html',
+    '/hub/',
+    '/hub/index.html',
+    '/app/play/aprincar.counting-animals',
+    '/app/assets/app.js',
+    '/extensions/example/game.html',
+    '/missing',
+    '/',
+  ]) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await worker.fetch(
+        new Request('https://example.test' + pathname, { method, headers: { Accept: 'text/html' } }),
+        env,
+      );
+      const policy = response.headers.get('Content-Security-Policy');
+      assert.match(policy, /default-src 'none'/, pathname);
+      assert.match(policy, /frame-ancestors 'none'/, pathname);
+      assert.match(policy, /base-uri 'none'/, pathname);
+      assert.match(policy, /form-action 'none'/, pathname);
+      assert.match(policy, /object-src 'none'/, pathname);
+      assert.doesNotMatch(policy, /unsafe-eval|https:|\*/, pathname);
+      assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+      assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+      for (const device of ['camera', 'geolocation', 'microphone'])
+        assert.ok(response.headers.get('Permissions-Policy').includes(device + '=()'));
+      if (method === 'HEAD') assert.equal(await response.text(), '');
+    }
+  }
+});
+
+test('the host supports cached srcdoc games but standalone game files cannot run with app credentials', async () => {
+  const shell = await get('/app/');
+  const appPolicy = shell.headers.get('Content-Security-Policy');
+  assert.match(appPolicy, /worker-src 'self'/);
+  assert.match(appPolicy, /script-src-attr 'none'/);
+  assert.match(appPolicy, /frame-src 'none'/);
+  assert.equal((await get('/app/index.html')).headers.get('Content-Security-Policy'), appPolicy);
+  assert.doesNotMatch(
+    (await get('/hub/')).headers.get('Content-Security-Policy'),
+    /script-src[^;]*unsafe-inline/,
+  );
+  const direct = await get('/extensions/example/game.html');
+  const policy = direct.headers.get('Content-Security-Policy');
+  assert.match(policy, /sandbox(?:;|$)/);
+  assert.doesNotMatch(policy, /script-src[^;]*(unsafe-inline|self)/);
+  assert.equal(await direct.text(), 'game');
+});
+
+test('mutable assets revalidate and immutable asset metadata survives the Worker', async () => {
+  const staticEnv = {
+    ASSETS: {
+      fetch: () =>
+        new Response('bytes', {
+          headers: {
+            ETag: '"digest"',
+            'Content-Type': 'application/javascript',
+            'Cache-Control': 'max-age=300',
+          },
+        }),
+    },
+  };
+  for (const pathname of [
+    '/app/index.html',
+    '/app/sw.js',
+    '/app/manifest.webmanifest',
+    '/registry.json',
+    '/app/registry.json',
+    '/hub/registry.json',
+    '/extensions/example/game.html',
+    '/extensions/example/manifest.json',
+    '/production-sha.txt',
+    '/app/assets/app-123.js',
+  ]) {
+    const response = await worker.fetch(
+      new Request('https://example.test' + pathname + '?sha=abc'),
+      staticEnv,
+    );
+    assert.equal(
+      response.headers.get('Cache-Control'),
+      pathname.includes('/assets/') ? 'max-age=300' : 'no-cache',
+      pathname,
+    );
+    assert.equal(response.headers.get('ETag'), '"digest"');
+    assert.equal(response.headers.get('Content-Type'), 'application/javascript');
+    assert.equal(await response.text(), 'bytes');
+  }
+});

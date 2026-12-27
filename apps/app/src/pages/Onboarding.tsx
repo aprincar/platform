@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Palette, Puzzle, Sparkles, Type, WholeWor
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { AprincarMascot, Brand, AvatarPicker, AgePicker, InterestPicker } from '@aprincar/ui';
+import { hasValidChildAge } from '@aprincar/learning-engine';
 import { useAppStore } from '../app-store';
 import { hasParentPin, setParentPin, validParentPin } from '../parent-pin';
 
@@ -41,7 +42,7 @@ export function Onboarding() {
       .catch(() => setSaveError('Não foi possível verificar o PIN.'));
   }, []);
   const canContinue = useMemo(
-    () => (step === 0 ? name.trim().length > 0 : step === 1 ? Number(age) >= 2 && Number(age) <= 14 : true),
+    () => (step === 0 ? name.trim().length > 0 : step === 1 ? hasValidChildAge(Number(age)) : true),
     [step, name, age],
   );
 
@@ -152,6 +153,8 @@ export function Onboarding() {
                 min={2}
                 max={14}
                 hideControls
+                clampBehavior="none"
+                inputMode="numeric"
                 value={age}
                 onChange={setAge}
                 size="lg"

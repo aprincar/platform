@@ -36,7 +36,7 @@ test.after(async () => {
   await new Promise((done) => server.close(done));
 });
 
-test('adult can explore, change and clear both activities without saving or external requests', async () => {
+test('adult can explore, change and clear all three activities without saving or external requests', async () => {
   const page = await browser.newPage();
   const external = [];
   page.on('request', (request) => {
@@ -61,9 +61,36 @@ test('adult can explore, change and clear both activities without saving or exte
   assert.match(await page.locator('#story-result').innerText(), /passearam/i);
   await page.getByRole('button', { name: 'Descansar juntas' }).click();
   assert.match(await page.locator('#story-result').innerText(), /descansaram/i);
+  const sound = page.locator('#sound-result');
+  const swap = page.locator('#sound-swap');
+  const soundStart = await sound.innerText();
+  assert(await swap.isHidden());
+  for (const [label, word] of [
+    ['Mãos', /esfregue/i],
+    ['Chuva', /gotas/i],
+    ['Sem som', /silêncio/i],
+  ]) {
+    const choice = page.getByRole('button', { name: label, exact: true });
+    await choice.focus();
+    await page.keyboard.press('Space');
+    assert.match(await sound.innerText(), word);
+    assert.equal(await page.locator('[data-sound][aria-pressed=true]').count(), 1);
+    assert(await swap.isVisible());
+    await swap.click();
+    assert.match(await sound.innerText(), /criança/i);
+    assert.equal(await swap.innerText(), 'Voltar à proposta');
+    await swap.click();
+    assert.match(await sound.innerText(), word);
+  }
+  await page.locator('#sound-clear').click();
+  assert.equal(await sound.innerText(), soundStart);
+  assert(await swap.isHidden());
+  await page.getByRole('button', { name: 'Chuva', exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
   assert.equal(await page.locator('audio, video, input').count(), 0);
   await page.reload();
+  assert.equal(await sound.innerText(), soundStart);
+  assert(await swap.isHidden());
   assert.match(await page.locator('#story-result').innerText(), /inventar outra ideia/i);
   assert.equal(
     await page.getByRole('button', { name: 'Descansar juntas' }).getAttribute('aria-pressed'),
@@ -88,6 +115,10 @@ test('touch and keyboard controls remain visible and usable at five viewports', 
       await page.getByRole('button', { name: 'Amarelo', exact: true }).getAttribute('aria-pressed'),
       'true',
     );
+    await page.getByRole('button', { name: 'Chuva', exact: true }).tap();
+    assert.match(await page.locator('#sound-result').innerText(), /gotas/i);
+    await page.locator('#sound-swap').tap();
+    assert.match(await page.locator('#sound-result').innerText(), /criança/i);
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scroll: document.documentElement.scrollWidth,

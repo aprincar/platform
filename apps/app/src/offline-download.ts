@@ -2,10 +2,28 @@ import { db, extensionCacheAdapter, offlineDownloadRevision } from '@aprincar/st
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
 
-const intentKey = (id: string) => `offlineDownloadIntentV1:${id}`;
+const intentPrefix = 'offlineDownloadIntentV1:';
+const intentKey = (id: string) => intentPrefix + id;
 const revisionKey = (id: string) => `offlineDownloadRevisionV1:${id}`;
 const revisionOf = offlineDownloadRevision;
 const network = { fetch: (url: string, options?: { signal?: AbortSignal }) => fetch(url, options) };
+
+// Read two key ranges in the same snapshot before checking an entire catalog.
+// A cache index key can also belong to a legacy download without an intent.
+// Neither key is proof of readiness: the normal integrity and removal checks
+// still run for every candidate outside this read-only transaction.
+export async function offlineCandidates(): Promise<Set<string>> {
+  return db.transaction('r', [db.extensionCache, db.settings], async () => {
+    const [cached, intents] = await Promise.all([
+      db.extensionCache.orderBy('manifest.id').uniqueKeys(),
+      db.settings.where('key').startsWith(intentPrefix).primaryKeys(),
+    ]);
+    const ids = new Set<string>();
+    for (const id of cached) if (typeof id === 'string') ids.add(id);
+    for (const key of intents) ids.add(key.slice(intentPrefix.length));
+    return ids;
+  });
+}
 
 export async function isDownloadRemoved(entry: Pick<RegistryEntry, 'id'>): Promise<boolean> {
   return (await db.settings.get(intentKey(entry.id)))?.value === false;

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 test('pending evidence survives rotation without duplicate writes or lost focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -20,6 +20,7 @@ test('pending evidence survives rotation without duplicate writes or lost focus'
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await completeOnboarding(page, 'Teste', 6);
+  await allowCursivePractice(page);
   const { frame } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
   await waitForGameInput(frame);
   const state = await getGameState(frame);

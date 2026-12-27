@@ -41,7 +41,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Diga bola e mola devagar. Repita o final de cada uma e faça uma pausa.",
+        "experimentar": "Ofereça duas palavras e repita quantas vezes a criança pedir. Ela pode apontar ou responder com um gesto.",
+        "transferir": "Troquem de assunto e procurem outra dupla com finais parecidos. Aceitem palavras inventadas."
+      }
     },
     {
       "id": "historias",
@@ -80,7 +85,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Conte uma cena curta e mostre com as mãos uma ação da personagem.",
+        "experimentar": "Pare antes do desfecho. Convide a criança a indicar, contar ou encenar o que pode acontecer.",
+        "transferir": "Mudem o lugar da história e inventem outro final. Pergunte o que mudou."
+      }
     },
     {
       "id": "movimento",
@@ -119,7 +129,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Coloque um livro ao lado de uma caixa e mostre o espaço entre eles.",
+        "experimentar": "Deixe a criança orientar onde você coloca um objeto. Aceite olhar, gesto ou fala.",
+        "transferir": "Troquem de posição e voltem a indicar onde está o objeto em relação à caixa."
+      }
     },
     {
       "id": "classificacao",
@@ -158,7 +173,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Aproxime dois objetos grandes e mostre algo que têm em comum, como a forma.",
+        "experimentar": "Convide a criança a indicar o que fica junto. Espere a escolha antes de nomear a característica.",
+        "transferir": "Misturem os objetos e procurem outra maneira de reunir as mesmas peças."
+      }
     },
     {
       "id": "quantidades",
@@ -197,7 +217,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Aponte um objeto por vez, contando em voz alta. Pare e repita o total ao final.",
+        "experimentar": "Convide a criança a separar um objeto grande para cada lugar. Ela pode orientar sua mão por gestos.",
+        "transferir": "Mude a distância entre os objetos e pergunte se é preciso acrescentar ou retirar algum. Confiram juntos."
+      }
     },
     {
       "id": "decodificacao",
@@ -236,7 +261,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Leia o bilhete junto com a criança e acompanhe as letras com o dedo. Mostre a palavra inteira novamente.",
+        "experimentar": "Deixe a criança procurar uma palavra e mostrar que parte da escrita usou para decidir. Releiam a frase.",
+        "transferir": "Escrevam a palavra em outro bilhete, em nova posição. Conversem sobre o que a mensagem pede agora."
+      }
     },
     {
       "id": "operacoes",
@@ -275,7 +305,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Represente a quantidade inicial com folhas grandes. Mostre a mudança e descreva o que ficou.",
+        "experimentar": "Peça à criança que represente a mudança ou conduza o adulto. Depois, confiram a quantidade final.",
+        "transferir": "Inventem outra história com as mesmas quantidades e invertam a ação. Mostrem como recuperar o começo."
+      }
     },
     {
       "id": "padroes",
@@ -314,7 +349,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Repita um grupo de gestos duas vezes, com uma pausa entre os grupos.",
+        "experimentar": "Convide a criança a indicar o trecho que se repete e completar a sequência.",
+        "transferir": "Representem a mesma regra com marcas no papel. Deixem um espaço no meio para o outro completar."
+      }
     },
     {
       "id": "espaco",
@@ -353,7 +393,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Desenhe um ponto de partida e um de chegada. Mostre no papel um deslocamento de cada vez.",
+        "experimentar": "A criança orienta o caminho com palavras ou gestos. Trace apenas os passos que ela indicar.",
+        "transferir": "Troquem o ponto de chegada e comparem dois caminhos possíveis. Conversem sobre como conferir cada trajeto."
+      }
     },
     {
       "id": "criacao",
@@ -392,7 +437,12 @@
         "reviewer": null,
         "date": null
       },
-      "curriculumLinks": []
+      "curriculumLinks": [],
+      "support": {
+        "modelar": "Mostre duas formas de representar a mesma ideia, por exemplo, com um gesto e um desenho.",
+        "experimentar": "Convide a criança a escolher como quer expressar uma ideia. Ela pode orientar outra pessoa a desenhar.",
+        "transferir": "Mudem o material e contem o que decidiram manter ou transformar na nova criação."
+      }
     }
   ],
   "physicalMissions": [

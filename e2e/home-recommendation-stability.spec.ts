@@ -125,17 +125,60 @@ test('home never shows a provisional card order while recommendations are loadin
   expect(orders).toHaveLength(1);
 });
 
-test('offline home still explains when no game is prepared', async ({ page, context }) => {
+test('Home refreshes requested downloads without treating a key as offline proof', async ({ page }) => {
   await completeOnboarding(page, 'Teste', 5);
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-  await context.setOffline(true);
-  try {
-    await page.reload();
-    await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
-    await expect(page.getByText('Nenhum jogo preparado para uso offline.', { exact: false })).toBeVisible();
-    await expect(page.locator('.approved-featured-grid [data-game-id]')).toHaveCount(0);
-  } finally {
-    await context.setOffline(false);
-  }
+  await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
+  const wanted = 'aprincar.counting-animals';
+  const removed = 'aprincar.color-match';
+  const stored = async () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('aprincar');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise<IDBValidKey[]>((resolve, reject) => {
+          const query = db
+            .transaction('extensionCache')
+            .objectStore('extensionCache')
+            .index('manifest.id')
+            .getAllKeys();
+          query.onsuccess = () => resolve(query.result);
+          query.onerror = () => reject(query.error);
+        });
+      } finally {
+        db.close();
+      }
+    });
+  expect(await stored()).toEqual([]);
+  await page.evaluate(
+    async ({ wanted, removed }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('aprincar');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction('settings', 'readwrite');
+          tx.objectStore('settings').put({
+            key: 'offlineDownloadIntentV1:' + wanted,
+            value: crypto.randomUUID(),
+          });
+          tx.objectStore('settings').put({ key: 'offlineDownloadIntentV1:' + removed, value: false });
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { wanted, removed },
+  );
+  await page.reload();
+  await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
+  const keys = await stored();
+  expect(keys).toHaveLength(1);
+  expect(String(keys[0])).toMatch(/^aprincar\.counting-animals@/);
 });

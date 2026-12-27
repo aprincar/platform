@@ -9,7 +9,7 @@ test('3D does not duplicate persisted evidence when its acknowledgement is lost'
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
     let droppedRequestId: string | undefined;
-    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
       const m = message as {
         type?: string;
         ok?: boolean;
@@ -78,7 +78,7 @@ test('3D recovers one lost acknowledgement by retrying without duplicate evidenc
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
     let dropped = false;
-    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
       const m = message as { type?: string; ok?: boolean; payload?: { accepted?: boolean } };
       if (!dropped && m?.type === 'host.response' && m.ok && m.payload?.accepted === true) {
         dropped = true;
@@ -122,7 +122,7 @@ test('3D does not claim success when an older host acknowledgement has no eviden
   await page.addInitScript(() => {
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
-    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
       const value = message as {
         type?: string;
         ok?: boolean;

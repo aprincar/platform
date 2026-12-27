@@ -1,10 +1,12 @@
+import { loadTrailEvidence } from '../trail-evidence';
+import { offlineCandidates } from '../offline-download';
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   recommendNextExperience,
-  isAgeEligible,
+  isEligibleForProfile,
   hasValidChildAge,
   type LearningRecommendation,
 } from '@aprincar/learning-engine';
@@ -26,10 +28,10 @@ const HOME_FAMILY_LABELS: Record<string, string> = {
 export function Home() {
   const { profile, registry, libraryIds, isOfflineReady } = useAppStore();
   const [recommendation, setRecommendation] = useState<{
-    profileId: string;
-    age: number | undefined;
+    profile: typeof profile;
     offline: boolean;
     registry: typeof registry;
+    offlineReadyIds?: ReadonlySet<string>;
     value: LearningRecommendation | null;
   } | null>(null);
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -47,9 +49,15 @@ export function Home() {
     let active = true;
     void Promise.all([
       db.skillStates.where('profileId').equals(profile.id).toArray(),
-      db.evidence.where('profileId').equals(profile.id).toArray(),
+      loadTrailEvidence(profile.id),
       db.sessions.where('profileId').equals(profile.id).toArray(),
-      Promise.all(registry.map(async (entry) => [entry.id, await isOfflineReady(entry)] as const)),
+      offlineCandidates().then((ids) =>
+        Promise.all(
+          registry
+            .filter((entry) => ids.has(entry.id) && isEligibleForProfile(entry, profile))
+            .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
+        ),
+      ),
     ])
       .then(([skillStates, evidence, sessions, cached]) => {
         if (!active) return;
@@ -58,10 +66,10 @@ export function Home() {
           .map((session) => session.extensionId);
         const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([id]) => id));
         setRecommendation({
-          profileId: profile.id,
-          age: profile.age,
+          profile,
           offline,
           registry,
+          offlineReadyIds,
           value: recommendNextExperience({
             profile,
             registry,
@@ -75,17 +83,15 @@ export function Home() {
         });
       })
       .catch(() => {
-        if (active)
-          setRecommendation({ profileId: profile.id, age: profile.age, offline, registry, value: null });
+        if (active) setRecommendation({ profile, offline, registry, value: null });
       });
     return () => {
       active = false;
     };
   }, [profile, registry, libraryIds, offline, isOfflineReady]);
-  const fitting = registry.filter((entry) => isAgeEligible(entry, profile?.age));
+  const fitting = registry.filter((entry) => isEligibleForProfile(entry, profile));
   const recommendationReady =
-    recommendation?.profileId === profile?.id &&
-    recommendation?.age === profile?.age &&
+    recommendation?.profile === profile &&
     recommendation?.offline === offline &&
     recommendation?.registry === registry;
   const ranked = recommendationReady ? recommendation.value : null;
@@ -120,7 +126,9 @@ export function Home() {
       <section className="approved-home-hero">
         <div className="approved-hero-copy">
           <div className="approved-hero-kicker">Brincar hoje. Descobrir sempre.</div>
-          <h1>Descobrir é uma grande aventura!</h1>
+          <h1 data-game-return tabIndex={-1}>
+            Descobrir é uma grande aventura!
+          </h1>
           <p>Jogos educativos para um futuro com mais possibilidades.</p>
           <Button
             component={Link}
@@ -200,7 +208,18 @@ export function Home() {
             style={{ visibility: loadingRecommendation ? 'hidden' : undefined }}
           >
             {featured.map((entry) => (
-              <GameCard key={entry.id} entry={entry} compact />
+              <GameCard
+                key={entry.id}
+                entry={entry}
+                compact
+                availability={
+                  loadingRecommendation
+                    ? 'checking'
+                    : recommendationReady
+                      ? recommendation.offlineReadyIds?.has(entry.id)
+                      : undefined
+                }
+              />
             ))}
           </div>
         </div>

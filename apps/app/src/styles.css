@@ -498,7 +498,7 @@ a {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
   .hero-star-mascot {
     animation: none;
@@ -1272,6 +1272,15 @@ a {
 @media (max-width: 767px) {
   :root {
     --ap-bottom-nav-height: 72px;
+  }
+  /* Keep keyboard focus clear of the sticky header and fixed navigation. */
+  :root:has(.approved-bottom-nav) {
+    scroll-padding-block-start: calc(66px + env(safe-area-inset-top));
+    scroll-padding-block-end: calc(var(--ap-bottom-nav-height) + 8px + env(safe-area-inset-bottom));
+  }
+  .approved-mobile-topbar .brand-link {
+    align-items: center;
+    min-height: var(--ap-touch-target);
   }
   .desktop-topbar {
     display: none;
@@ -2757,6 +2766,19 @@ a {
 .approved-topbar .aprincar-topbar-inner {
   min-height: 76px;
 }
+@media (min-width: 981px) {
+  /* Keep the decorative gradients independent of the number of rows as
+     the catalog fills or filters. The desktop shell is capped at --ap-max. */
+  :root .approved-app:has(.approved-catalog) {
+    background-size: 100% min(150vw, calc(1.5 * var(--ap-max)));
+    background-repeat: no-repeat;
+  }
+  /* Scrolling cards should not repaint through the sticky navigation. */
+  :root .approved-app .approved-topbar {
+    background: var(--ap-surface);
+    backdrop-filter: none;
+  }
+}
 .approved-search-link,
 .approved-icon-button {
   width: 44px;
@@ -2846,7 +2868,11 @@ a {
 .approved-mascot {
   position: relative;
   z-index: 3;
-  height: min(410px, 92%);
+  /* Reserve the approved 432 × 770 image before decoding. A percentage
+     inside min() lets the intrinsic 770px height size the grid row. */
+  aspect-ratio: 432 / 770;
+  height: 410px;
+  max-height: 92%;
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 18px 26px rgba(15, 23, 42, 0.14));
@@ -2889,7 +2915,7 @@ a {
   justify-content: space-between;
   gap: 16px;
 }
-.approved-section-head span,
+.approved-section-head > div > span,
 .approved-kicker {
   display: block;
   color: var(--ap-primary);
@@ -2909,12 +2935,13 @@ a {
   font-size: 31px;
 }
 .approved-text-action {
-  color: var(--ap-primary) !important;
+  flex: 0 0 auto;
+  min-height: var(--ap-touch-target);
+  color: var(--ap-primary-strong) !important;
   font-weight: 700 !important;
 }
-.approved-home-catalog-action {
-  flex: 0 0 auto;
-  min-height: 44px;
+.approved-text-action .mantine-Button-label {
+  gap: 4px;
 }
 .approved-category-grid {
   display: grid;
@@ -3271,6 +3298,15 @@ a {
   background: var(--ap-surface);
   border-color: var(--ap-border);
 }
+:root[data-aprincar-theme='dark'] .approved-game-card-copy :is(span, small) {
+  color: var(--ap-muted);
+}
+:root[data-aprincar-theme='dark'] .approved-game-card-buttons button[data-variant='subtle'] {
+  color: var(--ap-primary-strong);
+}
+:root[data-aprincar-theme='dark'] .approved-game-card-buttons button[data-variant='subtle']:hover {
+  background-color: var(--ap-surface-muted);
+}
 :root[data-aprincar-theme='dark'] .approved-hero-copy h1,
 :root[data-aprincar-theme='dark'] .approved-game-card-copy strong,
 :root[data-aprincar-theme='dark'] .approved-section-head h2,
@@ -3294,7 +3330,7 @@ a {
     border-bottom: 1px solid var(--ap-border);
     padding: 9px 14px;
   }
-  :root[data-aprincar-theme='dark'] .approved-mobile-topbar {
+  :root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-mobile-topbar {
     background: var(--ap-surface);
   }
   .approved-home {
@@ -3409,6 +3445,9 @@ a {
     font-size: 15px;
   }
   .approved-bottom-nav {
+    /* Keep scrolled headings and actions from showing through the controls. */
+    background: var(--ap-surface);
+    backdrop-filter: none;
     grid-template-columns: repeat(5, 1fr) !important;
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
@@ -3746,16 +3785,16 @@ a {
 }
 .approved-game-shell-title strong {
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
   color: #14213f;
 }
 .approved-game-shell-title span {
   margin-top: 3px;
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--ap-muted);
 }
 .approved-game-shell-mark {
   display: grid;
@@ -3891,6 +3930,107 @@ a {
   color: var(--ap-navy);
   font-weight: 700;
 }
+.profile-management {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.profile-manage-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--ap-border);
+  text-align: start;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.profile-manage-card[aria-pressed='true'] {
+  border: 2px solid var(--ap-primary);
+  background: var(--ap-primary-soft);
+}
+.profile-cursive-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ap-text);
+  background: var(--ap-primary-soft);
+  cursor: pointer;
+}
+.profile-cursive-choice input {
+  flex: 0 0 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ap-primary-strong);
+  cursor: inherit;
+}
+/* Mantine portals render outside the app shell. Keep text and surface in
+   the same theme, including the sticky header and keyboard controls. */
+.mantine-Modal-content:not(.profile-removal) {
+  --mantine-color-body: var(--ap-surface);
+  --mantine-color-text: var(--ap-text);
+  border: 1px solid var(--ap-border);
+  overflow-wrap: anywhere;
+}
+.mantine-Modal-content:not(.profile-removal),
+.mantine-Modal-content:not(.profile-removal) .mantine-Modal-header {
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.mantine-Modal-content:not(.profile-removal) .mantine-Modal-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-Modal-close, .mantine-PasswordInput-visibilityToggle) {
+  color: var(--ap-text);
+  min-height: var(--ap-touch-target);
+  min-width: var(--ap-touch-target);
+}
+.mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-Modal-close, .mantine-PasswordInput-visibilityToggle):hover {
+  background: var(--ap-surface-muted);
+}
+.mantine-Modal-content:not(.profile-removal) .mantine-Input-input {
+  min-height: var(--ap-touch-target);
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  border-color: var(--ap-muted);
+}
+.mantine-Modal-content:not(.profile-removal) input::placeholder {
+  color: var(--ap-text);
+}
+.mantine-Modal-content:not(.profile-removal)
+  .mantine-Button-root:is([data-variant='subtle'], [data-variant='light']) {
+  background: var(--ap-primary-soft);
+  color: var(--ap-primary-strong);
+}
+.mantine-Modal-content:not(.profile-removal) .ap-primary {
+  background: var(--ap-action-bg) !important;
+  color: var(--ap-action-text) !important;
+}
+.mantine-Modal-content:not(.profile-removal) :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--mantine-color-red-9) !important;
+}
+:root[data-aprincar-theme='dark']
+  .mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--mantine-color-red-3) !important;
+}
+:root[data-aprincar-theme='contrast']
+  .mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--ap-text) !important;
+}
+
 .parent-skills-preview-head {
   flex-wrap: wrap;
 }
@@ -4274,7 +4414,7 @@ a {
 }
 .approved-catalog-header h1 {
   margin: 0;
-  color: #0f172a;
+  color: var(--ap-navy);
   font-size: clamp(30px, 4.4vw, 46px);
   letter-spacing: -0.035em;
 }
@@ -4285,9 +4425,26 @@ a {
   box-shadow: 0 6px 20px rgba(37, 99, 235, 0.055);
 }
 .approved-search-input input {
-  min-height: 46px;
+  min-height: calc(var(--ap-touch-target) + 8px);
   border-radius: 14px;
-  background: #fff;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.approved-search-input input::placeholder,
+.approved-search-input .mantine-Input-section {
+  color: var(--ap-muted);
+  opacity: 1;
+}
+/* Preserve the outer focus ring inside the horizontally scrolling filters. */
+.approved-catalog-tools .approved-chip-row {
+  gap: 8px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
+}
+.approved-catalog-tools .approved-chip-row button {
+  flex: none;
+  min-height: calc(var(--ap-touch-target) + 4px);
+  min-width: calc(var(--ap-touch-target) + 4px);
 }
 .approved-game-age {
   display: inline-flex;
@@ -4311,8 +4468,8 @@ a {
     box-shadow: none;
     background: transparent;
   }
-  .approved-search-input input {
-    min-height: 42px;
+  .approved-search-input input,
+  .approved-catalog-tools .approved-chip-row button {
     font-size: 12px;
   }
   .approved-search-input {
@@ -4768,15 +4925,21 @@ a {
 }
 .approved-game-shell-controls {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 @media (max-width: 767px) {
   .approved-game-shell-header--controls {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: var(--ap-touch-target) minmax(0, 1fr) auto;
+    /* Leave room for a second title line without shrinking the game surface. */
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: 4px;
   }
-  .approved-game-shell-controls .approved-game-back {
-    width: 44px;
-    height: 44px;
+  .approved-game-shell-title {
+    line-height: 1.1;
+  }
+  .approved-game-shell-header--controls .approved-game-back {
+    width: var(--ap-touch-target);
+    height: var(--ap-touch-target);
   }
   .approved-game-shell-controls svg {
     width: 20px;
@@ -4868,6 +5031,7 @@ a {
     line-height: 1.4;
   }
   .approved-hero-visual .approved-mascot {
+    height: 154px;
     max-height: 154px;
     width: auto;
     max-width: 100%;
@@ -4990,4 +5154,70 @@ a {
   .offline-manager-actions {
     text-align: left !important;
   }
+}
+
+/* Parent history keeps the controls in place while changing pages. */
+.skill-history-nav,
+.skill-history-nav > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.skill-history-nav {
+  justify-content: space-between;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.skill-history-nav button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ap-border);
+  border-radius: 12px;
+  background: var(--ap-primary-soft);
+  color: var(--ap-primary-strong);
+  cursor: pointer;
+}
+.skill-history-nav button[aria-disabled='true'] {
+  color: var(--ap-muted);
+  background: var(--ap-surface);
+  cursor: default;
+}
+.skill-history-nav button[aria-disabled='false']:is(:hover, :active) {
+  background: var(--ap-action-bg);
+  color: var(--ap-action-text);
+}
+.skill-history-nav button:focus-visible {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+}
+.skill-history .skill-evidence-item {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.skill-history .skill-evidence-item strong {
+  font-size: 0.875rem;
+}
+.skill-history .skill-evidence-item small {
+  color: var(--ap-text);
+  font-size: 0.75rem;
+}
+.skill-history .mantine-Badge-root {
+  color: var(--ap-text);
+  background: var(--ap-surface);
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 4px 8px;
+  text-transform: none;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.skill-history .mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

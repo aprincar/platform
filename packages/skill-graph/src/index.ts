@@ -500,6 +500,19 @@ export const SKILLS: SkillDefinition[] = [
     evidenceMode: 'assessable',
     ageGuidance: { min: 5, max: 8 },
   },
+  {
+    id: 'literacy.word.assemble-context',
+    domain: 'literacy',
+    area: 'words',
+    label: { 'pt-BR': 'Montar palavras a partir de pistas' },
+    description: {
+      'pt-BR':
+        'Organiza sílabas com imagem e pista oral ou escrita, sem a palavra como modelo. Não comprova leitura autônoma.',
+    },
+    prerequisites: ['literacy.word.assemble-model'],
+    evidenceMode: 'observational',
+    ageGuidance: { min: 6, max: 8 },
+  },
 ];
 
 const INDEX = new Map(SKILLS.map((skill) => [skill.id, skill]));

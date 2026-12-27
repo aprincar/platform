@@ -13,7 +13,13 @@ import {
 const UNLOCK_MS = 5 * 60_000;
 
 // A local barrier against accidental access, not device-level authentication.
-export function ParentGate({ children }: { children: ReactNode }) {
+export function ParentGate({
+  children,
+  initialSetup = false,
+}: {
+  children: ReactNode;
+  initialSetup?: boolean;
+}) {
   const [hasPin, setHasPin] = useState<boolean | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -59,6 +65,9 @@ export function ParentGate({ children }: { children: ReactNode }) {
     };
   }, [unlocked, fingerprint]);
 
+  // First use sets a PIN during onboarding. If the last profile was erased,
+  // the existing device PIN must still protect creation of a replacement.
+  if (initialSetup && hasPin === false) return children;
   if (unlocked)
     return <ParentAuthContext.Provider value={fingerprint}>{children}</ParentAuthContext.Provider>;
   if (hasPin === null) return <Text role="status">{error || 'Verificando acesso do responsável…'}</Text>;

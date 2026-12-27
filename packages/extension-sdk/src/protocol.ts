@@ -81,6 +81,7 @@ const EVIDENCE_NUMBERS = new Set([
 const EVIDENCE_BOOLEANS = new Set([
   'retry',
   'visualCueShown',
+  'audioReplayed',
   'runningTotalProvided',
   'scaffold',
   'accessibleTotalsProvided',
@@ -103,86 +104,98 @@ const EVIDENCE_STRINGS = new Set([
   'mechanic',
 ]);
 const HANDWRITING_NUMBERS = new Set(['confidence', 'shape', 'coverage', 'structure']);
-// Values are identifiers in the internal literacy catalog, not free-form text.
-// Extend this allowlist with each reviewed catalog version before release.
-const LITERACY_FAMILIES = ['m', 'p', 'l', 't', 'b', 'v'];
-const LITERACY_TARGETS = new Set([
-  ...LITERACY_FAMILIES.flatMap((family) => [
-    `letter-${family}`,
-    `phoneme-${family}-initial`,
-    ...['a', 'e', 'i', 'o', 'u'].map((vowel) => `${family}${vowel}`),
-  ]),
-  'mala',
-  'mola',
-  'mimo',
-  'mamute',
-  'pipa',
-  'pato',
-  'pote',
-  'lata',
-  'lupa',
-  'lima',
-  'tatu',
-  'teto',
-  'bola',
-  'bolo',
-  'bala',
-  'bule',
-  'vela',
-  'vila',
-]);
 const STORED_TEXT_DOMAINS: Readonly<Record<string, ReadonlySet<string>>> = {
-  assessment: new Set(['numeral-selection', 'counting-with-running-total', 'quantity-comparison']),
+  assessment: new Set([
+    'numeral-selection',
+    'counting-with-running-total',
+    'quantity-comparison',
+    'matched',
+    'retry',
+    'inconclusive',
+  ]),
   interactionCoverage: new Set(['none', 'partial', 'complete']),
   relation: new Set(['more', 'less']),
   interaction: new Set(['tap', 'drag', 'keyboard', 'accessible-control']),
   operation: new Set(['collect', 'add', 'subtract']),
-  targetId: LITERACY_TARGETS,
-  catalogVersion: new Set(['1']),
-  mechanic: new Set(['explore', 'listen', 'word']),
-  symbol: new Set(['A', 'B', 'V', 'R', 'T']),
-  traceKey: new Set([
-    'linha',
-    'subida',
-    'montanha',
-    'onda',
-    'curva',
-    'espiral',
-    'I',
-    'L',
-    'T',
-    'V',
-    'A',
-    'E',
-    'l',
-    'i',
-    'u',
-    'e',
-    'm',
-    'li',
-    'le',
-    'mi',
-  ]),
 };
-const STORED_ANSWER_TEXT = new Set([
-  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-  '●',
-  '▲',
-  '■',
-  '◆',
-  '★',
-  'violet',
-  'coral',
-  'sun',
-  'leaf',
-  'sky',
-  'left',
-  'right',
-  'equal',
-  'cube',
-  'sphere',
-  'cone',
-  'cylinder',
+
+// Static vocabularies from the reviewed source inventory. Use the host identity,
+// never a game-supplied label or a shape inferred from other metadata fields.
+type TextDomains = Readonly<Record<string, ReadonlySet<string>>>;
+function choices(values: string[]): TextDomains {
+  const options = new Set(values);
+  return { selected: options, target: options };
+}
+const SHAPE_MATCH_DOMAINS = choices(['circle', 'triangle', 'square', 'diamond', 'star']);
+const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
+  ['aprincar.counting-animals', choices(['left', 'right', 'equal'])],
+  ['aprincar.color-match', choices(['violet', 'coral', 'sun', 'leaf', 'sky'])],
+  [
+    'aprincar.pattern-play',
+    {
+      ...choices(['●', '▲', '■', '◆', '★']),
+      assessment: new Set(['pattern-gap', 'pattern-construction']),
+    },
+  ],
+  [
+    'aprincar.letter-hunt',
+    {
+      selected: new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '▲', '■', '★', '◆']),
+      target: new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']),
+    },
+  ],
+  ['aprincar.space-shapes-3d', choices(['cube', 'sphere', 'cone', 'cylinder'])],
+  ['aprincar.write-a', { symbol: new Set(['A', 'B', 'V', 'R', 'T']) }],
+  [
+    'aprincar.prewriting-trails',
+    { traceKey: new Set(['linha', 'subida', 'montanha', 'onda', 'curva', 'espiral']) },
+  ],
+  ['aprincar.print-letters', { traceKey: new Set(['I', 'L', 'T', 'V', 'A', 'E']) }],
+  ['aprincar.cursive-letters', { traceKey: new Set(['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']) }],
+]);
+
+// The draft catalog is separate from shipping eligibility. Preserve an exact
+// reference only as a complete, internally consistent tuple for catalog v1.
+const families = ['m', 'p', 'l', 't', 'b', 'v'];
+const syllables = families.flatMap((family) => [...'aeiou'].map((vowel) => family + vowel));
+const LITERACY_REFERENCES = new Map<string, { mechanic: string; targets: ReadonlySet<string> }>([
+  [
+    'aprincar.letter-sound-explorer',
+    {
+      mechanic: 'explore',
+      targets: new Set([
+        ...syllables,
+        ...families.flatMap((family) => ['letter-' + family, 'phoneme-' + family + '-initial']),
+      ]),
+    },
+  ],
+  ['aprincar.syllable-listening', { mechanic: 'listen', targets: new Set(syllables) }],
+  [
+    'aprincar.word-builder',
+    {
+      mechanic: 'word',
+      targets: new Set([
+        'mala',
+        'mola',
+        'mimo',
+        'mamute',
+        'pipa',
+        'pato',
+        'pote',
+        'lata',
+        'lupa',
+        'lima',
+        'tatu',
+        'teto',
+        'bola',
+        'bolo',
+        'bala',
+        'bule',
+        'vela',
+        'vila',
+      ]),
+    },
+  ],
 ]);
 
 function validEvidenceMetadata(value: unknown): boolean {
@@ -217,20 +230,41 @@ function validEvidenceMetadata(value: unknown): boolean {
 /** Call only after validateGameMessagePayload has accepted the event. */
 export function evidenceMetadataForStorage(
   value: unknown,
+  gameId = '',
+  skillId = '',
 ): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
   if (value === undefined) return undefined;
   const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
-  // Unknown values from older or future bundles do not block evidence/ACK,
-  // but cannot be retained as free text in these closed-domain fields.
-  for (const [key, allowed] of Object.entries(STORED_TEXT_DOMAINS)) {
-    if (key in metadata && (typeof metadata[key] !== 'string' || !allowed.has(metadata[key] as string)))
-      delete metadata[key];
-  }
-  // Answer fields also carry finite numeric counts; filter only their string
-  // form so existing counting, basket and tower events retain their values.
-  for (const key of ['selected', 'target']) {
-    if (typeof metadata[key] === 'string' && !STORED_ANSWER_TEXT.has(metadata[key] as string))
-      delete metadata[key];
+  // The legacy no-choice response only saves a receipt, never a null selection.
+  if (metadata.selected === null) delete metadata.selected;
+  const game =
+    gameId === 'aprincar.color-match' && skillId === 'perception.shapes.match'
+      ? SHAPE_MATCH_DOMAINS
+      : GAME_TEXT_DOMAINS.get(gameId);
+  const catalog = LITERACY_REFERENCES.get(gameId);
+  const exactReference =
+    catalog &&
+    metadata.catalogVersion === '1' &&
+    metadata.mechanic === catalog.mechanic &&
+    typeof metadata.targetId === 'string' &&
+    catalog.targets.has(metadata.targetId);
+  if (!exactReference || catalog.mechanic !== 'listen' || typeof metadata.audioReplayed !== 'boolean')
+    delete metadata.audioReplayed;
+  // Without a host game ID only the common vocabulary survives. Rejecting
+  // unknown text at storage time keeps the original v1 request and ACK intact.
+  for (const [key, item] of Object.entries(metadata)) {
+    // Numeric selections and targets from counting, basket and tower keep their v1 values.
+    if (typeof item !== 'string') continue;
+    if (
+      key === 'interaction' &&
+      item === 'copy-model' &&
+      gameId === 'aprincar.print-letters' &&
+      skillId === 'writing.copy-letter'
+    )
+      continue;
+    if (STORED_TEXT_DOMAINS[key]?.has(item) || game?.[key]?.has(item)) continue;
+    if (exactReference && (key === 'mechanic' || key === 'targetId' || key === 'catalogVersion')) continue;
+    delete metadata[key];
   }
   return metadata as Record<string, string | number | boolean | Record<string, number | boolean>>;
 }
@@ -239,7 +273,52 @@ function validKey(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_STORAGE_KEY;
 }
 
-export function validateGameMessagePayload(message: unknown): { ok: boolean; error?: string } {
+type HostGame = { id: string; version: string };
+
+// The two old color bundles awaited a reply for a drop outside every slot.
+// Match only their exact failure envelope. A null choice must never enter
+// the general metadata vocabulary, count as a failure or become reward proof.
+function legacyColorDrop(payload: Record<string, unknown>, game?: HostGame) {
+  if (game?.id !== 'aprincar.color-match' || (game.version !== '1.1.0' && game.version !== '1.1.1'))
+    return false;
+  const data = record(payload.metadata);
+  if (
+    !data ||
+    Object.getPrototypeOf(data) !== Object.prototype ||
+    data.selected !== null ||
+    data.interaction !== 'drag' ||
+    typeof data.target !== 'string' ||
+    !GAME_TEXT_DOMAINS.get(game.id)?.target?.has(data.target) ||
+    typeof data.level !== 'number' ||
+    !Number.isSafeInteger(data.level) ||
+    data.level < 1 ||
+    payload.skillId !== 'perception.colors.match' ||
+    payload.result !== 'failure' ||
+    typeof payload.attempts !== 'number' ||
+    payload.independent !== (payload.attempts === 1) ||
+    payload.confidence !== 0.8 ||
+    payload.difficulty !== Math.min(1, 0.2 + data.level * 0.045) ||
+    Object.keys(payload).length !== 8
+  )
+    return false;
+  const fields = Object.keys(data).length;
+  if (fields === 4) return payload.assistance === (payload.attempts > 2 ? 'visual-cue' : 'none');
+  // Later builds of 1.1.1 added both fields. The color drag scene did not
+  // expose a choice target on which the shared scene could display a hint.
+  const retry = payload.attempts > 1;
+  return (
+    game.version === '1.1.1' &&
+    fields === 6 &&
+    data.retry === retry &&
+    data.visualCueShown === false &&
+    payload.assistance === 'none'
+  );
+}
+
+export function validateGameMessagePayload(
+  message: unknown,
+  game?: HostGame,
+): { ok: boolean; error?: string; neutralColorDrop?: true } {
   if (!message || typeof message !== 'object') return { ok: false, error: 'message must be an object' };
   const value = message as Record<string, unknown>;
   if (typeof value.type !== 'string' || !(GAME_MESSAGE_TYPES as readonly string[]).includes(value.type))
@@ -282,11 +361,43 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         (!Number.isInteger(payload.attempts) || !finiteInRange(payload.attempts, 1, 120))
       )
         return { ok: false, error: 'attempts must be an integer between 1 and 120' };
+      if (payload.metadata !== undefined) {
+        if (encodedBytes(payload.metadata) > MAX_METADATA_BYTES)
+          return { ok: false, error: 'invalid evidence metadata' };
+        if (!validEvidenceMetadata(payload.metadata)) {
+          if (value.requestId && legacyColorDrop(payload, game)) return { ok: true, neutralColorDrop: true };
+          return { ok: false, error: 'invalid evidence metadata' };
+        }
+      }
+      // Old bundles omitted the trace verdict. If present, it must agree
+      // with the event and the permanently guided drawing surface.
+      const metadata = record(payload.metadata);
+      const verdict = metadata?.assessment;
+      if (verdict !== undefined && /^(writing\.|motor\.prewriting\.)/.test(payload.skillId)) {
+        const expected =
+          verdict === 'matched'
+            ? 'success'
+            : verdict === 'retry'
+              ? 'failure'
+              : verdict === 'inconclusive'
+                ? 'observed'
+                : undefined;
+        const recognized = record(metadata?.handwriting)?.recognized;
+        if (
+          expected !== payload.result ||
+          payload.independent !== false ||
+          payload.assistance !== (metadata?.visualCueShown === true ? 'visual-cue' : 'guided') ||
+          (recognized !== undefined && recognized !== (verdict === 'matched'))
+        )
+          return { ok: false, error: 'inconsistent guided trace assessment' };
+      }
+      // V1 keeps its three outcomes. An inconclusive attempt is explicitly
+      // observational and cannot carry a positive score or independent success.
       if (
-        payload.metadata !== undefined &&
-        (encodedBytes(payload.metadata) > MAX_METADATA_BYTES || !validEvidenceMetadata(payload.metadata))
+        verdict === 'inconclusive' &&
+        (payload.result !== 'observed' || payload.independent !== false || payload.confidence !== 0)
       )
-        return { ok: false, error: 'invalid evidence metadata' };
+        return { ok: false, error: 'invalid inconclusive assessment' };
       return { ok: true };
     }
     case 'reward.request':

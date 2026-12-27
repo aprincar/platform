@@ -1,75 +1,51 @@
-import { expect, test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
-test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 
-test('rotation keeps the memory round, matched pair and paging in the real host', async ({ page }) => {
-  await completeOnboarding(page, 'Teste');
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('aprincar');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const profiles = await new Promise<Array<{ id: string }>>((resolve, reject) => {
-      const request = db.transaction('profiles').objectStore('profiles').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction('gameState', 'readwrite');
-      const profileId = profiles[0]!.id;
-      const extensionId = 'aprincar.memory-animals';
-      transaction.objectStore('gameState').put({
-        id: `${profileId}:${extensionId}:round-progress:v1`,
-        profileId,
-        extensionId,
-        key: 'round-progress:v1',
-        value: { nextLevel: 25 },
-        updatedAt: new Date().toISOString(),
-      });
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  });
-  const { frame } = await openGame(page, 'aprincar.memory-animals', 'Memória dos Bichos');
+test('rotation preserves a revealed card and the in-flight pair without replaying a move', async ({
+  page,
+}) => {
+  await completeOnboarding(page, 'Teste', 5);
+  const { frame, iframe } = await openGame(page, 'aprincar.memory-animals', 'Memória dos Bichos');
   await waitForGameInput(frame);
-  const original = await getGameState(frame);
-  expect(original.challenge.pairs).toBe(10);
-  const cards = original.challenge.cards!;
-  const first = cards.findIndex(
-    (card, index) => index < 10 && cards.some((other, j) => j >= 10 && other.pairId === card.pairId),
-  );
-  // If all pairs happen to share a page, the ordinary open card still exercises rotation.
-  const firstIndex = first >= 0 ? first : 0;
-  const firstButton = frame.getByRole('button', { name: `Carta ${firstIndex + 1}, fechada` });
-  await firstButton.focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    frame.getByRole('button', { name: new RegExp(`^Carta ${firstIndex + 1}, aberta, `) }),
-  ).toBeVisible();
-  await page.setViewportSize({ width: 568, height: 320 });
-  await expect.poll(async () => (await getGameState(frame)).viewport?.width).toBe(568);
-  const landscape = await getGameState(frame);
-  expect(landscape.challenge.cards).toEqual(cards);
-  expect(landscape.moves).toBe(0);
-  const opened = frame.getByRole('button', { name: new RegExp(`^Carta ${firstIndex + 1}, aberta, `) });
-  await expect(opened).toBeFocused();
-  const pair = cards.findIndex(
-    (card, index) => index !== firstIndex && card.pairId === cards[firstIndex]!.pairId,
-  );
-  const other = frame.getByRole('button', { name: `Carta ${pair + 1}, fechada` });
-  while (!(await other.isVisible())) await frame.getByRole('button', { name: 'Próximas cartas' }).click();
-  const box = (await other.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(48);
-  expect(box.height).toBeGreaterThanOrEqual(48);
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  await expect.poll(async () => (await getGameState(frame)).matchedPairs).toBe(1);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await getGameState(frame)).viewport?.width).toBe(390);
-  const restored = await getGameState(frame);
-  expect(restored.challenge.cards).toEqual(cards);
-  expect(restored.moves).toBe(1);
-  expect(restored.matchedPairs).toBe(1);
+  const { challenge } = await getGameState(frame);
+  const cards = challenge.cards!;
+  const first = cards[0]!;
+  const partner = cards.findIndex((card) => card.id !== first.id && card.pairId === first.pairId);
+  expect(partner).toBeGreaterThan(0);
+  const closed = (index: number) => frame.getByRole('button', { name: `Carta ${index + 1}, fechada` });
+  const resize = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    const box = (await iframe.boundingBox())!;
+    await expect
+      .poll(() => getGameState(frame))
+      .toMatchObject({ challenge, level: 1, viewport: { width: box.width, height: box.height } });
+    const targets = frame.getByRole('button', { name: /^Carta \d+,/ });
+    await expect(targets).toHaveCount(cards.length);
+    for (const target of await targets.all()) {
+      const card = (await target.boundingBox())!;
+      expect(Math.min(card.width, card.height)).toBeGreaterThanOrEqual(44);
+      expect(card.x).toBeGreaterThanOrEqual(box.x);
+      expect(card.x + card.width).toBeLessThanOrEqual(box.x + box.width);
+      expect(card.y).toBeGreaterThanOrEqual(box.y);
+      expect(card.y + card.height).toBeLessThanOrEqual(box.y + box.height);
+    }
+  };
+  await closed(0).press('Enter');
+  const open = frame.getByRole('button', { name: /^Carta 1, aberta,/ });
+  await expect(open).toBeFocused();
+  await resize(568, 320);
+  await expect(open).toBeFocused();
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Procure o par');
+  await page.screenshot({ path: test.info().outputPath('memory-open.png') });
+  await closed(partner).tap();
+  await resize(320, 568);
+  await waitForGameInput(frame);
+  expect(await getGameState(frame)).toMatchObject({ moves: 1, matchedPairs: 1 });
+  await expect(frame.getByRole('button', { name: /par encontrado,/ })).toHaveCount(2);
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Par encontrado');
+  await page.screenshot({ path: test.info().outputPath('memory-pair.png') });
+  for (const [index, card] of cards.entries()) if (card.pairId !== first.pairId) await closed(index).tap();
+  await expect(frame.locator('.aprincar-game-phase')).toHaveText('Fase 2');
 });

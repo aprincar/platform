@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 test('a completed cursive stroke survives viewport rotation', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await completeOnboarding(page, 'Teste', 6);
+  await allowCursivePractice(page);
   const { frame, iframe } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
   await waitForGameInput(frame);
   const state = await getGameState(frame);
@@ -60,6 +61,7 @@ test('rotation cancels only the active stroke and a later trace can still be ass
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await completeOnboarding(page, 'Teste', 6);
+  await allowCursivePractice(page);
   const { frame } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
   await waitForGameInput(frame);
   let state = await getGameState(frame);
@@ -113,6 +115,7 @@ test('rotation cancels only the active stroke and a later trace can still be ass
 test('both portions of a cursive path remain valid across rotation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await completeOnboarding(page, 'Teste', 6);
+  await allowCursivePractice(page);
   const { frame } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
   await waitForGameInput(frame);
   const drawPart = async (first: boolean) => {

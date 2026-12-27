@@ -2,13 +2,61 @@
 (() => {
   const { C, FONT } = window.AprincarConstants;
   const CFG = window.APRINCAR_GAME_CONFIG;
+  // Describe the model, without inferring a specific error from a shape score.
+  const reminders = {
+    A: 'Veja os lados e a barra do A.',
+    B: 'Veja a linha e as duas curvas do B.',
+    V: 'Veja os lados e a ponta do V.',
+    R: 'Veja a curva e a perna do R.',
+    T: 'Veja a barra de cima do T.'
+  };
 
   class HandwritingScene extends window.AprincarBaseScene {
+    configureExploration() {
+      if (!this.gameHud || this.modeButton?.isConnected) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'aprincar-writing-mode';
+      button.addEventListener('click', () => {
+        if (this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke) return;
+        window.AprincarInstructions.stop();
+        // Both sheets live only in this scene. Swapping never starts another
+        // round or clears the guided retry, its feedback or its ink.
+        const next = this.otherSheet;
+        this.otherSheet = {
+          strokes: this.strokes,
+          state: window.__APRINCAR_GAME_STATE__,
+          feedback: this.gameFeedback.textContent,
+          result: this.gameFeedback.dataset.result
+        };
+        this.strokes = next.strokes;
+        this.exploring = !this.exploring;
+        this.statusText.setText(next.feedback);
+        if (next.result) this.gameFeedback.dataset.result = next.result;
+        else this.gameFeedback.removeAttribute('data-result');
+        this.rebuildBoard(next.state);
+      });
+      this.gameHud.classList.add('has-copy');
+      this.gameHud.append(button);
+      this.modeButton = button;
+      this.exploring = false;
+      this.otherSheet = { strokes: [], feedback: '' };
+    }
+
+    updateState(values) {
+      super.updateState(values);
+      if (this.modeButton) {
+        this.modeButton.disabled = Boolean(
+          this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke
+        );
+      }
+    }
+
     nextRound() {
       if (this.writingPointerUp) this.detachWritingListeners();
       this.clearRound();
       this.pendingEvaluation = false;
-      this.levelText.setText(`Fase ${this.level}`);
+      this.configureExploration();
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
@@ -29,8 +77,18 @@
 
     observeWritingViewport() {
       if (this.writingViewportObserver) return;
-      const parent = this.game.canvas.parentElement;
+      const canvas = this.game.canvas;
+      const parent = canvas.parentElement;
       if (!parent) return;
+      // An external release is relayed on the connected host channel. Native
+      // cancellation still works standalone. Never finish another finger's ink.
+      const cancelMouse = event => {
+        if (event.type === 'pointercancel' && event.pointerType !== 'mouse') return;
+        const mouse = this.input.mousePointer;
+        if (mouse) this.writingPointerUpOutside(mouse);
+      };
+      window.addEventListener('aprincar-mouse-cancel', cancelMouse);
+      canvas.addEventListener('pointercancel', cancelMouse);
       this.writingViewportObserver = new ResizeObserver(() => {
         const { width, height } = parent.getBoundingClientRect();
         if (width <= 0 || height <= 0 ||
@@ -40,6 +98,8 @@
       });
       this.writingViewportObserver.observe(parent);
       const cleanup = () => {
+        window.removeEventListener('aprincar-mouse-cancel', cancelMouse);
+        canvas.removeEventListener('pointercancel', cancelMouse);
         this.detachWritingListeners();
         this.writingViewportObserver?.disconnect();
         this.writingViewportObserver = null;
@@ -62,6 +122,10 @@
         this.input.resetPointers();
         this.statusText.setText('Continue o desenho.');
       }
+      this.rebuildBoard(previous);
+    }
+
+    rebuildBoard(previous) {
       this.detachWritingListeners();
       this.roundGroup.destroy(true);
       this.roundGroup = this.add.container(0, 0);
@@ -74,12 +138,8 @@
       this.input.off('pointerupoutside', this.writingPointerUpOutside);
     }
 
-    renderRound(previousState = {}) {
+    renderReference(referenceBounds) {
       const layout = this.layout;
-      const guideAlpha = Math.max(0.12, 0.45 - (this.level - 1) * 0.06);
-      this.promptText.setText(`Desenhe a letra ${this.challenge.answer}`);
-      const { drawingBounds, referenceBounds, actions } = window.AprincarTraceTools.writingLayout(layout, true);
-
       const refGfx = this.add.graphics();
       refGfx.fillStyle(0xf1f5f9, 1);
       refGfx.fillRoundedRect(
@@ -114,6 +174,27 @@
           color: '#8b5cf6'
         }
       ).setOrigin(0.5);
+      this.roundGroup.add([refGfx, letterRef]);
+    }
+
+    renderRound(previousState = {}) {
+      const exploring = this.exploring;
+      this.levelText.setText(exploring ? 'Livre' : `Fase ${this.level}`);
+      if (this.modeButton) {
+        this.modeButton.textContent = exploring ? 'Com guia' : 'Explorar';
+        this.gameHud.querySelector('.aprincar-game-stars').style.visibility = exploring ? 'hidden' : '';
+      }
+      const guideAlpha = Math.max(0.12, 0.45 - (this.level - 1) * 0.06);
+      this.promptText.setText(exploring ? 'Desenhe como quiser.' : `Desenhe a letra ${this.challenge.answer}`);
+      // At 568 × 320 the embedded stage is just 102px high. Keep the
+      // letter on the board and use the compact lateral actions there.
+      const compact = !this.layout.portrait && this.layout.stage.bottom - this.layout.stage.top < 140;
+      if (compact) this.layout.touchTarget = 48;
+      const layout = this.layout;
+      const { drawingBounds, referenceBounds, actions } =
+        window.AprincarTraceTools.writingLayout(layout, !exploring && !compact);
+
+      if (referenceBounds) this.renderReference(referenceBounds);
 
       const zoneGfx = this.add.graphics();
       zoneGfx.fillStyle(0xffffff, 1);
@@ -133,25 +214,29 @@
         18
       );
 
-      const guideFontSize = window.AprincarLayout.clamp(
-        Math.min(drawingBounds.width, drawingBounds.height) * 0.62,
-        48,
-        layout.portrait ? 220 : 250
-      );
+      this.roundGroup.add(zoneGfx);
       const zoneCenterX = drawingBounds.left + drawingBounds.width / 2;
       const zoneCenterY = drawingBounds.top + drawingBounds.height / 2;
 
-      const guideGhost = this.add.text(
-        zoneCenterX,
-        zoneCenterY,
-        this.challenge.answer,
-        {
-          fontFamily: FONT,
-          fontSize: `${Math.round(guideFontSize)}px`,
-          fontStyle: 'bold',
-          color: '#8b5cf6'
-        }
-      ).setOrigin(0.5).setAlpha(guideAlpha);
+      if (!exploring) {
+        const guideFontSize = window.AprincarLayout.clamp(
+          Math.min(drawingBounds.width, drawingBounds.height) * 0.62,
+          48,
+          layout.portrait ? 220 : 250
+        );
+        const guideGhost = this.add.text(
+          zoneCenterX,
+          zoneCenterY,
+          this.challenge.answer,
+          {
+            fontFamily: FONT,
+            fontSize: `${Math.round(guideFontSize)}px`,
+            fontStyle: 'bold',
+            color: '#8b5cf6'
+          }
+        ).setOrigin(0.5).setAlpha(guideAlpha);
+        this.roundGroup.add(guideGhost);
+      }
 
       const zone = this.add.rectangle(
         zoneCenterX,
@@ -164,14 +249,7 @@
 
       this.handwritingGraphics = this.add.graphics();
 
-      this.roundGroup.add([
-        refGfx,
-        letterRef,
-        zoneGfx,
-        guideGhost,
-        zone,
-        this.handwritingGraphics
-      ]);
+      this.roundGroup.add([zone, this.handwritingGraphics]);
 
       this.target(
         'handwriting-zone',
@@ -251,7 +329,7 @@
           redrawInk();
           this.statusText.setText('Continue o desenho.');
         } else if (!this.locked && !this.pendingEvaluation && current?.length >= 2) {
-          this.statusText.setText('Traço registrado. Toque em Conferir.');
+          this.statusText.setText(exploring ? '' : 'Traço registrado. Toque em Conferir.');
           this.gameFeedback?.removeAttribute('data-result');
         }
         this.activeStroke = null;
@@ -269,7 +347,7 @@
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
       const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
-        'Conferir', '__check__', C.sun, 'action');
+        exploring ? 'Desfazer' : 'Conferir', exploring ? '__undo__' : '__check__', C.sun, 'action');
       const armAction = (pointer, button) => {
         if (!this.locked && !this.pendingEvaluation && !this.activeStroke && !actionPointer) {
           actionPointer = { id: pointer.id, button };
@@ -297,21 +375,41 @@
       check.removeAllListeners('pointerup');
       check.on('pointerdown', pointer => armAction(pointer, check));
       check.on('pointerup', async pointer => {
-        if (!releaseAction(pointer, check)) return;
+        if (!releaseAction(pointer, check) || exploring !== this.exploring) return;
+        if (exploring) {
+          this.strokes.pop();
+          redrawInk();
+          this.statusText.setText('');
+          this.updateState({ strokeCount: this.strokes.length, lastGesture: 'undo' });
+          return;
+        }
 
         this.pendingEvaluation = true;
         this.updateState({ inputReady: false });
         try {
-          const result = await aprincar.capability.request('handwriting.evaluate', {
+          const reply = await aprincar.capability.request('handwriting.evaluate', {
             symbol: this.challenge.answer,
-            strokes: this.strokes
+            strokes: this.strokes,
+            includeAssessment: true
           });
-
+          // Earlier hosts return just the summary and use an all-zero
+          // result for insufficient input. Never persist the response envelope.
+          const result = reply?.result ?? reply;
+          if (typeof result?.recognized !== 'boolean') throw new Error('Handwriting assessment missing');
+          const assessment = reply?.outcome ??
+            (result.recognized ? 'matched' : result.confidence === 0 ? 'inconclusive' : 'retry');
+          if (!['matched', 'retry', 'inconclusive'].includes(assessment) ||
+              (assessment === 'matched') !== result.recognized) throw new Error('Invalid handwriting assessment');
           this.pendingEvaluation = false;
-          await this.submitResult(!!result?.recognized, {
+          await this.submitResult(result.recognized, {
+            assessment,
             handwriting: result,
             symbol: this.challenge.answer,
             guideAlpha
+          }, {
+            retryMessage: assessment === 'inconclusive'
+              ? 'Continue o traço e confira.'
+              : reminders[this.challenge.answer]
           });
         } catch (error) {
           this.pendingEvaluation = false;
@@ -333,11 +431,11 @@
       window.__APRINCAR_GAME_STATE__ = {
         ...previousState,
         mode: 'handwriting',
-        variant: 'letters',
+        variant: exploring ? 'exploration' : 'letters',
         familyId: 'literacy',
-        objective: CFG.objective,
+        objective: exploring ? 'Desenhe como quiser.' : CFG.objective,
         level: this.level,
-        challenge: this.challenge,
+        challenge: exploring ? {} : this.challenge,
         targets: this.testTargets,
         drawingBounds,
         referenceBounds,
@@ -347,9 +445,9 @@
           portrait: layout.portrait
         },
         strokeCount: this.strokes.length,
-        attempts: this.attempts,
-        inputReady: !this.locked && !this.pendingEvaluation
+        attempts: exploring ? 0 : this.attempts
       };
+      this.updateState({ inputReady: !this.locked && !this.pendingEvaluation });
     }
 
     normPoint(pointer, zone) {

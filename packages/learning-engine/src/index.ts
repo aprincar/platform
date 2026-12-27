@@ -1,17 +1,23 @@
-import type { EvidenceEvent, RegistryEntry, SkillState } from '@aprincar/extension-contracts';
-import { LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
+import type { RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import { type TrailEvidence, LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
+
+interface LearningProfile {
+  age?: number;
+  cursiveReadyAge?: number;
+}
 
 export interface LearningRecommendationInput {
-  profile?: {
-    id: string;
-    name: string;
-    age?: number;
-    interests?: string[];
-    focusSkills?: string[];
-  } | null;
+  profile?:
+    | (LearningProfile & {
+        id: string;
+        name: string;
+        interests?: string[];
+        focusSkills?: string[];
+      })
+    | null;
   registry: RegistryEntry[];
   skillStates?: SkillState[];
-  evidence?: readonly EvidenceEvent[];
+  evidence?: TrailEvidence;
   nowMs?: number;
   recentGameIds?: string[];
   offlineReadyIds?: Set<string>;
@@ -43,7 +49,7 @@ export function hasValidChildAge(age?: number): age is number {
 /** Age guidance gates discovery before preferences influence ranking. */
 export function isAgeEligible(entry: RegistryEntry, age?: number): boolean {
   return (
-    entry.trust !== 'experimental' &&
+    entry.trust === 'official' &&
     hasValidChildAge(age) &&
     // The approved 2–3 journey requires adult-operated, reviewed digital
     // experiences. Until that gate exists, keep physical missions available.
@@ -52,6 +58,18 @@ export function isAgeEligible(entry: RegistryEntry, age?: number): boolean {
     age >= entry.ageGuidance.min &&
     age <= entry.ageGuidance.max
   );
+}
+
+export function canConsiderCursive(age?: number): age is number {
+  return hasValidChildAge(age) && age >= 6 && age <= 9;
+}
+
+/** Adult readiness can only narrow the official age range. Never infer it
+ * from accumulated play, scores or offline downloads. */
+export function isEligibleForProfile(entry: RegistryEntry, profile?: LearningProfile | null): boolean {
+  if (!profile || !isAgeEligible(entry, profile.age)) return false;
+  if (entry.id !== 'aprincar.cursive-letters') return true;
+  return canConsiderCursive(profile.age) && profile.cursiveReadyAge === profile.age;
 }
 
 export function recommendNextExperience(input: LearningRecommendationInput): LearningRecommendation {
@@ -82,10 +100,10 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  const eligible = registry.filter((entry) => isAgeEligible(entry, profile?.age));
+  const eligible = registry.filter((entry) => isEligibleForProfile(entry, profile));
   const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
   const reviewIds = new Set<string>();
-  if (profile && evidence.length) {
+  if (profile && ('byStep' in evidence ? evidence.byStep.size : evidence.length)) {
     for (const base of LEARNING_TRAILS) {
       const trail = resolveLearningTrail(base.worldId, eligible);
       if (!trail) continue;

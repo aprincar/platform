@@ -7,9 +7,9 @@ import {
 } from '@aprincar/game-sdk';
 import { db } from '@aprincar/storage';
 import { getSkill } from '@aprincar/skill-graph';
-import { ProgressEngine } from '@aprincar/progress-engine';
+import { ProgressEngine, type PreparedProgress } from '@aprincar/progress-engine';
 import { RewardEngine } from '@aprincar/reward-engine';
-import { evaluateHandwriting } from '@aprincar/handwriting';
+import { assessHandwriting, evaluateHandwriting } from '@aprincar/handwriting';
 
 const progress = new ProgressEngine();
 const rewards = new RewardEngine();
@@ -23,6 +23,24 @@ async function mutationSignature(value: unknown): Promise<string> {
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
   let sessionId: string | null = null;
   const budget = new RuntimeBudget();
+  type PracticeSnapshot = { count: number; summary: PreparedProgress };
+  const practice = new Map<string, PracticeSnapshot>();
+  // One initial fold per declared, assessable skill. No derived metadata is
+  // persisted or exported. A failed preload can be rebuilt on the first write.
+  const preparePractice = async (id: string, manifest: ExtensionManifest) => {
+    if (trust !== 'official') return;
+    const skills = new Set([
+      ...(manifest.contributes?.skills ?? []),
+      ...(manifest.contributes?.secondarySkills ?? []),
+    ]);
+    for (const skillId of skills) {
+      if (sessionId !== id) return;
+      if (getSkill(skillId)?.evidenceMode !== 'assessable') continue;
+      const rows = await db.evidence.where('[profileId+skillId]').equals([profileId, skillId]).toArray();
+      if (sessionId === id)
+        practice.set(skillId, { count: rows.length, summary: progress.prepare(profileId, skillId, rows) });
+    }
+  };
   const recordUsage = async (id: string, finish: boolean) => {
     await db.transaction('rw', [db.profiles, db.sessions], async () => {
       if (!(await db.profiles.get(profileId))) return;
@@ -43,6 +61,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
     if (!sessionId) return;
     const id = sessionId;
     sessionId = null;
+    practice.clear();
     await recordUsage(id, true);
   };
 
@@ -50,11 +69,19 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
     finish,
     checkpoint,
     async handle(message: { type: string; requestId?: string; payload?: any }, manifest: ExtensionManifest) {
-      const validation = validateGameMessagePayload(message);
+      const validation = validateGameMessagePayload(message, manifest);
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);
 
       if (manifest.id !== gameId) throw new Error('Game manifest identity mismatch');
-      if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+      const profile = await db.profiles.get(profileId);
+      if (!profile) throw new Error('Profile is no longer available');
+      const canCopy =
+        trust === 'official' &&
+        gameId === 'aprincar.print-letters' &&
+        typeof profile.age === 'number' &&
+        Number.isInteger(profile.age) &&
+        profile.age >= 5 &&
+        profile.age <= 7;
       const p = message.payload ?? {};
       const requestId =
         message.type === 'evidence.submit' || message.type === 'reward.request'
@@ -93,7 +120,8 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         case 'game.ready':
           return { profile: { id: profileId }, gameId, trust };
         case 'session.start': {
-          if (sessionId) return { sessionId };
+          const started = () => (canCopy ? { sessionId, copyPractice: true } : { sessionId });
+          if (sessionId) return started();
           const id = crypto.randomUUID();
           await db.transaction('rw', [db.profiles, db.sessions], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
@@ -106,7 +134,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             });
           });
           sessionId = id;
-          return { sessionId };
+          await preparePractice(id, manifest).catch(() => {
+            if (sessionId === id) practice.clear();
+          });
+          return started();
         }
         case 'session.complete':
         case 'session.abandon': {
@@ -122,6 +153,17 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             !manifest.contributes.secondarySkills?.includes(skillId)
           )
             throw new Error('Game cannot emit evidence for undeclared skill');
+          if (
+            gameId === 'aprincar.print-letters' &&
+            skillId === 'writing.copy-letter' &&
+            (!canCopy ||
+              p.metadata?.interaction !== 'copy-model' ||
+              p.independent !== false ||
+              !['matched', 'retry', 'inconclusive'].includes(p.metadata?.assessment))
+          )
+            throw new Error('Copy practice requires an eligible separate model');
+          if (p.metadata?.interaction === 'copy-model' && (!canCopy || skillId !== 'writing.copy-letter'))
+            throw new Error('Copy practice cannot be credited as tracing');
           const skill = getSkill(skillId);
           if (!skill) throw new Error('Unknown skill');
           const outcome = normalizeEvidenceOutcome(p, skill.evidenceMode === 'observational');
@@ -138,11 +180,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             attemptsExplicit: p.attempts === undefined ? undefined : true,
             independenceExplicit:
               typeof p.independent === 'boolean' && p.assistance !== undefined ? true : undefined,
-            metadata: evidenceMetadataForStorage(p.metadata),
+            metadata: evidenceMetadataForStorage(p.metadata, gameId, skillId),
             trust,
             occurredAt: new Date().toISOString(),
           };
           let budgetReserved = false;
+          let pending: PracticeSnapshot | undefined;
           return db
             .transaction(
               'rw',
@@ -163,14 +206,32 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                 ) {
                   throw new Error('Evidence requires an active session for this profile and game');
                 }
+                if (validation.neutralColorDrop) {
+                  // Keep the normal session, quota, transaction and replay checks.
+                  // With no choice there is no event ID to spend on a reward.
+                  const response = { accepted: true, affectsProgress: false };
+                  await saveReceipt(response);
+                  return response;
+                }
                 await db.evidence.add(ev);
 
+                const priorPractice = practice.get(skillId);
                 if (ev.result !== 'observed') {
-                  const evidence = await db.evidence
-                    .where('[profileId+skillId]')
-                    .equals([profileId, skillId])
-                    .toArray();
-                  await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
+                  // Evidence is append-only while a profile exists. A competing
+                  // tab (including a previous release) changes the row count.
+                  // Read it inside this same write transaction after add().
+                  const source = db.evidence.where('[profileId+skillId]').equals([profileId, skillId]);
+                  if (priorPractice && (await source.count()) === priorPractice.count + 1) {
+                    const summary = priorPractice.summary.appendUnique(ev);
+                    if (summary) pending = { count: priorPractice.count + 1, summary };
+                  }
+                  if (!pending) {
+                    const rows = await source.toArray();
+                    pending = { count: rows.length, summary: progress.prepare(profileId, skillId, rows) };
+                  }
+                  await db.skillStates.put(pending.summary.state);
+                } else if (priorPractice) {
+                  pending = { count: priorPractice.count + 1, summary: priorPractice.summary };
                 }
                 const response = {
                   accepted: true,
@@ -181,6 +242,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                 return response;
               },
             )
+            .then((response) => {
+              // A failed state or receipt write must leave memory unchanged too.
+              if (pending && sessionId === ev.sessionId) practice.set(skillId, pending);
+              return response;
+            })
             .catch((error: unknown) => {
               if (budgetReserved) budget.release('evidence');
               throw error;
@@ -228,6 +294,21 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   '1.1.26',
                   '1.1.27',
                   '1.1.28',
+                  '1.1.29',
+                  '1.1.30',
+                  '1.1.31',
+                  '1.1.32',
+                  '1.1.33',
+                  '1.1.34',
+                  '1.1.35',
+                  '1.1.36',
+                  '1.1.37',
+                  '1.1.38',
+                  '1.1.39',
+                  '1.1.40',
+                  '1.1.41',
+                  '1.1.42',
+                  '1.1.43',
                 ].includes(manifest.version);
                 if (!requiresProof && !legacyVersions.has(manifest.version))
                   throw new Error('Unrecognized official reward contract');
@@ -251,6 +332,8 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                     evidence.profileId !== profileId ||
                     evidence.gameId !== gameId ||
                     evidence.trust !== 'official' ||
+                    evidence.metadata?.assessment === 'inconclusive' ||
+                    evidence.metadata?.assessment === 'retry' ||
                     !['success', 'observed'].includes(evidence.result)
                   )
                     throw new Error('Reward evidence is not eligible');
@@ -381,7 +464,9 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           if (p.name === 'handwriting.evaluate') {
             if (!manifest.permissions.includes('handwriting'))
               throw new Error('handwriting permission not declared');
-            return evaluateHandwriting(p.payload);
+            return p.payload?.includeAssessment === true
+              ? assessHandwriting(p.payload)
+              : evaluateHandwriting(p.payload);
           }
           if (p.name === 'haptics' && manifest.permissions.includes('haptics')) {
             navigator.vibrate?.(20);

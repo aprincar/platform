@@ -141,23 +141,29 @@ export function resolveLearningTrail(
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INDEPENDENT_REVIEW_DAYS = [7, 14, 21] as const;
 
-function reviewFor(events: readonly EvidenceEvent[]) {
-  // Count a session only once, irrespective of the number of rounds or retries.
-  const bySession = new Map<string, EvidenceEvent>();
-  const severity = (item: EvidenceEvent) => {
-    if (item.result === 'failure') return 2;
-    return item.independent && item.assistance === 'none' ? 0 : 1;
-  };
-  for (const event of events) {
-    if (event.result === 'observed' || !event.sessionId) continue;
-    const previous = bySession.get(event.sessionId);
-    const time = Date.parse(event.occurredAt);
-    const previousTime = previous ? Date.parse(previous.occurredAt) : -Infinity;
-    // When timestamps tie, prefer the conservative outcome.
-    if (!previous || time > previousTime || (time === previousTime && severity(event) > severity(previous))) {
-      bySession.set(event.sessionId, event);
-    }
+type SessionOutcome = Pick<
+  EvidenceEvent,
+  'sessionId' | 'result' | 'independent' | 'assistance' | 'occurredAt'
+>;
+function severity(item: SessionOutcome) {
+  if (item.result === 'failure') return 2;
+  return item.independent && item.assistance === 'none' ? 0 : 1;
+}
+
+// Keep only the fields needed for scheduling. A later event wins within a
+// session, with the more conservative outcome breaking timestamp ties.
+function recordSession(bySession: Map<string, SessionOutcome>, event: EvidenceEvent) {
+  if (event.result === 'observed' || !event.sessionId) return;
+  const previous = bySession.get(event.sessionId);
+  const time = Date.parse(event.occurredAt);
+  const previousTime = previous ? Date.parse(previous.occurredAt) : -Infinity;
+  if (!previous || time > previousTime || (time === previousTime && severity(event) > severity(previous))) {
+    const { sessionId, result, independent, assistance, occurredAt } = event;
+    bySession.set(sessionId, { sessionId, result, independent, assistance, occurredAt });
   }
+}
+
+function reviewFor(bySession: ReadonlyMap<string, SessionOutcome>) {
   const sessions = [...bySession.values()].sort(
     (a, b) =>
       Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
@@ -186,30 +192,86 @@ function reviewFor(events: readonly EvidenceEvent[]) {
   return { reviewReason: 'scheduled-practice' as const, reviewDueAt: due };
 }
 
+type StepPractice = Pick<TrailStepProgress, 'completed' | 'reviewReason' | 'reviewDueAt'>;
+export interface TrailEvidenceSummary {
+  profileId: string;
+  byStep: ReadonlyMap<string, StepPractice>;
+}
+export type TrailEvidence = readonly EvidenceEvent[] | TrailEvidenceSummary;
+const stepKey = (step: Pick<TrailStep, 'gameId' | 'skillId'>) => JSON.stringify([step.gameId, step.skillId]);
+
+/** Reduces bounded storage reads to a single practice snapshot per game and skill.
+ * Completion includes earlier successes even when a session ended with a retry.
+ * This summary is exclusively for trails and recommendations, never skill scoring.
+ */
+export function createTrailEvidenceCollector(profileId: string, nowMs: number) {
+  const steps = new Map<string, { completed: boolean; sessions: Map<string, SessionOutcome> }>();
+  return {
+    add(events: readonly EvidenceEvent[]) {
+      for (const event of events) {
+        const time = Date.parse(event.occurredAt);
+        if (
+          event.profileId !== profileId ||
+          event.trust !== 'official' ||
+          !Number.isFinite(time) ||
+          time > nowMs
+        )
+          continue;
+        const key = stepKey(event);
+        let step = steps.get(key);
+        if (!step) {
+          step = { completed: false, sessions: new Map() };
+          steps.set(key, step);
+        }
+        if (event.result === 'success') step.completed = true;
+        recordSession(step.sessions, event);
+      }
+    },
+    finish(): TrailEvidenceSummary {
+      const byStep = new Map<string, StepPractice>();
+      for (const [key, step] of steps) {
+        byStep.set(key, { completed: step.completed, ...(step.completed ? reviewFor(step.sessions) : {}) });
+      }
+      return { profileId, byStep };
+    },
+  };
+}
+
 // Completion represents successful practice in this context, never mastery.
 export function getTrailProgress(
   trail: LearningTrail,
   profileId: string,
-  evidence: readonly EvidenceEvent[],
+  evidence: TrailEvidence,
   availableGameIds: ReadonlySet<string>,
   nowMs: number,
 ): TrailStepProgress[] {
-  const relevant = evidence.filter(
-    (event) =>
-      event.profileId === profileId &&
-      event.trust === 'official' &&
-      Number.isFinite(Date.parse(event.occurredAt)) &&
-      Date.parse(event.occurredAt) <= nowMs,
-  );
+  const summary = 'byStep' in evidence ? evidence : null;
+  const relevant =
+    'byStep' in evidence
+      ? []
+      : evidence.filter(
+          (event) =>
+            event.profileId === profileId &&
+            event.trust === 'official' &&
+            Number.isFinite(Date.parse(event.occurredAt)) &&
+            Date.parse(event.occurredAt) <= nowMs,
+        );
   return trail.steps.map((step) => {
-    const events = relevant.filter((event) => event.gameId === step.gameId && event.skillId === step.skillId);
-    const completed = events.some((event) => event.result === 'success');
-    const schedule: Pick<TrailStepProgress, 'reviewReason' | 'reviewDueAt'> = completed
-      ? reviewFor(events)
-      : {};
+    let schedule: StepPractice = { completed: false };
+    if (summary) {
+      if (summary.profileId === profileId) schedule = summary.byStep.get(stepKey(step)) ?? schedule;
+    } else {
+      const events = relevant.filter(
+        (event) => event.gameId === step.gameId && event.skillId === step.skillId,
+      );
+      if (events.some((event) => event.result === 'success')) {
+        const sessions = new Map<string, SessionOutcome>();
+        for (const event of events) recordSession(sessions, event);
+        schedule = { completed: true, ...reviewFor(sessions) };
+      }
+    }
     return {
       step,
-      completed,
       available: availableGameIds.has(step.gameId),
       review: schedule.reviewDueAt !== undefined && schedule.reviewDueAt <= nowMs,
       ...schedule,
@@ -238,7 +300,7 @@ export function nextTrailStep(progress: readonly TrailStepProgress[]): TrailStep
 
 export function summarizeLearningTrails(
   profileId: string,
-  evidence: readonly EvidenceEvent[],
+  evidence: TrailEvidence,
   registry: readonly TrailRegistryEntry[],
   nowMs: number,
 ) {

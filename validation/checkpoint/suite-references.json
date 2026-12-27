@@ -1,0 +1,11 @@
+[
+  {
+    "sha": "c120f2916537d542ae6704217aa5f6ab055a61b3",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "defe73270f1c545327fe1de08cfd1f9e67a649012baf54f1caac2f287c6b38f7"
+  }
+]

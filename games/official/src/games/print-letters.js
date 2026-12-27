@@ -11,89 +11,104 @@
     E: [[[0.30, 0.18], [0.30, 0.82]], [[0.30, 0.20], [0.76, 0.20]], [[0.30, 0.50], [0.66, 0.50]], [[0.30, 0.80], [0.76, 0.80]]]
   };
 
+  // Copies may be offset or smaller. Preserve aspect, discontinuities,
+  // retracing and stroke order. Never enlarge a short mark into a letter.
+  function centerCopy(strokes, paths) {
+    let left = 1, right = 0, top = 1, bottom = 0;
+    for (const stroke of strokes) for (const { x, y } of stroke) {
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    if (bottom - top < 0.32) return strokes;
+    const model = paths.flat();
+    const xs = model.map(([x]) => x), ys = model.map(([, y]) => y);
+    const scale = (Math.max(...ys) - Math.min(...ys)) / (bottom - top);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return strokes.map(stroke => stroke.map(({ x, y }) => ({
+      x: cx + (x - (left + right) / 2) * scale,
+      y: cy + (y - (top + bottom) / 2) * scale
+    })));
+  }
+
   class PrintLettersScene extends window.AprincarBaseScene {
-    async create() {
-      const syncViewport = () => {
-        if (!this.mobileFirst || window.innerWidth <= 0 || window.innerHeight <= 0) return;
-        this.scale.resize(window.innerWidth, window.innerHeight);
-        // The Phaser scene is paused while the modal is open; keep its board
-        // and retained ink in sync without changing dialog focus or progress.
-        if (this.roundPauseOpen) {
-          this.layoutChrome();
-          this.onViewportResize();
-        }
-      };
-      window.addEventListener('resize', syncViewport);
-      const observer = new ResizeObserver(syncViewport);
-      observer.observe(document.documentElement);
-      this.events.once('shutdown', () => {
-        window.removeEventListener('resize', syncViewport);
-        observer.disconnect();
+    configurePractice(session) {
+      if (!this.gameHud || session?.copyPractice !== true) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'aprincar-writing-mode';
+      button.addEventListener('click', () => {
+        if (this.locked || this.roundPauseOpen || this.strokes.length || this.attempts) return;
+        this.copyPractice = !this.copyPractice;
+        this.nextRound();
       });
-      await super.create();
+      this.gameHud.classList.add('has-copy');
+      this.gameHud.append(button);
+      this.modeButton = button;
+    }
+
+    updateState(values) {
+      super.updateState(values);
+      this.syncModeButton();
+    }
+
+    syncModeButton() {
+      if (!this.modeButton) return;
+      this.modeButton.disabled = Boolean(this.locked || this.roundPauseOpen || this.strokes.length || this.attempts);
+      this.modeButton.textContent = this.copyPractice ? 'Com guia' : 'Copiar';
+    }
+
+    showModel(key) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      for (const stroke of PATHS[key]) {
+        const line = document.createElementNS(svg.namespaceURI, 'polyline');
+        line.setAttribute('points', stroke.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', 'currentColor');
+        line.setAttribute('stroke-width', '8');
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('stroke-linejoin', 'round');
+        svg.append(line);
+      }
+      this.gameHud.querySelector('.aprincar-game-prompt').append(svg);
+    }
+
+    recordOutcome(result, metadata, options) {
+      if (!this.challenge?.copy) return super.recordOutcome(result, metadata, options);
+      return super.recordOutcome(result, { ...metadata, interaction: 'copy-model' },
+        { ...options, skillId: 'writing.copy-letter', independent: false });
     }
 
     nextRound() {
-      if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
-        this.scale.resize(window.innerWidth, window.innerHeight);
-        this.layoutChrome();
-      }
-      if (this.printPointerUp) this.detachPrintListeners();
+      this.detachTraceInput?.();
       this.clearRound();
+      this.strokes = [];
       this.levelText.setText(`Fase ${this.level}`);
       const entries = CFG.answers || Object.keys(PATHS);
       const key = entries[(this.level - 1) % entries.length];
-      this.challenge = { answer: key, difficulty: Math.min(0.9, 0.28 + this.level * 0.08) };
-      this.strokes = [];
-      this.activeStroke = null;
-      this.strokePointerId = null;
-      this.renderRound();
-      this.observePrintViewport();
-    }
+      this.challenge = {
+        answer: key,
+        ...(this.copyPractice ? { copy: true } : {}),
+        difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
+      };
+      this.promptText.setText(this.copyPractice ? `Copie a letra ${key}` : `Trace a letra de forma ${key}`);
+      if (this.copyPractice) this.showModel(key);
+      this.syncModeButton();
 
-    observePrintViewport() {
-      if (this.printViewportObserver) return;
-      const parent = this.game.canvas.parentElement;
-      if (!parent) return;
-      this.printViewportObserver = new ResizeObserver(() => {
-        const { width, height } = parent.getBoundingClientRect();
-        if (width <= 0 || height <= 0 ||
-            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
-        this.scale.getParentBounds();
-        this.scale.refresh();
-      });
-      this.printViewportObserver.observe(parent);
-      this.events.once('shutdown', () => {
-        this.printViewportObserver?.disconnect();
-        this.printViewportObserver = null;
-      });
+      this.renderTraceRound();
     }
 
     onViewportResize() {
-      if (!this.challenge || !this.roundGroup) return;
-      const previous = window.__APRINCAR_GAME_STATE__;
-      if (previous?.viewport?.width === this.layout.width && previous?.viewport?.height === this.layout.height) return;
-      if (this.activeStroke) {
-        this.strokes = this.strokes.filter(stroke => stroke !== this.activeStroke);
-        this.activeStroke = null;
-        this.strokePointerId = null;
-        this.input.resetPointers();
-        this.statusText.setText('Continue o desenho.');
-      }
-      this.detachPrintListeners();
-      this.roundGroup.destroy(true);
-      this.roundGroup = this.add.container(0, 0);
-      this.testTargets = [];
-      this.renderRound(previous);
+      TRACE.resizeTraceBoard(this);
     }
 
-    renderRound(previousState = {}) {
+    renderTraceRound(previousState = { inputReady: true }) {
       const key = this.challenge.answer;
       const paths = PATHS[key];
       const layout = this.layout;
-      const { drawingBounds, actions } = TRACE.writingLayout(layout, false, true);
-      this.promptText.setText(`Trace a letra de forma ${key}`);
-
+      const { drawingBounds, actions } = TRACE.writingLayout(layout);
       const background = this.add.graphics();
       background.fillStyle(0xffffff, 1);
       background.fillRoundedRect(
@@ -114,7 +129,7 @@
 
       const guide = this.add.graphics();
       const guideAlpha = Math.max(0.13, 0.42 - (this.level - 1) * 0.035);
-      const guidePixels = TRACE.drawGuide(
+      const guidePixels = this.challenge.copy ? [] : TRACE.drawGuide(
         guide,
         paths,
         drawingBounds,
@@ -122,8 +137,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
-      // Paint the opaque background and guide first, so the nonverbal start cue is visible.
       this.roundGroup.add([background, guide]);
+      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'início');
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -136,20 +151,6 @@
 
       const ink = this.add.graphics();
       this.roundGroup.add([zone, ink]);
-      const start = guidePixels[0]?.[0];
-      if (start) {
-        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
-        const markerText = this.add.text(start.x + 16, Math.max(drawingBounds.top + 2, start.y - 24), 'início', {
-          fontFamily: window.AprincarConstants.FONT,
-          fontSize: layout.portrait ? '12px' : '13px',
-          fontStyle: 'bold',
-          color: '#166534',
-          backgroundColor: '#ffffff',
-          padding: { left: 3, right: 3 }
-        });
-        this.roundGroup.add([marker, markerText]);
-      }
-
       this.target(
         'print-letter-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -159,113 +160,22 @@
         'draw-zone'
       );
 
-      let current = null;
-      let previous = null;
-      let pointerId = null;
-      let actionPointer = null;
-      const redrawInk = () => {
-        ink.clear();
-        ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
-        for (const stroke of this.strokes) {
-          for (let index = 1; index < stroke.length; index += 1) {
-            const a = stroke[index - 1], b = stroke[index];
-            ink.lineBetween(
-              drawingBounds.left + a.x * drawingBounds.width,
-              drawingBounds.top + a.y * drawingBounds.height,
-              drawingBounds.left + b.x * drawingBounds.width,
-              drawingBounds.top + b.y * drawingBounds.height
-            );
-          }
-        }
-      };
-
-      redrawInk();
-      zone.on('pointerdown', (pointer) => {
-        if (this.locked || this.activeStroke) return;
-        pointerId = pointer.id;
-        this.strokePointerId = pointer.id;
-        current = [];
-        this.activeStroke = current;
-        previous = { x: pointer.x, y: pointer.y };
-        this.strokes.push(current);
-        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
-        this.updateState({ strokeCount: this.strokes.length, lastGesture: 'draw' });
-      });
-
-      zone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || pointer.id !== pointerId || this.activeStroke !== current || !current || !previous) return;
-        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
-        ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
-        ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
-        previous = { x: pointer.x, y: pointer.y };
-      });
-
-      const finishStroke = (pointer, outside) => {
-        if (actionPointer?.id === pointer.id) actionPointer = null;
-        if (!current || pointer.id !== pointerId) return;
-        const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
-          pointer.x > layout.width || pointer.y > layout.height;
-        if (cancelled) {
-          this.strokes = this.strokes.filter(stroke => stroke !== current);
-          redrawInk();
-          this.statusText.setText('Continue o desenho.');
-        } else if (!this.locked && current.length >= 2) {
-          this.statusText.setText('Traço registrado. Toque em Conferir.');
-          this.gameFeedback?.removeAttribute('data-result');
-        }
-        current = null;
-        previous = null;
-        pointerId = null;
-        this.activeStroke = null;
-        this.strokePointerId = null;
-        this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked });
-      };
-      this.printPointerUp = pointer => finishStroke(pointer, false);
-      this.printPointerUpOutside = pointer => finishStroke(pointer, true);
-      this.input.on('pointerup', this.printPointerUp);
-      this.input.on('pointerupoutside', this.printPointerUpOutside);
-      if (!this.printCleanupRegistered) {
-        this.printCleanupRegistered = true;
-        this.events.once('shutdown', () => {
-          this.detachPrintListeners();
-          this.printCleanupRegistered = false;
-        });
-      }
-
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
       const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
         'Conferir', '__check__', C.sun, 'action');
 
-      const armAction = (pointer, button) => {
-        if (!this.locked && !current && !actionPointer) actionPointer = { id: pointer.id, button };
-      };
-      const releaseAction = (pointer, button) => {
-        if (actionPointer?.id !== pointer.id || actionPointer.button !== button) return false;
-        actionPointer = null;
-        return !pointer.wasCanceled && !this.locked && !current;
-      };
-      clear.removeAllListeners('pointerup');
-      clear.on('pointerdown', pointer => armAction(pointer, clear));
-      clear.on('pointerup', pointer => {
-        if (!releaseAction(pointer, clear)) return;
-        ink.clear();
-        this.strokes = [];
-        current = null; previous = null; pointerId = null; this.activeStroke = null; this.strokePointerId = null;
-        this.statusText.setText('');
-        this.gameFeedback?.removeAttribute('data-result');
-        this.updateState({ strokeCount: 0, lastGesture: 'clear' });
-      });
-
-      check.removeAllListeners('pointerup');
-      check.on('pointerdown', pointer => armAction(pointer, check));
-      check.on('pointerup', async pointer => {
-        if (!releaseAction(pointer, check)) return;
+      TRACE.bindTraceInput(this, { zone, ink, caption, drawingBounds, clear, check }, async () => {
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
-        const { score, retryMessage } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
+        const verdict = this.challenge.copy
+          ? TRACE.assessTrace(centerCopy(this.strokes, paths), paths, tolerance, threshold)
+          : TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
+        const { score, outcome } = verdict;
+        const retryMessage = this.challenge.copy ? 'Olhe o modelo e complete a letra.' : verdict.retryMessage;
         await this.submitResult(score >= threshold, {
+          assessment: outcome,
           traceKey: key,
           coverage: Number(score.toFixed(3)),
           threshold,
@@ -279,7 +189,7 @@
         variant: 'print',
         familyId: 'literacy',
         objective: CFG.objective,
-        level: this.level,
+        level: this.roundPauseOpen ? previousState.level : this.level,
         challenge: this.challenge,
         targets: this.testTargets,
         drawingBounds,
@@ -289,14 +199,11 @@
           height: layout.height,
           portrait: layout.portrait
         },
+        attempts: this.attempts,
         strokeCount: this.strokes.length,
-        inputReady: !this.locked
+        inputReady: !this.locked && previousState.inputReady
       };
-    }
-
-    detachPrintListeners() {
-      this.input.off('pointerup', this.printPointerUp);
-      this.input.off('pointerupoutside', this.printPointerUpOutside);
+      this.syncModeButton();
     }
   }
 

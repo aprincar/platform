@@ -26,12 +26,60 @@
     return pixels;
   }
 
+  // The dot marks the true starting point. Place the optional caption in
+  // nearby white space, outside both the marker and every guide component.
+  function drawStartCue(scene, paths, bounds, label) {
+    const start = paths[0]?.[0];
+    if (!start) return null;
+    const { C, FONT } = window.AprincarConstants;
+    const marker = scene.add.circle(start.x, start.y, 10, C.leaf, 0.95);
+    const text = scene.add.text(0, 0, label, {
+      fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: '#166534'
+    });
+    scene.roundGroup.add([marker, text]);
+    const { width, height } = text;
+    const lines = segments(paths);
+    const gap = 16;
+    const centerX = start.x - width / 2, centerY = start.y - height / 2;
+    const positions = [gap, gap * 2, gap * 3, gap * 4, gap * 5].flatMap((offset) => {
+      const left = start.x - offset - width, right = start.x + offset;
+      const above = start.y - offset - height, below = start.y + offset;
+      return [
+        [centerX, above], [centerX, below], [right, centerY], [left, centerY],
+        [right, above], [right, below], [left, above], [left, below]
+      ];
+    });
+    for (const [desiredX, desiredY] of positions) {
+      const x = clamp(desiredX, bounds.left + 6, bounds.left + bounds.width - width - 6);
+      const y = clamp(desiredY, bounds.top + 6, bounds.top + bounds.height - height - 6);
+      if (x < bounds.left + 6 || y < bounds.top + 6) continue;
+      const gapX = Math.max(0, x - start.x, start.x - x - width);
+      const gapY = Math.max(0, y - start.y, start.y - y - height);
+      if (Math.hypot(gapX, gapY) < gap) continue;
+      // Sample every 2px, leaving clearance for the 14px guide and its edges.
+      const overlaps = lines.some(({ a, b, length }) => {
+        const steps = Math.ceil(length / 2);
+        for (let i = 0; i <= steps; i++) {
+          const px = a.x + (b.x - a.x) * i / steps;
+          const py = a.y + (b.y - a.y) * i / steps;
+          if (px > x - 10 && px < x + width + 10 &&
+              py > y - 10 && py < y + height + 10) return true;
+        }
+        return false;
+      });
+      if (!overlaps) return text.setPosition(x, y);
+    }
+    // Keep the nonverbal marker even if a very small surface has no free space.
+    text.setVisible(false);
+    return null;
+  }
+
   // Fit the actual visible stage (which excludes the HTML header and footer),
   // not a minimum height that may extend under the action buttons.
-  function writingLayout(layout, withReference = false, compactLandscape = false) {
+  function writingLayout(layout, withReference = false, wideTrail = false) {
     const stage = layout.stage;
     const actualHeight = stage.bottom - stage.top;
-    const compactSide = compactLandscape && !layout.portrait && actualHeight >= 100 && actualHeight < 140;
+    const compactSide = !withReference && !layout.portrait && actualHeight >= 100 && actualHeight < 140;
     const buttonHeight = compactSide ? 48 : Math.max(layout.touchTarget, 58);
     const gap = compactSide ? 4 : 8;
     const side = !layout.portrait && (compactSide || actualHeight >= buttonHeight * 2 + gap + 8);
@@ -43,7 +91,10 @@
       const availableWidth = stage.width - (availableLeft - stage.left) - actionWidth - gap;
       const inset = compactSide ? 2 : 6;
       const height = actualHeight - inset * 2;
-      const width = Math.min(availableWidth, height * (withReference ? 1.75 : compactSide ? 4 : 2.4));
+      // The wide horizontal trail can use extra space without stretching
+      // print and cursive letters beyond their regular landscape ratio.
+      const maxAspect = withReference ? 1.75 : compactSide && wideTrail ? 4 : 2.4;
+      const width = Math.min(availableWidth, height * maxAspect);
       drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + inset, width, height };
       if (withReference) referenceBounds = { left: stage.left, top: stage.top + 6, width: referenceWidth, height };
       const x = stage.right - actionWidth / 2;
@@ -63,6 +114,177 @@
         { x: stage.centerX + width / 2 + 6, y: buttonY, width, height: buttonHeight }];
     }
     return { drawingBounds, referenceBounds, actions };
+  }
+
+  // Resize only the drawing surface. Clearing the round here would reset
+  // assistance, attempts and the evidence lock while an acknowledgement is pending.
+  function resizeTraceBoard(scene) {
+    const state = window.__APRINCAR_GAME_STATE__;
+    if (!scene.challenge || !scene.roundGroup || !state ||
+        (state.viewport?.width === scene.layout.width && state.viewport?.height === scene.layout.height)) return;
+    scene.detachTraceInput?.(true);
+    scene.roundGroup.destroy(true);
+    scene.roundGroup = scene.add.container(0, 0);
+    scene.testTargets = [];
+    scene.renderTraceRound(state);
+  }
+
+  function bindTraceInput(scene, { zone, ink, caption, drawingBounds, clear, check }, onCheck) {
+    const { C } = window.AprincarConstants;
+    const layout = scene.layout;
+    let current = null;
+    let previous = null;
+    let pointerId = null;
+    let actionPointer = null;
+    const redrawInk = () => {
+      ink.clear();
+      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
+      for (const stroke of scene.strokes) {
+        for (let index = 1; index < stroke.length; index += 1) {
+          const a = stroke[index - 1], b = stroke[index];
+          ink.lineBetween(
+            drawingBounds.left + a.x * drawingBounds.width,
+            drawingBounds.top + a.y * drawingBounds.height,
+            drawingBounds.left + b.x * drawingBounds.width,
+            drawingBounds.top + b.y * drawingBounds.height
+          );
+        }
+      }
+    };
+
+    if (scene.strokes.length) {
+      caption?.setVisible(false);
+      redrawInk();
+    }
+
+    zone.on('pointerdown', (pointer) => {
+      if (scene.locked || current) return;
+      pointerId = pointer.id;
+      caption?.setVisible(false);
+      current = [];
+      previous = { x: pointer.x, y: pointer.y };
+      scene.strokes.push(current);
+      appendPoint(current, normalizePoint(pointer, drawingBounds));
+      scene.updateState({ strokeCount: scene.strokes.length, lastGesture: 'draw' });
+    });
+
+    zone.on('pointermove', (pointer) => {
+      if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
+      appendPoint(current, normalizePoint(pointer, drawingBounds));
+      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
+      ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
+      previous = { x: pointer.x, y: pointer.y };
+    });
+
+    const finishStroke = (pointer, outside) => {
+      if (actionPointer?.id === pointer.id) actionPointer = null;
+      if (!current || pointer.id !== pointerId) return;
+      const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
+        pointer.x > layout.width || pointer.y > layout.height;
+      if (cancelled) {
+        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        redrawInk();
+        if (!scene.strokes.length) caption?.setVisible(true);
+        scene.statusText.setText('Continue o desenho.');
+      } else if (!scene.locked && current.length >= 2) {
+        scene.statusText.setText('Traço registrado. Toque em Conferir.');
+        scene.gameFeedback?.removeAttribute('data-result');
+      }
+      current = null;
+      previous = null;
+      pointerId = null;
+      scene.updateState({ strokeCount: scene.strokes.length, inputReady: !scene.locked });
+    };
+    const pointerUp = pointer => finishStroke(pointer, false);
+    const pointerUpOutside = pointer => finishStroke(pointer, true);
+    scene.input.on('pointerup', pointerUp);
+    scene.input.on('pointerupoutside', pointerUpOutside);
+    // A mouse released outside the sandbox can miss Phaser's mouseup.
+    // The next physical press proves the old mouse gesture ended. Recover
+    // before Phaser handles the new press, without canceling a finger's ink.
+    const canvas = scene.game.canvas;
+    const cancelStaleMouse = event => {
+      if (event.pointerType !== 'mouse' || (event.type === 'pointerdown' && event.button !== 0)) return;
+      const mouse = scene.input.mousePointer;
+      if (mouse) finishStroke(mouse, true);
+    };
+    canvas.addEventListener('pointerdown', cancelStaleMouse);
+    canvas.addEventListener('pointercancel', cancelStaleMouse);
+    scene.detachTraceInput = (resizing = false) => {
+      canvas.removeEventListener('pointerdown', cancelStaleMouse);
+      canvas.removeEventListener('pointercancel', cancelStaleMouse);
+      scene.input.off('pointerup', pointerUp);
+      scene.input.off('pointerupoutside', pointerUpOutside);
+      scene.detachTraceInput = null;
+      if (current && resizing) {
+        // An unfinished gesture belongs to the old coordinate system.
+        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        scene.input.resetPointers();
+        scene.statusText.setText('Continue o desenho.');
+      }
+    };
+    if (!scene.traceCleanupRegistered) {
+      scene.traceCleanupRegistered = true;
+      // A sandboxed frame may resize after Phaser's window resize event.
+      // Observe its actual container and let the scale manager emit the resize.
+      const parent = scene.game?.canvas?.parentElement;
+      // Phaser suspends its game loop at the break. Reflow the retained
+      // drawing behind the dialog without resuming input or starting a round.
+      const syncPause = () => {
+        if (!scene.roundPauseOpen || !scene.mobileFirst || window.innerWidth <= 0 || window.innerHeight <= 0) return;
+        scene.scale.resize(window.innerWidth, window.innerHeight);
+        scene.layoutChrome();
+        resizeTraceBoard(scene);
+      };
+      window.addEventListener('resize', syncPause);
+      const observer = parent && new ResizeObserver(() => {
+        if (scene.roundPauseOpen) return syncPause();
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - scene.scale.width) < 1 && Math.abs(height - scene.scale.height) < 1)) return;
+        scene.scale.getParentBounds();
+        scene.scale.refresh();
+      });
+      observer?.observe(parent);
+      const cleanup = () => {
+        window.removeEventListener('resize', syncPause);
+        observer?.disconnect();
+        scene.detachTraceInput?.();
+        scene.traceCleanupRegistered = false;
+        scene.events.off('shutdown', cleanup);
+        scene.events.off('destroy', cleanup);
+      };
+      scene.events.once('shutdown', cleanup);
+      scene.events.once('destroy', cleanup);
+    }
+
+    const armAction = (pointer, button) => {
+      if (!scene.locked && !current && !actionPointer) actionPointer = { id: pointer.id, button };
+    };
+    const releaseAction = (pointer, button) => {
+      if (actionPointer?.id !== pointer.id || actionPointer.button !== button) return false;
+      actionPointer = null;
+      return !pointer.wasCanceled && !scene.locked && !current;
+    };
+    clear.removeAllListeners('pointerup');
+    clear.on('pointerdown', pointer => armAction(pointer, clear));
+    clear.on('pointerup', pointer => {
+      if (!releaseAction(pointer, clear)) return;
+      ink.clear();
+      caption?.setVisible(true);
+      scene.strokes = [];
+      current = null; previous = null; pointerId = null;
+      scene.statusText.setText('');
+      scene.gameFeedback?.removeAttribute('data-result');
+      scene.updateState({ strokeCount: 0, lastGesture: 'clear' });
+    });
+
+    check.removeAllListeners('pointerup');
+    check.on('pointerdown', pointer => armAction(pointer, check));
+    check.on('pointerup', async pointer => {
+      if (!releaseAction(pointer, check)) return;
+      await onCheck();
+    });
   }
 
   function normalizePoint(pointer, bounds) {
@@ -131,24 +353,26 @@
   // pressure, direction, motor diagnosis, or proof of conventional writing.
   function traceMetrics(strokes, paths, tolerance = 0.13) {
     const drawn = segments(strokes || []);
-    const guide = segments(paths.map(stroke => stroke.map(([x,y]) => ({x,y}))));
-    const targets = samplePaths(paths);
-    if (!drawn.length || !guide.length || !targets.length) {
+    const components = paths.map(path => segments([path.map(([x,y]) => ({x,y}))]));
+    const lengths = components.map(lines => lines.reduce((sum, line) => sum + line.length, 0));
+    const guide = components.flatMap((lines, index) => lines.map(line => ({ ...line, index })));
+    if (!drawn.length || !guide.length || lengths.some(length => !length)) {
       return { score: 0, precision: 0, hasInk: drawn.length > 0 };
     }
     const near = (point, lines) => lines.some(({a,b}) => distanceToSegment(point,a,b) <= tolerance);
     // Each separate guide component matters, including small marks such as the dot on i.
     const points = (strokes || []).flat().filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
-    const componentRecall = paths.map(path => {
+    const dotRadius = Math.min(tolerance, 0.08);
+    const componentRecall = paths.map((path, index) => {
       const samples = samplePaths([path]);
-      const component = segments([path.map(([x,y]) => ({x,y}))]);
-      const componentLength = component.reduce((sum, segment) => sum + segment.length, 0);
       // A tap can represent a tiny mark (such as the dot of i), but isolated
       // taps along a long path are not evidence that the path was traced.
-      const dotLike = componentLength <= Math.min(tolerance, 0.08);
-      return samples.filter(point => near(point, drawn) || (dotLike && points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= Math.min(tolerance, 0.08)))).length / samples.length;
+      const dotLike = lengths[index] <= dotRadius;
+      return samples.filter(point => dotLike
+        ? points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= dotRadius)
+        : near(point, drawn)).length / samples.length;
     });
-    const recall = Math.min(...componentRecall);
+    const travel = paths.map(() => 0);
     let tracedLength = 0;
     let closeLength = 0;
     for (const {a,b,length} of drawn) {
@@ -158,14 +382,40 @@
         const t = (i + 0.5) / steps;
         const point = { x: a.x + (b.x-a.x)*t, y: a.y + (b.y-a.y)*t };
         tracedLength += weight;
-        if (near(point, guide)) closeLength += weight;
+        // Credit a piece of ink to just one component. Three horizontal bars
+        // passing near the stem of E cannot supply the stem's missing movement.
+        let nearest = -1;
+        let distance = Infinity;
+        for (const line of guide) {
+          const d = distanceToSegment(point, line.a, line.b);
+          if (d < distance) {
+            nearest = line.index;
+            distance = d;
+          }
+        }
+        if (distance <= tolerance) {
+          closeLength += weight;
+          travel[nearest] += weight;
+        }
       }
     }
+    // Allow several pen lifts, but do not let the tolerance radius turn
+    // many almost stationary taps into a complete line. Dots can be taps.
+    const support = lengths.map((length, i) => {
+      if (length <= dotRadius) return 1;
+      const ratio = travel[i] / length;
+      return ratio ? Math.min(1, 2 * ratio, 1.8 / ratio) : 0;
+    });
     const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
     const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
     // Excessive backtracking or oscillation is not equivalent to following a guide.
     const efficiency = Math.min(1, 1.8 * guideLength / tracedLength);
-    return { score: Math.min(recall, precision, efficiency), precision, hasInk: true };
+    return {
+      score: Math.min(...componentRecall, ...support, precision, efficiency),
+      precision,
+      hasInk: true,
+      insufficient: tracedLength < guideLength * 0.05
+    };
   }
 
   function coverage(strokes, paths, tolerance = 0.13) {
@@ -174,22 +424,25 @@
 
   // Describe only geometric observations, never handwriting ability or stroke order.
   function assessTrace(strokes, paths, tolerance, threshold) {
-    const { score, precision, hasInk } = traceMetrics(strokes, paths, tolerance);
-    if (score >= threshold) return { score };
+    const { score, precision, hasInk, insufficient } = traceMetrics(strokes, paths, tolerance);
+    if (score >= threshold) return { score, outcome: 'matched' };
     const retryMessage = !hasInk
       ? 'Faça um traço no caminho.'
       : precision < threshold
         ? 'Trace mais perto da linha.'
         : 'Tente completar o caminho.';
-    return { score, retryMessage };
+    return { score, retryMessage, outcome: !hasInk || insufficient ? 'inconclusive' : 'retry' };
   }
 
   window.AprincarTraceTools = {
     clamp,
     toPixels,
     drawGuide,
+    drawStartCue,
     normalizePoint,
     writingLayout,
+    resizeTraceBoard,
+    bindTraceInput,
     appendPoint,
     coverage,
     assessTrace

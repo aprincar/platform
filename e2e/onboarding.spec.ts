@@ -14,6 +14,12 @@ test.describe('Onboarding and Profile Creation', () => {
     await continueButton.click();
 
     await expect(page.getByRole('heading', { name: 'Quantos anos?' })).toBeVisible();
+    const age = page.getByLabel('Idade aproximada');
+    for (const invalid of ['5.5', '15', '1', '']) {
+      await age.fill(invalid);
+      await age.blur();
+      await expect(continueButton).toBeDisabled();
+    }
     await page.getByRole('button', { name: '6', exact: true }).click();
     await continueButton.click();
 

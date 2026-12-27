@@ -58,6 +58,12 @@ test('adulto examina as dez propostas e os convites da faixa sem persistência',
     for (const item of expected) {
       await page.locator('#track').selectOption(item.id);
       assert.equal(await page.locator('#track-title').innerText(), item.title);
+      const support = page.locator('#support');
+      assert.equal(await support.inputValue(), 'modelar');
+      for (const [mode, suggestion] of Object.entries(item.support)) {
+        await support.selectOption(mode);
+        assert.equal(await page.locator('#suggestion').innerText(), suggestion);
+      }
       assert.equal(await page.locator('#contexts article').count(), 3);
       assert.equal(
         await page.locator('#contexts article p').first().innerText(),
@@ -112,6 +118,7 @@ test('a interface permanece utilizável em cinco tamanhos e responde a toque', a
     for (const locator of [
       page.locator('#band'),
       page.locator('#track'),
+      page.locator('#support'),
       page.locator('#missions summary').first(),
     ]) {
       const box = await locator.boundingBox();

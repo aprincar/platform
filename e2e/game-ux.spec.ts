@@ -1,6 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { instructionReviewRows } from '../games/official/scripts/instruction-inventory.mjs';
-import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  clickCanvasTarget,
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 const games = [
   'block-tower',
@@ -46,6 +53,7 @@ test('all embedded Phaser games use a single readable instruction and progress p
       },
       slug === 'cursive-letters' ? 6 : 5,
     );
+    if (slug === 'cursive-letters') await allowCursivePractice(page);
     await page.goto('/play/aprincar.' + slug);
     const iframe = page.locator('iframe');
     await expect(iframe).toBeVisible();

@@ -9,9 +9,17 @@ test('v2 consolidated aggregate is presented as practice without changing saved 
     const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
     const { value: profileId } = await db.settings.get('selectedProfile');
     const state = {
-      evaluationVersion: 2, profileId, skillId: 'math.counting.1-10', state: 'consolidated',
-      confidence: 0.99, evidenceCount: 6, independentSuccesses: 6, assistedSuccesses: 0,
-      failures: 0, contextCount: 3, updatedAt: new Date().toISOString(),
+      evaluationVersion: 2,
+      profileId,
+      skillId: 'math.counting.1-10',
+      state: 'consolidated',
+      confidence: 0.99,
+      evidenceCount: 6,
+      independentSuccesses: 6,
+      assistedSuccesses: 0,
+      failures: 0,
+      contextCount: 3,
+      updatedAt: new Date().toISOString(),
     };
     await db.skillStates.put(state);
     return state;

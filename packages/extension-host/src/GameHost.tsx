@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   PROTOCOL_VERSION,
   isGameMessage,
@@ -36,6 +36,7 @@ export function GameHost({
   onRequestExit?: () => void;
   grantedPermissions?: readonly Permission[];
 }) {
+  const [mountFrame, setMountFrame] = useState(false);
   const ref = useRef<HTMLIFrameElement>(null);
   const portRef = useRef<MessagePort | null>(null);
   const mutedRef = useRef(muted);
@@ -49,6 +50,13 @@ export function GameHost({
     mutedRef.current = muted;
     portRef.current?.postMessage({ type: 'host.audio', muted });
   }, [muted]);
+
+  // StrictMode replays the initial effect cleanup. WebKit can already
+  // have delivered srcdoc's only load event by then, leaving a closed port.
+  // Insert the frame on the first update, before painting the game.
+  useLayoutEffect(() => {
+    setMountFrame(true);
+  }, []);
 
   // A srcdoc iframe can finish loading before passive effects run,
   // leaving the game without its host channel. Listen during commit.
@@ -76,7 +84,7 @@ export function GameHost({
           return;
         }
         if (!isGameMessage(message)) return;
-        const validation = validateGameMessagePayload(message);
+        const validation = validateGameMessagePayload(message, manifest);
         if (!validation.ok) {
           if (
             typeof message.requestId === 'string' &&
@@ -131,8 +139,46 @@ export function GameHost({
         [channel.port2],
       );
 
+      // A release in the host is invisible to sandboxed drawing games. Only
+      // relay the cancellation of a mouse drag that left this exact frame.
+      const relayMouseCancel =
+        manifest.publisher === 'aprincar' &&
+        ((manifest.id === 'aprincar.write-a' && manifest.permissions.includes('handwriting')) ||
+          (manifest.id === 'aprincar.paint-free' && manifest.permissions.includes('storage')));
+      let outsideMouse: number | undefined;
+      const leave = (event: PointerEvent) => {
+        if (event.isTrusted && event.pointerType === 'mouse' && (event.buttons & 1) === 1)
+          outsideMouse = event.pointerId;
+      };
+      const enter = (event: PointerEvent) => {
+        if (event.pointerId === outsideMouse) outsideMouse = undefined;
+      };
+      const release = (event: PointerEvent) => {
+        if (
+          !active ||
+          !event.isTrusted ||
+          event.pointerType !== 'mouse' ||
+          event.pointerId !== outsideMouse ||
+          (event.type === 'pointerup' && event.button !== 0)
+        )
+          return;
+        outsideMouse = undefined;
+        channel.port1.postMessage({ type: 'host.mouseCancel' });
+      };
+      if (relayMouseCancel) {
+        frame.addEventListener('pointerout', leave);
+        frame.addEventListener('pointerover', enter);
+        window.addEventListener('pointerup', release, true);
+        window.addEventListener('pointercancel', release, true);
+      }
       disposeConnection = () => {
         active = false;
+        if (relayMouseCancel) {
+          frame.removeEventListener('pointerout', leave);
+          frame.removeEventListener('pointerover', enter);
+          window.removeEventListener('pointerup', release, true);
+          window.removeEventListener('pointercancel', release, true);
+        }
         channel.port1.onmessage = null;
         channel.port1.close();
         if (portRef.current === channel.port1) portRef.current = null;
@@ -147,7 +193,9 @@ export function GameHost({
       frame.removeEventListener('load', onLoad);
       disposeConnection?.();
     };
-  }, [html, manifest, services, grantedPermissions]);
+  }, [mountFrame, html, manifest, services, grantedPermissions]);
+
+  if (!mountFrame) return null;
 
   return (
     <iframe

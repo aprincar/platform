@@ -180,3 +180,15 @@ test('confirmed outcomes are distinct from in-flight or unconfirmed requests', a
   assert.equal(evidence.wasRecorded(event), true);
   assert.equal(await evidence.record(event), false);
 });
+
+test('a replay is recorded separately from a retry or a visual hint', async () => {
+  const { calls, evidence } = fixture('listen');
+  const event = { targetId: 'ma', result: 'success', playback: { status: 'played', clipId: 'syllable-ma' } };
+  assert.equal(await evidence.record({ ...event, audioReplayed: 'true' }), false);
+  assert.equal(await evidence.record({ ...event, audioReplayed: true }), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].metadata.audioReplayed, true);
+  assert.equal(calls[0].metadata.visualCueShown, false);
+  assert.equal(calls[0].attempts, 1);
+  assert.equal(calls[0].independent, false);
+});

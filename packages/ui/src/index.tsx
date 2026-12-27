@@ -1,4 +1,11 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useTransition,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
@@ -744,26 +751,66 @@ export function GameExitDialog({
   onCancel,
 }: {
   opened: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
+  const [leaving, startLeaving] = useTransition();
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // An exit request from the sandbox arrives through a MessagePort.
+    // Capture the opener before the dialog autofocus runs. A passive
+    // effect can already see the cancel button instead of the iframe.
+    const active = document.activeElement;
+    opener.current = opened && active instanceof HTMLElement ? active : null;
+  }, [opened]);
+  const cancel = () => {
+    if (leaving) return;
+    const target = opener.current;
+    onCancel();
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  };
+  const confirm = (button: HTMLButtonElement) => {
+    if (leaving) return;
+    startLeaving(async () => {
+      // Publish the locked, live status before tearing down the iframe and
+      // mounting the next route. A navigation in the click handler replaces
+      // the dialog before a single status frame can reach the child.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => window.setTimeout(resolve, 0));
+      });
+      if (button.isConnected) await onConfirm();
+    });
+  };
   return (
     <Modal
       opened={opened}
-      onClose={onCancel}
+      onClose={cancel}
+      returnFocus={false}
+      closeOnEscape={!leaving}
       centered
       title="Quer sair do jogo agora?"
       withCloseButton={false}
       closeOnClickOutside={false}
       radius="xl"
-      overlayProps={{ backgroundOpacity: 0.65, blur: 8 }}
+      overlayProps={{ backgroundOpacity: 0.72 }}
+      transitionProps={{ duration: 0 }}
     >
-      <Text>Você pode voltar a brincar quando quiser.</Text>
+      <Text role="status" style={{ display: 'grid' }}>
+        <span style={{ gridArea: '1 / 1', visibility: leaving ? 'hidden' : undefined }}>
+          Você pode voltar a brincar quando quiser.
+        </span>
+        {leaving && <span style={{ gridArea: '1 / 1' }}>Saindo do jogo…</span>}
+      </Text>
       <Group justify="flex-end" mt="lg">
-        <Button variant="subtle" color="gray" onClick={onCancel} data-autofocus>
+        <Button mih={44} variant="subtle" color="gray" onClick={cancel} disabled={leaving} data-autofocus>
           Continuar jogando
         </Button>
-        <Button className="ap-primary" onClick={onConfirm}>
+        <Button
+          mih={44}
+          className="ap-primary"
+          aria-disabled={leaving}
+          onClick={(event) => confirm(event.currentTarget)}
+        >
           Sair e voltar
         </Button>
       </Group>

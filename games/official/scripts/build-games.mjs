@@ -42,13 +42,18 @@ const css = `
 .aprincar-instruction-replay{pointer-events:auto;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:78px;border:1px solid #c9d9f3;border-radius:14px;background:#f2f7ff;color:#1745a5;font:800 14px/1.1 system-ui,sans-serif;padding:5px 10px;cursor:pointer}
 .aprincar-instruction-replay svg{width:21px;height:21px}
 .aprincar-basket-counter{position:fixed;transform:translateX(-50%);z-index:3;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:12px;background:#fff3cd;color:#78350f;font:800 13px/1.1 system-ui,sans-serif;white-space:nowrap}
-.aprincar-instruction-replay:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.aprincar-instruction-replay:focus-visible{outline:3px solid #1d4ed8;outline-offset:-3px}
 .three-ui .aprincar-instruction-replay{position:absolute;left:50%;top:5px;transform:translateX(-50%)}
 .three-ui--embedded .three-brand{display:none}
 .three-ui--embedded #three-level{left:14px;right:auto}
 .three-ui h1{margin-top:48px}
 
 .aprincar-game-prompt{position:absolute;top:var(--game-hud-header);left:14px;right:14px;height:var(--game-hud-prompt);display:flex;align-items:center;justify-content:center;margin:0;text-align:center;font-size:clamp(17px,4.7vw,23px);font-weight:800;line-height:1.23}
+.aprincar-embedded-hud.has-copy .aprincar-game-prompt{right:116px;gap:6px}
+.aprincar-game-prompt svg{height:52px;width:52px;flex:none;color:#1745a5;background:#eaf2ff;border-radius:12px}
+.aprincar-writing-mode{pointer-events:auto;position:absolute;right:10px;top:calc(var(--game-hud-header) + (var(--game-hud-prompt) - 48px)/2);min-height:48px;width:98px;border:2px solid #1745a5;background:#fff;color:#1745a5;border-radius:14px;font:800 15px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.aprincar-writing-mode:focus-visible{outline:3px solid #14213f;outline-offset:2px}
+.aprincar-writing-mode:disabled{cursor:default;color:#475569;background:#f1f5f9;border-color:#64748b}
 .aprincar-game-feedback-area{position:absolute;bottom:0;left:12px;right:12px;height:var(--game-hud-footer);display:flex;align-items:center;justify-content:center}
 .aprincar-game-feedback:not(:empty){padding:8px 16px;border-radius:18px;font-size:clamp(16px,4.4vw,21px);font-weight:800;line-height:1.2;text-align:center;color:#16439b;background:#eaf2ff}
 .aprincar-game-feedback[data-instruction-notice]{padding:5px 10px;font-size:14px;line-height:1.25}
@@ -86,13 +91,16 @@ for (const game of games) {
     engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${roundSession}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
   }
 
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
+  const licenseFile = game.mode === 'three' ? 'THREE-LICENSE.txt' : 'PHASER-LICENSE.md';
+  const notice = fs.readFileSync(path.join(root, 'vendor', licenseFile), 'utf8').replaceAll('\r\n','\n').trim();
+  if (notice.includes('--')) throw new Error('Unsafe engine license comment');
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><!-- ${notice} --><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
 
   const manifest = {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.28',
+    version: '1.1.43',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },

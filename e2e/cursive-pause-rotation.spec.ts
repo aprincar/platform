@@ -1,5 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -80,6 +80,7 @@ for (const action of ['continuar', 'sair'] as const) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await completeOnboarding(page, 'Teste', 6);
+    await allowCursivePractice(page);
     const { frame, iframe } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
     await completeThree(page, frame, browserName);
     const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });

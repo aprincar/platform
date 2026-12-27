@@ -295,12 +295,19 @@ test('upgrades an existing version 2 database without changing historical record
     await db.open();
     return {
       version: db.verno,
+      indexedEvidence: await db.evidence.where('[profileId+id]').equals(['legacy', 'historic']).first(),
+      indexedHistory: await db.evidence
+        .where('[profileId+skillId+occurredAt+id]')
+        .equals(['legacy', 'math.counting.1-10', '2020-01-01T00:00:00Z', 'historic'])
+        .first(),
       profile: await db.profiles.get('legacy'),
       evidence: await db.evidence.get('historic'),
       receipts: await db.mutationReceipts.count(),
     };
   }, process.cwd());
-  expect(data.version).toBe(3);
+  expect(data.version).toBe(4);
+  expect(data.indexedEvidence).toEqual(data.evidence);
+  expect(data.indexedHistory).toEqual(data.evidence);
   expect(data.profile.name).toBe('Teste');
   expect(data.evidence.result).toBe('success');
   expect(data.receipts).toBe(0);

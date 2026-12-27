@@ -151,6 +151,16 @@ const prepareOffline = async (entry: RegistryEntry) => {
   await requestOfflineDownload(entry);
 };
 
+async function readProfileState() {
+  return db.transaction('r', [db.profiles, db.settings, db.library], async () => {
+    const profiles = await db.profiles.toArray();
+    const selected = String((await db.settings.get('selectedProfile'))?.value ?? '');
+    const profile = profiles.find((item) => item.id === selected) ?? profiles[0] ?? null;
+    const library = profile ? await db.library.where('profileId').equals(profile.id).toArray() : [];
+    return { profiles, profile, libraryIds: new Set(library.map((item) => item.extensionId)) };
+  });
+}
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [profile, setProfile] = useState<ChildProfile | null>(null);
@@ -164,7 +174,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const loading = localLoading || catalogLoading;
   const registry = useMemo(() => visibleForChild(catalog, allowCommunity), [catalog, allowCommunity]);
 
-  const refresh = async () => {
+  const refresh = async (snapshot?: Awaited<ReturnType<typeof readProfileState>>) => {
     const sequence = ++refreshSequence.current;
     const storedTheme = (await db.settings.get('theme'))?.value;
     const visualThemeSeed = (await db.settings.get('approvedVisualThemeV1'))?.value;
@@ -183,24 +193,40 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (storedTheme !== savedTheme && visualThemeSeed) {
       await db.settings.put({ key: 'theme', value: savedTheme });
     }
-    const ps = await db.profiles.toArray();
-    const selected = String((await db.settings.get('selectedProfile'))?.value ?? '');
-    const p = ps.find((x) => x.id === selected) ?? ps[0] ?? null;
-    const lib = p ? await db.library.where('profileId').equals(p.id).toArray() : [];
+    const { profiles, profile, libraryIds } = snapshot ?? (await readProfileState());
     const allow = Boolean((await db.settings.get('allowCommunity'))?.value ?? false);
     if (sequence !== refreshSequence.current) return;
     setThemePreferenceState(savedTheme);
-    setProfiles(ps);
-    setProfile(p);
-    setLibraryIds(new Set(lib.map((x) => x.extensionId)));
+    setProfiles(profiles);
+    setProfile(profile);
+    setLibraryIds(libraryIds);
     setAllowCommunityState(allow);
     setLoading(false);
   };
 
   useEffect(() => {
     persistStorage().catch(() => false);
-    void refresh().catch(() => setLoading(false));
+    const failClosed = () => {
+      refreshSequence.current++;
+      setProfiles([]);
+      setProfile(null);
+      setLibraryIds(new Set());
+      setLoading(false);
+    };
+    // Observe the whole list and selection, even while waiting for first setup
+    // or after erasing the final profile. Read the library in the same snapshot.
+    const subscription = liveQuery(readProfileState).subscribe({
+      next(snapshot) {
+        const pending = refresh(snapshot);
+        const sequence = refreshSequence.current;
+        void pending.catch(() => {
+          if (sequence === refreshSequence.current) failClosed();
+        });
+      },
+      error: failClosed,
+    });
     return () => {
+      subscription.unsubscribe();
       refreshSequence.current++;
     };
   }, []);
@@ -232,28 +258,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [localLoading]);
 
   useEffect(() => observeThemePreference(themePreference), [themePreference]);
-
-  // Keep the selected profile current when a responsible adult corrects it
-  // in another tab. A stale age must never keep an ineligible game open.
-  useEffect(() => {
-    if (!profile?.id) return;
-    const id = profile.id;
-    const subscription = liveQuery(() => db.profiles.get(id)).subscribe({
-      next(updated) {
-        setProfile((previous) => (previous?.id === id ? (updated ?? null) : previous));
-        setProfiles((previous) =>
-          updated
-            ? previous.map((item) => (item.id === id ? updated : item))
-            : previous.filter((item) => item.id !== id),
-        );
-      },
-      error() {
-        // On an unavailable database, fail closed rather than retain an old age.
-        setProfile((previous) => (previous?.id === id ? { ...previous, age: undefined } : previous));
-      },
-    });
-    return () => subscription.unsubscribe();
-  }, [profile?.id]);
 
   const value = useMemo<AppStore>(
     () => ({
@@ -301,7 +305,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       },
       async selectProfile(id) {
         await db.transaction('rw', [db.profiles, db.settings], async () => {
-          if (!(await db.profiles.get(id))) throw new Error('Profile no longer exists');
+          // A different tab may have erased the target during PIN confirmation.
+          if (!(await db.profiles.get(id))) return;
           await db.settings.put({ key: 'selectedProfile', value: id });
         });
         await refresh();

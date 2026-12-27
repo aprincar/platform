@@ -99,6 +99,20 @@ test('layouts and targets fit at phone, landscape, tablet and desktop sizes', as
     const page = await browser.newPage({ viewport: { width, height } });
     await page.goto(url);
     await page.locator('#atividade').selectOption('dados-biblioteca');
+    const table = page.getByRole('table', { name: 'Empréstimos por semana' });
+    assert.equal(await table.count(), 1);
+    assert.deepEqual(await table.locator('tbody td:first-of-type').allTextContents(), [
+      '12',
+      '15',
+      '9',
+      '15',
+    ]);
+    const bars = table.locator('svg rect');
+    assert.deepEqual(
+      await bars.evaluateAll((ns) => ns.map((n) => Number(n.getAttribute('width')))),
+      [12, 15, 9, 15],
+    );
+    assert.equal(await table.locator('tbody th[scope=row]').count(), 4);
     const dimensions = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       width: document.documentElement.clientWidth,

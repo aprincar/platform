@@ -1,3 +1,4 @@
+import { loadTrailEvidence } from '../trail-evidence';
 import {
   Avatar,
   Badge,
@@ -20,12 +21,18 @@ import {
   db,
   localDay,
   sumUsageSecondsForDay,
+  type ChildProfile,
   type GameSessionRow,
   type UsageClockState,
 } from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
-import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
-import { hasValidChildAge, isAgeEligible, summarizeLearningTrails } from '@aprincar/learning-engine';
+import type { SkillState } from '@aprincar/extension-contracts';
+import {
+  canConsiderCursive,
+  hasValidChildAge,
+  isEligibleForProfile,
+  summarizeLearningTrails,
+} from '@aprincar/learning-engine';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
 import {
   BarChart3,
@@ -59,7 +66,7 @@ export function Parent() {
     profileId: string;
     states: SkillState[];
     sessions: GameSessionRow[];
-    evidence: EvidenceEvent[];
+    evidence: Awaited<ReturnType<typeof loadTrailEvidence>>;
     dailyLimit: number;
     clockIssue: boolean;
   } | null>(null);
@@ -75,11 +82,11 @@ export function Parent() {
         ? summarizeLearningTrails(
             current.profileId,
             current.evidence,
-            registry.filter((entry) => isAgeEligible(entry, profile?.age)),
+            registry.filter((entry) => isEligibleForProfile(entry, profile)),
             Date.now(),
           )
         : [],
-    [current, registry, profile?.age],
+    [current, registry, profile],
   );
 
   // Add profile modal
@@ -96,11 +103,17 @@ export function Parent() {
   const [clockConfirmOpened, setClockConfirmOpened] = useState(false);
   const [clockSaving, setClockSaving] = useState(false);
   const [clockError, setClockError] = useState('');
-  const [ageOpened, setAgeOpened] = useState(false);
-  const [ageProfileId, setAgeProfileId] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState<ChildProfile | null>(null);
   const [profileAge, setProfileAge] = useState<number | string>('');
+  const [cursiveReady, setCursiveReady] = useState(false);
   const [ageError, setAgeError] = useState('');
   const [ageSaving, setAgeSaving] = useState(false);
+  const editAge = (child: ChildProfile) => {
+    setProfileAge(hasValidChildAge(child.age) ? child.age : '');
+    setCursiveReady(canConsiderCursive(child.age) && child.cursiveReadyAge === child.age);
+    setAgeError('');
+    setEditingProfile(child);
+  };
 
   useEffect(() => {
     if (!profile) return;
@@ -113,7 +126,7 @@ export function Parent() {
           db.skillStates.where('profileId').equals(profileId).toArray(),
           db.settings.get(`dailyLimit:${profileId}`),
           db.sessions.where('profileId').equals(profileId).toArray(),
-          db.evidence.where('profileId').equals(profileId).toArray(),
+          loadTrailEvidence(profileId),
           db.settings.get(`usageClock:${profileId}`),
         ]);
         return {
@@ -150,7 +163,7 @@ export function Parent() {
   };
 
   const handleCreateNewProfile = async () => {
-    if (!newChildName.trim()) return;
+    if (!newChildName.trim() || !hasValidChildAge(Number(newChildAge))) return;
     await createProfile({
       name: newChildName.trim(),
       age: Number(newChildAge),
@@ -194,17 +207,7 @@ export function Parent() {
             A idade ajuda a apresentar brincadeiras dentro da faixa indicada. Os dados existentes serão
             mantidos.
           </Text>
-          <Button
-            className="ap-primary"
-            size="lg"
-            mt="md"
-            onClick={() => {
-              setProfileAge('');
-              setAgeError('');
-              setAgeProfileId(profile.id);
-              setAgeOpened(true);
-            }}
-          >
+          <Button className="ap-primary" size="lg" mt="md" onClick={() => editAge(profile)}>
             Informar idade
           </Button>
         </section>
@@ -488,7 +491,7 @@ export function Parent() {
           {/* Tab 3: Profiles */}
           {activeTab === 'profiles' && (
             <div className="parent-card approved-parent-card">
-              <div className="section-head" style={{ marginBottom: 16 }}>
+              <div className="section-head parent-skills-preview-head" style={{ marginBottom: 16 }}>
                 <div>
                   <h3 style={{ margin: 0 }}>Perfis Infantis Cadastrados</h3>
                   <p>Cada perfil mantém seu próprio progresso, biblioteca e tempo de tela.</p>
@@ -498,40 +501,33 @@ export function Parent() {
                 </Button>
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                  gap: 12,
-                }}
-              >
+              <div className="profile-management">
                 {profiles.map((p) => (
-                  <div
+                  <button
+                    type="button"
                     key={p.id}
-                    className={`profile-manage-card ${p.id === profile?.id ? 'active' : ''}`}
+                    className="profile-manage-card"
+                    aria-pressed={p.id === profile?.id}
                     onClick={() => selectProfile(p.id)}
-                    style={{
-                      padding: 16,
-                      borderRadius: 18,
-                      border:
-                        p.id === profile?.id ? '2px solid var(--ap-primary)' : '1px solid var(--ap-border)',
-                      background: p.id === profile?.id ? 'var(--ap-primary-soft)' : 'var(--ap-surface)',
-                      cursor: 'pointer',
-                    }}
                   >
-                    <Group gap="md">
-                      <div style={{ fontSize: 32 }}>{p.avatar}</div>
-                      <div>
-                        <strong>{p.name}</strong>
-                        <Text size="xs" c="dimmed">
-                          {hasValidChildAge(p.age) ? `${p.age} anos` : 'Idade não informada'} ·{' '}
-                          {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
-                        </Text>
-                      </div>
-                    </Group>
-                  </div>
+                    <span aria-hidden="true" style={{ fontSize: 32 }}>
+                      {p.avatar}
+                    </span>
+                    <span>
+                      <strong>{p.name}</strong>
+                      <Text component="span" display="block" size="sm">
+                        {hasValidChildAge(p.age) ? `${p.age} anos` : 'Idade não informada'} ·{' '}
+                        {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
+                      </Text>
+                    </span>
+                  </button>
                 ))}
               </div>
+              {profile && hasValidChildAge(profile.age) && (
+                <Button className="ap-secondary" mt="md" onClick={() => editAge(profile)}>
+                  Idade e atividades
+                </Button>
+              )}
             </div>
           )}
 
@@ -674,17 +670,20 @@ export function Parent() {
       </div>
 
       <Modal
-        opened={ageOpened}
+        opened={Boolean(editingProfile)}
         onClose={() => {
-          if (!ageSaving) setAgeOpened(false);
+          if (!ageSaving) setEditingProfile(null);
         }}
         title="Idade do perfil"
+        className="profile-age-dialog"
+        closeButtonProps={{ size: 44, 'aria-label': 'Fechar edição do perfil' }}
         centered
         radius="xl"
       >
         <Stack>
           <Text size="sm">
-            Informe a idade aproximada, de 2 a 14 anos. A indicação não substitui a avaliação do responsável.
+            Informe a idade aproximada de <strong>{editingProfile?.name}</strong>, de 2 a 14 anos. As
+            atividades disponíveis podem mudar. O histórico e a biblioteca serão mantidos.
           </Text>
           <NumberInput
             label="Idade do perfil"
@@ -694,16 +693,36 @@ export function Parent() {
             min={2}
             max={14}
             allowDecimal={false}
+            clampBehavior="none"
             value={profileAge}
-            onChange={setProfileAge}
+            onChange={(value) => {
+              if (value !== profileAge) setCursiveReady(false);
+              setProfileAge(value);
+            }}
           />
+          {canConsiderCursive(Number(profileAge)) && (
+            <label className="profile-cursive-choice">
+              <input
+                type="checkbox"
+                checked={cursiveReady}
+                onChange={(event) => setCursiveReady(event.currentTarget.checked)}
+              />
+              <span>
+                <strong>Permitir a Oficina de Cursiva</strong>
+                <Text component="span" display="block" size="sm">
+                  Observei que a criança já traça curvas e letras com conforto e quer experimentar a cursiva.
+                  A prática é opcional.
+                </Text>
+              </span>
+            </label>
+          )}
           {ageError && (
             <Text role="alert" c="red">
               {ageError}
             </Text>
           )}
           <Group justify="flex-end">
-            <Button variant="subtle" size="lg" disabled={ageSaving} onClick={() => setAgeOpened(false)}>
+            <Button variant="subtle" size="lg" disabled={ageSaving} onClick={() => setEditingProfile(null)}>
               Cancelar
             </Button>
             <Button
@@ -711,7 +730,7 @@ export function Parent() {
               size="lg"
               loading={ageSaving}
               onClick={async () => {
-                if (!profile || !ageProfileId || profile.id !== ageProfileId) {
+                if (!profile || !editingProfile || profile.id !== editingProfile.id) {
                   setAgeError('O perfil mudou. Feche e selecione o perfil novamente.');
                   return;
                 }
@@ -720,7 +739,7 @@ export function Parent() {
                   setAgeError('Informe uma idade entre 2 e 14 anos.');
                   return;
                 }
-                const id = ageProfileId;
+                const id = editingProfile.id;
                 setAgeSaving(true);
                 setAgeError('');
                 try {
@@ -738,13 +757,22 @@ export function Parent() {
                       JSON.stringify(pin) !== authorization
                     )
                       throw new Error('Authorization expired');
-                    if (hasValidChildAge(saved.age)) throw new Error('Age already updated');
-                    await db.profiles.put({ ...saved, age });
+                    // Compare with the record shown when the dialog opened, even
+                    // if a concurrent tab has already refreshed the current profile.
+                    if (
+                      !Object.is(saved.age, editingProfile.age) ||
+                      saved.cursiveReadyAge !== editingProfile.cursiveReadyAge
+                    )
+                      throw new Error('Profile already updated');
+                    const next = { ...saved, age };
+                    if (canConsiderCursive(age) && cursiveReady) next.cursiveReadyAge = age;
+                    else delete next.cursiveReadyAge;
+                    await db.profiles.put(next);
                   });
                   await refresh();
-                  setAgeOpened(false);
+                  setEditingProfile(null);
                 } catch {
-                  setAgeError('Não foi possível guardar a idade. Confira o perfil e tente novamente.');
+                  setAgeError('Não foi possível guardar a idade. Feche e confira os dados atuais do perfil.');
                 } finally {
                   setAgeSaving(false);
                 }
@@ -762,6 +790,7 @@ export function Parent() {
           if (!clockSaving) setClockConfirmOpened(false);
         }}
         title="Confirmar horário do aparelho"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >
@@ -822,6 +851,7 @@ export function Parent() {
         opened={addProfileModalOpened}
         onClose={closeAddProfileModal}
         title="Cadastrar Nova Criança"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >
@@ -834,12 +864,22 @@ export function Parent() {
             required
             autoFocus
           />
-          <NumberInput label="Idade" min={2} max={14} value={newChildAge} onChange={setNewChildAge} />
+          <NumberInput
+            label="Idade"
+            min={2}
+            max={14}
+            hideControls
+            inputMode="numeric"
+            allowDecimal={false}
+            clampBehavior="none"
+            value={newChildAge}
+            onChange={setNewChildAge}
+          />
           <Button
             className="ap-primary"
             fullWidth
             onClick={handleCreateNewProfile}
-            disabled={!newChildName.trim()}
+            disabled={!newChildName.trim() || !hasValidChildAge(Number(newChildAge))}
           >
             Salvar Perfil
           </Button>

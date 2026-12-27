@@ -7,10 +7,11 @@ const source = fs.readFileSync(new URL('../src/runtime/sdk-bridge.js', import.me
   .replace('REQUEST_TIMEOUT_MS=15000', 'REQUEST_TIMEOUT_MS=40')
   .replace('setTimeout(r,350)', 'setTimeout(r,5)');
 
-function fixture(handler, connect = true) {
+function fixture(handler, connect = true, standalone = false) {
   let listener;
   const sent = [];
   const window = { parent: {}, dispatchEvent() {} };
+  if (standalone) window.parent = window;
   const port = {
     start() {},
     postMessage(message) {
@@ -23,8 +24,9 @@ function fixture(handler, connect = true) {
   const context = { window, addEventListener: (_, cb) => { listener = cb; }, setTimeout, clearTimeout,
     structuredClone, crypto, CustomEvent: class {} };
   vm.runInNewContext(source, context);
-  if (connect) listener({ source: window.parent, data: { type: 'APRINCAR_CONNECT', protocolVersion: 1 }, ports: [port] });
-  return { api: window.aprincar, sent };
+  const attach = () => listener({ source: window.parent, data: { type: 'APRINCAR_CONNECT', protocolVersion: 1 }, ports: [port] });
+  if (connect) attach();
+  return { api: window.aprincar, sent, attach };
 }
 
 test('retries an unacknowledged mutation with the same ID and immutable payload', async () => {
@@ -67,7 +69,25 @@ test('a first acknowledgement or a channel error cancels the scheduled retry', a
 });
 
 test('standalone demo remains explicitly unconfirmed', async () => {
-  const demo = fixture(undefined, false);
+  const demo = fixture(undefined, false, true);
   assert.equal((await demo.api.evidence.submit({ result: 'success' })).demo, true);
   assert.equal(demo.api.demoEvents.length, 1);
+});
+
+test('embedded startup cannot fall back to demo while waiting for the host', async () => {
+  const game = fixture((message, port) => {
+    port.onmessage({ data: { type: 'host.response', requestId: message.requestId, ok: true, payload: { sessionId: 'real' } } });
+  }, false);
+  const start = game.api.session.start();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  game.attach();
+  assert.equal((await start).sessionId, 'real');
+  assert.deepEqual(game.sent.map(message => message.type), ['session.start']);
+  assert.equal(game.api.demoEvents.length, 0);
+});
+
+test('a missing embedded host fails closed and does not invent a session', async () => {
+  const game = fixture(undefined, false);
+  await assert.rejects(game.api.session.start(), /connection timed out/);
+  assert.equal(game.api.demoEvents.length, 0);
 });

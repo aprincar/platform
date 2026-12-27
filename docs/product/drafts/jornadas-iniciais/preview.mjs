@@ -31,6 +31,10 @@ function renderTrack(data) {
   text('track-title', selected.title);
   text('objective', selected.objective);
   text('readiness', selected.readiness);
+  const support = byId('support');
+  support.value = 'modelar';
+  support.onchange = () => text('suggestion', selected.support[support.value]);
+  text('suggestion', selected.support.modelar);
   text('accessibility', selected.accessibility);
   const cards = selected.contexts.map((context, index) => {
     const card = make('article', '', 'context');

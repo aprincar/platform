@@ -199,3 +199,42 @@ test('unknown and invalid ages cannot make a game eligible or enter recommendati
     assert.deepEqual(result.ranked, []);
   }
 });
+
+test('cursive readiness gates every age before offline, favorites, focus and interest scoring', () => {
+  const cursive: RegistryEntry = {
+    ...mockRegistry[0]!,
+    id: 'aprincar.cursive-letters',
+    ageGuidance: { min: 6, max: 9 },
+    skills: ['writing.cursive.trace'],
+    tags: ['motor'],
+  };
+  for (let age = 2; age <= 14; age++) {
+    for (const cursiveReadyAge of [undefined, age - 1, age]) {
+      for (const isOffline of [false, true]) {
+        for (const downloaded of [false, true]) {
+          const profile = {
+            id: 'p',
+            name: 'Teste',
+            age,
+            cursiveReadyAge,
+            interests: ['motor'],
+            focusSkills: ['writing.cursive.trace'],
+          };
+          const { ranked } = recommendNextExperience({
+            profile,
+            registry: [cursive, { ...cursive, id: 'aprincar.draft', trust: 'experimental' }],
+            isOffline,
+            libraryIds: new Set([cursive.id]),
+            offlineReadyIds: new Set(downloaded ? [cursive.id] : []),
+          });
+          const ready = age >= 6 && age <= 9 && age === cursiveReadyAge && (!isOffline || downloaded);
+          assert.deepEqual(
+            ranked.map((row) => row.entry.id),
+            ready ? [cursive.id] : [],
+            JSON.stringify({ age, cursiveReadyAge, isOffline, downloaded }),
+          );
+        }
+      }
+    }
+  }
+});

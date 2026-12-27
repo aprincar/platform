@@ -1,13 +1,14 @@
 import { Button, TextInput } from '@mantine/core';
 import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
-import { hasValidChildAge, isAgeEligible } from '@aprincar/learning-engine';
+import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
 import { Link } from '@tanstack/react-router';
 
+const CatalogCard = memo(GameCard);
 const DISCOVERY_FILTERS = [
   { id: 'all', label: 'Todos', matches: () => true },
   {
@@ -48,10 +49,16 @@ export function Discover() {
         const queryOk = !q || hay.includes(q.toLowerCase());
         const activeFilter =
           DISCOVERY_FILTERS.find((filter) => filter.id === category) ?? DISCOVERY_FILTERS[0];
-        return isAgeEligible(entry, profile?.age) && queryOk && activeFilter.matches(entry.id);
+        return isEligibleForProfile(entry, profile) && queryOk && activeFilter.matches(entry.id);
       }),
-    [registry, profile?.age, q, category],
+    [registry, profile, q, category],
   );
+
+  // Paint two desktop rows (four stacked on narrow screens) first. React
+  // can interrupt the remaining work for input. Never defer the actual list:
+  // changes in profile, eligibility and filters must take effect immediately.
+  const ready = useDeferredValue(true, false);
+  const visible = ready ? list : list.slice(0, 4);
 
   const reset = () => {
     setQ('');
@@ -84,6 +91,12 @@ export function Discover() {
               key={filter.id}
               aria-pressed={category === filter.id}
               className={category === filter.id ? 'active' : ''}
+              onFocus={({ currentTarget }) => {
+                // Native Tab navigation can leave a partially visible filter clipped.
+                if (currentTarget.matches(':focus-visible')) {
+                  currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                }
+              }}
               onClick={() => setCategory(filter.id)}
             >
               {filter.label}
@@ -125,9 +138,13 @@ export function Discover() {
           }
         />
       ) : (
-        <section className="approved-game-list" aria-label="Jogos encontrados">
-          {list.map((entry) => (
-            <GameCard key={entry.id} entry={entry} compact />
+        <section
+          className="approved-game-list"
+          aria-label="Jogos encontrados"
+          aria-busy={visible.length < list.length}
+        >
+          {visible.map((entry) => (
+            <CatalogCard key={entry.id} entry={entry} compact />
           ))}
         </section>
       )}

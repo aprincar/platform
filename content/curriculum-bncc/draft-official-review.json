@@ -22,14 +22,6 @@
       "note": "Discriminar letras de outros sinais apoia apenas parte do objetivo; não demonstra leitura ou som."
     },
     {
-      "id": "logic.classification.one-attribute",
-      "references": [
-        "EI02ET05",
-        "EI03ET05"
-      ],
-      "note": "Parear símbolos apoia parcialmente a classificação por atributo; não avalia percepção de cores nem comprova generalização."
-    },
-    {
       "id": "logic.patterns.ab",
       "references": [
         "EF01MA10",
@@ -114,6 +106,11 @@
         "EI03ET05"
       ],
       "note": "Pareamento por cor apoia classificação por atributo; uma alternativa por símbolo observa outra prática."
+    },
+    {
+      "id": "perception.shapes.match",
+      "references": [],
+      "note": "Parear formas idênticas sem distinguir cor é uma prática visual separada. Nenhum vínculo curricular proposto antes da revisão independente."
     },
     {
       "id": "perception.visual.discrimination",

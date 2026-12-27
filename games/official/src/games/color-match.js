@@ -1,6 +1,6 @@
 // Mundo das Cores — Ateliê das Cores
 (() => {
-  const { C, FONT } = window.AprincarConstants;
+  const { C } = window.AprincarConstants;
   const COLOR_HEX = {
     violet: C.purple,
     coral: C.coral,
@@ -8,127 +8,24 @@
     leaf: C.leaf,
     sky: C.sky
   };
-  const COLOR_ITEMS = {
-    coral: 'car',
-    leaf: 'leaf',
-    sun: 'duck',
-    violet: 'grape',
-    sky: 'boat'
-  };
-
-  const SYMBOLS = {
-    violet: {glyph:'●', name:'círculo'}, coral: {glyph:'▲', name:'triângulo'},
-    sun: {glyph:'■', name:'quadrado'}, leaf: {glyph:'◆', name:'losango'},
-    sky: {glyph:'★', name:'estrela'}
-  };
+  // Shapes have a single ink color. The object and boxes carry no hue cue.
+  function drawShape(graphics, shape, x, y, r) {
+    graphics.fillStyle(0x14213f, 1);
+    if (shape === 'circle') graphics.fillCircle(x, y, r);
+    if (shape === 'square') graphics.fillRect(x - r, y - r, r * 2, r * 2);
+    if (shape === 'triangle') graphics.fillTriangle(x, y - r, x + r, y + r, x - r, y + r);
+    if (shape === 'diamond' || shape === 'star') {
+      const n = shape === 'star' ? 10 : 4;
+      const points = Array.from({ length: n }, (_, i) => {
+        const a = i * 2 * Math.PI / n;
+        const radius = shape === 'star' && i % 2 ? r * 0.46 : r * 1.12;
+        return { x: x + radius * Math.sin(a), y: y - radius * Math.cos(a) };
+      });
+      graphics.fillPoints(points, true);
+    }
+  }
 
   class ColorMatchScene extends window.AprincarBaseScene {
-    async create() {
-      this.symbolMode = false;
-      const syncViewport = () => {
-        if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
-          this.scale.resize(window.innerWidth, window.innerHeight);
-          if (this.statusText && !this.roundPauseOpen) {
-            this.layoutChrome();
-            this.onViewportResize();
-          }
-        }
-      };
-      window.addEventListener('resize', syncViewport);
-      const viewportObserver = new ResizeObserver(syncViewport);
-      viewportObserver.observe(document.documentElement);
-      this.events.once('shutdown', () => {
-        window.removeEventListener('resize', syncViewport);
-        viewportObserver.disconnect();
-      });
-      await super.create();
-      this.modeStates = {};
-      this.createModeToggle();
-    }
-
-    createModeToggle() {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = 'Formas';
-      button.setAttribute('aria-label', 'Usar formas');
-      button.setAttribute('aria-pressed', String(this.symbolMode));
-      button.style.cssText = 'pointer-events:auto;touch-action:manipulation;min-width:68px;min-height:48px;padding:4px 8px;border:2px solid #2563eb;border-radius:14px;background:#fff;color:#1745a5;font:700 14px/1 system-ui,sans-serif;cursor:pointer';
-      button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.outlineOffset = '1px'; });
-      button.addEventListener('blur', () => { button.style.outline = ''; });
-      button.addEventListener('click', async () => {
-        if (this.locked || this.roundPauseOpen) return;
-        this.locked = true;
-        button.setAttribute('aria-disabled', 'true');
-        this.updateState({ inputReady: false });
-        const previousMode = this.symbolMode ? 'symbols' : 'colors';
-        const nextMode = this.symbolMode ? 'colors' : 'symbols';
-        this.modeStates[previousMode] = { level: this.level, demo: this.roundDemo, saveAllowed: this.roundSaveAllowed };
-        try {
-          let progress = this.modeStates[nextMode];
-          if (!progress || (!progress.demo && progress.saveAllowed !== false)) {
-            const stored = await window.AprincarRoundSession.restore(
-              nextMode === 'symbols' ? 'round-progress:symbols:v1' : undefined
-            );
-            progress = progress ? { ...progress, level: Math.max(progress.level, stored.level), demo: stored.demo } : stored;
-          }
-          this.symbolMode = nextMode === 'symbols';
-          this.level = progress.level;
-          this.roundDemo = progress.demo;
-          this.roundSaveAllowed = progress.saveAllowed !== false;
-          button.setAttribute('aria-pressed', String(this.symbolMode));
-          button.style.background = this.symbolMode ? '#dbeafe' : '#fff';
-          this.locked = false;
-          this.nextRound();
-        } catch (error) {
-          this.locked = false;
-          this.statusText.setText('Não foi possível recuperar a outra brincadeira. Tente novamente.');
-          this.updateState({ inputReady: true });
-          console.warn('Could not restore alternate round progress', error);
-        } finally {
-          button.removeAttribute('aria-disabled');
-        }
-      });
-      if (this.embeddedHud) {
-        const header = this.gameHud.querySelector('.aprincar-game-progress');
-        header.insertBefore(button, header.lastElementChild);
-      } else {
-        button.style.position = 'fixed';
-        button.style.right = '8px';
-        button.style.bottom = '10px';
-        button.style.zIndex = '6';
-        document.body.append(button);
-        this.positionStandaloneStatus();
-      }
-      this.modeButton = button;
-      const cleanup = () => button.remove();
-      this.events.once('shutdown', cleanup);
-      this.events.once('destroy', cleanup);
-    }
-
-    positionStandaloneStatus() {
-      if (this.embeddedHud || !this.mobileFirst) return;
-      const left = 55, right = 85;
-      this.statusText.setPosition(left + Math.max(0, this.layout.width - left - right) / 2, this.layout.height - (this.layout.portrait && this.layout.width <= 430 ? 60 : 34))
-        .setWordWrapWidth(Math.max(100, this.layout.width - left - right));
-    }
-
-    saveRoundProgress(nextLevel) {
-      return window.AprincarRoundSession.save(nextLevel, this.symbolMode ? 'round-progress:symbols:v1' : undefined);
-    }
-
-    async recordEvidence(ok, metadata = {}) {
-      if (!this.symbolMode) return super.recordEvidence(ok, metadata);
-      const values = { ...metadata, target: SYMBOLS[metadata.target]?.glyph, selected: SYMBOLS[metadata.selected]?.glyph };
-      return this.recordOutcome(ok ? 'success' : 'failure', values, { skillId: 'logic.classification.one-attribute' });
-    }
-
-    async submitResult(ok, metadata = {}, options = {}) {
-      if (this.locked) return false;
-      if (this.modeButton) this.modeButton.disabled = true;
-      try { return await super.submitResult(ok, metadata, options); }
-      finally { if (this.modeButton && !this.locked) this.modeButton.disabled = false; }
-    }
-
     removeRoundControls() {
       this.controlObserver?.disconnect();
       this.controls?.remove();
@@ -136,8 +33,7 @@
     }
 
     createRoundControls() {
-      const restoreFocus = this.controls?.contains(document.activeElement)
-        ? document.activeElement.getAttribute('aria-label') : null;
+      const restoreFocus = this.controls?.contains(document.activeElement);
       this.removeRoundControls();
       const controls = document.createElement('div');
       controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
@@ -149,7 +45,15 @@
       this.controls = controls;
       this.destinations = destinations;
       this.controlTargets = [];
-      this.controlObserver = new ResizeObserver(() => this.positionControls());
+      const parent = this.game.canvas.parentElement;
+      this.controlObserver = new ResizeObserver(() => {
+        if (parent?.clientWidth && parent.clientHeight &&
+            (parent.clientWidth !== this.scale.width || parent.clientHeight !== this.scale.height)) {
+          this.scale.resize(parent.clientWidth, parent.clientHeight);
+        }
+        this.positionControls();
+      });
+      if (parent) this.controlObserver.observe(parent);
       this.controlObserver.observe(this.game.canvas);
       if (!this.controlsCleanupRegistered) {
         this.controlsCleanupRegistered = true;
@@ -195,47 +99,127 @@
       }
     }
 
+    recordEvidence(ok, metadata) {
+      if (this.challenge.criterion === 'shape') {
+        return this.recordOutcome(ok ? 'success' : 'failure', metadata, { skillId: 'perception.shapes.match' });
+      }
+      return super.recordEvidence(ok, metadata);
+    }
+
+    progressKey(criterion) {
+      return criterion === 'shape' ? 'round-progress:symbols:v1' : 'round-progress:v1';
+    }
+
+    saveRoundProgress(nextLevel) {
+      return window.AprincarRoundSession.save(nextLevel, this.progressKey(this.criterion));
+    }
+
     nextRound() {
-      if (this.modeButton) this.modeButton.disabled = false;
-      this.positionStandaloneStatus();
-      this.colorGesture?.destroy();
+      this.criteria ??= new Map();
+      this.criterion ??= 'color';
+      this.criteria.delete(this.criterion);
+      this.openCriterion();
+    }
+
+    async switchCriterion() {
+      if (this.locked || this.roundPauseOpen || this.gesture?.isDragging) return;
+      const next = this.criterion === 'shape' ? 'color' : 'shape';
+      const previous = this.criteria.get(next);
+      this.locked = true;
+      this.updateState({ inputReady: false });
+      this.modeButton.setAttribute('aria-disabled', 'true');
+      let progress = previous;
+      try {
+        if (!previous?.demo && previous?.saveAllowed !== false) {
+          const stored = await window.AprincarRoundSession.restore(this.progressKey(next));
+          progress = !previous || stored.level > previous.level ? stored : previous;
+        }
+      } catch {
+        this.locked = false;
+        this.modeButton.removeAttribute('aria-disabled');
+        this.statusText.setText('Não foi possível recuperar a fase. Peça ajuda a um adulto.');
+        this.updateState({ inputReady: true });
+        return;
+      }
+      this.criteria.set(this.criterion, {
+        level: this.level, demo: this.roundDemo, saveAllowed: this.roundSaveAllowed,
+        challenge: this.challenge, attempts: this.attempts,
+        failures: this.consecutiveFailures, cue: this.roundVisualCueShown
+      });
+      if (progress !== previous) this.criteria.delete(next);
+      this.level = progress.level;
+      this.roundDemo = progress.demo;
+      this.roundSaveAllowed = progress.saveAllowed !== false;
+      this.criterion = next;
+      this.openCriterion();
+      this.modeButton.focus({ preventScroll: true });
+    }
+
+    openCriterion() {
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
-      this.challenge = generateColorChallenge({ rng, seed, level: this.level });
-      this.selectedPiece = false;
-      this.renderRound();
+      const previous = this.criteria.get(this.criterion);
+      this.challenge = previous?.challenge ?? generateColorChallenge({
+        rng, seed, level: this.level, criterion: this.criterion
+      });
+      this.attempts = previous?.attempts ?? 0;
+      this.consecutiveFailures = previous?.failures ?? 0;
+      this.roundVisualCueShown = previous?.cue ?? false;
+      this.renderCriterion();
     }
 
     onViewportResize() {
-      if (!this.challenge || !this.roundGroup) return;
-      const previous = window.__APRINCAR_GAME_STATE__;
-      if (previous?.viewport?.width === this.layout.width && previous?.viewport?.height === this.layout.height) return;
-      const wasDown = this.colorGesture?.isDown;
-      this.colorGesture?.destroy();
+      if (!this.challenge || !this.gesture || !this.roundGroup) return;
+      const state = window.__APRINCAR_GAME_STATE__;
+      const selected = this.controlTargets[0]?.button.getAttribute('aria-pressed') === 'true';
+      this.gesture.destroy();
+      this.tweens.killTweensOf(this.roundGroup.list);
       this.roundGroup.destroy(true);
-      if (wasDown) {
-        this.input.resetPointers();
-        for (const pointer of this.input.manager.pointers) this.input.setDragState(pointer, 0);
-        this.selectedPiece = false;
-      }
       this.roundGroup = this.add.container(0, 0);
       this.testTargets = [];
-      this.positionStandaloneStatus();
-      this.renderRound(previous);
+      this.renderCriterion({ state, selected });
     }
 
-    renderRound(previous = {}) {
+    renderCriterion(resize) {
+      const focus = this.controls?.contains(document.activeElement)
+        ? document.activeElement.getAttribute('aria-label') : null;
       const restoreFocus = this.createRoundControls();
 
       const layout = this.layout;
       const stage = layout.stage;
       const options = this.challenge.options || [];
-      const itemType = COLOR_ITEMS[this.challenge.answer] || 'car';
-
-      this.promptText.setText(this.symbolMode ? 'Leve a peça até o símbolo igual' : `Leve a peça até a cor ${this.challenge.label}`);
+      const shapes = this.criterion === 'shape';
+      const prompt = shapes ? 'Encontre a mesma forma' : `Leve a peça até a cor ${this.challenge.label}`;
+      this.promptText.setText(prompt);
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.textContent = shapes ? '✓ Formas' : '▲ Formas';
+      toggle.setAttribute('aria-label', 'Usar formas');
+      toggle.setAttribute('aria-pressed', String(shapes));
+      toggle.title = shapes ? 'Voltar às cores' : 'Usar formas';
+      if (this.modeButton?.hasAttribute('aria-disabled') && this.locked) toggle.setAttribute('aria-disabled', 'true');
+      this.modeButton = toggle;
+      toggle.style.cssText = 'position:absolute;pointer-events:auto;right:10px;width:96px;height:48px;border:2px solid #a7bfea;border-radius:16px;background:#fff;color:#1745a5;font:700 15px system-ui;cursor:pointer';
+      if (shapes) {
+        toggle.style.background = '#1745a5';
+        toggle.style.color = '#fff';
+      }
+      toggle.style.top = (layout.header.height + (stage.top - layout.header.height - 48) / 2) + 'px';
+      toggle.addEventListener('click', () => this.switchCriterion());
+      toggle.addEventListener('focus', () => { toggle.style.outline = '3px solid #14213f'; });
+      toggle.addEventListener('blur', () => { toggle.style.outline = ''; });
+      this.controls.append(toggle);
+      if (this.gameHud) {
+        const question = this.gameHud.querySelector('.aprincar-game-prompt');
+        question.style.right = '116px';
+        question.style.fontSize = 'clamp(16px,4vw,21px)';
+      } else {
+        this.promptText.setX((layout.width - 108) / 2).setWordWrapWidth(layout.width - 128);
+        this.promptText.setFontSize(layout.width < 500 ? 16 : 20);
+      }
 
       const sourceY = layout.portrait
         ? stage.top + Math.min(120, stage.height * 0.20)
@@ -249,14 +233,13 @@
       const sourceX = layout.portrait ? stage.centerX : stage.left + sourceDiameter / 2 + 8;
       const pieceContainer = this.add.container(sourceX, sourceY);
       const pieceGfx = this.add.graphics();
-      const answerColor = this.symbolMode ? 0x254371 : (COLOR_HEX[this.challenge.answer] || C.blue);
+      const answerColor = shapes ? 0x8fa7cc : COLOR_HEX[this.challenge.answer];
       pieceGfx.fillStyle(answerColor, 0.22);
       pieceGfx.fillCircle(0, 0, sourceDiameter / 2);
       pieceGfx.lineStyle(3, answerColor, 0.9);
       pieceGfx.strokeCircle(0, 0, sourceDiameter / 2 - 4);
-      if (!this.symbolMode) {
-        window.AprincarVectorArt.drawColorItem(pieceGfx, itemType, 0, 0, sourceDiameter * 0.66);
-      }
+      if (shapes) drawShape(pieceGfx, this.challenge.answer, 0, 0, sourceDiameter * 0.24);
+      else window.AprincarVectorArt.drawColorItem(pieceGfx, this.challenge.item, 0, 0, sourceDiameter * 0.74, answerColor);
 
       const hitZone = this.add.circle(
         0,
@@ -271,12 +254,6 @@
       selectionGfx.strokeCircle(0, 0, sourceDiameter / 2 + 4);
       selectionGfx.setVisible(false);
       pieceContainer.add([pieceGfx, selectionGfx, hitZone]);
-      if (this.symbolMode) {
-        const mark = this.add.text(0, 0, SYMBOLS[this.challenge.answer].glyph, {
-          fontFamily: FONT, fontSize: `${Math.round(sourceDiameter * 0.48)}px`, color: '#14213f'
-        }).setOrigin(0.5);
-        pieceContainer.add(mark);
-      }
       pieceContainer.setSize(sourceDiameter, sourceDiameter);
       this.roundGroup.add(pieceContainer);
       this.target(
@@ -301,17 +278,18 @@
         width: Math.max(layout.touchTarget, stage.right - sourceX - sourceDiameter / 2 - 24),
         height: Math.max(layout.touchTarget, stage.bottom - stage.top - 24)
       };
-      const cols = layout.portrait ? Math.min(2, options.length) : options.length;
+      const cols = layout.portrait && layout.width < 640 ? 2 : options.length;
+      if (layout.portrait && cols > 2) dropArea.height = Math.min(dropArea.height, 280);
       const grid = window.AprincarLayout.grid(options.length, dropArea, {
         cols,
         gapX: layout.portrait ? 14 : 20,
         gapY: layout.portrait ? 18 : 14
       });
 
-      let selectedPiece = Boolean(this.selectedPiece);
+      if (options.length === 3 && cols === 2) grid.points[2].x = stage.centerX;
+      let selectedPiece = false;
       const setSelected = (selected) => {
         selectedPiece = selected;
-        this.selectedPiece = selected;
         selectionGfx.setVisible(selected);
         pieceControl.setAttribute('aria-pressed', String(selected));
       };
@@ -322,11 +300,11 @@
         this.gameFeedback?.removeAttribute('data-result');
       };
       const pieceControl = this.addRoundControl(
-        this.controls, this.symbolMode ? `Selecionar peça, ${SYMBOLS[this.challenge.answer].name}` : 'Selecionar peça', sourceX, sourceY,
+        this.controls, shapes ? `Selecionar peça, ${this.challenge.label}` : 'Selecionar peça', sourceX, sourceY,
         sourceDiameter, sourceDiameter, selectPiece
       );
-      pieceControl.setAttribute('aria-pressed', String(selectedPiece));
-      selectionGfx.setVisible(selectedPiece);
+      setSelected(resize?.selected === true);
+      pieceControl.setAttribute('aria-description', this.challenge.label);
       // Keep the source before destinations in keyboard navigation order.
       this.controls.insertBefore(pieceControl, this.destinations);
       const chooseDestination = (color, interaction) => {
@@ -343,7 +321,7 @@
       const slots = [];
       options.forEach((color, index) => {
         const cell = grid.points[index];
-        const hex = this.symbolMode ? 0x254371 : (COLOR_HEX[color] || C.purple);
+        const hex = shapes ? 0x8fa7cc : COLOR_HEX[color];
         const slotWidth = window.AprincarLayout.clamp(
           cell.width * 0.78,
           layout.touchTarget,
@@ -383,32 +361,19 @@
           -slotHeight / 2 - 18
         );
 
+        if (shapes) drawShape(slotGfx, color, 0, 4, Math.min(slotWidth, slotHeight) * 0.23);
         slotContainer.add(slotGfx);
-        if (this.symbolMode) {
-          slotContainer.add(this.add.text(0, 4, SYMBOLS[color].glyph, {
-            fontFamily: FONT, fontSize: `${Math.round(Math.min(slotWidth, slotHeight) * 0.45)}px`, color: '#14213f'
-          }).setOrigin(0.5));
-        }
         slotContainer.setData('color', color);
         slotContainer.setData('width', slotWidth);
         slotContainer.setData('height', slotHeight);
         this.roundGroup.add(slotContainer);
         slotContainer.setSize(slotWidth, slotHeight);
         slotContainer.setInteractive({ useHandCursor: true });
-        let destinationPointer = null;
-        slotContainer.on('pointerdown', pointer => { destinationPointer = pointer.id; });
-        slotContainer.on('pointerup', pointer => {
-          const valid = destinationPointer === pointer.id && !pointer.wasCanceled;
-          destinationPointer = null;
-          if (valid) chooseDestination(color, 'tap');
-        });
-        slotContainer.on('pointerout', pointer => {
-          if (destinationPointer === pointer.id) destinationPointer = null;
-        });
+        slotContainer.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) chooseDestination(color, 'tap'); });
         this.addRoundControl(
-          this.destinations, this.symbolMode ? `Destino ${SYMBOLS[color].name}` : `Destino ${index + 1}`, cell.x, cell.y,
+          this.destinations, shapes ? `Destino ${this.challenge.optionLabels[index]}` : `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
-        );
+        ).setAttribute('aria-description', this.challenge.optionLabels[index]);
 
         this.target(
           color,
@@ -421,9 +386,9 @@
         slots.push(slotContainer);
       });
 
-      this.colorGesture = window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
+      this.gesture = window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
         threshold: 10,
-        onTap: (pointer) => { if (!pointer.wasCanceled) selectPiece(); },
+        onTap: selectPiece,
         onDragStart: () => setSelected(false),
         onDrag: (pointer) => {
           if (this.locked) return;
@@ -432,13 +397,7 @@
           this.updateState({ lastGesture: 'drag' });
         },
         onDragEnd: (pointer) => {
-          if (pointer.wasCanceled) {
-            setSelected(false);
-            this.restorePiece(pieceContainer, sourceX, sourceY);
-            this.statusText.setText('Peça devolvida.');
-            return;
-          }
-          if (this.locked) {
+          if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) {
             this.restorePiece(pieceContainer, sourceX, sourceY);
             return;
           }
@@ -460,7 +419,7 @@
 
           if (!hit) {
             this.restorePiece(pieceContainer, sourceX, sourceY, true);
-            this.statusText.setText(this.symbolMode ? 'Peça devolvida. Escolha uma forma para continuar.' : 'Peça devolvida. Escolha uma cor para continuar.');
+            this.statusText.setText(shapes ? 'Peça devolvida. Escolha uma forma.' : 'Peça devolvida. Escolha uma cor para continuar.');
             this.gameFeedback?.removeAttribute('data-result');
             this.updateState({ lastGesture: 'drop-outside' });
             return;
@@ -481,18 +440,19 @@
       });
 
       this.positionControls();
-      if (!previous.viewport) this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
+      if (!resize) this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
       if (restoreFocus) {
-        const target = previous.viewport && [...this.controls.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === restoreFocus);
+        const target = resize && Array.from(this.controls.querySelectorAll('button'))
+          .find(button => button.getAttribute('aria-label') === focus);
         (target || pieceControl).focus({ preventScroll: true });
       }
 
       window.__APRINCAR_GAME_STATE__ = {
-        ...previous,
+        ...resize?.state,
         mode: 'color',
-        variant: this.symbolMode ? 'symbols' : 'colors',
+        variant: shapes ? 'symbols' : 'colors',
         familyId: 'creative',
-        objective: window.APRINCAR_GAME_CONFIG.objective,
+        objective: shapes ? 'Parear formas iguais.' : window.APRINCAR_GAME_CONFIG.objective,
         level: this.level,
         challenge: this.challenge,
         targets: this.testTargets,
@@ -502,7 +462,7 @@
           portrait: layout.portrait
         },
         attempts: this.attempts,
-        inputReady: previous.inputReady ?? true
+        inputReady: !this.locked
       };
     }
 

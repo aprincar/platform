@@ -258,7 +258,14 @@ test('free text in closed-domain metadata does not enter new evidence storage', 
   });
   assert.equal(input.assessment, 'Pessoa Exemplo', 'sanitizing must not mutate the request');
   for (const [key, values] of Object.entries({
-    assessment: ['numeral-selection', 'counting-with-running-total', 'quantity-comparison'],
+    assessment: [
+      'numeral-selection',
+      'counting-with-running-total',
+      'quantity-comparison',
+      'matched',
+      'retry',
+      'inconclusive',
+    ],
     interactionCoverage: ['none', 'partial', 'complete'],
     relation: ['more', 'less'],
     interaction: ['tap', 'drag', 'keyboard', 'accessible-control'],
@@ -269,8 +276,59 @@ test('free text in closed-domain metadata does not enter new evidence storage', 
   }
 });
 
-test('recognized answer and trace values survive while unrelated free text is omitted', () => {
-  const metadata = {
+test('text in new evidence is restricted to the host game vocabulary without changing the v1 payload', () => {
+  const pairs = [
+    ['counting-animals', ['left', 'right', 'equal']],
+    ['letter-hunt', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']],
+    ['color-match', ['violet', 'coral', 'sun', 'leaf', 'sky']],
+    ['pattern-play', ['●', '▲', '■', '◆', '★']],
+    ['space-shapes-3d', ['cube', 'sphere', 'cone', 'cylinder']],
+  ] as const;
+  const writing = [
+    ['write-a', 'symbol', ['A', 'B', 'V', 'R', 'T']],
+    ['prewriting-trails', 'traceKey', ['linha', 'subida', 'montanha', 'onda', 'curva', 'espiral']],
+    ['print-letters', 'traceKey', ['I', 'L', 'T', 'V', 'A', 'E']],
+    ['cursive-letters', 'traceKey', ['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']],
+  ] as const;
+  for (const [slug, values] of pairs)
+    for (const value of values) {
+      const metadata = { selected: value, target: value };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.' + slug), metadata);
+    }
+  for (const [slug, key, values] of writing)
+    for (const value of values) {
+      const metadata = { [key]: value };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.' + slug), metadata);
+    }
+  const fixture = Object.freeze({
+    level: 2,
+    sourceX: 18,
+    selected: 'Pessoa Teste',
+    target: 'teste@example.invalid',
+    symbol: ' A',
+    traceKey: 'li ',
+    targetId: 'mala',
+    catalogVersion: '1',
+    mechanic: 'word',
+  });
+  for (const id of [
+    undefined,
+    'aprincar.color-match',
+    'aprincar.write-a',
+    'aprincar.cursive-letters',
+    'aprincar.unregistered',
+  ]) {
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'evidence.submit',
+        payload: { skillId: 's', result: 'failure', metadata: fixture },
+      }).ok,
+      true,
+    );
+    assert.deepEqual(protocol.evidenceMetadataForStorage(fixture, id), { level: 2 });
+  }
+  assert.equal(fixture.selected, 'Pessoa Teste');
+  const unrelated = {
     selected: 'Pessoa Exemplo',
     target: 'pessoa@example.test',
     symbol: 'Alice',
@@ -279,86 +337,85 @@ test('recognized answer and trace values survive while unrelated free text is om
   assert.equal(
     protocol.validateGameMessagePayload({
       type: 'evidence.submit',
-      payload: { skillId: 's', result: 'success', metadata },
+      payload: { skillId: 's', result: 'success', metadata: unrelated },
     }).ok,
     true,
   );
-  assert.deepEqual(protocol.evidenceMetadataForStorage(metadata), {});
-  for (const value of [
-    3,
-    0,
-    -1,
-    0.5,
-    'A',
-    'Z',
-    '●',
-    '▲',
-    '■',
-    '◆',
-    '★',
-    'violet',
-    'coral',
-    'sun',
-    'leaf',
-    'sky',
-    'left',
-    'right',
-    'equal',
-    'cube',
-    'sphere',
-    'cone',
-    'cylinder',
-  ]) {
-    assert.deepEqual(protocol.evidenceMetadataForStorage({ selected: value, target: value }), {
-      selected: value,
-      target: value,
-    });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(unrelated), {});
+  for (const value of [3, 0, -1, 0.5]) {
+    const legacy = { selected: value, target: value };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(legacy), legacy);
   }
-  for (const value of ['A', 'B', 'V', 'R', 'T'])
-    assert.deepEqual(protocol.evidenceMetadataForStorage({ symbol: value }), { symbol: value });
-  for (const value of [
-    'linha',
-    'subida',
-    'montanha',
-    'onda',
-    'curva',
-    'espiral',
-    'I',
-    'L',
-    'T',
-    'V',
-    'A',
-    'E',
-    'l',
-    'i',
-    'u',
-    'e',
-    'm',
-    'li',
-    'le',
-    'mi',
-  ])
-    assert.deepEqual(protocol.evidenceMetadataForStorage({ traceKey: value }), { traceKey: value });
+  const alt = { selected: 'sky', target: 'cube', symbol: 'A', traceKey: 'li', level: 2 };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.color-match'), {
+    selected: 'sky',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.space-shapes-3d'), {
+    target: 'cube',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.write-a'), { symbol: 'A', level: 2 });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.cursive-letters'), {
+    traceKey: 'li',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.print-letters'), { level: 2 });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt), { level: 2 });
+  for (const slug of ['counting-animals', 'block-tower', 'fruit-basket']) {
+    const counts = { selected: 0, target: 4 };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(counts, 'aprincar.' + slug), counts);
+  }
+  assert.equal(protocol.evidenceMetadataForStorage(undefined, 'aprincar.color-match'), undefined);
+});
+
+test('draft literacy identifiers stay bound to the exact catalog, game, and mechanic', async () => {
+  const { literacyDraft: catalog } = await import('../../games/official/src/challenges/literacy.mjs');
+  const catalogVersion = String(catalog.version);
+  for (const [gameId, mechanic, targets] of [
+    [
+      'aprincar.letter-sound-explorer',
+      'explore',
+      [...catalog.letters, ...catalog.phonemes, ...catalog.syllables],
+    ],
+    ['aprincar.syllable-listening', 'listen', catalog.syllables],
+    ['aprincar.word-builder', 'word', catalog.words],
+  ] as const) {
+    for (const { id: targetId } of targets) {
+      const meta = { catalogVersion, mechanic, targetId };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(meta, gameId), meta);
+    }
+    assert.ok(targets[0], 'the catalog must offer at least one target per draft game');
+    const base = { catalogVersion, mechanic, targetId: targets[0].id };
+    for (const metadata of [
+      { ...base, catalogVersion: '1.0.0' },
+      { ...base, mechanic: 'listening' },
+      { ...base, targetId: mechanic === 'word' ? 'ma' : 'mala' },
+      { ...base, targetId: 'Pessoa Teste' },
+      { catalogVersion, mechanic },
+      { targetId: base.targetId, mechanic },
+    ])
+      assert.deepEqual(protocol.evidenceMetadataForStorage({ ...metadata, level: 1 }, gameId), { level: 1 });
+  }
 });
 
 test('generated official color, letter, pattern and comparison answers remain storable', async () => {
   const challenges = await import('../../games/official/src/challenges/index.mjs');
   for (let level = 1; level <= 30; level++) {
     for (let seed = 1; seed <= 12; seed++) {
-      for (const generate of [
-        challenges.generateColorChallenge,
-        challenges.generateLetterChallenge,
-        challenges.generatePatternChallenge,
-        challenges.generateAnimalChallenge,
-      ]) {
+      for (const [gameId, generate] of [
+        ['aprincar.color-match', challenges.generateColorChallenge],
+        ['aprincar.letter-hunt', challenges.generateLetterChallenge],
+        ['aprincar.pattern-play', challenges.generatePatternChallenge],
+        ['aprincar.counting-animals', challenges.generateAnimalChallenge],
+      ] as const) {
         const challenge = generate({ level, seed, rng: challenges.createSeededRandom(seed) });
         for (const value of challenge.options) {
+          const metadata = { selected: value, target: challenge.answer };
+          assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, gameId), metadata);
           assert.deepEqual(
-            protocol.evidenceMetadataForStorage({ selected: value, target: challenge.answer }),
-            {
-              selected: value,
-              target: challenge.answer,
-            },
+            protocol.evidenceMetadataForStorage(metadata, 'aprincar.paint-free'),
+            typeof value === 'string' ? {} : metadata,
           );
         }
       }
@@ -366,7 +423,136 @@ test('generated official color, letter, pattern and comparison answers remain st
   }
 });
 
-test('literacy metadata stores only known catalog identifiers and mechanics', async () => {
+test('a symbol in letter hunt can only be retained as a distractor, never the prompt', () => {
+  for (const symbol of ['▲', '■', '★', '◆']) {
+    const sanitize = (selected: string, target: string) =>
+      protocol.evidenceMetadataForStorage({ selected, target }, 'aprincar.letter-hunt');
+    assert.deepEqual(sanitize(symbol, 'A'), { selected: symbol, target: 'A' });
+    assert.deepEqual(sanitize('A', symbol), { selected: 'A' });
+  }
+});
+
+test('only legacy color drops outside a slot accept a null choice as a neutral gesture', () => {
+  const meta = { level: 1, target: 'sky', interaction: 'drag', selected: null };
+  const payload = {
+    skillId: 'perception.colors.match',
+    result: 'failure',
+    independent: true,
+    assistance: 'none',
+    difficulty: 0.2 + 0.045,
+    confidence: 0.8,
+    attempts: 1,
+    metadata: meta,
+  };
+  const request = { type: 'evidence.submit', requestId: 'color-drop', payload };
+  const manifest = { id: 'aprincar.color-match', version: '1.1.1' };
+  const validate = protocol.validateGameMessagePayload;
+  assert.equal(validate(request).ok, false);
+  assert.deepEqual(protocol.evidenceMetadataForStorage(meta, manifest.id), {
+    level: 1,
+    target: 'sky',
+    interaction: 'drag',
+  });
+  assert.equal(meta.selected, null);
+  for (const version of ['1.1.0', '1.1.1']) {
+    const bundle = { ...manifest, version };
+    assert.deepEqual(validate(request, bundle), { ok: true, neutralColorDrop: true });
+    assert.deepEqual(
+      validate(
+        { ...request, payload: { ...payload, attempts: 3, independent: false, assistance: 'visual-cue' } },
+        bundle,
+      ),
+      { ok: true, neutralColorDrop: true },
+    );
+  }
+  const flags = { retry: false, visualCueShown: false };
+  const explicit = { ...request, payload: { ...payload, metadata: { ...meta, ...flags } } };
+  assert.deepEqual(validate(explicit, manifest), { ok: true, neutralColorDrop: true });
+  assert.equal(validate(explicit, { ...manifest, version: '1.1.0' }).ok, false);
+  for (const game of [
+    { ...manifest, id: 'aprincar.guided-painting' },
+    { ...manifest, version: '1.1.2' },
+    { ...manifest, version: '1.1.28' },
+    { ...manifest, version: '1.1.1-preview' },
+  ])
+    assert.equal(validate(request, game).ok, false);
+  for (const extra of [
+    { skillId: 'math.counting.1-10' },
+    { result: 'success' },
+    { result: 'observed' },
+    { confidence: 1 },
+    { attempts: 0 },
+    { attempts: 121 },
+    { difficulty: 0.8 },
+    { independent: false },
+    { assistance: 'visual-cue' },
+    { extra: true },
+  ])
+    assert.equal(validate({ ...request, payload: { ...payload, ...extra } }, manifest).ok, false);
+  for (const change of [
+    { level: 0 },
+    { target: 'Pessoa' },
+    { target: null },
+    { selected: {} },
+    { interaction: 'tap' },
+    { interaction: 'keyboard' },
+    { retry: false },
+    { ...flags, retry: true },
+    { ...flags, visualCueShown: true },
+    { sourceX: 2 },
+    { symbol: 'A' },
+    { childName: 'Pessoa' },
+  ])
+    assert.equal(
+      validate({ ...request, payload: { ...payload, metadata: { ...meta, ...change } } }, manifest).ok,
+      false,
+    );
+  assert.equal(validate({ ...request, requestId: undefined }, manifest).ok, false);
+  assert.deepEqual(
+    validate({ ...request, payload: { ...payload, metadata: { ...meta, selected: 'violet' } } }, manifest),
+    { ok: true },
+  );
+});
+
+test('matching shapes cannot be mistaken for a color choice in storage', () => {
+  const game = 'aprincar.color-match';
+  const shape = { selected: 'circle', target: 'star' };
+  const color = { selected: 'sky', target: 'sun' };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(shape, game, 'perception.shapes.match'), shape);
+  assert.deepEqual(protocol.evidenceMetadataForStorage(shape, game, 'perception.colors.match'), {});
+  assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.shapes.match'), {});
+  assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.colors.match'), color);
+});
+
+test('pattern task metadata distinguishes a gap from construction without storing a child sequence', () => {
+  for (const assessment of ['pattern-gap', 'pattern-construction']) {
+    const metadata = { assessment, patternLength: 2, scaffold: false };
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'evidence.submit',
+        payload: { skillId: 'logic.patterns.ab', result: 'success', metadata },
+      }).ok,
+      true,
+    );
+    assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.pattern-play'), metadata);
+    for (const id of [undefined, 'aprincar.counting-animals', 'aprincar.unregistered']) {
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, id), {
+        patternLength: 2,
+        scaffold: false,
+      });
+    }
+  }
+  assert.deepEqual(
+    protocol.evidenceMetadataForStorage(
+      { assessment: 'pattern-construction: ●■●■', selected: '●■●■', target: 'criança' },
+      'aprincar.pattern-play',
+    ),
+    {},
+  );
+  const legacy = { selected: '●', target: '▲', patternLength: 2, interaction: 'tap' };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(legacy, 'aprincar.pattern-play'), legacy);
+});
+test('literacy metadata requires game context even for valid individual identifiers', async () => {
   const metadata = {
     targetId: 'Pessoa Exemplo',
     catalogVersion: 'pessoa@example.test',
@@ -387,11 +573,24 @@ test('literacy metadata stores only known catalog identifiers and mechanics', as
     ...literacyDraft.syllables,
     ...literacyDraft.words,
   ]) {
-    assert.deepEqual(protocol.evidenceMetadataForStorage({ targetId: item.id }), { targetId: item.id });
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ targetId: item.id }), {});
   }
   for (const mechanic of ['explore', 'listen', 'word'])
-    assert.deepEqual(protocol.evidenceMetadataForStorage({ mechanic }), { mechanic });
-  assert.deepEqual(protocol.evidenceMetadataForStorage({ catalogVersion: String(literacyDraft.version) }), {
-    catalogVersion: String(literacyDraft.version),
-  });
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ mechanic }), {});
+  assert.deepEqual(
+    protocol.evidenceMetadataForStorage({ catalogVersion: String(literacyDraft.version) }),
+    {},
+  );
+});
+
+test('only coherent listening references may retain the replay flag', () => {
+  const base = { catalogVersion: '1', mechanic: 'listen', targetId: 'ma' };
+  const listen = 'aprincar.syllable-listening';
+  for (const audioReplayed of [false, true]) {
+    const meta = { ...base, audioReplayed };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(meta, listen), meta);
+    assert.deepEqual(protocol.evidenceMetadataForStorage(meta, 'aprincar.word-builder'), {});
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ audioReplayed }, listen), {});
+  }
+  assert.deepEqual(protocol.evidenceMetadataForStorage({ ...base, audioReplayed: 1 }, listen), base);
 });

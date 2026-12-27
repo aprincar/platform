@@ -72,3 +72,32 @@ node scripts/verify-local-rollback.mjs   /caminho/candidato SHA_COMPLETO_CANDIDA
 O comando carrega os dois Workers no processo local, com binding de arquivos estáticos e origem sintética. Confere em cada fase candidato → anterior → candidato o SHA, App/Hub, três catálogos byte a byte, manifestos e hashes de cada jogo, rota profunda, service worker e 404 de asset inexistente. Qualquer divergência interrompe o ensaio. O script não faz upload, não abre o navegador e não simula migração de IndexedDB; para esta última, teste os builds em uma origem de homologação autorizada usando apenas perfil fictício. Não execute Workers de origem desconhecida.
 
 A evidência deve registrar os dois SHAs, digest de cada ZIP, saída de cada fase, ambiente e limitações. Em 24/12/2026, o ensaio passou com os pares a07dab8 → 31cb3df → a07dab8 e 7f6dc16 → a07dab8 → 7f6dc16; a entrada com SHA incorreto foi rejeitada. Os digests e links dos pacotes constam no PR #101. Isso não comprova rollback remoto. A versão publicada `912ea412a9c8b0db4edb433283e6824292bbffee` passou smoke somente leitura nas duas origens existentes em 24/12/2026, com catálogo reconstruído do código exato do SHA; não houve alteração do site.
+
+## Ensaio de suporte e falha de integridade
+
+Antes da homologação, o mantenedor indica quem assume triagem, quem pode autorizar contenção e quem valida a recuperação. Registre também o substituto, o contato privado testado e a data da próxima conferência. Sem esses dados o plantão está pendente. Não há prazo de resposta prometido.
+
+| Sinal inicial                                           | Prioridade e encaminhamento proposto                                                                                  | Condição para retomar                                                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Arquivo divergente, perfil exposto ou conteúdo indevido | Alta. Suspender a promoção e acionar o responsável por segurança conforme SECURITY.md.                                | Identificar a versão afetada, verificar a versão de retorno e confirmar a contenção por revisão independente. |
+| Perda de progresso ou falha recorrente de abertura      | Alta. Preservar o perfil e escalar para quem mantém o App. Se houver risco de exposição, seguir o canal de segurança. | Reproduzir com perfil fictício e verificar leitura, gravação e reinício.                                      |
+| Barreira de teclado, toque ou leitura                   | Registrar a ação inacessível e escalar para acessibilidade. Se impedir o fluxo, bloquear a promoção.                  | Repetir a ação por teclado, toque e tecnologia assistiva no aparelho afetado.                                 |
+| Dúvida sobre instalação ou espaço                       | Suporte comum com instruções de SUPPORT.md.                                                                           | O responsável confirma a disponibilidade sem excluir perfis.                                                  |
+
+**Mensagem de orientação à família**
+
+> Interrompa a atividade afetada. Mantenha os dados do navegador e os perfis. Para nos ajudar, informe apenas o modelo de aparelho, o navegador, o nome da atividade e se havia conexão. Não envie nome da criança, PIN, arquivo de backup, voz ou imagem. Em caso de suspeita de exposição, procure o canal privado do projeto.
+
+**Ensaio técnico local**
+
+Com o pacote nativo já compilado e o SHA esperado confirmado no Git, execute na raiz do repositório. Substitua os caminhos se o pacote estiver em outra árvore.
+
+```sh
+node validation/checkpoint/incident.mjs dist/cloudflare "$(git rev-parse HEAD)"
+```
+
+O ensaio valida o pacote, descarta o último byte de uma cópia em memória de cada HTML e exige rejeição pelo verificador de entrega. Depois relê o original, compara os bytes e confere o pacote inteiro. A decisão fica em HOLD mesmo se a simulação passar. O teste cobre o verificador local. Para conferir o retorno com persistência, acrescente os logs dos ensaios de Worker e navegador em duas revisões. Não há publicação, envio de mensagens, alteração de configurações nem teste de um canal real.
+
+**Registro mínimo da simulação**
+
+Guarde apenas horário, ambiente sintético, SHA esperado, digest do arquivo, sintoma, prioridade, ação, comprovantes dos testes e pendências. Confirme o funcionamento do canal particular com o mantenedor antes de solicitar relatos sensíveis. Se não houver canal disponível, suspenda a coleta e mantenha o bloqueio.

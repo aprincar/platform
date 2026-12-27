@@ -1,7 +1,42 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true });
+
+async function seedTenPairs(page: Page) {
+  await completeOnboarding(page, 'Teste');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const profiles = await new Promise<Array<{ id: string }>>((resolve, reject) => {
+        const request = db.transaction('profiles').objectStore('profiles').getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('gameState', 'readwrite');
+        const profileId = profiles[0]!.id;
+        const extensionId = 'aprincar.memory-animals';
+        transaction.objectStore('gameState').put({
+          id: `${profileId}:${extensionId}:round-progress:v1`,
+          profileId,
+          extensionId,
+          key: 'round-progress:v1',
+          value: { nextLevel: 25 },
+          updatedAt: new Date().toISOString(),
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+}
 
 for (const viewport of [
   { width: 568, height: 320 },
@@ -11,38 +46,7 @@ for (const viewport of [
     page,
   }, info) => {
     await page.setViewportSize(viewport);
-    await completeOnboarding(page, 'Teste');
-    await page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('aprincar');
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      try {
-        const profiles = await new Promise<Array<{ id: string }>>((resolve, reject) => {
-          const request = db.transaction('profiles').objectStore('profiles').getAll();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        await new Promise<void>((resolve, reject) => {
-          const transaction = db.transaction('gameState', 'readwrite');
-          const profileId = profiles[0]!.id;
-          const extensionId = 'aprincar.memory-animals';
-          transaction.objectStore('gameState').put({
-            id: `${profileId}:${extensionId}:round-progress:v1`,
-            profileId,
-            extensionId,
-            key: 'round-progress:v1',
-            value: { nextLevel: 25 },
-            updatedAt: new Date().toISOString(),
-          });
-          transaction.oncomplete = () => resolve();
-          transaction.onerror = () => reject(transaction.error);
-        });
-      } finally {
-        db.close();
-      }
-    });
+    await seedTenPairs(page);
     let { frame } = await openGame(page, 'aprincar.memory-animals', 'Memória dos Bichos');
     await waitForGameInput(frame);
     let state = await getGameState(frame);
@@ -175,3 +179,51 @@ for (const viewport of [
     await expect.poll(async () => (await getGameState(frame)).level).toBe(26);
   });
 }
+
+test('rotation keeps the active page, announcements and card identities when ten pairs reflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await seedTenPairs(page);
+  const { frame } = await openGame(page, 'aprincar.memory-animals', 'Memória dos Bichos');
+  await waitForGameInput(frame);
+  const { challenge } = await getGameState(frame);
+  const cards = frame.getByRole('button', { name: /^Carta [0-9]+,/ });
+  const feedback = frame.locator('.aprincar-game-feedback');
+  const previous = frame.getByRole('button', { name: 'Cartas anteriores' });
+  const next = frame.getByRole('button', { name: 'Próximas cartas' });
+  await next.press('Enter');
+  await expect(feedback).toHaveText('Cartas 11 a 20 de 20');
+  const eleven = frame.getByRole('button', { name: 'Carta 11, fechada' });
+  await expect(eleven).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cards).toHaveCount(20);
+  await expect(next).toHaveCount(0);
+  await expect(previous).toHaveCount(0);
+  await expect(eleven).toBeFocused();
+  await expect(feedback).toHaveText('Cartas 1 a 20 de 20');
+  await page.screenshot({ path: test.info().outputPath('twenty-cards.png') });
+  await eleven.press('Enter');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(cards).toHaveCount(10);
+  await expect(previous).toBeEnabled();
+  await expect(next).toBeDisabled();
+  await expect(frame.getByRole('button', { name: /^Carta 11, aberta,/ })).toBeFocused();
+  await expect(feedback).toHaveText('Procure o par!');
+  await page.screenshot({ path: test.info().outputPath('return-to-page-two.png') });
+  const message = (await feedback.boundingBox())!;
+  for (const card of await cards.all()) {
+    const box = (await card.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(message.y);
+  }
+  expect(await getGameState(frame)).toMatchObject({
+    challenge,
+    moves: 0,
+    matchedPairs: 0,
+    level: 25,
+    memoryPage: 2,
+  });
+  await previous.press('Enter');
+  await expect(frame.getByRole('button', { name: 'Carta 1, fechada' })).toBeFocused();
+  await expect(next).toBeEnabled();
+});

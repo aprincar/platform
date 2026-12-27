@@ -1,9 +1,9 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
-import { resolveLearningTrail, isAgeEligible } from '@aprincar/learning-engine';
+import { resolveLearningTrail, isEligibleForProfile } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
@@ -19,13 +19,20 @@ import {
   type UsageClockState,
 } from '@aprincar/storage';
 
+const storageRecoveryMessage =
+  'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.';
+
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const { profile, registry } = useAppStore();
+  // A switch in another tab must not restart this game on the new child's clock.
+  const [ownerId] = useState(profile?.id);
+  if (profile?.id !== ownerId) return <Navigate to="/" replace />;
   const entry = registry.find((item) => item.id === gameId);
   const identity = JSON.stringify([
     profile?.id,
     profile?.age,
+    entry && isEligibleForProfile(entry, profile),
     gameId,
     entry?.version,
     entry?.integrity,
@@ -40,11 +47,16 @@ function PlayRuntime() {
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
   const { registry, profile } = useAppStore();
-  const leaveGame = () => {
+  const leaveGame = async () => {
     const trail = resolveLearningTrail(trailWorld, registry);
     if (trail?.steps.some((step) => step.gameId === gameId)) {
-      void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
-    } else void navigate({ to: '/' });
+      await navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
+    } else await navigate({ to: '/' });
+    // The dialog's trigger disappears with the game. Restore a keyboard
+    // starting point on the destination without displacing a new user focus.
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('[data-game-return]')?.focus({ preventScroll: true });
+    }
   };
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
@@ -102,7 +114,7 @@ function PlayRuntime() {
     setError('');
     setLimitReached(false);
     setTrackingReady(false);
-    if (!entry || !profile || !isAgeEligible(entry, profile.age)) return;
+    if (!entry || !profile || !isEligibleForProfile(entry, profile)) return;
     let active = true;
 
     void (async () => {
@@ -138,7 +150,7 @@ function PlayRuntime() {
   ]);
 
   const services = useMemo(() => {
-    if (!profile || !entry || !isAgeEligible(entry, profile.age)) return null;
+    if (!profile || !entry || !isEligibleForProfile(entry, profile)) return null;
     const runtime = createGameServices(profile.id, gameId, entry.trust);
     return {
       ...runtime,
@@ -158,9 +170,7 @@ function PlayRuntime() {
             stopLocalInstruction();
             setHelpOpen(false);
             setExitDialogOpen(false);
-            setError(
-              'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.',
-            );
+            setError(storageRecoveryMessage);
           }
           throw cause;
         }
@@ -277,8 +287,16 @@ function PlayRuntime() {
       if (active) setTrackingReady(true);
     };
     const schedule = () => {
-      queue = queue.then(check).catch(() => {
-        if (active) setError('Não foi possível conferir o tempo de brincadeira.');
+      queue = queue.then(check).catch((cause: unknown) => {
+        if (!active) return;
+        // The first heartbeat can reach storage before session.start. A full
+        // disk after reservation needs the same recovery whichever write wins.
+        if (segment && cause instanceof Error && cause.name === 'QuotaExceededError') {
+          stopLocalInstruction();
+          setError(storageRecoveryMessage);
+          return;
+        }
+        setError('Não foi possível conferir o tempo de brincadeira.');
       });
     };
     schedule();
@@ -389,7 +407,7 @@ function PlayRuntime() {
           <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
         ) : !entry ? (
           <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
-        ) : profile && !isAgeEligible(entry, profile.age) ? (
+        ) : profile && !isEligibleForProfile(entry, profile) ? (
           <div style={{ padding: '0 16px', textAlign: 'center' }}>
             <GameError
               message="Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?"
@@ -442,10 +460,7 @@ function PlayRuntime() {
 
       <GameExitDialog
         opened={exitDialogOpen}
-        onConfirm={() => {
-          setExitDialogOpen(false);
-          leaveGame();
-        }}
+        onConfirm={leaveGame}
         onCancel={() => setExitDialogOpen(false)}
       />
     </div>

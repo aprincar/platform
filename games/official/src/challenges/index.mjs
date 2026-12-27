@@ -115,14 +115,21 @@ export function spatialColorFor(shape, level) {
   return [0x6f5bd7, 0x62a6d8, 0xf07867, 0x65a67a][(index + level - 1) % 4];
 }
 
-export function generateColorChallenge({ rng = Math.random, seed = Date.now(), level = 1 } = {}) {
-  const answer = pick(rng, COLOR_POOL);
-  const count = Math.min(COLOR_POOL.length, level < 5 ? 3 : 4);
-  const distractors = shuffle(rng, COLOR_POOL.filter((x) => x !== answer)).slice(0, count - 1);
+export function generateColorChallenge({ rng = Math.random, seed = Date.now(), level = 1, criterion = 'color' } = {}) {
+  const matchingShapes = criterion === 'shape';
+  const labels = matchingShapes
+    ? { circle: 'círculo', triangle: 'triângulo', square: 'quadrado', diamond: 'losango', star: 'estrela' }
+    : COLOR_LABELS;
+  const pool = matchingShapes ? Object.keys(labels) : COLOR_POOL;
+  const answer = pick(rng, pool);
+  const count = level < 5 ? 3 : 4;
+  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, count - 1);
+  const options = shuffle(rng, [answer, ...distractors]);
   return {
-    type: 'color', seed, level, answer,
-    label: COLOR_LABELS[answer],
-    options: shuffle(rng, [answer, ...distractors]),
+    type: 'color', seed, level, answer, criterion, options,
+    label: labels[answer],
+    optionLabels: options.map(value => labels[value]),
+    item: matchingShapes ? answer : pick(rng, ['car', 'leaf', 'duck', 'grape', 'boat']),
     difficulty: Math.min(1, 0.2 + level * 0.045),
   };
 }
@@ -158,9 +165,12 @@ export function generateLetterChallenge({ rng = Math.random, seed = Date.now(), 
   const pool = level <= 2 ? ['A', 'E', 'I', 'O', 'U'] : level <= 4 ? ['A', 'E', 'I', 'O', 'U', 'M', 'P', 'L', 'T', 'S'] : LETTERS;
   const answer = pick(rng, pool);
   const optionCount = level <= 2 ? 3 : level < 6 ? 4 : 6;
-  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, optionCount - 1);
+  const includeSymbol = level >= 5;
+  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, optionCount - (includeSymbol ? 2 : 1));
+  if (includeSymbol) distractors.push(pick(rng, ['▲', '■', '★', '◆']));
   return {
     type: 'letter', seed, level, answer,
+    typeface: level >= 3 && rng() < 0.5 ? 'serif' : 'sans',
     options: shuffle(rng, [answer, ...distractors]),
     difficulty: Math.min(1, 0.18 + level * 0.04),
   };

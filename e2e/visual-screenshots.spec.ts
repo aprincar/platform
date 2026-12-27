@@ -5,10 +5,6 @@ import path from 'node:path';
 const outDir = path.resolve(process.cwd(), 'test-results/visual-screenshots');
 
 test.describe('Visual Screenshots Capture', () => {
-  test.beforeEach(async ({ page }) => {
-    await completeOnboarding(page, 'Sofia');
-  });
-
   test('1. Onboarding Screenshot', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/onboarding');
@@ -17,6 +13,7 @@ test.describe('Visual Screenshots Capture', () => {
   });
 
   test('2. Mobile Core Pages Screenshots', async ({ page }) => {
+    await completeOnboarding(page, 'Sofia');
     await page.setViewportSize({ width: 390, height: 844 });
 
     // Home
@@ -45,6 +42,7 @@ test.describe('Visual Screenshots Capture', () => {
   });
 
   test('3. Tablet Screenshots', async ({ page }) => {
+    await completeOnboarding(page, 'Sofia');
     await page.setViewportSize({ width: 820, height: 1180 });
 
     // Tablet Home
@@ -66,6 +64,7 @@ test.describe('Visual Screenshots Capture', () => {
   });
 
   test('4. Parent Mode & Offline Manager Screenshots', async ({ page }) => {
+    await completeOnboarding(page, 'Sofia');
     // Mobile Parent
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/parent');

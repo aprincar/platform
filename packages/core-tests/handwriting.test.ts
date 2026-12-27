@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateHandwriting } from '../handwriting/src/index.ts';
+import { assessHandwriting, evaluateHandwriting } from '../handwriting/src/index.ts';
 
 const A = {
   symbol: 'A',
@@ -289,4 +289,6 @@ test('rejects zigzag A and repeatedly retraced V', () => {
   const repeated = Array.from({ length: 3 }, () => [...v, ...[...v].reverse()]).flat();
   assert.equal(evaluateHandwriting({ symbol: 'A', strokes: zigzag }).recognized, false);
   assert.equal(evaluateHandwriting({ symbol: 'V', strokes: [repeated] }).recognized, false);
+  assert.equal(assessHandwriting({ symbol: 'A', strokes: zigzag }).outcome, 'retry');
+  assert.equal(assessHandwriting({ symbol: 'V', strokes: [repeated] }).outcome, 'retry');
 });

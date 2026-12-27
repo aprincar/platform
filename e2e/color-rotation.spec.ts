@@ -47,11 +47,11 @@ test('rotating color matching preserves the challenge and selection while relayi
   await expect(frame.getByRole('button', { name: /Selecionar peça,/ })).toBeFocused();
   const answer = String(rotated.challenge.answer);
   const labels: Record<string, string> = {
-    violet: 'círculo',
-    coral: 'triângulo',
-    sun: 'quadrado',
-    leaf: 'losango',
-    sky: 'estrela',
+    circle: 'círculo',
+    triangle: 'triângulo',
+    square: 'quadrado',
+    diamond: 'losango',
+    star: 'estrela',
   };
   await frame.getByRole('button', { name: `Destino ${labels[answer]}` }).focus();
   await page.keyboard.press('Enter');

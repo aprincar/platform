@@ -7,9 +7,37 @@ export const historia = Object.freeze({
     { id: 'objeto', pergunta: 'Onde está o caderno azul?', opcoes: ['biblioteca', 'pátio', 'jardim'] },
     { id: 'dia', pergunta: 'Em que dia será a feira?', opcoes: ['segunda-feira', 'sexta-feira', 'domingo'] },
   ],
+  justificativa: 'Como a caixa vazia pode ajudar Ravi na feira? Que trecho apoia sua ideia?',
   producao:
     'Escreva um bilhete com instruções para outra pessoa encontrar um objeto imaginário. Explique como conferir se as instruções são claras.',
 });
+
+export const leituras = Object.freeze([
+  historia,
+  {
+    titulo: 'Uma ponte para o vento',
+    texto:
+      'Na quinta-feira, Ravi levou uma maquete da escola ao pátio. Uma rajada derrubou a ponte de papel. Lia dobrou a folha como uma sanfona e apoiou as pontas em duas caixas. A nova ponte segurou até o caderno azul.',
+    perguntas: [
+      {
+        id: 'material',
+        pergunta: 'De que era feita a primeira ponte?',
+        opcoes: ['madeira', 'papel', 'metal'],
+      },
+      {
+        id: 'apoio',
+        pergunta: 'Onde Lia apoiou as pontas?',
+        opcoes: ['duas caixas', 'dois livros', 'dois bancos'],
+      },
+    ],
+    justificativa: 'Como sabemos que a nova ponte resistiu a um peso? Qual frase dá essa pista?',
+  },
+]);
+
+// Uma nova apresentação pode mudar a posição da resposta sem alterar o texto original.
+export function opcoesEmOrdem(pergunta, inicio) {
+  return [...pergunta.opcoes.slice(inicio), ...pergunta.opcoes.slice(0, inicio)];
+}
 
 // Coordenadas: x cresce para leste; y cresce para sul. O jardim precisa ser visitado.
 export const mapa = Object.freeze({
@@ -23,18 +51,18 @@ export const mapa = Object.freeze({
     [2, 1],
   ],
 });
-const respostas = { objeto: 'biblioteca', dia: 'sexta-feira' };
+const respostas = { objeto: 'biblioteca', dia: 'sexta-feira', material: 'papel', apoio: 'duas caixas' };
 const movimentos = { norte: [0, -1], sul: [0, 1], leste: [1, 0], oeste: [-1, 0] };
 const igual = (a, b) => a[0] === b[0] && a[1] === b[1];
 const resultado = (estado, mensagem) => ({ estado, mensagem });
 
 export function localizar(id, escolha) {
-  const pergunta = historia.perguntas.find((item) => item.id === id);
+  const pergunta = leituras.flatMap((leitura) => leitura.perguntas).find((item) => item.id === id);
   if (!pergunta || typeof escolha !== 'string' || !pergunta.opcoes.includes(escolha))
     return resultado('inconclusivo', 'Escolha uma das opções desta pergunta.');
   return escolha === respostas[id]
     ? resultado('correto', 'A informação aparece no texto.')
-    : resultado('rever', 'Releia o bilhete ou a última frase e tente novamente.');
+    : resultado('rever', 'Releia o trecho que fala sobre essa pergunta e compare as opções.');
 }
 
 // Texto livre exige leitura humana: não é classificado, persistido nem devolvido.
@@ -42,34 +70,57 @@ export function producaoAberta() {
   return resultado('inconclusivo', 'Peça a uma pessoa para ler suas instruções e verificar se estão claras.');
 }
 
-export function verificarTrajeto(passos) {
+// O mapa e a conferência usam exatamente o mesmo caminho, inclusive ao desfazer.
+export function percorrer(passos) {
+  const caminho = [[...mapa.inicio]];
+  let visitouJardim = false;
+  const resumo = (estado, mensagem, erro = null) => ({ estado, mensagem, caminho, visitouJardim, erro });
   if (
     !Array.isArray(passos) ||
-    passos.length === 0 ||
+    !passos.length ||
     passos.length > 32 ||
-    passos.some((p) => !Object.hasOwn(movimentos, p))
+    Array.from(passos).some((p) => typeof p !== 'string' || !Object.hasOwn(movimentos, p))
   )
-    return resultado('inconclusivo', 'Informe uma sequência de movimentos do mapa.');
-  let pos = [...mapa.inicio];
-  let visitouJardim = false;
+    return resumo('inconclusivo', 'Informe uma sequência de movimentos do mapa.');
   for (const passo of passos) {
+    const [x, y] = caminho.at(-1);
     const [dx, dy] = movimentos[passo];
-    const proxima = [pos[0] + dx, pos[1] + dy];
-    if (
-      proxima[0] < 0 ||
-      proxima[0] >= mapa.largura ||
-      proxima[1] < 0 ||
-      proxima[1] >= mapa.altura ||
-      mapa.bloqueios.some((b) => igual(b, proxima))
-    )
-      return resultado('rever', 'Há um movimento para fora do mapa ou para um local bloqueado.');
-    pos = proxima;
-    if (igual(pos, mapa.jardim)) visitouJardim = true;
+    const proxima = [x + dx, y + dy];
+    const fora = proxima[0] < 0 || proxima[0] >= mapa.largura || proxima[1] < 0 || proxima[1] >= mapa.altura;
+    if (fora || mapa.bloqueios.some((b) => igual(b, proxima))) {
+      const motivo = fora ? 'fica fora do mapa' : 'está em um local bloqueado';
+      return resumo('rever', `O passo ${caminho.length} ${motivo}. Escolha outra direção.`, caminho.length);
+    }
+    caminho.push(proxima);
+    if (igual(proxima, mapa.jardim)) visitouJardim = true;
   }
-  if (!igual(pos, mapa.destino) || !visitouJardim)
-    return resultado('rever', 'Confira se o trajeto passa pelo jardim e termina na biblioteca.');
-  return resultado('correto', 'O trajeto passa pelo jardim e chega à biblioteca.');
+  if (!visitouJardim)
+    return resumo('rever', 'O caminho precisa passar pelo jardim antes de terminar na biblioteca.');
+  if (!igual(caminho.at(-1), mapa.destino))
+    return resumo('rever', 'Você passou pelo jardim. Ainda falta chegar à biblioteca.');
+  return resumo('correto', 'O trajeto passa pelo jardim e chega à biblioteca.');
 }
+
+export function verificarTrajeto(passos) {
+  const { estado, mensagem } = percorrer(passos);
+  return resultado(estado, mensagem);
+}
+
+// Agrupa somente movimentos consecutivos. A escolha do caminho é de quem escreve.
+export function instrucoes(passos) {
+  if (percorrer(passos).estado !== 'correto') return null;
+  const trechos = [];
+  for (const direcao of passos) {
+    const anterior = trechos.at(-1);
+    if (anterior?.direcao === direcao) anterior.casas++;
+    else trechos.push({ direcao, casas: 1 });
+  }
+  return trechos.map(
+    ({ direcao, casas }) => `Vá ${casas} ${casas === 1 ? 'casa' : 'casas'} para ${direcao}.`,
+  );
+}
+
+export const ladoDaMalha = 5;
 
 const neg = (v) => v.map((n) => -n);
 const mesmaOrientacao = (a, b) => ['r', 'd', 'n'].every((k) => a[k].every((v, i) => v === b[k][i]));
@@ -82,13 +133,15 @@ function dobrar(o, dx, dy) {
 
 // Verifica se seis quadrados de uma grade formam uma planificação do cubo.
 // Não avalia construções físicas ou a explicação aberta da criança.
-export function verificarPlanificacao(celulas) {
+function dobrarMalha(celulas) {
   if (
     !Array.isArray(celulas) ||
     celulas.length !== 6 ||
-    celulas.some(
+    Array.from(celulas).some(
       (c) =>
-        !Array.isArray(c) || c.length !== 2 || c.some((v) => !Number.isSafeInteger(v) || Math.abs(v) > 100),
+        !Array.isArray(c) ||
+        c.length !== 2 ||
+        Array.from(c).some((v) => !Number.isSafeInteger(v) || Math.abs(v) > 100),
     )
   )
     return resultado('inconclusivo', 'Informe seis posições inteiras da malha.');
@@ -121,8 +174,19 @@ export function verificarPlanificacao(celulas) {
     }
   }
   if (orientacoes.size !== 6) return resultado('rever', 'Os quadrados precisam estar ligados pelas bordas.');
-  const faces = new Set([...orientacoes.values()].map((o) => o.n.join(',')));
-  return faces.size === 6
-    ? resultado('correto', 'A malha pode formar as seis faces de um cubo.')
-    : resultado('rever', 'Algumas faces ocupariam o mesmo lado do cubo.');
+  const normais = chaves.map((chave) => orientacoes.get(chave).n);
+  const indices = new Map(normais.map((n, i) => [n.join(','), i]));
+  if (indices.size !== 6) return resultado('rever', 'Algumas faces ocupariam o mesmo lado do cubo.');
+  // Vetores normais de faces opostas têm sentidos contrários.
+  const pares = normais.map((n, i) => [i, indices.get(neg(n).join(','))]).filter(([i, j]) => i < j);
+  return { ...resultado('correto', 'A malha pode formar as seis faces de um cubo.'), pares };
+}
+
+export function verificarPlanificacao(celulas) {
+  const { estado, mensagem } = dobrarMalha(celulas);
+  return resultado(estado, mensagem);
+}
+
+export function facesOpostas(celulas) {
+  return dobrarMalha(celulas).pares ?? [];
 }

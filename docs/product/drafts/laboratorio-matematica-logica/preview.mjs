@@ -1,6 +1,13 @@
-import { avaliar, situacoes } from './desafios.mjs';
+import { avaliar, situacoes, variantes, titulos, estrategiasExtras, desenharMalha } from './desafios.mjs';
 
+const variant = document.querySelector('#variant');
 const strategies = {
+  ...Object.fromEntries(
+    Object.entries(estrategiasExtras).map(([tipo, methods]) => [
+      tipo,
+      methods.map(([id, label, fields]) => ({ id, label, fields: Object.entries(fields) })),
+    ]),
+  ),
   percentual: [
     {
       id: 'centésimo',
@@ -73,7 +80,7 @@ function clearFeedback() {
 for (const item of situacoes) {
   const option = document.createElement('option');
   option.value = item.id;
-  option.textContent = `${item.anoProposto}º ano proposto · ${{ percentual: 'Percentual', proporcao: 'Proporção', algebra: 'Igualdade' }[item.tipo]}`;
+  option.textContent = `${item.anoProposto}º ano proposto · ${titulos[item.tipo]}`;
   select.append(option);
 }
 function activeStrategy() {
@@ -95,7 +102,10 @@ function renderFields() {
   clearFeedback();
 }
 function renderSituation() {
-  current = situacoes.find((item) => item.id === select.value);
+  const id = select.value + (variant.value === '1' ? '' : '-v' + variant.value);
+  current = variantes.find((item) => item.id === id);
+  desenharMalha(current, document.querySelector('#diagram'));
+  document.querySelector('#challenge-title').textContent = titulos[current.tipo];
   document.querySelector('#context').textContent =
     `${current.anoProposto}º ano proposto · ${current.revisao}`;
   document.querySelector('#prompt').textContent = current.enunciado;
@@ -141,5 +151,9 @@ form.addEventListener('reset', () => {
     answer.value = '';
   });
 });
-select.addEventListener('change', renderSituation);
+select.addEventListener('change', () => {
+  variant.value = '1';
+  renderSituation();
+});
+variant.addEventListener('change', renderSituation);
 renderSituation();

@@ -273,15 +273,15 @@ window.AprincarVectorArt = (() => {
     },
 
     // Draw Recognizable Everyday Objects for Color Matching
-    drawColorItem(graphics, itemKey, x, y, size = 68) {
+    drawColorItem(graphics, itemKey, x, y, size = 68, tint) {
       graphics.save();
       const s = size / 68;
 
       if (itemKey.includes('car') || itemKey.includes('carro')) {
         // Carrinho de brinquedo
-        graphics.fillStyle(0xef4444, 1); // Vermelho
+        graphics.fillStyle(tint ?? 0xef4444, 1);
         graphics.fillRoundedRect(x - 28 * s, y - 8 * s, 56 * s, 22 * s, 6 * s);
-        graphics.fillRoundedRect(x - 16 * s, y - 22 * s, 32 * s, 16 * s, 5 * s);
+        graphics.fillRoundedRect(x - 16 * s, y - 32 * s, 52 * s, 16 * s, 5 * s);
         // Janela
         graphics.fillStyle(0xe0f2fe, 1);
         graphics.fillRoundedRect(x - 12 * s, y - 19 * s, 24 * s, 11 * s, 3 * s);
@@ -293,17 +293,17 @@ window.AprincarVectorArt = (() => {
         graphics.fillCircle(x - 16 * s, y + 14 * s, 3 * s);
         graphics.fillCircle(x + 16 * s, y + 14 * s, 3 * s);
       } else if (itemKey.includes('leaf') || itemKey.includes('folha')) {
-        // Folha verde
-        graphics.fillStyle(0x22c55e, 1);
-        graphics.fillEllipse(x, y, 22 * s, 32 * s);
-        graphics.lineStyle(2 * s, 0x15803d, 1);
+        // Folha
+        graphics.fillStyle(tint ?? 0x22c55e, 1);
+        graphics.fillEllipse(x, y, 32 * s, 52 * s);
+        graphics.lineStyle(2 * s, 0x24324a, 0.62);
         graphics.lineBetween(x, y - 26 * s, x, y + 26 * s);
         graphics.lineBetween(x, y - 10 * s, x - 12 * s, y - 18 * s);
         graphics.lineBetween(x, y - 2 * s, x + 12 * s, y - 10 * s);
         graphics.lineBetween(x, y + 8 * s, x - 12 * s, y);
       } else if (itemKey.includes('duck') || itemKey.includes('pato')) {
-        // Patinho de borracha amarelo
-        graphics.fillStyle(0xfacc15, 1);
+        // Patinho de borracha
+        graphics.fillStyle(tint ?? 0xfacc15, 1);
         graphics.fillCircle(x - 4 * s, y - 10 * s, 14 * s); // Cabeça
         graphics.fillEllipse(x + 4 * s, y + 6 * s, 22 * s, 16 * s); // Corpo
         // Bico
@@ -313,8 +313,8 @@ window.AprincarVectorArt = (() => {
         graphics.fillStyle(0x0f172a, 1);
         graphics.fillCircle(x - 8 * s, y - 12 * s, 2.5 * s);
       } else if (itemKey.includes('grape') || itemKey.includes('uva')) {
-        // Cacho de Uvas Roxas
-        graphics.fillStyle(0x8b5cf6, 1);
+        // Cacho de uvas
+        graphics.fillStyle(tint ?? 0x8b5cf6, 1);
         [-12, 0, 12].forEach(dx => graphics.fillCircle(x + dx * s, y - 10 * s, 9 * s));
         [-6, 6].forEach(dx => graphics.fillCircle(x + dx * s, y + 2 * s, 8.5 * s));
         graphics.fillCircle(x, y + 14 * s, 8 * s);
@@ -322,8 +322,8 @@ window.AprincarVectorArt = (() => {
         graphics.fillStyle(0x16a34a, 1);
         graphics.fillEllipse(x + 4 * s, y - 22 * s, 8 * s, 4 * s);
       } else {
-        // Barquinho Azul
-        graphics.fillStyle(0x2563eb, 1);
+        // Barquinho
+        graphics.fillStyle(tint ?? 0x2563eb, 1);
         graphics.fillTriangle(x - 26 * s, y + 8 * s, x + 26 * s, y + 8 * s, x + 16 * s, y + 22 * s);
         graphics.fillTriangle(x - 26 * s, y + 8 * s, x + 16 * s, y + 22 * s, x - 16 * s, y + 22 * s);
         graphics.fillStyle(0xffffff, 1);

@@ -6,18 +6,25 @@ import vm from 'node:vm';
 const memorySource = fs.readFileSync(new URL('../src/games/memory-animals.js', import.meta.url), 'utf8');
 const paintSource = fs.readFileSync(new URL('../src/games/paint-free.js', import.meta.url), 'utf8');
 
+function paintStore(context) {
+  let Scene;
+  const window = { AprincarConstants: { C: {} }, AprincarBaseScene: class {}, createAprincarPhaserConfig: (scene) => { Scene = scene; return {}; } };
+  vm.runInNewContext(paintSource, { ...context, window, Phaser: { Game: class {} } });
+  return Scene.prototype.storePainting;
+}
+
 function memoryScene(recordOutcome) {
   let Scene;
   const window = { AprincarConstants: {}, AprincarBaseScene: class {}, createAprincarPhaserConfig: (scene) => { Scene = scene; return {}; } };
   vm.runInNewContext(memorySource, { window, Phaser: { Game: class {} }, console });
   const scene = new Scene();
   Object.assign(scene, { sceneEpoch: 1, locked: false, memoryOpen: [], memoryMoves: 0, challenge: { pairs: 2 },
-    gameFeedback: { dataset: {}, removeAttribute() {} }, statusText: { setText() {} }, tweens: { add() {} }, recordOutcome,
+    gameFeedback: { dataset: {}, removeAttribute() {} }, statusText: { setText() {} }, tweens: { add({ onComplete }) { onComplete?.(); } }, recordOutcome,
     updateMemoryNavigation() {}, updates: [], updateState(value) { this.updates.push(value); },
-    time: { delayedCall(_delay, callback) { scene.delayed = callback; } } });
+    memoryAnnouncement: {}, describeMemoryCard() {}, afterPairVisible(_pair, callback) { scene.delayed = callback; } });
   const card = (pairId) => {
     const values = { card: { pairId }, open: false, matched: false };
-    return { getData(key) { return values[key]; }, setData(key, value) { values[key] = value; } };
+    return { getData(key) { return values[key] ?? { setVisible() {} }; }, setData(key, value) { values[key] = value; } };
   };
   scene.flipCard(card(1));
   scene.flipCard(card(2));
@@ -47,7 +54,7 @@ test('painting observation ACK after shutdown does not update a restarted scene'
   const evidence = new Promise((done) => { resolve = done; });
   const context = { aprincar: { storage: { set: async () => ({}) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${body}\n})`, context);
-  const scene = { sceneEpoch: 1, paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
+  const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
     locked: false, updates: [], updateState(value) { this.updates.push(value); }, statusText: { setText() {} }, recordOutcome: () => evidence };
   const completion = save.call(scene);
   await new Promise((done) => setImmediate(done));
@@ -66,16 +73,17 @@ test('painting does not write a stale index when shutdown occurs during the draw
   let resolve;
   const write = new Promise((done) => { resolve = done; });
   const writes = [];
-  const context = { aprincar: { storage: { set: (key) => { writes.push(key); return write; } } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
+  const context = { aprincar: { storage: { set: (key) => { writes.push(key); return key === 'paint:index' ? Promise.resolve() : write; } } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${paintSource.slice(start + marker.length, end)}\n})`, context);
-  const scene = { sceneEpoch: 1, paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [], locked: false,
+  const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [], locked: false,
     updateState() {}, statusText: { setText() {} }, recordOutcome() { throw new Error('unexpected evidence'); } };
   const completion = save.call(scene);
-  assert.deepEqual(writes, ['paint:synthetic-id']);
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(writes, ['paint:index', 'paint:synthetic-id']);
   scene.sceneEpoch++;
   resolve({ saved: true });
   await completion;
-  assert.deepEqual(writes, ['paint:synthetic-id']);
+  assert.deepEqual(writes, ['paint:index', 'paint:synthetic-id']);
 });
 
 test('memory rejection after shutdown does not publish a stale error', async () => {
@@ -99,7 +107,7 @@ test('painting rejection after shutdown does not publish a stale error', async (
   const evidence = new Promise((_resolve, fail) => { reject = fail; });
   const context = { aprincar: { storage: { set: async () => ({}) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${paintSource.slice(start + marker.length, end)}\n})`, context);
-  const scene = { sceneEpoch: 1, paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
+  const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
     locked: false, updates: [], updateState(value) { this.updates.push(value); }, statusText: { setText() {} }, recordOutcome: () => evidence };
   const completion = save.call(scene);
   await new Promise((done) => setImmediate(done));
