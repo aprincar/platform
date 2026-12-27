@@ -139,7 +139,12 @@
     const points = (strokes || []).flat().filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
     const componentRecall = paths.map(path => {
       const samples = samplePaths([path]);
-      return samples.filter(point => near(point, drawn) || points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= Math.min(tolerance, 0.08))).length / samples.length;
+      const component = segments([path.map(([x,y]) => ({x,y}))]);
+      const componentLength = component.reduce((sum, segment) => sum + segment.length, 0);
+      // A tap can represent a tiny mark (such as the dot of i), but isolated
+      // taps along a long path are not evidence that the path was traced.
+      const dotLike = componentLength <= Math.min(tolerance, 0.08);
+      return samples.filter(point => near(point, drawn) || (dotLike && points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= Math.min(tolerance, 0.08)))).length / samples.length;
     });
     const recall = Math.min(...componentRecall);
     let tracedLength = 0;

@@ -55,3 +55,17 @@ test('rejects oscillation inside the I guide and requires the dot in cursive i',
   assert.ok(coverage([body], cursive, .155) < .705);
   assert.ok(coverage([body, [{x:.36,y:.29}]], cursive, .155) >= .705);
 });
+
+test('isolated taps along a long guide are not a continuous tracing attempt', () => {
+  const dots = Array.from({length: 9}, (_, i) => [{x: .5, y: .1 + i * .1}]);
+  const tinyStroke = [{x: .5, y: .1}, {x: .5, y: .11}];
+  assert.ok(coverage([tinyStroke, ...dots], line, .13) < .68);
+});
+
+test('a guide may be completed with several separately drawn strokes', () => {
+  const strokes = Array.from({length: 4}, (_, i) => [
+    {x: .5 + (i % 2 ? .025 : -.025), y: .1 + i * .2},
+    {x: .5 + (i % 2 ? .025 : -.025), y: .1 + (i + 1) * .2},
+  ]);
+  assert.ok(coverage(strokes, line, .13) >= .85);
+});
