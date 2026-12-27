@@ -104,6 +104,22 @@ const prepareOffline = async (entry: RegistryEntry) => {
   await requestOfflineDownload(entry);
 };
 
+// Called inside the same write transaction as profile creation or selection.
+// Another tab can be suspended or reloaded before its effect cleanup commits.
+// Keep the last charged duration instead of billing the time it was inactive.
+async function activateProfile(nextId: string) {
+  const previous =
+    (await db.settings.get('selectedProfile'))?.value ?? (await db.profiles.toCollection().first())?.id;
+  if (typeof previous === 'string' && previous !== nextId) {
+    await db.sessions
+      .where('profileId')
+      .equals(previous)
+      .filter((row) => !row.endedAt && (row.source === 'host' || row.source === 'sdk'))
+      .modify({ endedAt: new Date().toISOString() });
+  }
+  await db.settings.put({ key: 'selectedProfile', value: nextId });
+}
+
 async function readProfileState() {
   return db.transaction('r', [db.profiles, db.settings, db.library], async () => {
     const profiles = await db.profiles.toArray();
@@ -247,9 +263,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           createdAt: new Date().toISOString(),
         };
         if (!p.name) throw new Error('Profile name required');
-        await db.transaction('rw', [db.profiles, db.settings], async () => {
+        await db.transaction('rw', [db.profiles, db.settings, db.sessions], async () => {
+          await activateProfile(p.id);
           await db.profiles.add(p);
-          await db.settings.put({ key: 'selectedProfile', value: p.id });
           if (typeof dailyGoalMinutes === 'number' && dailyGoalMinutes > 0) {
             await db.settings.put({ key: `dailyLimit:${p.id}`, value: dailyGoalMinutes });
           }
@@ -257,10 +273,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
       async selectProfile(id) {
-        await db.transaction('rw', [db.profiles, db.settings], async () => {
+        await db.transaction('rw', [db.profiles, db.settings, db.sessions], async () => {
           // A different tab may have erased the target during PIN confirmation.
           if (!(await db.profiles.get(id))) return;
-          await db.settings.put({ key: 'selectedProfile', value: id });
+          await activateProfile(id);
         });
         await refresh();
       },

@@ -255,8 +255,10 @@ function PlayRuntime() {
       if (!segment) {
         const id = crypto.randomUUID();
         const start = performance.now();
-        await db.transaction('rw', [db.profiles, db.sessions], async () => {
+        await db.transaction('rw', [db.profiles, db.settings, db.sessions], async () => {
           if (!(await db.profiles.get(profile.id))) throw new Error('Profile is no longer available');
+          const selected = (await db.settings.get('selectedProfile'))?.value;
+          if (selected != null && selected !== profile.id) throw new Error('Active profile changed');
           await db.sessions.add({
             id,
             profileId: profile.id,
