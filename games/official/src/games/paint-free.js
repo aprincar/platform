@@ -692,6 +692,7 @@
         Anterior: () => this.browsePainting(-1),
         Próximo: () => this.browsePainting(1),
         Guardar: async () => {
+          const epoch = this.sceneEpoch;
           this.locked = true;
           this.updateState({ inputReady: false });
           let confirmed = false;
@@ -701,7 +702,9 @@
             await aprincar.storage.set(`paint:${id}`, {
               version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
             });
+            if (epoch !== this.sceneEpoch) return;
             await aprincar.storage.set('paint:index', { version: 1, ids });
+            if (epoch !== this.sceneEpoch) return;
             this.paintId = id;
             this.paintIds = ids;
             this.paintDirty = false;
@@ -711,16 +714,20 @@
               'observed', { creative: true, strokeCount: this.paintStrokes.length },
               { skillId: 'creativity.visual-expression', independent: true, assistance: 'none', difficulty: 0.2, confidence: 0.95 }
             );
+            if (epoch !== this.sceneEpoch) return;
             confirmed = true;
             this.statusText.setText('Desenho guardado com carinho! ✨');
             this.updateState({ paintSaved: true, paintId: id, paintCount: ids.length, lastResult: hasInk ? 'observed' : 'saved' });
           } catch (error) {
+            if (epoch !== this.sceneEpoch) return;
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
             console.warn('Aprincar result could not be confirmed', error);
           } finally {
-            this.locked = !confirmed;
-            this.updateState({ inputReady: confirmed });
+            if (epoch === this.sceneEpoch) {
+              this.locked = !confirmed;
+              this.updateState({ inputReady: confirmed });
+            }
           }
         }
       };
