@@ -129,6 +129,41 @@ async function countStore(page: import('@playwright/test').Page, store: string) 
   }, store);
 }
 
+async function sessionRows(page: import('@playwright/test').Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<Array<{ source?: string; durationSeconds?: number }>>((resolve, reject) => {
+        const request = db.transaction('sessions', 'readonly').objectStore('sessions').getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function failSessionAdds(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.add;
+    Object.defineProperty(window, '__restoreAprincarAddFixture', {
+      configurable: true,
+      value: () => {
+        IDBObjectStore.prototype.add = original;
+      },
+    });
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'sessions') throw new DOMException('Fixture: quota full', 'QuotaExceededError');
+      return Reflect.apply(original, this, args);
+    };
+  });
+}
+
 test('failed session creation exits safely and retries after space is freed', async ({ page }) => {
   await completeOnboarding(page, 'Teste sessão');
   await failWritesTo(page, 'sessions');
@@ -139,7 +174,10 @@ test('failed session creation exits safely and retries after space is freed', as
     .click();
   await expect(page.getByText(recoveryMessage)).toBeVisible({ timeout: 15000 });
   await expect(page.locator('iframe')).toHaveCount(0);
-  expect(await countStore(page, 'sessions')).toBe(0);
+  const failedRows = await sessionRows(page);
+  expect(failedRows.filter((row) => row.source === 'sdk')).toHaveLength(0);
+  expect(failedRows.filter((row) => row.source === 'host')).toHaveLength(1);
+  expect(failedRows[0].durationSeconds).toBe(1);
   expect(await countStore(page, 'evidence')).toBe(0);
   await restoreWrites(page);
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
@@ -152,7 +190,43 @@ test('failed session creation exits safely and retries after space is freed', as
       timeout: 15000,
     })
     .toBe(true);
-  await expect.poll(() => countStore(page, 'sessions')).toBe(1);
+  await expect
+    .poll(async () => (await sessionRows(page)).filter((row) => row.source === 'sdk').length)
+    .toBe(1);
+  expect((await sessionRows(page)).filter((row) => row.source === 'host').length).toBeGreaterThanOrEqual(2);
+});
+
+test('failed host time reservation prevents game exposure and can be retried', async ({ page }) => {
+  await completeOnboarding(page, 'Teste reserva');
+  await failSessionAdds(page);
+  await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+  await page
+    .locator('[data-game-id="aprincar.counting-animals"]')
+    .getByRole('link', { name: 'Jogar Conte os Bichos' })
+    .click();
+  await expect(page.getByText('Não foi possível conferir o tempo de brincadeira.')).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await countStore(page, 'sessions')).toBe(0);
+  expect(await countStore(page, 'evidence')).toBe(0);
+  await page.evaluate(() => {
+    (window as unknown as { __restoreAprincarAddFixture: () => void }).__restoreAprincarAddFixture();
+  });
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  const iframe = page.locator('iframe[title="Conte os Bichos"]');
+  await expect(iframe).toBeVisible();
+  const frame = await (await iframe.elementHandle())?.contentFrame();
+  if (!frame) throw Error('retry iframe missing');
+  await expect
+    .poll(async () => (await frame.evaluate(() => window.__APRINCAR_GAME_STATE__))?.inputReady, {
+      timeout: 15000,
+    })
+    .toBe(true);
+  await expect
+    .poll(async () => (await sessionRows(page)).filter((row) => row.source === 'sdk').length)
+    .toBe(1);
+  expect((await sessionRows(page)).filter((row) => row.source === 'host').length).toBeGreaterThanOrEqual(1);
 });
 
 test('failed drawing persistence exits without claiming the drawing was saved', async ({ page }) => {
