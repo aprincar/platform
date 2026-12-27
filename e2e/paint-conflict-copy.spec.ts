@@ -8,6 +8,8 @@ import {
   waitForGameInput,
 } from './helpers';
 
+test.use({ hasTouch: true });
+
 for (const viewport of [
   { width: 320, height: 720 },
   { width: 390, height: 844 },
