@@ -23,6 +23,29 @@ test('all embedded Phaser games use a single readable instruction and progress p
   await page.setViewportSize({ width: 390, height: 650 });
   await completeOnboarding(page, 'Teste');
   for (const slug of games) {
+    // The synthetic profile is adjusted per game: cursive is eligible from
+    // age six; the other games in this matrix admit the default age five.
+    await page.evaluate(
+      async (age) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('aprincar');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction('profiles', 'readwrite');
+          const cursor = transaction.objectStore('profiles').openCursor();
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (row) row.update({ ...row.value, age });
+          };
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
+        db.close();
+      },
+      slug === 'cursive-letters' ? 6 : 5,
+    );
     await page.goto('/play/aprincar.' + slug);
     const iframe = page.locator('iframe');
     await expect(iframe).toBeVisible();
@@ -51,7 +74,13 @@ test('all embedded Phaser games use a single readable instruction and progress p
     expect(await prompt.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     expect(await hud.locator('.aprincar-game-phase').innerText()).toMatch(/Fase 1|Estúdio Livre/);
     expect(await hud.locator('.aprincar-game-stars').innerText()).toMatch(/0/);
-    await expect(hud.locator('.aprincar-game-feedback')).toBeEmpty();
+    if (slug === 'color-match') {
+      await expect(hud.locator('.aprincar-game-feedback')).toHaveText(
+        'Toque na peça e depois no destino, ou arraste.',
+      );
+    } else {
+      await expect(hud.locator('.aprincar-game-feedback')).toBeEmpty();
+    }
   }
 });
 
