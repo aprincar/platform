@@ -23,7 +23,7 @@ const origin = JSON.parse(read('origem.json'));
 const { gravacoes, modelo, piper } = origin;
 assert.equal(modelo, 'd5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de');
 assert.equal(piper, '1.9.2');
-assert.equal(rows.length, 130);
+assert.equal(rows.length, 131);
 assert.equal(gravacoes.length, rows.length);
 const sources = new Map();
 const files = new Set();
@@ -136,7 +136,9 @@ const html =
   policy +
   '"><title>Aprincar • Revisão de voz</title><style>' +
   css +
-  '</style></head><body><header><strong>Aprincar · Revisão privada para adultos</strong><h1>Instruções faladas</h1><p>130 amostras sintéticas em português do Brasil aguardam revisão. Nenhuma está aprovada. Abra um jogo e ouça uma frase de cada vez.</p><p>Compare a fala com o texto. Confira nomes das letras, quantidades, naturalidade e pausas. Registre o parecer em uma cópia privada de instrucoes.json. A página não salva respostas.</p></header><main>' +
+  '</style></head><body><header><strong>Aprincar · Revisão privada para adultos</strong><h1>Instruções faladas</h1><p>' +
+  rows.length +
+  ' amostras sintéticas em português do Brasil aguardam revisão. Nenhuma está aprovada. Abra um jogo e ouça uma frase de cada vez.</p><p>Compare a fala com o texto. Confira nomes das letras, quantidades, naturalidade e pausas. Registre o parecer em uma cópia privada de instrucoes.json. A página não salva respostas.</p></header><main>' +
   groups +
   '</main><script>' +
   code +

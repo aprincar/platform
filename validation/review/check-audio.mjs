@@ -70,7 +70,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       JSON.stringify({ version: browser.version(), decoded }, null, 2),
       { flag: 'wx' },
     );
-    assert.equal(decoded.length, 130);
+    assert.equal(decoded.length, rows.length);
     for (const [i, item] of decoded.entries()) {
       assert.equal(item.id, rows[i].id);
       assert.equal(item.channels, 1);
