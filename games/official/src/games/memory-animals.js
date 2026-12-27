@@ -59,8 +59,19 @@
       document.body.append(controls);
       this.memoryControls = controls;
       this.memoryControlTargets = [];
-      this.memoryControlObserver = new ResizeObserver(() => this.positionMemoryControls());
-      this.memoryControlObserver.observe(this.game.canvas);
+      const canvas = this.game.canvas;
+      const parent = canvas.parentElement;
+      this.memoryControlObserver = new ResizeObserver(() => {
+        const bounds = parent?.getBoundingClientRect();
+        if (bounds?.width > 0 && bounds.height > 0 &&
+            (Math.abs(bounds.width - this.scale.width) >= 1 || Math.abs(bounds.height - this.scale.height) >= 1)) {
+          this.scale.getParentBounds();
+          this.scale.refresh();
+        }
+        this.positionMemoryControls();
+      });
+      this.memoryControlObserver.observe(canvas);
+      if (parent) this.memoryControlObserver.observe(parent);
       if (!this.memoryCleanupRegistered) {
         this.memoryCleanupRegistered = true;
         this.events.once('shutdown', () => {
@@ -127,8 +138,12 @@
       }
     }
 
-    showMemoryPage(page, announce = true) {
+    showMemoryPage(page) {
       if (this.locked || page < 0 || page >= this.memoryPageCount) return;
+      this.renderMemoryPage(page, true);
+    }
+
+    renderMemoryPage(page, announce = false) {
       this.memoryPage = page;
       const start = page * this.memoryPageSize;
       const end = Math.min(start + this.memoryPageSize, this.memoryCardViews.length);
@@ -140,11 +155,13 @@
       }
       this.updateMemoryNavigation();
       this.updateState({ targets: this.memoryCardViews.slice(start, end).map(view => view.target), memoryPage: page + 1 });
-      if (announce) {
-        this.statusText.setText(`Cartas ${start + 1} a ${end} de ${this.memoryCardViews.length}`);
+      const currentMessage = this.gameFeedback?.textContent ?? this.statusText.text;
+      if (announce || (this.memoryPageNotice && currentMessage === this.memoryPageNotice)) {
+        this.memoryPageNotice = `Cartas ${start + 1} a ${end} de ${this.memoryCardViews.length}`;
+        this.statusText.setText(this.memoryPageNotice);
         this.gameFeedback?.removeAttribute('data-result');
-        this.memoryCardViews[start]?.button.focus();
       }
+      if (announce) this.memoryCardViews[start]?.button.focus();
     }
 
     addMemoryNavigation(layout) {
@@ -173,24 +190,11 @@
       this.memoryNext = add('Próximas cartas', '›', layout.width - layout.padding - 24, 1);
     }
 
-    nextRound() {
-      const restoreFocus = this.createMemoryControls();
-      this.clearRound();
-      this.levelText.setText(`Fase ${this.level}`);
-
-      const seed = (Date.now() % 100000) + this.level * 97;
-      const rng = createSeededRandom(seed);
-      this.challenge = generateMemoryChallenge({ rng, seed, level: this.level });
-
+    memoryGeometry() {
       const layout = this.layout;
+      this.memoryLayout = layout;
       const stage = layout.stage;
-      const cards = this.challenge.cards || [];
-
-      this.promptText.setText('Encontre todos os pares');
-      this.memoryOpen = [];
-      this.memoryMatched = 0;
-      this.memoryMoves = 0;
-
+      const cards = this.challenge.cards;
       let cols;
       if (layout.portrait) {
         cols = cards.length <= 8 ? 2 : cards.length <= 12 ? 3 : 4;
@@ -202,16 +206,12 @@
       // two rows of child-sized targets remain separate and on screen.
       const shortLandscape = layout.landscape && layout.height < 300;
       const gridTop = stage.top + (shortLandscape ? -8 : 8);
-      const gridBottom = stage.bottom + (shortLandscape ? 8 : -8);
+      const gridBottom = stage.bottom + (shortLandscape ? 2 : -8);
       const gridHeight = Math.max(layout.touchTarget, gridBottom - gridTop);
-      const gapY = layout.portrait ? 10 : 12;
+      const gapY = shortLandscape ? 8 : layout.portrait ? 10 : 12;
       const rowsThatFit = Math.max(1, Math.floor((gridHeight + gapY) / (layout.touchTarget + gapY)));
       this.memoryPageSize = Math.min(cards.length, cols * rowsThatFit);
       this.memoryPageCount = Math.ceil(cards.length / this.memoryPageSize);
-      this.memoryPage = 0;
-      this.memoryCardViews = [];
-      this.memoryPrevious = null;
-      this.memoryNext = null;
       const grid = window.AprincarLayout.grid(this.memoryPageSize, {
         left: stage.left,
         top: gridTop,
@@ -223,7 +223,7 @@
         gapY
       });
 
-      cards.forEach((card, index) => {
+      return cards.map((_, index) => {
         const cell = grid.points[index % this.memoryPageSize];
         const cardWidth = window.AprincarLayout.clamp(
           cell.width * 0.88,
@@ -236,25 +236,89 @@
           layout.portrait ? 112 : 106
         );
 
+        return { x: cell.x, y: cell.y, w: cardWidth, h: cardHeight };
+      });
+    }
+
+    drawCardFaces(back, front, width, height) {
+      const face = (graphics, color, border) => {
+        graphics.clear();
+        graphics.fillStyle(color, 1);
+        graphics.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
+        graphics.lineStyle(3, border, 0.85);
+        graphics.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
+      };
+      face(back, 0x7c3aed, 0xfbbf24);
+      face(front, 0xffffff, 0x10b981);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.memoryCardViews?.length) return;
+      if (this.memoryLayout.width === this.layout.width && this.memoryLayout.height === this.layout.height) return;
+
+      // Keep the live cards, buttons and tweens. Pending comparisons and
+      // evidence callbacks still hold references to the same two cards.
+      const focused = this.memoryCardViews.findIndex(view => view.button === document.activeElement);
+      const open = this.memoryCardViews.findIndex(view =>
+        !view.button.hidden && view.container.getData('open') && !view.container.getData('matched')
+      );
+      const anchor = focused >= 0 ? focused : open >= 0 ? open : this.memoryPage * this.memoryPageSize;
+      const hadNavFocus = document.activeElement === this.memoryPrevious || document.activeElement === this.memoryNext;
+      const geometry = this.memoryGeometry();
+      for (const [index, view] of this.memoryCardViews.entries()) {
+        const { x, y, w, h } = geometry[index];
+        view.container.setPosition(x, y);
+        view.hitZone.setSize(w, h);
+        this.drawCardFaces(view.container.getData('backGfx'), view.container.getData('frontGfx'), w, h);
+        view.container.getData('starIcon').setFontSize(Math.round(Math.min(w, h) * 0.42));
+        view.container.getData('valueText').setFontSize(Math.round(Math.min(w, h) * 0.40));
+        Object.assign(view.target, geometry[index]);
+        Object.assign(this.memoryControlTargets[index], { x, y, width: w, height: h });
+      }
+
+      this.memoryPrevious?.remove();
+      this.memoryNext?.remove();
+      this.memoryPrevious = null;
+      this.memoryNext = null;
+      this.memoryControlTargets.length = this.memoryCardViews.length;
+      this.addMemoryNavigation(this.layout);
+      this.positionMemoryControls();
+      this.renderMemoryPage(Math.floor(anchor / this.memoryPageSize));
+      if (hadNavFocus) this.memoryCardViews[anchor].button.focus({ preventScroll: true });
+      const { width, height, portrait } = this.layout;
+      this.updateState({ viewport: { width, height, portrait } });
+    }
+
+    nextRound() {
+      const restoreFocus = this.createMemoryControls();
+      this.clearRound();
+      this.levelText.setText(`Fase ${this.level}`);
+
+      const seed = (Date.now() % 100000) + this.level * 97;
+      const rng = createSeededRandom(seed);
+      this.challenge = generateMemoryChallenge({ rng, seed, level: this.level });
+
+      const layout = this.layout;
+      const cards = this.challenge.cards || [];
+
+      this.promptText.setText('Encontre todos os pares');
+      this.memoryOpen = [];
+      this.memoryMatched = 0;
+      this.memoryMoves = 0;
+
+      this.memoryPage = 0;
+      this.memoryCardViews = [];
+      this.memoryPrevious = null;
+      this.memoryNext = null;
+      const geometry = this.memoryGeometry();
+      cards.forEach((card, index) => {
+        const cell = geometry[index];
+        const { w: cardWidth, h: cardHeight } = cell;
         const cardContainer = this.add.container(cell.x, cell.y);
 
         const backGfx = this.add.graphics();
-        backGfx.fillStyle(0x7c3aed, 1);
-        backGfx.fillRoundedRect(
-          -cardWidth / 2,
-          -cardHeight / 2,
-          cardWidth,
-          cardHeight,
-          12
-        );
-        backGfx.lineStyle(3, 0xfbbf24, 0.85);
-        backGfx.strokeRoundedRect(
-          -cardWidth / 2,
-          -cardHeight / 2,
-          cardWidth,
-          cardHeight,
-          12
-        );
+        const frontGfx = this.add.graphics();
+        this.drawCardFaces(backGfx, frontGfx, cardWidth, cardHeight);
 
         const starIcon = this.add.text(0, 0, '★', {
           fontFamily: FONT,
@@ -262,24 +326,6 @@
           fontStyle: 'bold',
           color: '#fbbf24'
         }).setOrigin(0.5);
-
-        const frontGfx = this.add.graphics();
-        frontGfx.fillStyle(0xffffff, 1);
-        frontGfx.fillRoundedRect(
-          -cardWidth / 2,
-          -cardHeight / 2,
-          cardWidth,
-          cardHeight,
-          12
-        );
-        frontGfx.lineStyle(3, 0x10b981, 0.85);
-        frontGfx.strokeRoundedRect(
-          -cardWidth / 2,
-          -cardHeight / 2,
-          cardWidth,
-          cardHeight,
-          12
-        );
 
         const valueText = this.add.text(0, 0, card.value, {
           fontFamily: FONT,
@@ -338,7 +384,7 @@
         attempts: this.attempts,
         inputReady: true
       };
-      this.showMemoryPage(0, false);
+      this.renderMemoryPage(0);
       if (restoreFocus) this.memoryCardViews[0]?.button.focus();
     }
 
