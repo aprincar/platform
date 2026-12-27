@@ -12,7 +12,7 @@
 
   class GuidedPaintingScene extends window.AprincarBaseScene {
     createControls() {
-      const restoreFocus = this.controls?.contains(document.activeElement);
+      const focusedIndex = this.controlTargets?.findIndex(({ button }) => button === document.activeElement) ?? -1;
       this.controlObserver?.disconnect();
       this.controls?.remove();
       const controls = document.createElement('div');
@@ -22,8 +22,20 @@
       document.body.append(controls);
       this.controls = controls;
       this.controlTargets = [];
-      this.controlObserver = new ResizeObserver(() => this.positionControls());
-      this.controlObserver.observe(this.game.canvas);
+      const canvas = this.game.canvas;
+      const parent = canvas.parentElement;
+      this.controlObserver = new ResizeObserver(() => {
+        // WebKit can resize the iframe without notifying Phaser on a return rotation.
+        const bounds = parent?.getBoundingClientRect();
+        if (bounds?.width > 0 && bounds.height > 0 &&
+            (Math.abs(bounds.width - this.scale.width) >= 1 || Math.abs(bounds.height - this.scale.height) >= 1)) {
+          this.scale.getParentBounds();
+          this.scale.refresh();
+        }
+        this.positionControls();
+      });
+      this.controlObserver.observe(canvas);
+      if (parent) this.controlObserver.observe(parent);
       if (!this.cleanupRegistered) {
         this.cleanupRegistered = true;
         const cleanup = () => {
@@ -33,7 +45,7 @@
         };
         this.events.once('shutdown', cleanup);
       }
-      return restoreFocus;
+      return focusedIndex;
     }
 
     addControl(label, x, y, width, height, action) {
@@ -65,8 +77,29 @@
     }
 
     nextRound() {
-      const restoreFocus = this.createControls();
       this.clearRound();
+      this.selected = PALETTE[0];
+      this.painted = {};
+      this.challenge = {
+        answer: 'all-regions-correct',
+        difficulty: Math.min(0.75, 0.25 + this.level * 0.07)
+      };
+      this.renderPainting(false);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      if (this.renderedLayout?.width === this.layout.width && this.renderedLayout.height === this.layout.height) return;
+      // Rebuild just the drawing and hit targets. A resize is not a new attempt.
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderPainting(true);
+    }
+
+    renderPainting(resizing) {
+      const focusedIndex = this.createControls();
+      this.renderedLayout = this.layout;
       this.levelText.setText(`Fase ${this.level}`);
       this.promptText.setText('Escolha a tinta e pinte cada desenho pela pista de cor e símbolo');
 
@@ -141,8 +174,6 @@
         };
       }
 
-      this.selected = PALETTE[0];
-      this.painted = {};
       this.regionObjects = new Map();
 
       const paletteControls = [];
@@ -210,6 +241,8 @@
           shape = this.add.rectangle(x, y, w, h, 0xf8fafc)
             .setStrokeStyle(4, 0x94a3b8);
         }
+        const fill = PALETTE.find((entry) => entry.name === this.painted[region.id]);
+        if (fill) shape.setFillStyle(fill.color, 1);
         shape.setInteractive({ useHandCursor: true });
 
         const cue = this.add.circle(x, y - h / 2 + 18, 14, region.target.color)
@@ -267,13 +300,8 @@
       check.on('pointerup', checkPainting);
       this.addControl('Conferir pintura', checkPosition.x, checkPosition.y, checkPosition.width, buttonHeight, checkPainting);
       this.positionControls();
-      if (restoreFocus) this.controlTargets[0]?.button.focus();
-
-      this.challenge = {
-        answer: 'all-regions-correct',
-        difficulty: Math.min(0.75, 0.25 + this.level * 0.07)
-      };
-      this.publish(regions, canvasBounds, 'ready');
+      if (focusedIndex >= 0) this.controlTargets[resizing ? focusedIndex : 0]?.button.focus({ preventScroll: true });
+      this.publish(regions, canvasBounds, resizing ? undefined : 'ready');
     }
 
     publish(regions, canvasBounds, lastGesture) {
@@ -294,7 +322,7 @@
         })),
         canvasBounds,
         selectedColor: this.selected.name,
-        lastGesture,
+        ...(lastGesture ? { lastGesture } : {}),
         viewport: {
           width: layout.width,
           height: layout.height,
