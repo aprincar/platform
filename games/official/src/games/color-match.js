@@ -42,7 +42,7 @@
       button.addEventListener('click', async () => {
         if (this.locked || this.roundPauseOpen) return;
         this.locked = true;
-        button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
         this.updateState({ inputReady: false });
         const previousMode = this.symbolMode ? 'symbols' : 'colors';
         const nextMode = this.symbolMode ? 'colors' : 'symbols';
@@ -69,7 +69,7 @@
           this.updateState({ inputReady: true });
           console.warn('Could not restore alternate round progress', error);
         } finally {
-          button.disabled = false;
+          button.removeAttribute('aria-disabled');
         }
       });
       if (this.embeddedHud) {
