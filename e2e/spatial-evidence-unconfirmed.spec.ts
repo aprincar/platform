@@ -3,17 +3,22 @@ import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForG
 
 test('3D does not duplicate persisted evidence when its acknowledgement is lost', async ({ page }) => {
   test.setTimeout(90000);
-  // The host really writes the evidence but the first success response never
-  // reaches the game. Suppress only the acknowledgement, not IndexedDB.
+  // The host writes the evidence but no acknowledgement for this request
+  // reaches the game, including the retry. IndexedDB is not suppressed.
   await page.addInitScript(() => {
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
-    let dropped = false;
+    let droppedRequestId: string | undefined;
     MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
-      const m = message as { type?: string; ok?: boolean; payload?: { accepted?: boolean } };
-      if (!dropped && m?.type === 'host.response' && m.ok && m.payload?.accepted === true) {
-        dropped = true;
-        return;
+      const m = message as {
+        type?: string;
+        ok?: boolean;
+        requestId?: string;
+        payload?: { accepted?: boolean };
+      };
+      if (m?.type === 'host.response' && m.ok && m.payload?.accepted === true && m.requestId) {
+        droppedRequestId ??= m.requestId;
+        if (m.requestId === droppedRequestId) return;
       }
       return Reflect.apply(original, this, [message, ...args]);
     } as typeof original;
@@ -65,4 +70,48 @@ test('3D does not duplicate persisted evidence when its acknowledgement is lost'
   await expect.poll(async () => (await getGameState(next.frame)).level).toBeGreaterThan(1);
   await expect.poll(counts).toEqual({ evidence: 2, rewards: 1 });
   expect(errors).toEqual([]);
+});
+
+test('3D recovers one lost acknowledgement by retrying without duplicate evidence', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const original = MessagePort.prototype.postMessage;
+    let dropped = false;
+    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+      const m = message as { type?: string; ok?: boolean; payload?: { accepted?: boolean } };
+      if (!dropped && m?.type === 'host.response' && m.ok && m.payload?.accepted === true) {
+        dropped = true;
+        return;
+      }
+      return Reflect.apply(original, this, [message, ...args]);
+    } as typeof original;
+  });
+  await completeOnboarding(page, 'Teste');
+  const { frame } = await openGame(page, 'aprincar.space-shapes-3d', 'Formas no Espaço 3D');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  await clickCanvasTarget(
+    page,
+    frame,
+    state.targets.find((target) => target.value === state.challenge.answer)!,
+  );
+  await expect.poll(async () => (await getGameState(frame)).level, { timeout: 20000 }).toBe(2);
+  const counts = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const count = (name: string) =>
+      new Promise<number>((resolve, reject) => {
+        const request = db.transaction(name, 'readonly').objectStore(name).count();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const result = { evidence: await count('evidence'), rewards: await count('rewards') };
+    db.close();
+    return result;
+  });
+  expect(counts).toEqual({ evidence: 1, rewards: 1 });
 });
