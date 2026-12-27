@@ -1,3 +1,4 @@
+import { baselineSha, verifyBaseline } from './verify-baseline.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,10 +15,11 @@ const mime = {
 };
 const origin = 'https://aprincar.invalid/';
 
-async function load(root, sha) {
+async function load(root, sha, previousPackage = false) {
   assert.match(sha, /^[a-f0-9]{40}$/, 'Expected full package SHA');
   const assetRoot = path.resolve(root, 'dist/cloudflare');
-  const registry = verifyCloudflarePackage(assetRoot, sha);
+  const registry =
+    previousPackage && sha === baselineSha ? verifyBaseline(root) : verifyCloudflarePackage(assetRoot, sha);
   const worker = (await import(pathToFileURL(path.resolve(root, 'deploy/cloudflare/native-worker.mjs'))))
     .default;
   const assets = {
@@ -64,7 +66,7 @@ if (
 // The Worker is exercised in-process with a local ASSETS binding; no deploy,
 // network fetch, real profile, service-worker activation or migration is performed.
 const candidate = await load(candidateDir, candidateSha);
-const previous = await load(previousDir, previousSha);
+const previous = await load(previousDir, previousSha, true);
 for (const [phase, bundle] of [
   ['candidate', candidate],
   ['rollback', previous],
