@@ -261,10 +261,10 @@
   let playArea;
 
   function stageFor(view) {
-    const hud = root.querySelector('.three-ui').getBoundingClientRect();
+    const header = hud.getBoundingClientRect();
     const margin = 12;
     const top = Math.min(view.height - margin - 1,
-      Math.max(margin, Math.ceil(hud.bottom - view.rect.top) + 10));
+      Math.max(margin, Math.ceil(header.bottom - view.rect.top) + 10));
     return {
       x: margin,
       y: top,
@@ -293,6 +293,7 @@
   }
 
   function resize() {
+    if (!objects.length) return;
     cancelGesture();
     const view = viewport();
     playArea = stageFor(view);
@@ -330,6 +331,11 @@
   }
 
   addEventListener('resize', resize);
+  // Text enlargement and font fallback can grow the instructions without
+  // resizing the iframe. Ignore notifications for unchanged stage bounds.
+  new ResizeObserver(() => {
+    if (playArea && stageFor(viewport()).y !== playArea.y) resize();
+  }).observe(hud);
 
   function project(point, area) {
     const clip = point.clone().project(camera);
@@ -377,7 +383,7 @@
         height: view.height,
         portrait: view.portrait
       },
-      inputReady: !locked && !contextLost,
+      inputReady: objects.length > 0 && !locked && !contextLost && !roundPauseOpen,
       evidenceStatus,
       ...(evidenceStatus === 'unconfirmed' ? { lastResult: 'error' } : {}),
       attempts,

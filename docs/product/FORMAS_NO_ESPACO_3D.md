@@ -34,7 +34,7 @@ npx playwright test --workers=1 e2e/finite-rounds.spec.ts e2e/gameplay-families.
 ```
 
 - `spatial-seeds` carrega o jogo gerado 30 vezes na fase 1 e 30 vezes na fase 5. Cada execução controla o relógio inicial e fornece a fase sem confirmar evidências. Os arquivos `draws.json` registram opções, cores, ângulos e posição da resposta. A amostra detecta associações fixas sem pretender provar independência estatística.
-- `spatial-framing` e `spatial-alternative` medem pixels renderizados em 320 × 568, 390 × 844, 568 × 320, 844 × 390, 820 × 1180 e 1280 × 800. Conferem margens, separação, proporção circular, alvos de pelo menos 64 px, escala do desenho, giro, dica e ausência de animação ociosa com redução de movimento.
+- `spatial-framing` e `spatial-alternative` medem pixels renderizados em 320 × 568, 390 × 844, 568 × 320, 844 × 390, 820 × 1180 e 1280 × 800. Conferem margens, separação, proporção circular, alvos de pelo menos 64 px, escala do desenho, instruções ampliadas a 200% em 320 × 568, giro, dica e ausência de animação ociosa com redução de movimento.
 - `spatial-gestures` e `spatial-keyboard` cobrem toque, mouse, teclado e interrupções. `spatial-context-loss` usa a extensão do navegador para perda e restauração do contexto. Verifica a troca de vista durante uma dica e durante a espera pela confirmação do aplicativo.
 - `webgl-unavailable` abre o Chromium com WebGL desativado. `spatial-alternative` usa o mesmo recurso no Chromium e simula no WebKit a resposta nula para a solicitação de contexto WebGL. O Canvas 2D é real nos dois navegadores. `spatial-evidence-unconfirmed` cobre os retornos ausentes, as retentativas e a prevenção de duplicação.
 

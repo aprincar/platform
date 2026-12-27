@@ -187,6 +187,20 @@ export async function exerciseFraming(page: Page, frame: Frame) {
       scale: 'css',
     });
   }
+  // Enlarging the instructions must reflow the stage even when the
+  // browser keeps the iframe viewport at its original dimensions.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await checkFraming(page, frame);
+  const enlarged = await frame.addStyleTag({
+    content: '.three-ui h1 { font-size:44px } .three-ui #three-status { font-size:26px }',
+  });
+  await checkFraming(page, frame);
+  await page.screenshot({ path: test.info().outputPath('large-text.png'), scale: 'css' });
+  await enlarged.evaluate((el) => {
+    el.parentNode!.removeChild(el);
+  });
+  await page.setViewportSize(viewport);
+  await checkFraming(page, frame);
   const s = await getGameState(frame);
   const start = s.targets[0]!;
   await dragCanvasTarget(page, frame, start, { ...start, x: start.x! + 70, y: start.y! + 36 });
