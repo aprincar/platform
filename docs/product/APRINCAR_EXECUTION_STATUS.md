@@ -155,8 +155,14 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 ## Revisão de áudio: inventário reemitido
 
 - No checkout `9872eea`, `node games/official/scripts/export-instruction-review-kit.mjs /projetos/kiver/aprincar-audit/instrucoes-9872eea` gerou 130 entradas pendentes com texto e identidade por instrução, sem sobrescrever pareceres. Planilha local: `/projetos/kiver/aprincar-audit/instrucoes-9872eea/recordings.json`.
-- O inventário não representa gravações prontas: permanecem 128 candidatas sem revisão humana e duas frases sem gravação, conforme `games/official/content/instruction-recordings/README.md`. São necessários produção das faltantes, conferência de direitos e revisão adulta independente dos arquivos exatos antes de incluí-los. Áudio offline da etapa 19 não está homologado.
+- O inventário não representa gravações prontas: permanecem 128 candidatas sem revisão humana e duas frases sem gravação, conforme `games/official/content/instruction-recordings/README.md`. As duas gravações adicionais foram produzidas posteriormente conforme checkpoint abaixo; continuam necessárias conferência de direitos e revisão adulta independente dos arquivos exatos antes de incluí-los. Áudio offline da etapa 19 não está homologado.
 
 ## Dependências e CI
 
 - Revisão individual dos PRs #102–109 e limites de CI em `docs/product/APRINCAR_DEPENDENCY_REVIEW.md`: audit npm sem vulnerabilidades no lock verificado; SBOM com 627 componentes e duas licenças ausentes do campo de metadados. CodeQL no SHA local, revisão de licenças e varredura abrangente de segredos permanecem pendentes. Evidências associadas ao lock e à data estão no relatório; etapa 09 IN_PROGRESS.
+
+## Candidatas de áudio das duas instruções faltantes
+
+- Foram sintetizadas localmente, sem envio a API, as frases “Qual grupo tem mais bichos? Ou são iguais?” e “Qual grupo tem menos bichos? Ou são iguais?” com Piper 1.9.2 em ambiente virtual isolado e voz Cadu Medium pt-BR na revisão documentada em `games/official/content/instruction-recordings/README.md`. O SHA-256 do modelo baixado corresponde a `d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de`.
+- Os MP3 finais estão apenas no pacote local `/projetos/kiver/aprincar-audit/instrucoes-9872eea/`: `8e9403e60a64139b7f192bd6c0aa1eb9.mp3` SHA-256 `5db569eebd56142099db95493f8d59217f1fd871bc3bddfa9c3d066ec4947cfc` e `dcc546268ee183e37a5ae384325c0a6a.mp3` SHA-256 `616dcf094a5770b9df0edbb79616e3f55fcc01bcad7569cd62f4e3a52c19a36e`. `validateInstructionMp3` aceitou ambos como mono MPEG-2, 22050 Hz, 40 kbps, duração 3,74 e 3,79 s.
+- Ambas permanecem **pendentes**, fora do catálogo e do build; o teste estrutural não valida pronúncia, qualidade, direitos ou pedagogia. O README do banco descreve a situação anterior e deve ser atualizado quando o pacote de revisão for consolidado. Nenhum dos 130 itens consta como aprovado nesta execução.
