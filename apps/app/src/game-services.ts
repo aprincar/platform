@@ -220,6 +220,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   '1.1.18',
                   '1.1.19',
                   '1.1.20',
+                  '1.1.21',
                 ].includes(manifest.version);
                 if (!requiresProof && !legacyVersions.has(manifest.version))
                   throw new Error('Unrecognized official reward contract');
