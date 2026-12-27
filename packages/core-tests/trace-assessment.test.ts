@@ -42,6 +42,10 @@ test('official inconclusive handwriting is recorded once without progress or a c
   const receipts = new Map();
   t.mock.method(db, 'transaction', async (_mode: unknown, _tables: unknown, fn: () => unknown) => fn());
   t.mock.method(db.profiles, 'get', async () => ({ id: 'profile' }));
+  t.mock.method(db.settings, 'get', async (key: string) => {
+    assert.equal(key, 'selectedProfile');
+    return { key, value: 'profile' };
+  });
   t.mock.method(db.sessions, 'put', async (s: { id: string }) => sessions.set(s.id, s));
   t.mock.method(db.sessions, 'get', async (id: string) => sessions.get(id));
   t.mock.method(db.mutationReceipts, 'add', async (row: { requestId: string }) =>
@@ -52,6 +56,11 @@ test('official inconclusive handwriting is recorded once without progress or a c
   t.mock.method(db.evidence, 'get', async (id: string) => rows.find((row) => row.id === id));
   const writes = t.mock.method(db.skillStates, 'put');
   const rewards = t.mock.method(db.rewards, 'add');
+  await assert.rejects(
+    createGameServices('inactive', id).handle({ type: 'session.start' }, manifest),
+    /Active profile changed/,
+  );
+  assert.equal(sessions.size, 0);
   const service = createGameServices('profile', id);
   await service.handle({ type: 'session.start' }, manifest);
   const input = { symbol: 'A', strokes: [] };
