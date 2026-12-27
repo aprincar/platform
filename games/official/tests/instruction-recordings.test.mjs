@@ -129,7 +129,8 @@ test('instruction review inventory covers the official catalog and every concret
   const { instructionReviewRows } = await import('../scripts/instruction-inventory.mjs');
   const { games } = await import('../src/config/games.mjs');
   const rows = instructionReviewRows();
-  assert.equal(rows.length,131);
+  assert.equal(rows.length,132);
+  assert.ok(rows.some(row=>row.slug==='color-match' && row.text==='Encontre a mesma forma'));
   assert.ok(rows.some(row=>row.text==='Qual peça falta no padrão?'));
   assert.ok(rows.some(row=>row.text==='Qual grupo tem menos bichos? Ou são iguais?'));
   assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);

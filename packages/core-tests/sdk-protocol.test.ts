@@ -506,3 +506,13 @@ test('only legacy color drops outside a slot accept a null choice as a neutral g
     { ok: true },
   );
 });
+
+test('matching shapes cannot be mistaken for a color choice in storage', () => {
+  const game = 'aprincar.color-match';
+  const shape = { selected: 'circle', target: 'star' };
+  const color = { selected: 'sky', target: 'sun' };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(shape, game, 'perception.shapes.match'), shape);
+  assert.deepEqual(protocol.evidenceMetadataForStorage(shape, game, 'perception.colors.match'), {});
+  assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.shapes.match'), {});
+  assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.colors.match'), color);
+});

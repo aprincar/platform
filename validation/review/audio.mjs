@@ -24,7 +24,7 @@ const origin = JSON.parse(read('origem.json'));
 const { gravacoes, modelo, piper } = origin;
 assert.equal(modelo, 'd5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de');
 assert.equal(piper, '1.9.2');
-assert.equal(rows.length, 131);
+assert.equal(rows.length, 132);
 assert.equal(gravacoes.length, rows.length);
 const sources = new Map();
 const files = new Set();

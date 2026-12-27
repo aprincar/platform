@@ -160,7 +160,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             attemptsExplicit: p.attempts === undefined ? undefined : true,
             independenceExplicit:
               typeof p.independent === 'boolean' && p.assistance !== undefined ? true : undefined,
-            metadata: evidenceMetadataForStorage(p.metadata, gameId),
+            metadata: evidenceMetadataForStorage(p.metadata, gameId, skillId),
             trust,
             occurredAt: new Date().toISOString(),
           };
@@ -280,6 +280,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   '1.1.32',
                   '1.1.33',
                   '1.1.34',
+                  '1.1.35',
                 ].includes(manifest.version);
                 if (!requiresProof && !legacyVersions.has(manifest.version))
                   throw new Error('Unrecognized official reward contract');

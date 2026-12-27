@@ -125,6 +125,7 @@ function choices(values: string[]): TextDomains {
   const options = new Set(values);
   return { selected: options, target: options };
 }
+const SHAPE_MATCH_DOMAINS = choices(['circle', 'triangle', 'square', 'diamond', 'star']);
 const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
   ['aprincar.counting-animals', choices(['left', 'right', 'equal'])],
   ['aprincar.color-match', choices(['violet', 'coral', 'sun', 'leaf', 'sky'])],
@@ -223,12 +224,16 @@ function validEvidenceMetadata(value: unknown): boolean {
 export function evidenceMetadataForStorage(
   value: unknown,
   gameId = '',
+  skillId = '',
 ): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
   if (value === undefined) return undefined;
   const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
   // The legacy no-choice response only saves a receipt, never a null selection.
   if (metadata.selected === null) delete metadata.selected;
-  const game = GAME_TEXT_DOMAINS.get(gameId);
+  const game =
+    gameId === 'aprincar.color-match' && skillId === 'perception.shapes.match'
+      ? SHAPE_MATCH_DOMAINS
+      : GAME_TEXT_DOMAINS.get(gameId);
   const catalog = LITERACY_REFERENCES.get(gameId);
   const exactReference =
     catalog &&

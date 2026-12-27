@@ -8,13 +8,22 @@
     leaf: C.leaf,
     sky: C.sky
   };
-  const COLOR_ITEMS = {
-    coral: 'car',
-    leaf: 'leaf',
-    sun: 'duck',
-    violet: 'grape',
-    sky: 'boat'
-  };
+  // Shapes have a single ink color. The object and boxes carry no hue cue.
+  function drawShape(graphics, shape, x, y, r) {
+    graphics.fillStyle(0x14213f, 1);
+    if (shape === 'circle') graphics.fillCircle(x, y, r);
+    if (shape === 'square') graphics.fillRect(x - r, y - r, r * 2, r * 2);
+    if (shape === 'triangle') graphics.fillTriangle(x, y - r, x + r, y + r, x - r, y + r);
+    if (shape === 'diamond' || shape === 'star') {
+      const n = shape === 'star' ? 10 : 4;
+      const points = Array.from({ length: n }, (_, i) => {
+        const a = i * 2 * Math.PI / n;
+        const radius = shape === 'star' && i % 2 ? r * 0.46 : r * 1.12;
+        return { x: x + radius * Math.sin(a), y: y - radius * Math.cos(a) };
+      });
+      graphics.fillPoints(points, true);
+    }
+  }
 
   class ColorMatchScene extends window.AprincarBaseScene {
     removeRoundControls() {
@@ -36,7 +45,15 @@
       this.controls = controls;
       this.destinations = destinations;
       this.controlTargets = [];
-      this.controlObserver = new ResizeObserver(() => this.positionControls());
+      const parent = this.game.canvas.parentElement;
+      this.controlObserver = new ResizeObserver(() => {
+        if (parent?.clientWidth && parent.clientHeight &&
+            (parent.clientWidth !== this.scale.width || parent.clientHeight !== this.scale.height)) {
+          this.scale.resize(parent.clientWidth, parent.clientHeight);
+        }
+        this.positionControls();
+      });
+      if (parent) this.controlObserver.observe(parent);
       this.controlObserver.observe(this.game.canvas);
       if (!this.controlsCleanupRegistered) {
         this.controlsCleanupRegistered = true;
@@ -82,21 +99,88 @@
       }
     }
 
+    recordEvidence(ok, metadata) {
+      if (this.challenge.criterion === 'shape') {
+        return this.recordOutcome(ok ? 'success' : 'failure', metadata, { skillId: 'perception.shapes.match' });
+      }
+      return super.recordEvidence(ok, metadata);
+    }
+
     nextRound() {
-      const restoreFocus = this.createRoundControls();
+      this.criteria = new Map();
+      this.criterion ??= 'color';
+      this.openCriterion();
+    }
+
+    switchCriterion() {
+      if (this.locked || this.gesture?.isDragging) return;
+      this.criteria.set(this.criterion, {
+        challenge: this.challenge,
+        attempts: this.attempts,
+        failures: this.consecutiveFailures,
+        cue: this.roundVisualCueShown
+      });
+      this.criterion = this.criterion === 'shape' ? 'color' : 'shape';
+      this.openCriterion();
+    }
+
+    openCriterion() {
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
-      this.challenge = generateColorChallenge({ rng, seed, level: this.level });
+      const previous = this.criteria.get(this.criterion);
+      this.challenge = previous?.challenge ?? generateColorChallenge({
+        rng, seed, level: this.level, criterion: this.criterion
+      });
+      this.attempts = previous?.attempts ?? 0;
+      this.consecutiveFailures = previous?.failures ?? 0;
+      this.roundVisualCueShown = previous?.cue ?? false;
+      this.renderCriterion();
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.gesture || !this.roundGroup) return;
+      const state = window.__APRINCAR_GAME_STATE__;
+      const selected = this.controlTargets[0]?.button.getAttribute('aria-pressed') === 'true';
+      this.gesture.destroy();
+      this.tweens.killTweensOf(this.roundGroup.list);
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderCriterion({ state, selected });
+    }
+
+    renderCriterion(resize) {
+      const focus = this.controls?.contains(document.activeElement)
+        ? document.activeElement.getAttribute('aria-label') : null;
+      const restoreFocus = this.createRoundControls();
 
       const layout = this.layout;
       const stage = layout.stage;
       const options = this.challenge.options || [];
-      const itemType = COLOR_ITEMS[this.challenge.answer] || 'car';
-
-      this.promptText.setText(`Leve a peça até a cor ${this.challenge.label}`);
+      const shapes = this.criterion === 'shape';
+      const prompt = shapes ? 'Encontre a mesma forma' : `Leve a peça até a cor ${this.challenge.label}`;
+      this.promptText.setText(prompt);
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.textContent = shapes ? '● Cores' : '▲ Formas';
+      toggle.setAttribute('aria-label', shapes ? 'Usar cores' : 'Usar formas');
+      toggle.style.cssText = 'position:absolute;pointer-events:auto;right:10px;width:96px;height:48px;border:2px solid #a7bfea;border-radius:16px;background:#fff;color:#1745a5;font:700 15px system-ui;cursor:pointer';
+      toggle.style.top = (layout.header.height + (stage.top - layout.header.height - 48) / 2) + 'px';
+      toggle.addEventListener('click', () => this.switchCriterion());
+      toggle.addEventListener('focus', () => { toggle.style.outline = '3px solid #14213f'; });
+      toggle.addEventListener('blur', () => { toggle.style.outline = ''; });
+      this.controls.append(toggle);
+      if (this.gameHud) {
+        const question = this.gameHud.querySelector('.aprincar-game-prompt');
+        question.style.right = '116px';
+        question.style.fontSize = 'clamp(16px,4vw,21px)';
+      } else {
+        this.promptText.setX((layout.width - 108) / 2).setWordWrapWidth(layout.width - 128);
+        this.promptText.setFontSize(layout.width < 500 ? 16 : 20);
+      }
 
       const sourceY = layout.portrait
         ? stage.top + Math.min(120, stage.height * 0.20)
@@ -110,18 +194,13 @@
       const sourceX = layout.portrait ? stage.centerX : stage.left + sourceDiameter / 2 + 8;
       const pieceContainer = this.add.container(sourceX, sourceY);
       const pieceGfx = this.add.graphics();
-      const answerColor = COLOR_HEX[this.challenge.answer] || C.blue;
+      const answerColor = shapes ? 0x8fa7cc : COLOR_HEX[this.challenge.answer];
       pieceGfx.fillStyle(answerColor, 0.22);
       pieceGfx.fillCircle(0, 0, sourceDiameter / 2);
       pieceGfx.lineStyle(3, answerColor, 0.9);
       pieceGfx.strokeCircle(0, 0, sourceDiameter / 2 - 4);
-      window.AprincarVectorArt.drawColorItem(
-        pieceGfx,
-        itemType,
-        0,
-        0,
-        sourceDiameter * 0.66
-      );
+      if (shapes) drawShape(pieceGfx, this.challenge.answer, 0, 0, sourceDiameter * 0.24);
+      else window.AprincarVectorArt.drawColorItem(pieceGfx, this.challenge.item, 0, 0, sourceDiameter * 0.74, answerColor);
 
       const hitZone = this.add.circle(
         0,
@@ -160,13 +239,15 @@
         width: Math.max(layout.touchTarget, stage.right - sourceX - sourceDiameter / 2 - 24),
         height: Math.max(layout.touchTarget, stage.bottom - stage.top - 24)
       };
-      const cols = layout.portrait ? Math.min(2, options.length) : options.length;
+      const cols = layout.portrait && layout.width < 640 ? 2 : options.length;
+      if (layout.portrait && cols > 2) dropArea.height = Math.min(dropArea.height, 280);
       const grid = window.AprincarLayout.grid(options.length, dropArea, {
         cols,
         gapX: layout.portrait ? 14 : 20,
         gapY: layout.portrait ? 18 : 14
       });
 
+      if (options.length === 3 && cols === 2) grid.points[2].x = stage.centerX;
       let selectedPiece = false;
       const setSelected = (selected) => {
         selectedPiece = selected;
@@ -183,7 +264,8 @@
         this.controls, 'Selecionar peça', sourceX, sourceY,
         sourceDiameter, sourceDiameter, selectPiece
       );
-      pieceControl.setAttribute('aria-pressed', 'false');
+      setSelected(resize?.selected === true);
+      pieceControl.setAttribute('aria-description', this.challenge.label);
       // Keep the source before destinations in keyboard navigation order.
       this.controls.insertBefore(pieceControl, this.destinations);
       const chooseDestination = (color, interaction) => {
@@ -200,7 +282,7 @@
       const slots = [];
       options.forEach((color, index) => {
         const cell = grid.points[index];
-        const hex = COLOR_HEX[color] || C.purple;
+        const hex = shapes ? 0x8fa7cc : COLOR_HEX[color];
         const slotWidth = window.AprincarLayout.clamp(
           cell.width * 0.78,
           layout.touchTarget,
@@ -240,6 +322,7 @@
           -slotHeight / 2 - 18
         );
 
+        if (shapes) drawShape(slotGfx, color, 0, 4, Math.min(slotWidth, slotHeight) * 0.23);
         slotContainer.add(slotGfx);
         slotContainer.setData('color', color);
         slotContainer.setData('width', slotWidth);
@@ -251,7 +334,7 @@
         this.addRoundControl(
           this.destinations, `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
-        );
+        ).setAttribute('aria-description', this.challenge.optionLabels[index]);
 
         this.target(
           color,
@@ -264,7 +347,7 @@
         slots.push(slotContainer);
       });
 
-      window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
+      this.gesture = window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
         threshold: 10,
         onTap: selectPiece,
         onDragStart: () => setSelected(false),
@@ -297,7 +380,7 @@
 
           if (!hit) {
             this.restorePiece(pieceContainer, sourceX, sourceY, true);
-            this.statusText.setText('Peça devolvida. Escolha uma cor para continuar.');
+            this.statusText.setText(shapes ? 'Peça devolvida. Escolha uma forma.' : 'Peça devolvida. Escolha uma cor para continuar.');
             this.gameFeedback?.removeAttribute('data-result');
             this.updateState({ lastGesture: 'drop-outside' });
             return;
@@ -318,14 +401,19 @@
       });
 
       this.positionControls();
-      this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
-      if (restoreFocus) pieceControl.focus({ preventScroll: true });
+      if (!resize) this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
+      if (restoreFocus) {
+        const target = resize && Array.from(this.controls.querySelectorAll('button'))
+          .find(button => button.getAttribute('aria-label') === focus);
+        (target || pieceControl).focus({ preventScroll: true });
+      }
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...resize?.state,
         mode: 'color',
-        variant: 'colors',
+        variant: shapes ? 'shapes' : 'colors',
         familyId: 'creative',
-        objective: window.APRINCAR_GAME_CONFIG.objective,
+        objective: shapes ? 'Parear formas iguais.' : window.APRINCAR_GAME_CONFIG.objective,
         level: this.level,
         challenge: this.challenge,
         targets: this.testTargets,
@@ -335,7 +423,7 @@
           portrait: layout.portrait
         },
         attempts: this.attempts,
-        inputReady: true
+        inputReady: !this.locked
       };
     }
 

@@ -108,6 +108,11 @@
       "note": "Pareamento por cor apoia classificação por atributo; uma alternativa por símbolo observa outra prática."
     },
     {
+      "id": "perception.shapes.match",
+      "references": [],
+      "note": "Parear formas idênticas sem distinguir cor é uma prática visual separada. Nenhum vínculo curricular proposto antes da revisão independente."
+    },
+    {
       "id": "perception.visual.discrimination",
       "references": [
         "EI02ET05",

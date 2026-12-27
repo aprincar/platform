@@ -31,6 +31,10 @@ O Ateliê solicita `handwriting.evaluate` com `includeAssessment=true` para obte
 
 Quando uma atividade de escrita declara um veredito, o SDK exige correspondência antes da normalização observacional. `matched` acompanha sucesso, `retry` acompanha falha e `inconclusive` acompanha observação. A presença de pista explícita exige `visual-cue`. Sem pista, o modelo continua sendo ajuda `guided`. O resultado precisa concordar com o campo `recognized` quando ele está presente. Registros legados sem veredito permanecem compatíveis.
 
+## Pareamento visual
+
+Desde 1.1.35, Mundo das Cores separa cor de forma. A tarefa de formas usa `perception.shapes.match` e permite apenas `circle`, `triangle`, `square`, `diamond` e `star` em `selected` e `target`. O host valida a habilidade contra o manifesto antes de selecionar o domínio. Nenhum desses símbolos participa do recibo de gesto neutro de cores em versões antigas. Uma troca de tarefa não registra acerto e mantém as tentativas da tarefa anterior até o fim da rodada.
+
 ## Categorias persistidas
 
 Para novos eventos, cinco campos categóricos são gravados apenas com valores observados nos jogos oficiais: `assessment` (`numeral-selection`, `counting-with-running-total`, `quantity-comparison`, `matched`, `retry`, `inconclusive`), `interactionCoverage` (`none`, `partial`, `complete`), `relation` (`more`, `less`), `interaction` (`tap`, `drag`, `keyboard`, `accessible-control`) e `operation` (`collect`, `add`, `subtract`). Valores desconhecidos nesses campos continuam aceitos pelo protocolo, mas são omitidos do registro novo, para evitar perder a evidência ou interromper versões antigas. O pedido original continua determinando a assinatura de idempotência: repetir o mesmo identificador com outra carga é recusado, mesmo quando ambos os valores seriam omitidos. O histórico não é alterado.
