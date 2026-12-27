@@ -39,3 +39,23 @@ test('Escape within the game sandbox opens safe exit confirmation and restores f
   await page.keyboard.press('Enter');
   await expect(page.locator('iframe')).toHaveCount(0);
 });
+
+test('canceling exit returns the keyboard to the focused challenge reader', async ({ page }) => {
+  await completeOnboarding(page, 'Teste');
+  const { frame, iframe } = await openGame(page, 'aprincar.counting-animals', 'Conte os Bichos');
+  await waitForGameInput(frame);
+  const level = (await getGameState(frame)).level;
+  const reader = frame.getByRole('button', { name: 'Ouvir desafio', exact: true });
+  await reader.focus();
+  await expect(reader).toBeFocused();
+  const dialog = page.getByRole('dialog', { name: 'Quer sair do jogo agora?' });
+  for (const key of ['Enter', 'Escape']) {
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('button', { name: 'Continuar jogando' })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(dialog).toBeHidden();
+    await expect(iframe).toBeFocused();
+    await expect(reader).toBeFocused();
+    expect((await getGameState(frame)).level).toBe(level);
+  }
+});

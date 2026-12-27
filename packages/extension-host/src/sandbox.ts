@@ -4,8 +4,17 @@ import { hasEffectivePermission } from './permissions.ts';
 
 // The host owns Escape handling, even while focus is inside the opaque
 // sandbox. Reuse the transferred channel rather than a global parent listener.
+// Focusing an iframe can reset its active control to the body. Keep that
+// control local to the sandbox and restore it only on the next focus return.
 const exitBridge = `<script>(() => {
   let port;
+  let exitTarget;
+  window.addEventListener('focus', event => {
+    if (!event.isTrusted || !exitTarget) return;
+    const target = exitTarget;
+    exitTarget = undefined;
+    if (target.isConnected && document.activeElement === document.body) target.focus({ preventScroll: true });
+  });
   window.addEventListener('message', event => {
     if (event.source === window.parent && event.data?.type === 'APRINCAR_CONNECT' &&
         event.data?.protocolVersion === ${PROTOCOL_VERSION} && event.ports?.[0]) port = event.ports[0];
@@ -13,6 +22,8 @@ const exitBridge = `<script>(() => {
   window.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !event.isTrusted || event.repeat || event.defaultPrevented || !port) return;
     event.preventDefault();
+    const active = document.activeElement;
+    exitTarget = active instanceof HTMLElement && active !== document.body ? active : undefined;
     port.postMessage({ type: 'APRINCAR_REQUEST_EXIT' });
   });
 })();</script>`;
