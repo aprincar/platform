@@ -42,6 +42,12 @@ test('instruction bank binds only approved local recordings to the exact game an
     assert.equal(approved[slug][prompt].sha256, row.sha256);
     assert.equal(approved[slug]['Toque em outros bichos.'], undefined);
     assert.equal(approved['memory-animals'], undefined);
+    row.reviewedAt = new Date(Date.now() + 86400000).toISOString().slice(0, 10); write();
+    assert.throws(() => loadReviewedInstructions(directory, [slug]), /review/i);
+    row.reviewedAt = '2026-12-03'; write();
+    assert.throws(() => loadReviewedInstructions(directory, [slug], { today: '2026-12-02' }), /review/i);
+    row.reviewedAt = '2026-12-02'; write();
+    assert.ok(loadReviewedInstructions(directory, [slug], { today: '2026-12-02' })[slug][prompt]);
     row.reviewedAt = '2026-02-30'; write();
     assert.throws(() => loadReviewedInstructions(directory, [slug]), /review/i);
     row.reviewedAt = '2026-12-02';

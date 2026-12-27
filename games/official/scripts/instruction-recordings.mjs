@@ -42,7 +42,9 @@ export function validateInstructionMp3(bytes) {
   return { duration, sampleRate, bitRate };
 }
 
-export function loadReviewedInstructions(directory, officialSlugs) {
+// Review dates use UTC calendar days to keep the build rule independent of local timezone.
+export function loadReviewedInstructions(directory, officialSlugs, { today = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!isCalendarDate(today)) throw new Error('Invalid review reference date');
   const byGame = Object.create(null);
   const approvedSlugs = new Set(officialSlugs);
   const file = path.join(directory, 'recordings.json');
@@ -69,7 +71,7 @@ export function loadReviewedInstructions(directory, officialSlugs) {
     if (row.status === 'pending') continue;
     if (row.status !== 'approved' || !nonempty(row.recordedBy) || !nonempty(row.reviewedBy) ||
         row.recordedBy.trim() === row.reviewedBy.trim() || !nonempty(row.license) ||
-        !isCalendarDate(row.reviewedAt) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
+        !isCalendarDate(row.reviewedAt) || row.reviewedAt > today || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
       throw new Error('Missing independent instruction review or license: ' + row.id);
     }
     const audioPath = path.join(directory, row.file);
