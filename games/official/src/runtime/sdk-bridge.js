@@ -9,26 +9,35 @@
     if(event.source!==window.parent||port||event.data?.type!=='APRINCAR_CONNECT'||event.data?.protocolVersion!==1||!event.ports?.[0]) return;
     port=event.ports[0];
     window.AprincarAudio?.setMuted(event.data.muted===true);
-    port.onmessage=ev=>{const m=ev.data;if(m?.type==='host.audio'){window.AprincarAudio?.setMuted(m.muted===true);return;}if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
-    port.onmessageerror=()=>{for(const [id,p] of pending){clearTimeout(p.timer);p.reject(new Error('Game host connection failed'));pending.delete(id);}};
+    port.onmessage=ev=>{const m=ev.data;if(m?.type==='host.audio'){window.AprincarAudio?.setMuted(m.muted===true);return;}if(m?.type!=='host.response'||!m.requestId)return;const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);clearTimeout(p.retryTimer);m.ok?p.resolve(m.payload):p.reject(new Error(m.error||'Host error'));};
+    port.onmessageerror=()=>{for(const [id,p] of pending){clearTimeout(p.timer);clearTimeout(p.retryTimer);p.reject(new Error('Game host connection failed'));pending.delete(id);}};
     port.start();readyResolve();port.postMessage({type:'game.ready',payload:{protocolVersion:1}});
   });
-  async function request(type,payload={}){
+  async function request(type,payload={},stableRequestId){
     await Promise.race([connected,new Promise(r=>setTimeout(r,350))]);
     if(!port){emitDemo(type,payload);return {demo:true};}
-    const requestId=crypto.randomUUID();
+    const requestId=stableRequestId??crypto.randomUUID();
+    if(typeof requestId!=='string'||!requestId.length||requestId.length>128)throw new Error('Invalid request ID');
+    if(pending.has(requestId))throw new Error('Request ID already pending');
+    // Capture the attempt once. A retry must have the same ID and exact payload.
+    const message={type,requestId,payload:structuredClone(payload)};
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{pending.delete(requestId);reject(new Error('Game host request timed out'));},REQUEST_TIMEOUT_MS);
-      pending.set(requestId,{resolve,reject,timer});
-      try{port.postMessage({type,requestId,payload});}
-      catch(error){clearTimeout(timer);pending.delete(requestId);reject(error);}
+      const fail=error=>{const item=pending.get(requestId);if(!item)return;pending.delete(requestId);clearTimeout(item.timer);clearTimeout(item.retryTimer);reject(error);};
+      const timer=setTimeout(()=>fail(new Error('Game host request timed out')),REQUEST_TIMEOUT_MS);
+      const retryTimer=(type==='evidence.submit'||type==='reward.request')?setTimeout(()=>{
+        if(!pending.has(requestId))return;
+        try{port.postMessage(message);}catch(error){fail(error);}
+      },REQUEST_TIMEOUT_MS/2):undefined;
+      pending.set(requestId,{resolve,reject,timer,retryTimer});
+      try{port.postMessage(message);}
+      catch(error){fail(error);}
     });
   }
   window.aprincar={
     request,
     session:{start:(p={})=>request('session.start',p),complete:(p={})=>request('session.complete',p),abandon:(p={})=>request('session.abandon',p)},
-    evidence:{submit:p=>request('evidence.submit',p)},
-    rewards:{request:p=>request('reward.request',p)},
+    evidence:{submit:(p,id)=>request('evidence.submit',p,id)},
+    rewards:{request:(p,id)=>request('reward.request',p,id)},
     storage:{get:key=>request('storage.get',{key}),set:(key,value)=>request('storage.set',{key,value}),remove:key=>request('storage.remove',{key})},
     capability:{request:(name,payload)=>request('capability.request',{name,payload})},
     demoEvents
