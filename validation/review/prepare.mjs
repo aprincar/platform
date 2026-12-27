@@ -1,0 +1,114 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { verifyCloudflarePackage } from '../../scripts/verify-cloudflare-package.mjs';
+import { bands, reviewMatrix } from './matrix.mjs';
+import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const candidate = resolve(process.argv[2] ?? '.');
+const sha = git('-C', candidate, 'rev-parse', 'HEAD');
+const head = git('rev-parse', 'HEAD');
+if (git('-C', candidate, 'status', '--porcelain') || git('status', '--porcelain'))
+  throw Error('Use clean checkouts');
+const bundle = join(candidate, 'dist/cloudflare');
+const registry = verifyCloudflarePackage(bundle, sha);
+const curriculum = 'content/curriculum-bncc/draft-official-review.json';
+const draft = JSON.parse(readFileSync(curriculum, 'utf8'));
+const rows = reviewMatrix(registry, draft);
+git(
+  'diff',
+  '--exit-code',
+  '--quiet',
+  sha,
+  head,
+  '--',
+  curriculum,
+  'docs/product/drafts',
+  'validation/journeys',
+  'games/official/src/config',
+  'apps/app/src/assets/fonts',
+  'apps/app/public/brand',
+);
+await import('../journeys/build.mjs');
+const destination = resolve('dist/review', sha, head);
+mkdirSync(resolve('dist/review', sha), { recursive: true });
+mkdirSync(destination);
+const hashes = [];
+function write(name, bytes) {
+  writeFileSync(join(destination, name), bytes, { flag: 'wx' });
+  hashes.push(createHash('sha256').update(bytes).digest('hex') + '  ' + name);
+}
+const forms = { status: 'pending', reviewer: null, date: null, conditions: null };
+const dossier = {
+  schema: 1,
+  candidate: sha,
+  reviewKit: head,
+  release: 'NO-GO',
+  scope: draft.scope,
+  source: draft.source,
+  sourceVersion: draft.sourceVersion,
+  pageConvention: draft.pageConvention,
+  rows,
+  internalOnly: literacyGames.map((g) => ({ slug: g.slug, objective: g.objective, ...forms })),
+  journeys: bands.map((b) => ({ band: b.join('–'), ...forms })),
+  decisions: [
+    'jurídico',
+    'pedagogia',
+    'linguagem',
+    'direitos de uso',
+    'acessibilidade',
+    'aparelhos',
+    'piloto',
+    'operações',
+    'publicação',
+  ].map((role) => ({ role, ...forms })),
+};
+write('dossie.json', JSON.stringify(dossier, null, 2) + '\n');
+const table = rows
+  .map((r) =>
+    [
+      r.title,
+      r.ages.join(', '),
+      r.skill + (r.secondary ? ' (apoio)' : ''),
+      r.code ? r.code + ' (PDF ' + r.page + ')' : 'Sem código',
+      r.objective,
+      r.limitation,
+      r.transfer,
+      'Pendente',
+    ]
+      .map((s) => s.replaceAll('|', '&#124;'))
+      .join(' | '),
+  )
+  .join('\n');
+write(
+  'MATRIZ.md',
+  [
+    '# Aprincar • revisão independente',
+    '',
+    'Candidato ' + sha + ' • Kit ' + head,
+    '',
+    draft.scope,
+    '',
+    draft.source + ' • ' + draft.sourceVersion + '. ' + draft.pageConvention,
+    '',
+    'Idades de catálogo em avaliação, com mediação adulta aos 2 e 3 anos. Um acerto isolado não demonstra domínio. A adequação de cada código à idade e ao contexto deve ser julgada individualmente.',
+    '',
+    'Jogo | Idades | Habilidade | Proposta | Objetivo | Limite | Transferência com adulto | Parecer',
+    '--- | --- | --- | --- | --- | --- | --- | ---',
+    table,
+    '',
+  ].join('\n'),
+);
+for (const [name, path] of Object.entries({
+  'ROTEIRO.md': 'validation/review/README.md',
+  'JORNADAS.html': 'dist/journeys/index.html',
+  'INVENTARIO.md': 'docs/privacy/INVENTARIO_TRATAMENTO.md',
+  'DADOS.md': 'docs/privacy/LOCAL_DATA.md',
+  'OPERACAO.md': 'docs/OPERATIONS.md',
+  'CRITERIOS.md': 'docs/product/APRINCAR_PLANO_DIRETOR_2_A_14.md',
+  'REGISTRY.json': join(bundle, 'registry.json'),
+}))
+  write(name, readFileSync(path));
+writeFileSync(join(destination, 'SHA256SUMS'), hashes.join('\n') + '\n', { flag: 'wx' });
+console.log(destination, rows.length, 'pending');
