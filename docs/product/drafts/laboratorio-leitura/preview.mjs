@@ -40,7 +40,12 @@ function render() {
     $('fontes').append(card);
   }
   $('opcoes').replaceChildren();
-  for (const opcao of atividade.opcoes) {
+  const opcoes = [...atividade.opcoes];
+  for (let i = opcoes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [opcoes[i], opcoes[j]] = [opcoes[j], opcoes[i]];
+  }
+  for (const opcao of opcoes) {
     const label = document.createElement('label');
     label.className = 'choice';
     const input = document.createElement('input');

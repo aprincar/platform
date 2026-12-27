@@ -136,3 +136,26 @@ test('layouts and targets fit at phone, landscape, tablet and desktop sizes', as
     await page.close();
   }
 });
+
+test('the answer position varies without changing which option is checked', async () => {
+  const orders = [];
+  for (const random of [0, 0.999]) {
+    const page = await browser.newPage();
+    await page.addInitScript((value) => {
+      Math.random = () => value;
+    }, random);
+    await page.goto(url);
+    orders.push(
+      await page.locator('input[name=escolha]').evaluateAll((inputs) => inputs.map((input) => input.value)),
+    );
+    await page.locator(`input[name=escolha][value="${atividades[0].respostaEstruturada}"]`).check();
+    await page.getByRole('button', { name: 'Conferir escolha' }).click();
+    assert.match(await page.getByRole('status').innerText(), /pendentes de revisão humana/);
+    await page.close();
+  }
+  assert.notEqual(
+    orders[0].indexOf(atividades[0].respostaEstruturada),
+    orders[1].indexOf(atividades[0].respostaEstruturada),
+  );
+  assert.deepEqual([...orders[0]].sort(), [...orders[1]].sort());
+});
