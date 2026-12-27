@@ -7,7 +7,7 @@ for (const [width, height] of [
   [568, 320],
   [820, 1180],
   [1280, 800],
-]) {
+] as const) {
   test(`guided painting layout ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await completeOnboarding(page, 'Teste', 5);
@@ -105,8 +105,46 @@ test.describe('touch interaction', () => {
         canvas!.y + (target.y! * canvas!.height) / state.viewport!.height,
       );
     };
+    // A stale outline can mislead a child even if the accessible buttons update.
+    const outlinedColors = async (filename: string) => {
+      const shot = await frame.locator('canvas').screenshot({
+        path: test.info().outputPath(filename),
+        scale: 'css',
+      });
+      return page.evaluate(
+        async ({ data, targets, viewport }) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          const surface = document.createElement('canvas');
+          surface.width = viewport.width;
+          surface.height = viewport.height;
+          const ctx = surface.getContext('2d')!;
+          ctx.drawImage(image, 0, 0, surface.width, surface.height);
+          return targets
+            .filter(({ x, y, w, h }) => {
+              const { data } = ctx.getImageData(x! - w! / 2, y! - h! / 2, w!, h!);
+              let navyPixels = 0;
+              for (let i = 0; i < data.length; i += 4) {
+                if (data[i]! < 70 && data[i + 1]! < 70 && data[i + 2]! < 110 && data[i + 3]! > 200)
+                  navyPixels++;
+              }
+              return navyPixels > 100;
+            })
+            .map((target) => target.value);
+        },
+        {
+          data: shot.toString('base64'),
+          targets: state.targets.filter((t) => t.kind === 'palette-choice'),
+          viewport: state.viewport!,
+        },
+      );
+    };
+    await expect.poll(() => outlinedColors('selected-blue.png')).toEqual(['azul']);
     await tap('palette-choice', 'verde');
     await expect(frame.getByRole('button', { name: 'Tinta verde' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(frame.getByRole('button', { name: 'Tinta azul' })).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => outlinedColors('selected-green.png')).toEqual(['verde']);
     await tap('paint-region', 'jardim');
     await expect(frame.getByRole('button', { name: /Região jardim.*pintada de verde/ })).toBeAttached();
     await page.screenshot({ path: test.info().outputPath('painting-touch.png') });
