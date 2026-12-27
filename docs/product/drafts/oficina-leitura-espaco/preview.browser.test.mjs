@@ -126,7 +126,7 @@ test('keyboard, emulated touch, geometry and screenshots in five viewports', asy
         const box = await element.boundingBox();
         assert.ok(box && box.width >= 48 && box.height >= 48, `${id} target at ${width}`);
       }
-      if (screenshots && ['mapa', 'cubo'].includes(id))
+      if (screenshots && ['historia', 'mapa', 'cubo'].includes(id))
         await page.screenshot({ path: `${screenshots}/${id}-${width}x${height}.png`, fullPage: true });
     }
     await page.locator('#atividade').selectOption('cubo');
@@ -138,4 +138,25 @@ test('keyboard, emulated touch, geometry and screenshots in five viewports', asy
     assert.equal(await page.locator('#cubo-contagem').innerText(), '2 de 6 quadrados escolhidos.');
     await page.close();
   }
+});
+
+test('reading choices vary by position while preserving the correct answer', async () => {
+  const orders = [];
+  for (const random of [0, 0.999]) {
+    const page = await browser.newPage();
+    await page.addInitScript((value) => {
+      Math.random = () => value;
+    }, random);
+    await page.goto(url);
+    orders.push(
+      await page.locator('input[name=objeto]').evaluateAll((inputs) => inputs.map((input) => input.value)),
+    );
+    await page.getByLabel('biblioteca', { exact: true }).check();
+    await page.getByLabel('sexta-feira', { exact: true }).check();
+    await page.getByRole('button', { name: 'Conferir escolhas' }).click();
+    assert.equal((await page.locator('#leitura-status').innerText()).match(/informação aparece/g)?.length, 2);
+    await page.close();
+  }
+  assert.notEqual(orders[0].indexOf('biblioteca'), orders[1].indexOf('biblioteca'));
+  assert.deepEqual([...orders[0]].sort(), [...orders[1]].sort());
 });

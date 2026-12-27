@@ -21,7 +21,12 @@ for (const pergunta of historia.perguntas) {
   const legend = document.createElement('legend');
   legend.textContent = pergunta.pergunta;
   fieldset.append(legend);
-  for (const opcao of pergunta.opcoes) {
+  const opcoes = [...pergunta.opcoes];
+  for (let i = opcoes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [opcoes[i], opcoes[j]] = [opcoes[j], opcoes[i]];
+  }
+  for (const opcao of opcoes) {
     const label = document.createElement('label');
     label.className = 'choice';
     const input = document.createElement('input');
