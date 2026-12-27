@@ -4991,3 +4991,69 @@ a {
     text-align: left !important;
   }
 }
+
+/* Parent history keeps the controls in place while changing pages. */
+.skill-history-nav,
+.skill-history-nav > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.skill-history-nav {
+  justify-content: space-between;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.skill-history-nav button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ap-border);
+  border-radius: 12px;
+  background: var(--ap-primary-soft);
+  color: var(--ap-primary-strong);
+  cursor: pointer;
+}
+.skill-history-nav button[aria-disabled='true'] {
+  color: var(--ap-muted);
+  background: var(--ap-surface);
+  cursor: default;
+}
+.skill-history-nav button[aria-disabled='false']:is(:hover, :active) {
+  background: var(--ap-action-bg);
+  color: var(--ap-action-text);
+}
+.skill-history-nav button:focus-visible {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+}
+.skill-history .skill-evidence-item {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.skill-history .skill-evidence-item strong {
+  font-size: 0.875rem;
+}
+.skill-history .skill-evidence-item small {
+  color: var(--ap-text);
+  font-size: 0.75rem;
+}
+.skill-history .mantine-Badge-root {
+  color: var(--ap-text);
+  background: var(--ap-surface);
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 4px 8px;
+  text-transform: none;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.skill-history .mantine-Badge-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

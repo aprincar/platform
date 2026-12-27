@@ -1,10 +1,10 @@
-import { Badge, Button, Group, Progress, Stack, Text } from '@mantine/core';
-import { ArrowLeft, BookOpen, CheckCircle, Clock, Sparkles, Star } from 'lucide-react';
-import { Link, useParams, useNavigate } from '@tanstack/react-router';
+import { Button, Group, Progress, Text } from '@mantine/core';
+import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { useParams, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
-import { db } from '@aprincar/storage';
+import { db, readSkillHistory, type HistoryRequest } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
-import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
+import type { SkillState } from '@aprincar/extension-contracts';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressState, SkillEvidenceList } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
@@ -14,17 +14,21 @@ export function ParentSkillDetail() {
   const navigate = useNavigate();
   const { profile, registry } = useAppStore();
 
+  const [cursor, setCursor] = useState<{ profileId: string; skillId: string; request?: HistoryRequest }>();
+  const selected = cursor?.profileId === profile?.id && cursor?.skillId === skillId ? cursor : undefined;
   const [snapshot, setSnapshot] = useState<{
     profileId: string;
     skillId: string;
     state: SkillState | null;
-    evidence: EvidenceEvent[];
+    history: Awaited<ReturnType<typeof readSkillHistory>>;
+    selected?: typeof cursor;
   } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const key = profile ? profile.id + ':' + skillId : null;
   const current = snapshot?.profileId === profile?.id && snapshot?.skillId === skillId ? snapshot : null;
   const state = current?.state ?? null;
-  const evidences = (current?.evidence ?? []).map((ev) => ({
+  const loadingPage = current?.selected !== selected && failedKey !== key;
+  const evidences = (current?.history.evidence ?? []).map((ev) => ({
     id: ev.id,
     gameTitle: registry.find((game) => game.id === ev.gameId)?.name['pt-BR'] ?? ev.gameId,
     date: new Date(ev.occurredAt).toLocaleString('pt-BR'),
@@ -48,17 +52,16 @@ export function ParentSkillDetail() {
     setFailedKey(null);
     void db
       .transaction('r', [db.skillStates, db.evidence], async () => {
-        const [state, evidence] = await Promise.all([
+        const [state, history] = await Promise.all([
           db.skillStates.where('[profileId+skillId]').equals([profileId, skillId]).first(),
-          db.evidence.where('[profileId+skillId]').equals([profileId, skillId]).toArray(),
+          readSkillHistory(db, profileId, skillId, selected?.request),
         ]);
         return {
           profileId,
           skillId,
           state: state ? visibleSkillState(state) : null,
-          evidence: evidence
-            .filter((ev) => ev.trust !== 'experimental')
-            .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
+          history,
+          selected,
         };
       })
       .then((value) => {
@@ -70,7 +73,7 @@ export function ParentSkillDetail() {
     return () => {
       active = false;
     };
-  }, [profile?.id, skillId]);
+  }, [profile?.id, skillId, selected]);
 
   const skillTitle = skill?.label['pt-BR'] ?? skillId;
   const skillDesc = skill?.description['pt-BR'] ?? 'Habilidade de desenvolvimento na infância.';
@@ -167,13 +170,45 @@ export function ParentSkillDetail() {
             </div>
           </div>
 
-          <div className="parent-card approved-parent-card">
-            <h3>Histórico de evidências registradas ({evidences.length})</h3>
-            <Text size="sm" c="dimmed" mb="md">
+          <div className="parent-card approved-parent-card skill-history">
+            <h3>Histórico de evidências registradas ({current.history.total})</h3>
+            <Text size="sm" mb="md">
               O histórico distingue tentativas, prática com apoio e observações. Atividades experimentais não
               entram nesta avaliação.
             </Text>
 
+            {current.history.pages > 1 && (
+              <nav aria-label="Páginas do histórico" className="skill-history-nav">
+                <span role="status" aria-atomic="true">
+                  {loadingPage ? 'Carregando…' : `Página ${current.history.page} de ${current.history.pages}`}
+                </span>
+                <div>
+                  {(
+                    [
+                      ['Primeira página', ChevronFirst, undefined, !!current.history.previous],
+                      ['Página anterior', ChevronLeft, current.history.previous, !!current.history.previous],
+                      ['Próxima página', ChevronRight, current.history.next, !!current.history.next],
+                      ['Última página', ChevronLast, { direction: 'last' }, !!current.history.next],
+                    ] as const
+                  ).map(([label, Icon, target, allowed]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-label={label}
+                      title={label}
+                      aria-disabled={!allowed || loadingPage}
+                      onClick={() => {
+                        if (allowed && !loadingPage)
+                          setCursor({ profileId: current.profileId, skillId, request: target });
+                      }}
+                    >
+                      <Icon aria-hidden="true" size={20} />
+                    </button>
+                  ))}
+                </div>
+              </nav>
+            )}
+            {failedKey === key && <p role="alert">Não foi possível abrir esta página. Tente novamente.</p>}
             {evidences.length === 0 ? (
               <div className="empty-state">
                 Ainda não há evidências registradas para esta habilidade. Continue brincando com atividades
