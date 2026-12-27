@@ -250,12 +250,26 @@ function Illustration({ entry }: { entry: RegistryEntry }) {
   return <ShapeCluster />;
 }
 
-export function GameCard({ entry, compact = false }: { entry: RegistryEntry; compact?: boolean }) {
+export function GameCard({
+  entry,
+  compact = false,
+  availability,
+}: {
+  entry: RegistryEntry;
+  compact?: boolean;
+  availability?: boolean | 'checking';
+}) {
   const store = useAppStore();
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState(availability === true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
+    // Home already checks the eligible catalog when ranking games. Do not
+    // re-open every cached bundle while rendering its hidden placeholders.
+    if (availability !== undefined) {
+      setOffline(availability === true);
+      return;
+    }
     let active = true;
     void store
       .isOfflineReady(entry)
@@ -268,7 +282,7 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
     return () => {
       active = false;
     };
-  }, [entry.id, entry.version, entry.integrity, entry.manifestIntegrity]);
+  }, [entry.id, entry.version, entry.integrity, entry.manifestIntegrity, availability]);
   const family = familyForGame(entry.id);
   const primarySkill = entry.skills[0] ? getSkill(entry.skills[0]) : undefined;
   const name = entry.name['pt-BR'] ?? entry.id.split('.').at(-1)?.replaceAll('-', ' ');
@@ -283,7 +297,7 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
         className="approved-game-thumb"
         aria-label={`Jogar ${name}`}
       >
-        <Illustration entry={entry} />
+        {availability !== 'checking' && <Illustration entry={entry} />}
       </Link>
       <div className="approved-game-card-content">
         <div className="approved-game-card-copy">

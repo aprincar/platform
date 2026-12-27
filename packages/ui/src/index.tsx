@@ -756,14 +756,15 @@ export function GameExitDialog({
       withCloseButton={false}
       closeOnClickOutside={false}
       radius="xl"
-      overlayProps={{ backgroundOpacity: 0.65, blur: 8 }}
+      overlayProps={{ backgroundOpacity: 0.72 }}
+      transitionProps={{ duration: 0 }}
     >
       <Text>Você pode voltar a brincar quando quiser.</Text>
       <Group justify="flex-end" mt="lg">
-        <Button variant="subtle" color="gray" onClick={onCancel} data-autofocus>
+        <Button mih={44} variant="subtle" color="gray" onClick={onCancel} data-autofocus>
           Continuar jogando
         </Button>
-        <Button className="ap-primary" onClick={onConfirm}>
+        <Button mih={44} className="ap-primary" onClick={onConfirm}>
           Sair e voltar
         </Button>
       </Group>

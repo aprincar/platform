@@ -31,6 +31,7 @@ export function Home() {
     age: number | undefined;
     offline: boolean;
     registry: typeof registry;
+    offlineReadyIds?: ReadonlySet<string>;
     value: LearningRecommendation | null;
   } | null>(null);
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -50,7 +51,11 @@ export function Home() {
       db.skillStates.where('profileId').equals(profile.id).toArray(),
       loadTrailEvidence(profile.id),
       db.sessions.where('profileId').equals(profile.id).toArray(),
-      Promise.all(registry.map(async (entry) => [entry.id, await isOfflineReady(entry)] as const)),
+      Promise.all(
+        registry
+          .filter((entry) => isAgeEligible(entry, profile.age))
+          .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
+      ),
     ])
       .then(([skillStates, evidence, sessions, cached]) => {
         if (!active) return;
@@ -63,6 +68,7 @@ export function Home() {
           age: profile.age,
           offline,
           registry,
+          offlineReadyIds,
           value: recommendNextExperience({
             profile,
             registry,
@@ -201,7 +207,18 @@ export function Home() {
             style={{ visibility: loadingRecommendation ? 'hidden' : undefined }}
           >
             {featured.map((entry) => (
-              <GameCard key={entry.id} entry={entry} compact />
+              <GameCard
+                key={entry.id}
+                entry={entry}
+                compact
+                availability={
+                  loadingRecommendation
+                    ? 'checking'
+                    : recommendationReady
+                      ? recommendation.offlineReadyIds?.has(entry.id)
+                      : undefined
+                }
+              />
             ))}
           </div>
         </div>

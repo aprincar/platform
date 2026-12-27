@@ -1,0 +1,62 @@
+import { test, expect } from '@playwright/test';
+import { completeOnboarding, openGame, waitForGameInput } from './helpers';
+
+test.use({ hasTouch: true });
+test('the first tap on confirm returns home with no additional timed segment', async ({ page }, info) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await completeOnboarding(page, 'Teste', 5);
+  const { iframe, frame } = await openGame(page, 'aprincar.guided-painting', 'Pintura por Cores');
+  await waitForGameInput(frame);
+  const records = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((resolve, reject) => {
+          const db = indexedDB.open('aprincar');
+          db.onerror = () => reject(db.error);
+          db.onsuccess = () => {
+            const query = db.result.transaction('sessions').objectStore('sessions').getAll();
+            query.onsuccess = () =>
+              resolve(
+                query.result
+                  .filter((r) => r.source === 'host')
+                  .map((r) => r.id)
+                  .sort(),
+              );
+            query.onerror = () => reject(query.error);
+            db.result.close();
+          };
+        }),
+    );
+  const before = await records();
+  expect(before.length).toBeGreaterThan(0);
+  const exit = page.getByRole('button', { name: 'Sair do jogo' });
+  await exit.click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Sair e voltar' });
+  await expect(confirm).toBeVisible();
+  const moved = await confirm.evaluate(async (button) => {
+    const frames: number[][] = [];
+    for (let n = 0; n < 8; n++) {
+      await new Promise(requestAnimationFrame);
+      const { x, y, width, height } = button.getBoundingClientRect();
+      frames.push([x, y, width, height]);
+    }
+    return frames.some((rect) => rect.some((v, i) => Math.abs(v - frames[0]![i]!) > 0.5));
+  });
+  for (const control of await dialog.getByRole('button').all()) {
+    const box = await control.boundingBox();
+    expect.soft(box?.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: info.outputPath('dialog.png') });
+  expect.soft(moved).toBe(false);
+  await dialog.getByRole('button', { name: 'Continuar jogando' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => (await records()).length).toBe(before.length + 1);
+  const resumed = await records();
+  await exit.click();
+  await confirm.tap();
+  await expect(iframe).toHaveCount(0);
+  await expect(page.locator('.approved-home')).toBeVisible();
+  expect(await records()).toEqual(resumed);
+});
