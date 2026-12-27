@@ -38,13 +38,22 @@ async function readResource(url: string, kind: Resource, signal?: AbortSignal, e
     throw new Error('Invalid ' + kind + ' response');
   }
   const reader = response.body.getReader();
+  // Some transports do not propagate abort to an already returned stream.
+  const cancel = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener('abort', cancel, { once: true });
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let bytes = 0;
   let text = '';
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
+      if (done) {
+        signal?.throwIfAborted();
+        return text + decoder.decode();
+      }
       bytes += value.byteLength;
       if (bytes > limit) throw new Error('Response too large for ' + kind);
       text += decoder.decode(value, { stream: true });
@@ -53,6 +62,7 @@ async function readResource(url: string, kind: Resource, signal?: AbortSignal, e
     void reader.cancel().catch(() => undefined);
     throw error;
   } finally {
+    signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 }
@@ -101,12 +111,20 @@ async function requestCatalog(url: string, signal: AbortSignal, external = false
   signal.throwIfAborted();
   if (!external && !localPath(url, 'registry.json')) throw new Error('Invalid registry route');
   const controller = new AbortController();
-  const abort = () => controller.abort();
+  let abort = () => {};
+  const cancelled = new Promise<never>((_resolve, reject) => {
+    abort = () => {
+      controller.abort();
+      reject(new Error('Catalog request aborted'));
+    };
+  });
   if (signal.aborted) abort();
   else signal.addEventListener('abort', abort, { once: true });
   const timer = globalThis.setTimeout(abort, 6000);
   try {
-    return JSON.parse(await readResource(url, 'catalog', controller.signal, external));
+    const body = await Promise.race([readResource(url, 'catalog', controller.signal, external), cancelled]);
+    signal.throwIfAborted();
+    return JSON.parse(body);
   } finally {
     globalThis.clearTimeout(timer);
     signal.removeEventListener('abort', abort);

@@ -55,3 +55,13 @@ test('a decimal alone cannot stand in for a coherent fraction and its representa
       assert.equal(verifyFraction(i, String(n), invalid, v).ok, false);
   }
 });
+
+test('positive integer spellings with leading zeroes preserve value and bounds', () => {
+  assert.deepEqual(verifyPanel(0, 3, 2, '0006', '00010'), yes);
+  assert.deepEqual(verifyFraction(0, '00001', '00002', '0,5'), yes);
+  assert.equal(verifyPanel(0, 3, 2, '0007', '00010').ok, false);
+  for (const bad of ['0', '0000', '-1', '+1', '1.0', '1e0', '0x1', 'Infinity', '00010000']) {
+    assert.equal(verifyFraction(0, bad, '2', '0,5').ok, false, bad);
+    assert.equal(verifyFraction(0, '1', bad, '0,5').ok, false, bad);
+  }
+});

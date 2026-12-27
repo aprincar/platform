@@ -265,3 +265,56 @@ test('the Hub restricts optional listings to configured HTTPS origins without sh
     ],
   );
 });
+
+test('a stalled registry stream falls back to saved catalog even if transport ignores abort', async (t) => {
+  let cancelled = false;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          start() {},
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      ),
+  );
+  const saved = {
+    get: async () => [current],
+    put: async () => assert.fail('must not overwrite saved catalog'),
+  };
+  const outcome = await Promise.race([
+    loadOfficialCatalog('/registry.json', signal(), saved),
+    new Promise<'hung'>((resolve) => setTimeout(() => resolve('hung'), 6500)),
+  ]);
+  assert.deepEqual(outcome, [current]);
+  assert.equal(cancelled, true);
+});
+
+test('cancelling a pending catalog request returns saved data and ignores a late response', async (t) => {
+  let release!: (response: Response) => void;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+  );
+  const controller = new AbortController();
+  let writes = 0;
+  const pending = loadOfficialCatalog('/registry.json', controller.signal, {
+    get: async () => [current],
+    put: async () => {
+      writes++;
+    },
+  });
+  controller.abort();
+  assert.deepEqual(await pending, [current]);
+  release(json(registry));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(writes, 0);
+});

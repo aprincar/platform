@@ -11,7 +11,7 @@ function rotate(task) {
   return task.opcoes.slice(start).concat(task.opcoes.slice(0, start));
 }
 
-function investigation(variants, { add, button, report }) {
+function investigation(variants, { add, button, report, feedback }) {
   const year = add('select', '', add('label', 'Ano proposto'));
   for (const task of variants) add('option', task.ano + 'º ano', year);
   const body = add('div', '', undefined, 'investigation');
@@ -21,6 +21,19 @@ function investigation(variants, { add, button, report }) {
     const task = variants[year.selectedIndex];
     const sources = new Set();
     let choice;
+    let reviewWarning = false;
+    function choiceFeedback(option) {
+      const result = checkChoice(task.id, option.id);
+      return (
+        'A escolha ' +
+        result.escolha +
+        '. Justificativa ' +
+        result.justificativa +
+        '. Avaliação final ' +
+        result.avaliacaoFinal +
+        '.'
+      );
+    }
     const work = add('div', '', body);
     const review = add('div', '', body);
     add('p', 'Antes de começar • ' + task.requisito, work, 'hint');
@@ -43,7 +56,12 @@ function investigation(variants, { add, button, report }) {
           if (sources.has(source)) sources.delete(source);
           else sources.add(source);
           select.setAttribute('aria-pressed', String(sources.has(source)));
-          report('');
+          if (reviewWarning) {
+            // Restore the still-selected choice without moving the reader away from the source.
+            if (choice) feedback.textContent = choiceFeedback(choice);
+            else report('');
+            reviewWarning = false;
+          }
         },
         card,
       );
@@ -58,17 +76,9 @@ function investigation(variants, { add, button, report }) {
         option.texto,
         () => {
           choice = option;
-          const result = checkChoice(task.id, option.id);
+          reviewWarning = false;
           for (const node of choices.children) node.setAttribute('aria-pressed', String(node === control));
-          report(
-            'A escolha ' +
-              result.escolha +
-              '. Justificativa ' +
-              result.justificativa +
-              '. Avaliação final ' +
-              result.avaliacaoFinal +
-              '.',
-          );
+          report(choiceFeedback(option));
         },
         choices,
       );
@@ -88,8 +98,15 @@ function investigation(variants, { add, button, report }) {
     button('Preparar revisão', prepareReview, work, 'primary');
 
     function prepareReview() {
-      if (!choice) return report('Escolha uma das alternativas antes de preparar a revisão.');
-      if (!sources.size) return report('Marque ao menos uma fonte para discutir com outra pessoa.');
+      if (!choice) {
+        reviewWarning = true;
+        return report('Escolha uma das alternativas antes de preparar a revisão.');
+      }
+      if (!sources.size) {
+        reviewWarning = true;
+        return report('Marque ao menos uma fonte para discutir com outra pessoa.');
+      }
+      reviewWarning = false;
       report('');
       // Only the cited sources and the chosen answer belong on the review sheet.
       work.remove();
@@ -134,6 +151,7 @@ function investigation(variants, { add, button, report }) {
         () => {
           review.replaceChildren();
           review.before(work);
+          feedback.textContent = choiceFeedback(choice);
           choices.querySelector('[aria-pressed=true]').focus();
         },
         review,
