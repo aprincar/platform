@@ -22,6 +22,7 @@
       this.level = 1;
       this.attempts = 0;
       this.consecutiveFailures = 0;
+      this.roundVisualCueShown = false;
       this.locked = false;
       this.stars = 0;
       this.testTargets = [];
@@ -220,6 +221,10 @@
       this.input.off('pointerdown');
       this.input.off('pointermove');
       this.input.off('pointerup');
+      if (this.roundAssistanceHint) {
+        this.tweens.killTweensOf(this.roundAssistanceHint);
+        this.roundAssistanceHint = null;
+      }
       if (this.roundGroup) this.roundGroup.destroy(true);
       this.roundGroup = this.add.container(0, 0);
       this.statusText.setText('');
@@ -227,6 +232,7 @@
       this.gameFeedback?.removeAttribute('data-instruction-notice');
       this.locked = false;
       this.attempts = 0;
+      this.roundVisualCueShown = false;
       this.consecutiveFailures = 0;
       this.testTargets = [];
       this.challenge = null;
@@ -281,8 +287,9 @@
 
     async recordOutcome(result, metadata = {}, options = {}) {
       const failuresBeforeAttempt = this.consecutiveFailures;
-      const assistance = options.assistance ??
-        (result !== 'observed' && failuresBeforeAttempt >= 2 ? 'visual-cue' : 'none');
+      const retry = result !== 'observed' && failuresBeforeAttempt > 0;
+      const visualCueShown = result !== 'observed' && this.roundVisualCueShown === true;
+      const assistance = options.assistance ?? (visualCueShown ? 'visual-cue' : 'none');
       const independent = options.independent ??
         (result === 'observed' ? true : failuresBeforeAttempt === 0);
 
@@ -295,7 +302,7 @@
         difficulty: options.difficulty ?? this.challenge?.difficulty ?? 0.35,
         confidence: options.confidence ?? (result === 'failure' ? 0.8 : 0.95),
         attempts: this.attempts,
-        metadata: { level: this.level, ...metadata }
+        metadata: { level: this.level, ...metadata, retry, visualCueShown }
       };
 
       const response = await aprincar.evidence.submit(payload);
@@ -317,12 +324,15 @@
     }
 
     showRoundAssistance() {
+      if (this.roundAssistanceHint?.active) return;
       const correctTarget = this.testTargets.find(
         (target) => target.kind === 'choice' && target.value === this.challenge?.answer
       );
-      if (correctTarget && window.AprincarFeedback) {
-        window.AprincarFeedback.showAssistanceHint(this, correctTarget);
-      }
+      if (!correctTarget) return;
+      const hint = window.AprincarFeedback?.showAssistanceHint?.(this, correctTarget);
+      if (!hint) return;
+      this.roundAssistanceHint = hint;
+      this.roundVisualCueShown = true;
     }
 
     async submitResult(ok, metadata = {}, { retryMessage } = {}) {

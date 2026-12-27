@@ -90,7 +90,7 @@ test('comparison teaches one-to-one matching after two errors and records assist
           assistance: string;
           independent: boolean;
           attempts: number;
-          metadata?: { scaffold?: boolean };
+          metadata?: { scaffold?: boolean; retry?: boolean; visualCueShown?: boolean };
         }>
       >((resolve, reject) => {
         const q = db.transaction('evidence', 'readonly').objectStore('evidence').getAll();
@@ -102,6 +102,8 @@ test('comparison teaches one-to-one matching after two errors and records assist
     }
   });
   const compared = rows.filter((row) => row.skillId === 'math.compare.quantities');
+  expect(compared.every((r) => r.metadata?.retry === r.attempts > 1)).toBe(true);
+  expect(compared.every((r) => r.metadata?.visualCueShown === (r.assistance === 'hint'))).toBe(true);
   expect(
     compared.filter((r) => r.result === 'failure' && r.assistance === 'none' && r.independent),
   ).toHaveLength(2);

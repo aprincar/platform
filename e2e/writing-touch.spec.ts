@@ -644,6 +644,76 @@ for (const game of [
       await expect
         .poll(readCounts)
         .toEqual({ evidence: original.evidence + 4, rewards: original.rewards + 1 });
+      const outcomes = await page.evaluate(async (gameId) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('aprincar');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        try {
+          const records = await new Promise<
+            {
+              gameId: string;
+              attempts: number;
+              result: string;
+              assistance: string;
+              independent: boolean;
+              metadata?: { retry?: boolean; visualCueShown?: boolean };
+            }[]
+          >((resolve, reject) => {
+            const req = db.transaction('evidence').objectStore('evidence').getAll();
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          return records
+            .filter((record) => record.gameId === gameId)
+            .sort((a, b) => a.attempts - b.attempts)
+            .map(({ attempts, result, assistance, independent, metadata }) => ({
+              attempts,
+              result,
+              assistance,
+              independent,
+              retry: metadata?.retry,
+              visualCueShown: metadata?.visualCueShown,
+            }));
+        } finally {
+          db.close();
+        }
+      }, game[0]);
+      expect(outcomes).toEqual([
+        {
+          attempts: 1,
+          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
+          assistance: 'none',
+          independent: true,
+          retry: false,
+          visualCueShown: false,
+        },
+        {
+          attempts: 2,
+          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
+          assistance: 'guided',
+          independent: false,
+          retry: true,
+          visualCueShown: false,
+        },
+        {
+          attempts: 3,
+          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
+          assistance: 'guided',
+          independent: false,
+          retry: true,
+          visualCueShown: false,
+        },
+        {
+          attempts: 4,
+          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'success',
+          assistance: 'guided',
+          independent: false,
+          retry: true,
+          visualCueShown: false,
+        },
+      ]);
     },
   );
 }

@@ -46,7 +46,9 @@
         units.push({bar, left: startX + start * (carWidth + gap) - carWidth / 2,
           top: railY - carHeight / 2 - 14, width: count * carWidth + (count - 1) * gap});
       }
+      if (units.length === 0) return;
       document.body.append(layer);
+      this.roundVisualCueShown = true;
       this.patternHintLayer = layer;
       const position = () => {
         const rect = this.game.canvas.getBoundingClientRect();

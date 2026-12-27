@@ -60,6 +60,7 @@ window.AprincarFeedback = (() => {
       const hint = scene.add.graphics();
       hint.lineStyle(4, 0xfbbf24, 0.85);
       hint.strokeRoundedRect(target.x - target.w / 2 - 6, target.y - target.h / 2 - 6, target.w + 12, target.h + 12, 12);
+      scene.roundGroup.add(hint);
       
       scene.tweens.add({
         targets: hint,
@@ -70,6 +71,7 @@ window.AprincarFeedback = (() => {
         repeat: 4,
         onComplete: () => hint.destroy()
       });
+      return hint;
     }
   };
 })();

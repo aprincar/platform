@@ -120,6 +120,40 @@ await scenario('Counting Animals: game progression does not wait for reward pers
   });
 });
 
+await scenario('Conte os Bichos: pista real em escolha e comparação', async () => {
+  await withGame('counting-animals', {}, async (page) => {
+    for (const level of [1, 7]) {
+      let state = await waitForInputReady(page);
+      while (state.level < level) {
+        const prior = state.level;
+        await mouseTap(page.client, choiceTarget(state, state.challenge.answer));
+        state = await waitFor(async () => {
+          const next = await page.state();
+          return next.level > prior && next.inputReady && next;
+        }, { label: 'counting-animals: advance to comparison' });
+      }
+      const priorCount = (await evidencePayloads(page)).length;
+      const wrong = wrongChoice(state);
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        await mouseTap(page.client, targetCenter(wrong));
+        await waitForEvidenceCount(page, priorCount + attempt);
+        await waitForInputReady(page);
+      }
+      if (level === 7) {
+        assert.equal(state.challenge.type, 'comparison');
+        assert.ok(await page.client.evaluate("document.querySelectorAll('[data-comparison-pair]').length"));
+      }
+      await mouseTap(page.client, choiceTarget(state, state.challenge.answer));
+      const evidence = (await waitForEvidenceCount(page, priorCount + 3)).slice(priorCount);
+      assert.deepEqual(evidence.map(item => item.assistance), ['none', 'none', 'visual-cue']);
+      assert.deepEqual(evidence.map(item => item.metadata.visualCueShown), [false, false, true]);
+      assert.deepEqual(evidence.map(item => item.metadata.retry), [false, true, true]);
+      assert.deepEqual(evidence.map(item => item.independent), [true, false, false]);
+    }
+  });
+});
+
+
 await scenario('Familia Quantidades: portrait mobile mantem alvos visiveis e tocaveis', async () => {
   for (const slug of ['counting-animals', 'fruit-basket', 'block-tower']) {
     await withGame(
@@ -206,6 +240,12 @@ await scenario('Cesta de Frutas: drag touch seleciona quantidade correta e concl
     const basket = targetCenter(targetBy(state, 'drop-zone', 'basket'));
     assert.ok(sources.length >= state.challenge.answer);
 
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await mouseTap(page.client, targetCenter(targetBy(state, 'action', 'Conferir')));
+      await waitForEvidenceCount(page, attempt);
+      await waitForInputReady(page);
+    }
+
     for (let i = 0; i < state.challenge.answer; i++) {
       await touchDrag(page.client, targetCenter(sources[i]), basket);
       await waitFor(async () => {
@@ -226,6 +266,11 @@ await scenario('Cesta de Frutas: drag touch seleciona quantidade correta e concl
     ));
     await mouseTap(page.client, targetCenter(targetBy(state, 'action', 'Conferir')));
     await waitForResult(page, 'success');
+    const evidence = await waitForEvidenceCount(page, 3);
+    assert.deepEqual(evidence.map((item) => item.assistance), ['none', 'none', 'none']);
+    assert.deepEqual(evidence.map((item) => item.independent), [true, false, false]);
+    assert.deepEqual(evidence.map((item) => item.metadata.retry), [false, true, true]);
+    assert.ok(evidence.every((item) => item.metadata.visualCueShown === false));
     await assertEvidence(page, 'success');
   });
 });
@@ -428,6 +473,7 @@ await scenario('Trem dos Padroes: attempts, assistance, drag e reset por rodada'
     assert.deepEqual(evidence.slice(0, 3).map((item) => item.attempts), [1, 2, 3]);
     assert.deepEqual(evidence.slice(0, 3).map((item) => item.independent), [true, false, false]);
     assert.deepEqual(evidence.slice(0, 3).map((item) => item.assistance), ['none', 'none', 'visual-cue']);
+    assert.deepEqual(evidence.slice(0, 3).map(item => item.metadata.visualCueShown), [false, false, true]);
     assert.equal((await page.state()).lastGesture, 'drag');
 
     state = await waitFor(async () => {

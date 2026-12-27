@@ -169,6 +169,7 @@
             Math.max(11, diameter * 0.65) + 'px/1 system-ui,sans-serif;' +
             (paired ? 'background:#166534;color:#fff' : 'background:#fff3cd;color:#78350f');
           this.controls.append(badge);
+          this.roundVisualCueShown = true;
           this.controlTargets.push({ button: badge, x, y, width: diameter, height: diameter });
         });
       });

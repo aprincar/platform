@@ -92,7 +92,7 @@ test('rotating the train preserves the challenge, attempts, hint and evidence', 
           assistance: string;
           independent: boolean;
           attempts: number;
-          metadata?: { scaffold?: boolean };
+          metadata?: { scaffold?: boolean; retry?: boolean; visualCueShown?: boolean };
         }>
       >((res, rej) => {
         const r = db.transaction('evidence').objectStore('evidence').getAll();
@@ -104,6 +104,8 @@ test('rotating the train preserves the challenge, attempts, hint and evidence', 
     }
   });
   expect(rows.filter((r) => r.result === 'failure')).toHaveLength(6);
+  expect(rows.every((r) => r.metadata?.retry === r.attempts > 1)).toBe(true);
+  expect(rows.every((r) => r.metadata?.visualCueShown === (r.assistance === 'hint'))).toBe(true);
   expect(
     rows.filter(
       (r) =>
