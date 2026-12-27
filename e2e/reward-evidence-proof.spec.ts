@@ -12,7 +12,7 @@ test('v2 rewards bind one committed evidence event across concurrent sessions an
     const gameId = 'aprincar.counting-animals';
     const manifest = {
       id: gameId,
-      version: '1.1.5',
+      version: '1.1.6',
       contributes: { skills: ['math.counting.1-10'] },
       permissions: [],
     };
@@ -173,6 +173,7 @@ test('legacy bundles retain their contract, while unrecognized versions and unpr
     const base = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
     const legacy = { ...base, version: '1.1.4' },
       modern = { ...base, version: '1.1.5' },
+      current = { ...base, version: '1.1.6' },
       unknown = { ...base, version: '2.0.0' };
     await service.handle({ type: 'session.start' }, legacy);
     const legacyReward = await service.handle(
@@ -203,6 +204,12 @@ test('legacy bundles retain their contract, while unrecognized versions and unpr
         modern,
       ),
     );
+    const currentRejected = await denied(() =>
+      service.handle(
+        { type: 'reward.request', requestId: 'current-missing', payload: { reason: 'round', amount: 2 } },
+        current,
+      ),
+    );
     const legacyReceiptRejectedByV2 = await denied(() =>
       service.handle(
         { type: 'reward.request', requestId: 'legacy', payload: { reason: 'round', amount: 2 } },
@@ -220,6 +227,7 @@ test('legacy bundles retain their contract, while unrecognized versions and unpr
       replay,
       unknownRejected,
       v2Rejected,
+      currentRejected,
       legacyReceiptRejectedByV2,
       legacyReceiptRejectedByUnknown,
       count: await db.rewards.count(),
@@ -229,6 +237,7 @@ test('legacy bundles retain their contract, while unrecognized versions and unpr
   expect(result.replay).toEqual(result.legacyReward);
   expect(result.unknownRejected).toBe(true);
   expect(result.v2Rejected).toBe(true);
+  expect(result.currentRejected).toBe(true);
   expect(result.legacyReceiptRejectedByV2).toBe(true);
   expect(result.legacyReceiptRejectedByUnknown).toBe(true);
   expect(result.count).toBe(1);
