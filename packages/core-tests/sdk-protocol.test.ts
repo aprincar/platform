@@ -415,3 +415,12 @@ test('generated official color, letter, pattern and comparison answers remain st
     }
   }
 });
+
+test('a symbol in letter hunt can only be retained as a distractor, never the prompt', () => {
+  for (const symbol of ['▲', '■', '★', '◆']) {
+    const sanitize = (selected: string, target: string) =>
+      protocol.evidenceMetadataForStorage({ selected, target }, 'aprincar.letter-hunt');
+    assert.deepEqual(sanitize(symbol, 'A'), { selected: symbol, target: 'A' });
+    assert.deepEqual(sanitize('A', symbol), { selected: 'A' });
+  }
+});

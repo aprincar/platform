@@ -192,3 +192,20 @@ test('pattern challenges alternate final and internal gaps without losing the re
   assert.deepEqual([...positions].sort(), ['final', 'internal']);
   assert.ok(internalPositions.size >= 2);
 });
+
+test('letter rounds vary script and position without making a symbol the target', () => {
+  const positions = new Map();
+  for (let seed = 1; seed <= 12000; seed++) {
+    const level = 6 + seed % 9;
+    const c = generateLetterChallenge({ rng: createSeededRandom(seed), seed, level });
+    assert.match(c.answer, /^[A-Z]$/);
+    assert.equal(c.options.filter(item => ['▲', '■', '★', '◆'].includes(item)).length, 1);
+    assert.equal(new Set(c.options).size, 6);
+    assert.ok(['sans', 'serif'].includes(c.typeface));
+    const key = c.answer + c.typeface;
+    if (!positions.has(key)) positions.set(key, new Set());
+    positions.get(key).add(c.options.indexOf(c.answer));
+  }
+  assert.equal(positions.size, 52);
+  for (const slots of positions.values()) assert.equal(slots.size, 6);
+});

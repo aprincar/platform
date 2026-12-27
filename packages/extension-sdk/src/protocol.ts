@@ -129,7 +129,13 @@ const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
   ['aprincar.counting-animals', choices(['left', 'right', 'equal'])],
   ['aprincar.color-match', choices(['violet', 'coral', 'sun', 'leaf', 'sky'])],
   ['aprincar.pattern-play', choices(['●', '▲', '■', '◆', '★'])],
-  ['aprincar.letter-hunt', choices([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])],
+  [
+    'aprincar.letter-hunt',
+    {
+      selected: new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '▲', '■', '★', '◆']),
+      target: new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']),
+    },
+  ],
   ['aprincar.space-shapes-3d', choices(['cube', 'sphere', 'cone', 'cylinder'])],
   ['aprincar.write-a', { symbol: new Set(['A', 'B', 'V', 'R', 'T']) }],
   [

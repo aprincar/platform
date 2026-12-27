@@ -39,17 +39,17 @@ Para novos eventos, cinco campos categóricos são gravados apenas com valores o
 
 O host passa a identidade do jogo à função `evidenceMetadataForStorage` depois de validar o manifesto, a confiança oficial e a habilidade declarada. O jogo não fornece a identidade por meio dos metadados. Textos específicos de um jogo são mantidos somente nos campos e domínios abaixo. Sem identidade ou com jogo desconhecido, restam apenas as categorias comuns já descritas. A comparação é exata, incluindo acentos, maiúsculas e espaços. Nenhum texto desconhecido é convertido em outro valor.
 
-| Jogo na família `aprincar.` | Campo textual        | Valores preservados                                       |
-| --------------------------- | -------------------- | --------------------------------------------------------- |
-| `counting-animals`          | `selected`, `target` | `left`, `right`, `equal`                                  |
-| `color-match`               | `selected`, `target` | `violet`, `coral`, `sun`, `leaf`, `sky`                   |
-| `pattern-play`              | `selected`, `target` | `●`, `▲`, `■`, `◆`, `★`                                   |
-| `letter-hunt`               | `selected`, `target` | uma das 26 letras maiúsculas de A a Z                     |
-| `space-shapes-3d`           | `selected`, `target` | `cube`, `sphere`, `cone`, `cylinder`                      |
-| `write-a`                   | `symbol`             | `A`, `B`, `V`, `R`, `T`                                   |
-| `prewriting-trails`         | `traceKey`           | `linha`, `subida`, `montanha`, `onda`, `curva`, `espiral` |
-| `print-letters`             | `traceKey`           | `I`, `L`, `T`, `V`, `A`, `E`                              |
-| `cursive-letters`           | `traceKey`           | `l`, `i`, `u`, `e`, `m`, `li`, `le`, `mi`                 |
+| Jogo na família `aprincar.` | Campo textual        | Valores preservados                                                                      |
+| --------------------------- | -------------------- | ---------------------------------------------------------------------------------------- |
+| `counting-animals`          | `selected`, `target` | `left`, `right`, `equal`                                                                 |
+| `color-match`               | `selected`, `target` | `violet`, `coral`, `sun`, `leaf`, `sky`                                                  |
+| `pattern-play`              | `selected`, `target` | `●`, `▲`, `■`, `◆`, `★`                                                                  |
+| `letter-hunt`               | `selected`, `target` | uma das 26 letras maiúsculas de A a Z. Só em `selected`, também ▲, ■, ★ e ◆ desde 1.1.33 |
+| `space-shapes-3d`           | `selected`, `target` | `cube`, `sphere`, `cone`, `cylinder`                                                     |
+| `write-a`                   | `symbol`             | `A`, `B`, `V`, `R`, `T`                                                                  |
+| `prewriting-trails`         | `traceKey`           | `linha`, `subida`, `montanha`, `onda`, `curva`, `espiral`                                |
+| `print-letters`             | `traceKey`           | `I`, `L`, `T`, `V`, `A`, `E`                                                             |
+| `cursive-letters`           | `traceKey`           | `l`, `i`, `u`, `e`, `m`, `li`, `le`, `mi`                                                |
 
 Os contadores numéricos em `selected` e `target` continuam com a validação numérica existente. O filtro de texto preserva, por exemplo, uma escolha válida de cor e omite o alvo textual de outra família que tenha sido enviado no mesmo evento. Isso não demonstra que um desafio específico estava na tela, que o evento foi correto ou que todos os campos numéricos são necessários.
 

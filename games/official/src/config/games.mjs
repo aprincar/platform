@@ -155,7 +155,7 @@ export const games = [
     ageDesign: {
       literacyDependency: 'emerging',
       motorDemand: 'low',
-      scaffolding: 'Poucas vogais no início, alternativas grandes e movimento opcional nas fases avançadas.',
+      scaffolding: 'Comece pelas vogais. Depois, encontre letras em grafias variadas entre letras e símbolos estáticos.',
     },
     skillId: 'literacy.letter.recognition',
     ages: [4, 7],

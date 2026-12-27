@@ -158,9 +158,12 @@ export function generateLetterChallenge({ rng = Math.random, seed = Date.now(), 
   const pool = level <= 2 ? ['A', 'E', 'I', 'O', 'U'] : level <= 4 ? ['A', 'E', 'I', 'O', 'U', 'M', 'P', 'L', 'T', 'S'] : LETTERS;
   const answer = pick(rng, pool);
   const optionCount = level <= 2 ? 3 : level < 6 ? 4 : 6;
-  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, optionCount - 1);
+  const includeSymbol = level >= 5;
+  const distractors = shuffle(rng, pool.filter((x) => x !== answer)).slice(0, optionCount - (includeSymbol ? 2 : 1));
+  if (includeSymbol) distractors.push(pick(rng, ['▲', '■', '★', '◆']));
   return {
     type: 'letter', seed, level, answer,
+    typeface: level >= 3 && rng() < 0.5 ? 'serif' : 'sans',
     options: shuffle(rng, [answer, ...distractors]),
     difficulty: Math.min(1, 0.18 + level * 0.04),
   };
