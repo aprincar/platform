@@ -1,6 +1,6 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
 import { resolveLearningTrail, isAgeEligible } from '@aprincar/learning-engine';
@@ -25,6 +25,9 @@ const storageRecoveryMessage =
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const { profile, registry } = useAppStore();
+  // A switch in another tab must not restart this game on the new child's clock.
+  const [ownerId] = useState(profile?.id);
+  if (profile?.id !== ownerId) return <Navigate to="/" replace />;
   const entry = registry.find((item) => item.id === gameId);
   const identity = JSON.stringify([
     profile?.id,

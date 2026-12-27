@@ -64,6 +64,15 @@ export function RootLayout() {
     };
   }, []);
 
+  useEffect(() => {
+    if (
+      pendingProfile &&
+      (pendingProfile === profile?.id || !profiles.some((item) => item.id === pendingProfile))
+    ) {
+      setPendingProfile(null);
+    }
+  }, [pendingProfile, profile?.id, profiles]);
+
   const handleCreateProfile = async () => {
     if (!newName.trim()) return;
     await createProfile({ name: newName.trim(), age: Number(newAge), avatar: '⭐' });
