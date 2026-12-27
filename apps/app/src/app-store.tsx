@@ -117,7 +117,7 @@ const refreshAttempts = new Map<string, Promise<boolean>>();
 let refreshQueue: Promise<unknown> = Promise.resolve();
 if (typeof window !== 'undefined') window.addEventListener('online', () => refreshAttempts.clear());
 
-const isOfflineReady = async (entry: RegistryEntry) => {
+export const isOfflineReady = async (entry: RegistryEntry) => {
   if (await isDownloadRemoved(entry)) return false;
   if (await manager.cached(entry)) return true;
   if (entry.trust !== 'official' || !navigator.onLine) return false;
@@ -140,7 +140,12 @@ const isOfflineReady = async (entry: RegistryEntry) => {
     });
   refreshAttempts.set(identity, update);
   refreshQueue = update;
-  return update;
+  try {
+    return await update;
+  } finally {
+    // Only deduplicate in-flight work; a transient failure must remain retryable.
+    if (refreshAttempts.get(identity) === update) refreshAttempts.delete(identity);
+  }
 };
 const prepareOffline = async (entry: RegistryEntry) => {
   await requestOfflineDownload(entry);

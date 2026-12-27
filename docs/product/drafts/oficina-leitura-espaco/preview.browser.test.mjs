@@ -366,3 +366,24 @@ test('o texto ampliado preserva os alvos e o teclado sinaliza o foco', async () 
   }
   await page.close();
 });
+
+test('reading choices vary by position while preserving the correct answer', async () => {
+  const orders = [];
+  for (const random of [0, 0.999]) {
+    const page = await browser.newPage();
+    await page.addInitScript((value) => {
+      Math.random = () => value;
+    }, random);
+    await page.goto(url);
+    orders.push(
+      await page.locator('input[name=objeto]').evaluateAll((inputs) => inputs.map((input) => input.value)),
+    );
+    await page.getByLabel('biblioteca', { exact: true }).check();
+    await page.getByLabel('sexta-feira', { exact: true }).check();
+    await page.getByRole('button', { name: 'Conferir escolhas' }).click();
+    assert.equal((await page.locator('#leitura-status').innerText()).match(/informação aparece/g)?.length, 2);
+    await page.close();
+  }
+  assert.notEqual(orders[0].indexOf('biblioteca'), orders[1].indexOf('biblioteca'));
+  assert.deepEqual([...orders[0]].sort(), [...orders[1]].sort());
+});

@@ -27,6 +27,7 @@ function renderTrack(data) {
     byId('load-error').hidden = false;
     return;
   }
+  byId('load-error').hidden = true;
   text('track-title', selected.title);
   text('objective', selected.objective);
   text('readiness', selected.readiness);

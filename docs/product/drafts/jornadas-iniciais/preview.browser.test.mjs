@@ -149,3 +149,23 @@ test('falha ao carregar conteúdo não mostra propostas nem habilita seletores',
   assert.equal(await page.locator('#missions').isVisible(), false);
   await page.close();
 });
+
+test('a valid theme clears a prior missing-mission error', async () => {
+  const data = JSON.parse(await readFile(resolve(root, '.' + dir + 'jornadas.json'), 'utf8'));
+  const invalidTrack = data.tracks.find((item) => item.ageBand === '4-5');
+  invalidTrack.transferMissionId = 'missing-mission';
+  const validTrack = data.tracks.find((item) => item.ageBand === '4-5' && item !== invalidTrack);
+  const page = await browser.newPage();
+  await page.route('**/jornadas.json', (route) => route.fulfill({ json: data }));
+  await page.goto(url);
+  await page.locator('#load-error').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#content').isVisible(), false);
+  await page.locator('#track').selectOption(validTrack.id);
+  assert.equal(await page.locator('#content').isVisible(), true);
+  assert.equal(await page.locator('#track-title').innerText(), validTrack.title);
+  assert.equal(await page.locator('#load-error').isVisible(), false);
+  await page.locator('#track').selectOption(invalidTrack.id);
+  assert.equal(await page.locator('#content').isVisible(), false);
+  assert.equal(await page.locator('#load-error').isVisible(), true);
+  await page.close();
+});
