@@ -33,7 +33,7 @@
     body:has(.pattern-switch:not([hidden])) .aprincar-game-feedback-area{right:120px}
     body:has(.pattern-switch:not([hidden])) .aprincar-game-feedback[data-instruction-notice]{padding:4px;font-size:13px;line-height:1.15}
     .pattern-maker .pattern-actions button:focus-visible{outline-offset:-4px;outline-color:#14213f}
-    .pattern-maker .pattern-actions button:last-child:focus-visible{outline-color:#fff}
+    .pattern-maker .pattern-actions button:last-child:focus-visible:not([aria-disabled="true"]){outline-color:#fff}
     .pattern-switch:focus-visible,.pattern-maker button:focus-visible{outline:3px solid #14213f;outline-offset:2px}
     .pattern-maker{position:fixed;inset-inline:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto;place-items:center;gap:clamp(10px,2.5vh,24px);padding:8px 12px 12px;z-index:3;overflow:auto;--piece:clamp(40px,min(13vw,8vh),76px);--choice:clamp(52px,16vw,76px)}
     .pattern-groups,.pattern-group,.pattern-actions,.pattern-palette{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2.8vw,18px)}
@@ -48,7 +48,7 @@
     .pattern-actions button{padding:8px 16px;min-width:115px}
     .pattern-actions button:last-child{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
     .pattern-maker button:disabled{cursor:default;opacity:.47}
-    .pattern-actions button:disabled{opacity:1;background:#e2e8f0;color:#475569;border-color:#cbd5e1}
+    .pattern-actions button:disabled,.pattern-actions button[aria-disabled="true"]{opacity:1;background:#e2e8f0;color:#475569;border-color:#cbd5e1}
     @media(max-width:360px) and (max-height:600px){
       .pattern-maker{--piece:38px;padding-block:6px 8px;gap:10px}
     }
@@ -196,7 +196,13 @@
       this.back.hidden = Boolean(scene.attempts || pieces.length || scene.locked);
       this.buttons.forEach(button => { button.disabled = full || scene.locked; });
       this.undo.disabled = scene.locked || !pieces.length;
-      this.check.disabled = scene.locked || !full || pieces.join('') === this.lastSubmission;
+      // Do not blur the action that started the pending save. The click handler
+      // still rejects every activation while locked, including keyboard repeats.
+      this.check.disabled = scene.locked
+        ? document.activeElement !== this.check
+        : !full || pieces.join('') === this.lastSubmission;
+      if (scene.locked) this.check.setAttribute('aria-disabled', 'true');
+      else this.check.removeAttribute('aria-disabled');
       const issue = conflict(pieces, size);
       const cue = scene.roundVisualCueShown && !scene.locked;
       const marked = issue.length ? issue : pieces.length >= size && !full ? [pieces.length % size, pieces.length] : [];
