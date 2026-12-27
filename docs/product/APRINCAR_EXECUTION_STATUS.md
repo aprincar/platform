@@ -132,3 +132,10 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - A partir de `bfcf9da`, commits com outras frentes ativas usaram `HUSKY=0` após executar manualmente `node scripts/check-staged-secrets.mjs`, `prettier --check` e `git diff --cached --check`, evitando novo stash automático de alterações concorrentes. Os demais testes são executados separadamente e não foram dispensados.
 
 - `cd0cbd2` protege perfis e configurações com PIN salgado, migração, limite de tentativas, relock por tempo/fundo e revogação entre abas. Testes isolados Chromium 8/8 e WebKit 6/6, regressão final de concorrência 2/2 em cada. Reteste de trilha 1/1 após autenticação. Capturas e logs em `/projetos/kiver/aprincar-audit/evidencias/pin`. A primeira configuração em instalação legada sem PIN não comprova identidade adulta. Recuperação, relógio, dispositivos físicos e regressão integrada permanecem abertos. Etapa 04 IN_PROGRESS.
+
+## Homologação integrada intermediária `9a42006`
+
+- Lint, typecheck, format:check e 96/96 testes unitários passaram; build, verify:official e check:snapshot passaram. Logs em `/projetos/kiver/aprincar-audit/integrado-9a42006`.
+- Cloudflare build e validação local sem `--apply` passaram; nove cenários Cloudflare passaram com Chrome do sistema e sandbox, incluindo inundação de mensagens e atualização local de service worker.
+- Dois testes PWA passaram com sandbox, incluindo salvar/restaurar pintura sem rede. Quinze E2E focados em idade, comunidade, limite e PIN passaram no mesmo checkout com Chrome e sandbox, sem retries.
+- Esses resultados se referem ao commit `9a42006`; não certificam commits posteriores nem a matriz completa de jogos, plataformas e dispositivos físicos.
