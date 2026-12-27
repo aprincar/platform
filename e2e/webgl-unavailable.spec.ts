@@ -1,18 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { completeOnboarding } from './helpers';
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.use({
+  browserName: 'chromium',
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  launchOptions: {
+    ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+      : {}),
+    chromiumSandbox: true,
+    args: ['--disable-webgl', '--disable-webgl2'],
+  },
+});
 
 test('3D game gracefully explains no WebGL without inventing activity', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind: string, ...args: unknown[]) {
-      if (kind === 'webgl' || kind === 'webgl2' || kind === 'experimental-webgl') return null;
-      return Reflect.apply(original, this, [kind, ...args]);
-    } as typeof original;
-  });
   await completeOnboarding(page, 'Teste');
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   await page
@@ -38,21 +43,29 @@ test('3D game gracefully explains no WebGL without inventing activity', async ({
       r.onerror = () => reject(r.error);
     });
     try {
-      const counts: Record<string, number> = {};
-      for (const name of ['sessions', 'evidence']) {
-        if (!db.objectStoreNames.contains(name)) throw Error('missing store ' + name);
-        counts[name] = await new Promise<number>((resolve, reject) => {
-          const q = db.transaction(name, 'readonly').objectStore(name).count();
+      const sessions = await new Promise<Array<{ source?: string; durationSeconds?: number }>>(
+        (resolve, reject) => {
+          const q = db.transaction('sessions', 'readonly').objectStore('sessions').getAll();
           q.onsuccess = () => resolve(q.result);
           q.onerror = () => reject(q.error);
-        });
-      }
-      return counts;
+        },
+      );
+      const evidence = await new Promise<number>((resolve, reject) => {
+        const q = db.transaction('evidence', 'readonly').objectStore('evidence').count();
+        q.onsuccess = () => resolve(q.result);
+        q.onerror = () => reject(q.error);
+      });
+      return { sessions, evidence };
     } finally {
       db.close();
     }
   });
-  expect(beforeExit).toEqual({ sessions: 0, evidence: 0 });
+  // The host reserves screen time independently of the game's learning session.
+  // An unavailable game must never create an SDK session or evidence.
+  expect(beforeExit.evidence).toBe(0);
+  expect(beforeExit.sessions).toHaveLength(1);
+  expect(beforeExit.sessions[0]).toMatchObject({ source: 'host', durationSeconds: expect.any(Number) });
+  expect(beforeExit.sessions[0]!.durationSeconds!).toBeGreaterThanOrEqual(1);
   await page.getByRole('button', { name: 'Sair do jogo' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Sair e voltar', exact: true }).click();
