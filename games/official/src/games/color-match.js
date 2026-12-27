@@ -127,6 +127,7 @@
       const previous = this.criteria.get(next);
       this.locked = true;
       this.updateState({ inputReady: false });
+      this.modeButton.setAttribute('aria-disabled', 'true');
       let progress = previous;
       try {
         if (!previous?.demo && previous?.saveAllowed !== false) {
@@ -135,6 +136,7 @@
         }
       } catch {
         this.locked = false;
+        this.modeButton.removeAttribute('aria-disabled');
         this.statusText.setText('Não foi possível recuperar a fase. Peça ajuda a um adulto.');
         this.updateState({ inputReady: true });
         return;
@@ -198,6 +200,7 @@
       toggle.setAttribute('aria-label', 'Usar formas');
       toggle.setAttribute('aria-pressed', String(shapes));
       toggle.title = shapes ? 'Voltar às cores' : 'Usar formas';
+      if (this.modeButton?.hasAttribute('aria-disabled') && this.locked) toggle.setAttribute('aria-disabled', 'true');
       this.modeButton = toggle;
       toggle.style.cssText = 'position:absolute;pointer-events:auto;right:10px;width:96px;height:48px;border:2px solid #a7bfea;border-radius:16px;background:#fff;color:#1745a5;font:700 15px system-ui;cursor:pointer';
       if (shapes) {

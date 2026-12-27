@@ -89,6 +89,8 @@ export class ExtensionManager {
     const key = this.key(entry);
     const identity = JSON.stringify([
       key,
+      // Official downloads have stricter metadata requirements than community downloads.
+      entry.trust,
       entry.integrity,
       entry.manifestIntegrity,
       entry.publisher,

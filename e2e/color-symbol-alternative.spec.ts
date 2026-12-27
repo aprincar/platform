@@ -67,6 +67,30 @@ for (const [width, height] of [
   });
 }
 
+test('switching modes retains focus and ignores repeated activation while restoring', async ({ page }) => {
+  await completeOnboarding(page, 'Teste', 5);
+  const { frame } = await openGame(page, 'aprincar.color-match', 'Mundo das Cores');
+  await waitForGameInput(frame);
+  await frame.evaluate(() => {
+    const session = (window as any).AprincarRoundSession;
+    const restore = session.restore;
+    session.restore = (...args: unknown[]) =>
+      new Promise((resolve, reject) => {
+        (window as any).__finishRestore = () => restore(...args).then(resolve, reject);
+      });
+  });
+  const toggle = frame.getByRole('button', { name: 'Usar formas' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await frame.evaluate(() => (window as any).__finishRestore());
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  await expect(toggle).not.toHaveAttribute('aria-disabled');
+  await expect(toggle).toBeFocused();
+});
+
 test.describe('touch and switching', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test('canceled source and destination remain neutral; the original colors mode returns', async ({
