@@ -118,6 +118,72 @@ const STORED_TEXT_DOMAINS: Readonly<Record<string, ReadonlySet<string>>> = {
   operation: new Set(['collect', 'add', 'subtract']),
 };
 
+// Static vocabularies from the reviewed source inventory. Use the host identity,
+// never a game-supplied label or a shape inferred from other metadata fields.
+type TextDomains = Readonly<Record<string, ReadonlySet<string>>>;
+function choices(values: string[]): TextDomains {
+  const options = new Set(values);
+  return { selected: options, target: options };
+}
+const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
+  ['aprincar.counting-animals', choices(['left', 'right', 'equal'])],
+  ['aprincar.color-match', choices(['violet', 'coral', 'sun', 'leaf', 'sky'])],
+  ['aprincar.pattern-play', choices(['●', '▲', '■', '◆', '★'])],
+  ['aprincar.letter-hunt', choices([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])],
+  ['aprincar.space-shapes-3d', choices(['cube', 'sphere', 'cone', 'cylinder'])],
+  ['aprincar.write-a', { symbol: new Set(['A', 'B', 'V', 'R', 'T']) }],
+  [
+    'aprincar.prewriting-trails',
+    { traceKey: new Set(['linha', 'subida', 'montanha', 'onda', 'curva', 'espiral']) },
+  ],
+  ['aprincar.print-letters', { traceKey: new Set(['I', 'L', 'T', 'V', 'A', 'E']) }],
+  ['aprincar.cursive-letters', { traceKey: new Set(['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']) }],
+]);
+
+// The draft catalog is separate from shipping eligibility. Preserve an exact
+// reference only as a complete, internally consistent tuple for catalog v1.
+const families = ['m', 'p', 'l', 't', 'b', 'v'];
+const syllables = families.flatMap((family) => [...'aeiou'].map((vowel) => family + vowel));
+const LITERACY_REFERENCES = new Map<string, { mechanic: string; targets: ReadonlySet<string> }>([
+  [
+    'aprincar.letter-sound-explorer',
+    {
+      mechanic: 'explore',
+      targets: new Set([
+        ...syllables,
+        ...families.flatMap((family) => ['letter-' + family, 'phoneme-' + family + '-initial']),
+      ]),
+    },
+  ],
+  ['aprincar.syllable-listening', { mechanic: 'listen', targets: new Set(syllables) }],
+  [
+    'aprincar.word-builder',
+    {
+      mechanic: 'word',
+      targets: new Set([
+        'mala',
+        'mola',
+        'mimo',
+        'mamute',
+        'pipa',
+        'pato',
+        'pote',
+        'lata',
+        'lupa',
+        'lima',
+        'tatu',
+        'teto',
+        'bola',
+        'bolo',
+        'bala',
+        'bule',
+        'vela',
+        'vila',
+      ]),
+    },
+  ],
+]);
+
 function validEvidenceMetadata(value: unknown): boolean {
   const fields = record(value);
   if (!fields || Object.getPrototypeOf(value) !== Object.prototype) return false;
@@ -150,14 +216,25 @@ function validEvidenceMetadata(value: unknown): boolean {
 /** Call only after validateGameMessagePayload has accepted the event. */
 export function evidenceMetadataForStorage(
   value: unknown,
+  gameId = '',
 ): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
   if (value === undefined) return undefined;
   const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
-  // Unknown values from older or future bundles do not block evidence/ACK,
-  // but cannot be retained as free text in these closed-domain fields.
-  for (const [key, allowed] of Object.entries(STORED_TEXT_DOMAINS)) {
-    if (key in metadata && (typeof metadata[key] !== 'string' || !allowed.has(metadata[key] as string)))
-      delete metadata[key];
+  const game = GAME_TEXT_DOMAINS.get(gameId);
+  const catalog = LITERACY_REFERENCES.get(gameId);
+  const exactReference =
+    catalog &&
+    metadata.catalogVersion === '1' &&
+    metadata.mechanic === catalog.mechanic &&
+    typeof metadata.targetId === 'string' &&
+    catalog.targets.has(metadata.targetId);
+  // Without a host game ID only the common vocabulary survives. Rejecting
+  // unknown text at storage time keeps the original v1 request and ACK intact.
+  for (const [key, item] of Object.entries(metadata)) {
+    if (typeof item !== 'string') continue;
+    if (STORED_TEXT_DOMAINS[key]?.has(item) || game?.[key]?.has(item)) continue;
+    if (exactReference && (key === 'mechanic' || key === 'targetId' || key === 'catalogVersion')) continue;
+    delete metadata[key];
   }
   return metadata as Record<string, string | number | boolean | Record<string, number | boolean>>;
 }

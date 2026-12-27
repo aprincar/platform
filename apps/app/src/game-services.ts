@@ -160,7 +160,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             attemptsExplicit: p.attempts === undefined ? undefined : true,
             independenceExplicit:
               typeof p.independent === 'boolean' && p.assistance !== undefined ? true : undefined,
-            metadata: evidenceMetadataForStorage(p.metadata),
+            metadata: evidenceMetadataForStorage(p.metadata, gameId),
             trust,
             occurredAt: new Date().toISOString(),
           };

@@ -104,3 +104,120 @@ test('event metadata rejects raw paths and names, and omits legacy source coordi
     interaction: 'tap',
   });
 });
+
+test('the host retains only game-specific text while binding retries to the original request', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const data = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { createGameServices } = await load('/src/game-services.ts');
+    const profileId = 'text-minimization';
+    await db.profiles.add({
+      id: profileId,
+      name: 'Teste',
+      avatar: '⭐',
+      age: 6,
+      createdAt: new Date().toISOString(),
+    });
+    const gameId = 'aprincar.color-match';
+    const skillId = 'perception.colors.match';
+    const manifest = { id: gameId, version: '1.1.0', contributes: { skills: [skillId] }, permissions: [] };
+    const old = {
+      id: 'prior-text',
+      profileId,
+      sessionId: 'old',
+      gameId,
+      skillId,
+      metadata: { level: 1, selected: 'antes', target: 'anterior', traceKey: 'modelo antigo' },
+      result: 'observed',
+      independent: false,
+      assistance: 'none',
+      difficulty: 0.5,
+      confidence: 0.25,
+      occurredAt: new Date().toISOString(),
+    };
+    await db.evidence.add(old);
+    const first = createGameServices(profileId, gameId, 'official');
+    await first.handle({ type: 'session.start' }, manifest);
+    const metadata = {
+      target: 'sky',
+      selected: 'Pessoa Teste',
+      symbol: 'A',
+      traceKey: 'li',
+      targetId: 'mala',
+      catalogVersion: '1',
+      mechanic: 'word',
+      interaction: 'drag',
+      level: 3,
+    };
+    const message = {
+      type: 'evidence.submit',
+      requestId: 'text-a',
+      payload: { skillId, result: 'failure', independent: true, assistance: 'none', attempts: 1, metadata },
+    };
+    const ack = await first.handle(message, manifest);
+    await first.finish();
+    const before = await db.skillStates.toArray();
+    const service = createGameServices(profileId, gameId, 'official');
+    const next = { ...manifest, version: '1.1.28' };
+    const replay = await service.handle(message, next);
+    let conflict = '';
+    try {
+      await service.handle(
+        { ...message, payload: { ...message.payload, metadata: { ...metadata, selected: 'Outra Pessoa' } } },
+        next,
+      );
+    } catch (error) {
+      conflict = String(error);
+    }
+    const after = await db.skillStates.toArray();
+    await service.handle({ type: 'session.start' }, next);
+    const accepted = await service.handle(
+      {
+        ...message,
+        requestId: 'text-b',
+        payload: {
+          ...message.payload,
+          result: 'success',
+          metadata: { target: 'sky', selected: 'sky', level: 3, interaction: 'tap' },
+        },
+      },
+      next,
+    );
+    await service.finish();
+    return {
+      ack,
+      replay,
+      accepted,
+      conflict,
+      old,
+      before,
+      after,
+      rows: await db.evidence.toArray(),
+      receipts: await db.mutationReceipts.toArray(),
+      rewards: await db.rewards.count(),
+    };
+  }, process.cwd());
+  expect(data.ack).toMatchObject({ accepted: true, evidenceId: expect.any(String) });
+  expect(data.replay).toEqual(data.ack);
+  expect(data.conflict).toMatch(/Request ID reused for a different mutation/);
+  expect(data.after).toEqual(data.before);
+  expect(data.rows).toHaveLength(3);
+  expect(data.receipts).toHaveLength(2);
+  expect(data.rewards).toBe(0);
+  expect(data.rows.find((r: any) => r.id === data.old.id)).toEqual(data.old);
+  expect(data.rows.find((r: any) => r.id === data.ack.evidenceId).metadata).toEqual({
+    level: 3,
+    target: 'sky',
+    interaction: 'drag',
+  });
+  expect(data.rows.find((r: any) => r.id === data.accepted.evidenceId).metadata).toEqual({
+    level: 3,
+    target: 'sky',
+    selected: 'sky',
+    interaction: 'tap',
+  });
+  expect(JSON.stringify([data.rows, data.receipts])).not.toMatch(/Pessoa Teste|Outra Pessoa/);
+});

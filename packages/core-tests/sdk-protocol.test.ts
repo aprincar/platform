@@ -268,3 +268,108 @@ test('free text in closed-domain metadata does not enter new evidence storage', 
       assert.deepEqual(protocol.evidenceMetadataForStorage({ [key]: value }), { [key]: value });
   }
 });
+
+test('text in new evidence is restricted to the host game vocabulary without changing the v1 payload', () => {
+  const pairs = [
+    ['counting-animals', ['left', 'right', 'equal']],
+    ['letter-hunt', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']],
+    ['color-match', ['violet', 'coral', 'sun', 'leaf', 'sky']],
+    ['pattern-play', ['●', '▲', '■', '◆', '★']],
+    ['space-shapes-3d', ['cube', 'sphere', 'cone', 'cylinder']],
+  ] as const;
+  const writing = [
+    ['write-a', 'symbol', ['A', 'B', 'V', 'R', 'T']],
+    ['prewriting-trails', 'traceKey', ['linha', 'subida', 'montanha', 'onda', 'curva', 'espiral']],
+    ['print-letters', 'traceKey', ['I', 'L', 'T', 'V', 'A', 'E']],
+    ['cursive-letters', 'traceKey', ['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']],
+  ] as const;
+  for (const [slug, values] of pairs)
+    for (const value of values) {
+      const metadata = { selected: value, target: value };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.' + slug), metadata);
+    }
+  for (const [slug, key, values] of writing)
+    for (const value of values) {
+      const metadata = { [key]: value };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.' + slug), metadata);
+    }
+  const fixture = Object.freeze({
+    level: 2,
+    sourceX: 18,
+    selected: 'Pessoa Teste',
+    target: 'teste@example.invalid',
+    symbol: ' A',
+    traceKey: 'li ',
+    targetId: 'mala',
+    catalogVersion: '1',
+    mechanic: 'word',
+  });
+  for (const id of [
+    undefined,
+    'aprincar.color-match',
+    'aprincar.write-a',
+    'aprincar.cursive-letters',
+    'aprincar.unregistered',
+  ]) {
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'evidence.submit',
+        payload: { skillId: 's', result: 'failure', metadata: fixture },
+      }).ok,
+      true,
+    );
+    assert.deepEqual(protocol.evidenceMetadataForStorage(fixture, id), { level: 2 });
+  }
+  assert.equal(fixture.selected, 'Pessoa Teste');
+  const alt = { selected: 'sky', target: 'cube', symbol: 'A', traceKey: 'li', level: 2 };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.color-match'), {
+    selected: 'sky',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.space-shapes-3d'), {
+    target: 'cube',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.write-a'), { symbol: 'A', level: 2 });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.cursive-letters'), {
+    traceKey: 'li',
+    level: 2,
+  });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.print-letters'), { level: 2 });
+  assert.deepEqual(protocol.evidenceMetadataForStorage(alt), { level: 2 });
+  for (const slug of ['counting-animals', 'block-tower', 'fruit-basket']) {
+    const counts = { selected: 0, target: 4 };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(counts, 'aprincar.' + slug), counts);
+  }
+  assert.equal(protocol.evidenceMetadataForStorage(undefined, 'aprincar.color-match'), undefined);
+});
+
+test('draft literacy identifiers stay bound to the exact catalog, game, and mechanic', async () => {
+  const { literacyDraft: catalog } = await import('../../games/official/src/challenges/literacy.mjs');
+  const catalogVersion = String(catalog.version);
+  for (const [gameId, mechanic, targets] of [
+    [
+      'aprincar.letter-sound-explorer',
+      'explore',
+      [...catalog.letters, ...catalog.phonemes, ...catalog.syllables],
+    ],
+    ['aprincar.syllable-listening', 'listen', catalog.syllables],
+    ['aprincar.word-builder', 'word', catalog.words],
+  ] as const) {
+    for (const { id: targetId } of targets) {
+      const meta = { catalogVersion, mechanic, targetId };
+      assert.deepEqual(protocol.evidenceMetadataForStorage(meta, gameId), meta);
+    }
+    assert.ok(targets[0], 'the catalog must offer at least one target per draft game');
+    const base = { catalogVersion, mechanic, targetId: targets[0].id };
+    for (const metadata of [
+      { ...base, catalogVersion: '1.0.0' },
+      { ...base, mechanic: 'listening' },
+      { ...base, targetId: mechanic === 'word' ? 'ma' : 'mala' },
+      { ...base, targetId: 'Pessoa Teste' },
+      { catalogVersion, mechanic },
+      { targetId: base.targetId, mechanic },
+    ])
+      assert.deepEqual(protocol.evidenceMetadataForStorage({ ...metadata, level: 1 }, gameId), { level: 1 });
+  }
+});

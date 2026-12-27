@@ -19,7 +19,7 @@ Este recorte documenta os campos produzidos pelo código dos 14 jogos oficiais n
 
 A cena comum também envia `level`, `retry` e `visualCueShown`. Os dados de alfabetização ainda em rascunho usam `targetId`, `catalogVersion` e `mechanic`; eles não estão aprovados para publicação. `sourceX` é a posição gráfica de um alvo gerada pela cena, não uma amostra do dedo: por minimização, novos eventos a descartam no host. Eventos antigos não são alterados. O hash interno usado para idempotência continua a refletir o pedido recebido; o host não o usa como avaliação.
 
-O gate estrutural recusa chaves desconhecidas, nomes explícitos, arrays, objetos aninhados não previstos e números não finitos. `handwriting` é aceito somente como objeto de `recognized` e métricas `confidence`, `shape`, `coverage`, `structure` entre 0 e 1; traços permanecem temporários na chamada da capacidade. Esses controles não demonstram anonimato: campos textuais permitidos ainda podem carregar identificadores sob chaves semanticamente válidas. Eles exigem domínios fechados por desafio, revisão de minimização, limites por versão e testes de histórico/compatibilidade antes de qualquer PASS da etapa 12. Alterações futuras do contrato devem atualizar o inventário e testar bundles já preparados offline; a whitelist não comprova que todos os clientes antigos foram observados.
+O gate estrutural recusa chaves desconhecidas, nomes explícitos, arrays, objetos aninhados não previstos e números não finitos. `handwriting` é aceito somente como objeto de `recognized` e métricas `confidence`, `shape`, `coverage`, `structure` entre 0 e 1; traços permanecem temporários na chamada da capacidade. A validação estrutural e a minimização para gravação são operações distintas. O host calcula a assinatura de idempotência a partir da solicitação original antes de gravar os metadados filtrados. O filtro nunca é aplicado em massa ao histórico.
 
 ## Traçados e entradas inconclusivas
 
@@ -35,4 +35,38 @@ Quando uma atividade de escrita declara um veredito, o SDK exige correspondênci
 
 Para novos eventos, cinco campos categóricos são gravados apenas com valores observados nos jogos oficiais: `assessment` (`numeral-selection`, `counting-with-running-total`, `quantity-comparison`, `matched`, `retry`, `inconclusive`), `interactionCoverage` (`none`, `partial`, `complete`), `relation` (`more`, `less`), `interaction` (`tap`, `drag`, `keyboard`, `accessible-control`) e `operation` (`collect`, `add`, `subtract`). Valores desconhecidos nesses campos continuam aceitos pelo protocolo, mas são omitidos do registro novo, para evitar perder a evidência ou interromper versões antigas. O pedido original continua determinando a assinatura de idempotência: repetir o mesmo identificador com outra carga é recusado, mesmo quando ambos os valores seriam omitidos. O histórico não é alterado.
 
-Essa medida é parcial: `selected`, `target`, `symbol`, `traceKey`, `targetId`, `catalogVersion` e `mechanic` ainda aceitam texto e requerem domínios por jogo/versão e revisão humana. Um valor futuro legítimo nos cinco campos também será omitido até o domínio ser atualizado; isso deve ser verificado antes de lançar novos bundles. O filtro não comprova anonimato e a etapa 12 segue aberta.
+## Vocabulários por jogo
+
+O host passa a identidade do jogo à função `evidenceMetadataForStorage` depois de validar o manifesto, a confiança oficial e a habilidade declarada. O jogo não fornece a identidade por meio dos metadados. Textos específicos de um jogo são mantidos somente nos campos e domínios abaixo. Sem identidade ou com jogo desconhecido, restam apenas as categorias comuns já descritas. A comparação é exata, incluindo acentos, maiúsculas e espaços. Nenhum texto desconhecido é convertido em outro valor.
+
+| Jogo na família `aprincar.` | Campo textual        | Valores preservados                                       |
+| --------------------------- | -------------------- | --------------------------------------------------------- |
+| `counting-animals`          | `selected`, `target` | `left`, `right`, `equal`                                  |
+| `color-match`               | `selected`, `target` | `violet`, `coral`, `sun`, `leaf`, `sky`                   |
+| `pattern-play`              | `selected`, `target` | `●`, `▲`, `■`, `◆`, `★`                                   |
+| `letter-hunt`               | `selected`, `target` | uma das 26 letras maiúsculas de A a Z                     |
+| `space-shapes-3d`           | `selected`, `target` | `cube`, `sphere`, `cone`, `cylinder`                      |
+| `write-a`                   | `symbol`             | `A`, `B`, `V`, `R`, `T`                                   |
+| `prewriting-trails`         | `traceKey`           | `linha`, `subida`, `montanha`, `onda`, `curva`, `espiral` |
+| `print-letters`             | `traceKey`           | `I`, `L`, `T`, `V`, `A`, `E`                              |
+| `cursive-letters`           | `traceKey`           | `l`, `i`, `u`, `e`, `m`, `li`, `le`, `mi`                 |
+
+Os contadores numéricos em `selected` e `target` continuam com a validação numérica existente. O filtro de texto preserva, por exemplo, uma escolha válida de cor e omite o alvo textual de outra família que tenha sido enviado no mesmo evento. Isso não demonstra que um desafio específico estava na tela, que o evento foi correto ou que todos os campos numéricos são necessários.
+
+No rascunho de alfabetização, a referência inteira exige `catalogVersion` igual à string `1`, o `mechanic` correspondente ao jogo e um `targetId` do conjunto exato daquela atividade. Se qualquer parte estiver ausente ou divergir, as três são omitidas. A tabela do SDK é fechada e os testes a confrontam com os identificadores de `games/official/src/challenges/literacy.mjs`. A aceitação de uma referência não ativa a atividade nem substitui sua revisão.
+
+| Jogo                             | `mechanic` | Itens do catálogo v1                      |
+| -------------------------------- | ---------- | ----------------------------------------- |
+| `aprincar.letter-sound-explorer` | `explore`  | 6 letras, 6 fonemas iniciais e 30 sílabas |
+| `aprincar.syllable-listening`    | `listen`   | 30 sílabas                                |
+| `aprincar.word-builder`          | `word`     | 18 palavras                               |
+
+## Compatibilidade e limites
+
+O inventário foi confrontado com os arquivos de jogos gerados em `d930406` (1.1.0) e `19f6807` (1.1.1), uma cópia local de 1.1.20 e as fontes da integração `77aaa05`. O protocolo continua em v1. Para cada jogo, aceita-se o vocabulário comum às versões observadas e suas adições conhecidas. Não é uma certificação individual de todas as versões. Um futuro valor textual legítimo pode ser omitido até que o domínio e os testes sejam atualizados.
+
+No Mundo das Cores de 1.1.0 e 1.1.1, soltar uma peça fora das caixas podia produzir `selected: null`. A validação estrutural preexistente rejeita esse tipo, que não é texto nem número. Esse caso não recebe confirmação de sucesso e requer decisão específica de compatibilidade. A versão mais recente devolve a peça sem emitir essa tentativa.
+
+O teste de persistência reproduz o reenvio de uma solicitação depois da troca de serviço e de versão, inclusive quando o texto foi omitido. A confirmação mantém o mesmo identificador de evidência e não cria outra entrada nem recalcula o progresso. Mudar o texto omitido e repetir o identificador da solicitação continua sendo conflito. Os campos históricos permanecem íntegros.
+
+A etapa 12 depende da revisão do contrato completo, incluindo finalidade, valores numéricos, versões, retenção e pareceres de pedagogia e privacidade. A restrição de texto não comprova anonimato.
