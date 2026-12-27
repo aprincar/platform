@@ -231,6 +231,7 @@ export function evidenceMetadataForStorage(
   // Without a host game ID only the common vocabulary survives. Rejecting
   // unknown text at storage time keeps the original v1 request and ACK intact.
   for (const [key, item] of Object.entries(metadata)) {
+    // Numeric selections and targets from counting, basket and tower keep their v1 values.
     if (typeof item !== 'string') continue;
     if (STORED_TEXT_DOMAINS[key]?.has(item) || game?.[key]?.has(item)) continue;
     if (exactReference && (key === 'mechanic' || key === 'targetId' || key === 'catalogVersion')) continue;

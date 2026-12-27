@@ -321,6 +321,24 @@ test('text in new evidence is restricted to the host game vocabulary without cha
     assert.deepEqual(protocol.evidenceMetadataForStorage(fixture, id), { level: 2 });
   }
   assert.equal(fixture.selected, 'Pessoa Teste');
+  const unrelated = {
+    selected: 'Pessoa Exemplo',
+    target: 'pessoa@example.test',
+    symbol: 'Alice',
+    traceKey: 'João',
+  };
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 's', result: 'success', metadata: unrelated },
+    }).ok,
+    true,
+  );
+  assert.deepEqual(protocol.evidenceMetadataForStorage(unrelated), {});
+  for (const value of [3, 0, -1, 0.5]) {
+    const legacy = { selected: value, target: value };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(legacy), legacy);
+  }
   const alt = { selected: 'sky', target: 'cube', symbol: 'A', traceKey: 'li', level: 2 };
   assert.deepEqual(protocol.evidenceMetadataForStorage(alt, 'aprincar.color-match'), {
     selected: 'sky',
@@ -371,5 +389,29 @@ test('draft literacy identifiers stay bound to the exact catalog, game, and mech
       { targetId: base.targetId, mechanic },
     ])
       assert.deepEqual(protocol.evidenceMetadataForStorage({ ...metadata, level: 1 }, gameId), { level: 1 });
+  }
+});
+
+test('generated official color, letter, pattern and comparison answers remain storable', async () => {
+  const challenges = await import('../../games/official/src/challenges/index.mjs');
+  for (let level = 1; level <= 30; level++) {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const [gameId, generate] of [
+        ['aprincar.color-match', challenges.generateColorChallenge],
+        ['aprincar.letter-hunt', challenges.generateLetterChallenge],
+        ['aprincar.pattern-play', challenges.generatePatternChallenge],
+        ['aprincar.counting-animals', challenges.generateAnimalChallenge],
+      ] as const) {
+        const challenge = generate({ level, seed, rng: challenges.createSeededRandom(seed) });
+        for (const value of challenge.options) {
+          const metadata = { selected: value, target: challenge.answer };
+          assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, gameId), metadata);
+          assert.deepEqual(
+            protocol.evidenceMetadataForStorage(metadata, 'aprincar.paint-free'),
+            typeof value === 'string' ? {} : metadata,
+          );
+        }
+      }
+    }
   }
 });
