@@ -50,3 +50,9 @@ Guarde os caminhos absolutos usados pelo executor e seus arquivos originais. Par
 Para registrar a referência de outro candidato, execute `node /caminho/do/verificador/validation/checkpoint/pin-suite.mjs` na raiz de uma árvore confiável e limpa daquele commit. Use o mesmo Node, Playwright e caminho explícito em `PLAYWRIGHT_EXECUTABLE_PATH` da execução com sandbox. A ferramenta apenas lista os casos e consulta a versão do navegador. Revise a lista completa e a divisão entre App e Hub antes de incorporar o registro emitido ao arquivo de referências do verificador em um commit posterior. Nunca obtenha a referência a partir dos próprios recibos. Sem uma referência única para o SHA, o estado é `NOT_VERIFIED`.
 
 Os hashes conferem integridade local. O hash do navegador cobre o arquivo indicado pelo executor, que pode ser um lançador. Os recibos locais não têm assinatura externa. A procedência da árvore e do ambiente segue sujeita à revisão. A verificação não substitui os demais gates, a inspeção visual ou a homologação em dispositivos.
+
+### Leitura das evidências por etapa
+
+O campo `steps[].relatedChecks` aponta para as entradas correspondentes em `checks`. Cada entrada com comprovante traz revisão, código de saída, caminho do artefato e SHA-256. Verifique se o campo `proof` corresponde a `candidate`. O arquivo `manual-exit` pode registrar `journeys-build`, `journeys`, `scale-chrome`, `scale-webkit`, `voices` e `soak`, um par de nome e código de saída por linha. Guarde os logs originais, o SHA em `sha` e a revisão do ensaio de voz em `audio-sha`. A simulação de incidente usa `incident-exit` e `incident.json`.
+
+O vínculo serve para localizar os testes pertinentes. O aceite de cada etapa continua dependendo do critério no plano e das verificações externas aplicáveis. As listas vazias das etapas 52 e 56 reservam o piloto consentido e a revisão após o GO. Nenhum recibo local substitui essas atividades.

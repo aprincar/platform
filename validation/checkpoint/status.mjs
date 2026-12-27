@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { relatedChecks } from './scope.mjs';
 import { addBatchChecks } from './batches.mjs';
 import { ledger, inspectRun, acceptance, reconcile } from './ledger.mjs';
 
@@ -42,8 +43,11 @@ if (process.argv[2]) {
     [
       'exit',
       'sha',
-      'ci core unit types lint format audit sbom release boundaries snapshot official build pwa native dryrun rollback zip review cf-e2e rollback-chromium rollback-webkit restart performance',
+      'ci core unit types lint format audit sbom release boundaries snapshot official build pwa native dryrun rollback zip review cf-e2e rollback-chromium rollback-webkit restart performance contracts vitals',
     ],
+    ['incident-exit', 'sha', 'incident'],
+    ['manual-exit', 'sha', 'journeys-build journeys soak scale-chrome scale-webkit'],
+    ['manual-exit', 'audio-sha', 'voices'],
     ['content-exit', 'content-sha', 'content targets'],
     ['preview-exit', 'sha', 'restore-preview'],
     ['e2e-exit', 'e2e-sha', 'e2e-app e2e-hub'],
@@ -51,8 +55,14 @@ if (process.argv[2]) {
   ]) {
     const records = existsSync(join(root, receipt)) ? read(receipt) : '';
     for (const name of names.split(' ')) {
-      const result = records ? inspectRun(records, candidate, read(source), name) : { state: 'NOT_VERIFIED' };
-      const log = join(root, name === 'zip' ? 'candidate.zip' : name + '.log');
+      const result =
+        records && records.split('\n').some((row) => row.startsWith(name + ' '))
+          ? inspectRun(records, candidate, read(source), name)
+          : { state: 'NOT_VERIFIED' };
+      const log = join(
+        root,
+        name === 'zip' ? 'candidate.zip' : name === 'incident' ? 'incident.json' : name + '.log',
+      );
       if (result.state !== 'NOT_VERIFIED') {
         const bytes = readFileSync(log);
         if (!bytes.length) throw Error('Empty log ' + name);
@@ -65,6 +75,12 @@ if (process.argv[2]) {
     }
   }
   addBatchChecks(checks, root, candidate);
+}
+for (const step of progress.steps) {
+  step.relatedChecks = relatedChecks(step.id);
+  for (const name of step.relatedChecks) {
+    if (process.argv[2] && !Object.hasOwn(checks, name)) throw Error('Unknown check ' + name);
+  }
 }
 const changed = git('status', '--porcelain');
 const result = {
