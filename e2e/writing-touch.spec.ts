@@ -50,6 +50,15 @@ async function tap(page: Page, frame: Frame, value: string, touch: boolean) {
   );
 }
 
+async function expectNextLevel(frame: Frame, phase: number) {
+  if (phase % 3 === 0) {
+    const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  }
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
+}
+
 test('a child can write A in three separate strokes and retry without carrying old ink', async ({
   page,
   browserName,
@@ -170,7 +179,7 @@ test('a child can write A in three separate strokes and retry without carrying o
         touch,
       );
     await tap(page, frame, 'Conferir', touch);
-    await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
+    await expectNextLevel(frame, phase);
   }
 });
 
@@ -183,7 +192,7 @@ for (const game of [
     game[1] + ' follows the visible guide on the small and horizontal screen',
     async ({ page, browserName }) => {
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Teste');
+      await completeOnboarding(page, 'Teste', 6);
       const { frame } = await openGame(page, game[0]!, game[1]!);
       test.setTimeout(180000);
       for (let phase = 1; phase <= Number(game[2]); phase++) {
@@ -210,7 +219,7 @@ for (const game of [
         if (phase === 1) await page.screenshot({ path: test.info().outputPath('trace.png'), scale: 'css' });
         await tap(page, frame, 'Conferir', touch);
         await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
-        await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
+        await expectNextLevel(frame, phase);
       }
     },
   );
@@ -228,12 +237,18 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
   await page.addInitScript(() => {
     if (window !== window.top) return;
     const original = MessagePort.prototype.postMessage;
-    let dropped = false;
+    // Both the first reply and the idempotent replay must be lost.
+    let droppedId: string | undefined;
     MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
-      const m = message as { type?: string; ok?: boolean; payload?: { accepted?: boolean } };
-      if (!dropped && m?.type === 'host.response' && m.ok && m.payload?.accepted === true) {
-        dropped = true;
-        return;
+      const m = message as {
+        type?: string;
+        requestId?: string;
+        ok?: boolean;
+        payload?: { accepted?: boolean };
+      };
+      if (m?.type === 'host.response' && m.ok && m.payload?.accepted === true && m.requestId) {
+        droppedId ??= m.requestId;
+        if (m.requestId === droppedId) return;
       }
       return Reflect.apply(original, this, [message, ...args]);
     } as typeof original;
@@ -270,8 +285,9 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
     await tap(page, f, 'Conferir', touch);
   };
   await writeA(frame);
-  await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Guardando resposta...');
   const pending = await getGameState(frame);
+  expect(pending.lastResult).not.toBe('success');
   expect(pending.inputReady).toBe(false);
   const portrait = page.viewportSize()!;
   await page.setViewportSize({ width: 844, height: 390 });
@@ -573,7 +589,7 @@ for (const game of [
     async ({ page, browserName }) => {
       test.setTimeout(120000);
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Traçado');
+      await completeOnboarding(page, 'Traçado', 6);
       const { frame } = await openGame(page, game[0], game[1]);
       await waitForGameInput(frame);
       const status = frame.getByRole('status');
@@ -599,7 +615,7 @@ for (const game of [
           }
         });
       const original = await readCounts();
-      const attempt = async (message: string, attempts: number) => {
+      const attempt = async (message: string, attempts: number, expected: 'inconclusive' | 'failure') => {
         await tap(page, frame, 'Conferir', touch);
         await expect(status).toContainText(message);
         await expect(status).toBeVisible();
@@ -608,7 +624,7 @@ for (const game of [
             (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
           ),
         ).toBe(true);
-        await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('failure');
+        await expect.poll(async () => (await getGameState(frame)).lastResult).toBe(expected);
         await waitForGameInput(frame);
         expect((await getGameState(frame)).level).toBe(initial.level);
         await expect
@@ -618,11 +634,14 @@ for (const game of [
       const guide = await frame.evaluate(
         () => (window.__APRINCAR_GAME_STATE__ as unknown as { guidePoints: Point[][] }).guidePoints,
       );
-      await attempt('Faça um traço no caminho.', 1);
+      await attempt('Faça um traço no caminho.', 1, 'inconclusive');
       const a = guide[0]![0]!,
         b = guide[0]![1]!;
       await draw(page, frame, [a, { x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.2 }], touch);
-      await attempt('Tente completar o caminho.', 2);
+      // The first fifth of the initial cursive segment is less than
+      // five percent of the full model. Keep the original gesture fixture.
+      const tooShort = game[0] === 'aprincar.cursive-letters';
+      await attempt('Tente completar o caminho.', 2, tooShort ? 'inconclusive' : 'failure');
       expect((await getGameState(frame)).strokeCount).toBe(1);
       await tap(page, frame, 'Limpar', touch);
       await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
@@ -635,7 +654,7 @@ for (const game of [
         ],
         touch,
       );
-      await attempt('Trace mais perto da linha.', 3);
+      await attempt('Trace mais perto da linha.', 3, 'failure');
       await tap(page, frame, 'Limpar', touch);
       await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
       for (const path of guide) await draw(page, frame, path, touch);
@@ -658,7 +677,7 @@ for (const game of [
               result: string;
               assistance: string;
               independent: boolean;
-              metadata?: { retry?: boolean; visualCueShown?: boolean };
+              metadata?: { assessment?: string; retry?: boolean; visualCueShown?: boolean };
             }[]
           >((resolve, reject) => {
             const req = db.transaction('evidence').objectStore('evidence').getAll();
@@ -673,6 +692,7 @@ for (const game of [
               result,
               assistance,
               independent,
+              assessment: metadata?.assessment,
               retry: metadata?.retry,
               visualCueShown: metadata?.visualCueShown,
             }));
@@ -683,30 +703,34 @@ for (const game of [
       expect(outcomes).toEqual([
         {
           attempts: 1,
-          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
-          assistance: 'none',
-          independent: true,
+          assessment: 'inconclusive',
+          result: 'observed',
+          assistance: 'guided',
+          independent: false,
           retry: false,
           visualCueShown: false,
         },
         {
           attempts: 2,
-          result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
+          assessment: tooShort ? 'inconclusive' : 'retry',
+          result: tooShort || game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
           assistance: 'guided',
           independent: false,
-          retry: true,
+          retry: false,
           visualCueShown: false,
         },
         {
           attempts: 3,
+          assessment: 'retry',
           result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'failure',
           assistance: 'guided',
           independent: false,
-          retry: true,
+          retry: !tooShort,
           visualCueShown: false,
         },
         {
           attempts: 4,
+          assessment: 'matched',
           result: game[0] === 'aprincar.prewriting-trails' ? 'observed' : 'success',
           assistance: 'guided',
           independent: false,

@@ -302,13 +302,22 @@
         this.pendingEvaluation = true;
         this.updateState({ inputReady: false });
         try {
-          const result = await aprincar.capability.request('handwriting.evaluate', {
+          const reply = await aprincar.capability.request('handwriting.evaluate', {
             symbol: this.challenge.answer,
-            strokes: this.strokes
+            strokes: this.strokes,
+            includeAssessment: true
           });
-
+          // Earlier hosts return just the summary and use an all-zero
+          // result for insufficient input. Never persist the response envelope.
+          const result = reply?.result ?? reply;
+          if (typeof result?.recognized !== 'boolean') throw new Error('Handwriting assessment missing');
+          const assessment = reply?.outcome ??
+            (result.recognized ? 'matched' : result.confidence === 0 ? 'inconclusive' : 'retry');
+          if (!['matched', 'retry', 'inconclusive'].includes(assessment) ||
+              (assessment === 'matched') !== result.recognized) throw new Error('Invalid handwriting assessment');
           this.pendingEvaluation = false;
-          await this.submitResult(!!result?.recognized, {
+          await this.submitResult(result.recognized, {
+            assessment,
             handwriting: result,
             symbol: this.challenge.answer,
             guideAlpha

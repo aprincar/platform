@@ -139,8 +139,9 @@
         if (this.locked) return;
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
-        const { score, retryMessage } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
+        const { score, retryMessage, outcome } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
         await this.submitResult(score >= threshold, {
+          assessment: outcome,
           traceKey: key,
           coverage: Number(score.toFixed(3)),
           threshold,

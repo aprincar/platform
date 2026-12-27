@@ -194,6 +194,13 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         (encodedBytes(payload.metadata) > MAX_METADATA_BYTES || !validEvidenceMetadata(payload.metadata))
       )
         return { ok: false, error: 'invalid evidence metadata' };
+      // V1 keeps its three outcomes. An inconclusive attempt is explicitly
+      // observational and cannot carry a positive score or independent success.
+      if (
+        record(payload.metadata)?.assessment === 'inconclusive' &&
+        (payload.result !== 'observed' || payload.independent !== false || payload.confidence !== 0)
+      )
+        return { ok: false, error: 'invalid inconclusive assessment' };
       return { ok: true };
     }
     case 'reward.request':

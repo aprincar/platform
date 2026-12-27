@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { games } from '../src/config/games.mjs';
+
+// Exercise the real scene callbacks without a browser or simulated user records.
+// Only Phaser's drawing surface, host and controls are replaced.
+function fixture(slug, reply) {
+  const events = [];
+  const buttons = {};
+  let Scene;
+  const window = {
+    APRINCAR_GAME_CONFIG: games.find((game) => game.slug === slug),
+    APRINCAR_BRAND: {},
+    createAprincarPhaserConfig(value) {
+      Scene = value;
+    },
+    AprincarInstructions: { stop() {} },
+    AprincarLayout: { clamp: (n, low, high) => Math.max(low, Math.min(high, n)) },
+    AprincarAudio: {
+      softError() {
+        events.push('sound');
+      },
+    },
+    setTimeout() {
+      events.push('advance');
+    },
+  };
+  const context = vm.createContext({
+    window,
+    console,
+    Phaser: { Scene: class {}, Game: class {} },
+    aprincar: {
+      capability: { request: () => reply },
+      evidence: {
+        submit(payload) {
+          events.push(payload);
+          return { accepted: true, evidenceId: 'test' };
+        },
+      },
+      rewards: {
+        request() {
+          events.push('reward');
+          return { granted: true };
+        },
+      },
+    },
+  });
+  for (const file of ['common/base-scene', 'common/trace-tools', 'games/' + slug]) {
+    vm.runInContext(fs.readFileSync(new URL('../src/' + file + '.js', import.meta.url), 'utf8'), context);
+  }
+  const scene = new Scene();
+  const surface = new Proxy({}, { get: () => () => surface });
+  scene.add = surface;
+  scene.roundGroup = surface;
+  scene.input = surface;
+  scene.statusText = scene.promptText = scene.levelText = scene.starText = surface;
+  scene.layout = {
+    stage: { left: 0, top: 0, bottom: 600, width: 360, centerX: 180 },
+    portrait: true,
+    touchTarget: 52,
+  };
+  scene.addCardButton = (x, y, w, h, label) => {
+    const button = (buttons[label] = {
+      removeAllListeners() {},
+      on(name, fn) {
+        this[name] = fn;
+      },
+    });
+    return button;
+  };
+  if (slug === 'write-a') {
+    scene.challenge = { answer: 'A' };
+    scene.strokes = [];
+    scene.renderRound();
+  } else {
+    scene.mobileFirst = false;
+    scene.nextRound();
+  }
+  return {
+    scene,
+    window,
+    events,
+    async check() {
+      const button = buttons.Conferir;
+      button.pointerdown?.({ id: 1 });
+      await button.pointerup({ id: 1 });
+    },
+  };
+}
+
+const inconclusive = {
+  outcome: 'inconclusive',
+  result: { recognized: false, confidence: 0, shape: 0, coverage: 0, structure: 0 },
+};
+for (const slug of ['print-letters', 'cursive-letters', 'prewriting-trails', 'write-a']) {
+  test(slug + ' incomplete input remains neutral and does not create a hint or failure', async () => {
+    const { scene, window, events, check } = fixture(slug, inconclusive);
+    await check();
+    assert.equal(window.__APRINCAR_GAME_STATE__.lastResult, 'inconclusive');
+    assert.equal(window.__APRINCAR_GAME_STATE__.inputReady, true);
+    assert.equal(scene.level, 1);
+    assert.equal(scene.locked, false);
+    assert.equal(scene.stars, 0);
+    assert.equal(scene.consecutiveFailures, 0);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].result, 'observed');
+    assert.equal(events[0].confidence, 0);
+    assert.equal(events[0].independent, false);
+    assert.equal(events[0].metadata.assessment, 'inconclusive');
+    assert.equal(events[0].metadata.retry, false);
+    assert.equal(events[0].metadata.visualCueShown, false);
+    assert.doesNotMatch(JSON.stringify(events[0]), /strokes|points/);
+    scene.consecutiveFailures = 1;
+    scene.roundVisualCueShown = true;
+    await check();
+    assert.equal(scene.consecutiveFailures, 1);
+    assert.equal(events.length, 2);
+    assert.equal(events[1].metadata.retry, true);
+    assert.equal(events[1].metadata.visualCueShown, true);
+    assert.equal(events[1].assistance, 'visual-cue');
+  });
+}
+
+test('old handwriting summaries remain compatible and a guide does not prove independence', async () => {
+  for (const recognized of [true, false]) {
+    const summary = { recognized, confidence: recognized ? 0.95 : 0.25 };
+    const { events, check } = fixture('write-a', summary);
+    await check();
+    assert.equal(events[0].result, recognized ? 'success' : 'failure');
+    assert.deepEqual(events[0].metadata.handwriting, summary);
+    assert.equal(events[0].assistance, 'guided');
+    assert.equal(events[0].independent, false);
+    assert.equal(events[0].metadata.visualCueShown, false);
+    assert.deepEqual(events.slice(1), recognized ? ['reward', 'advance'] : ['sound']);
+  }
+});
+
+for (const slug of ['print-letters', 'cursive-letters', 'prewriting-trails']) {
+  test(slug + ' keeps guidance, retries and partial strokes distinct', async () => {
+    const { scene, window, events, check } = fixture(slug);
+    const { guidePoints, drawingBounds } = window.__APRINCAR_GAME_STATE__;
+    const guide = guidePoints.map((path) =>
+      path.map(({ x, y }) => ({
+        x: (x - drawingBounds.left) / drawingBounds.width,
+        y: (y - drawingBounds.top) / drawingBounds.height,
+      })),
+    );
+    const [a, b] = guide[0];
+    await check();
+    scene.strokes = [[a, { x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.2 }]];
+    await check();
+    const tooShort = slug === 'cursive-letters';
+    assert.equal(events[1].metadata.assessment, tooShort ? 'inconclusive' : 'retry');
+    assert.equal(events[1].metadata.retry, false);
+    assert.equal(scene.consecutiveFailures, tooShort ? 0 : 1);
+    scene.strokes = [
+      [
+        { x: 0.05, y: 0.02 },
+        { x: 0.95, y: 0.02 },
+      ],
+    ];
+    await check();
+    const wrong = events.filter((event) => typeof event === 'object').at(-1);
+    assert.equal(wrong.result, 'failure');
+    assert.equal(wrong.metadata.retry, !tooShort);
+    assert.equal(wrong.metadata.visualCueShown, false);
+    scene.strokes = guide;
+    await check();
+    const correct = events.filter((event) => typeof event === 'object').at(-1);
+    assert.equal(correct.result, 'success');
+    assert.equal(correct.metadata.assessment, 'matched');
+    assert.equal(correct.metadata.retry, true);
+    assert.equal(correct.metadata.visualCueShown, false);
+    assert.equal(correct.independent, false);
+    assert.equal(correct.assistance, 'guided');
+    assert.deepEqual(events.slice(-2), ['reward', 'advance']);
+  });
+}
+
+test('an old all-zero handwriting reply is also neutral', async () => {
+  const { events, check } = fixture('write-a', inconclusive.result);
+  await check();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].result, 'observed');
+  assert.equal(events[0].metadata.assessment, 'inconclusive');
+});

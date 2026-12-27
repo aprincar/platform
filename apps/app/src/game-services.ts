@@ -9,7 +9,7 @@ import { db } from '@aprincar/storage';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressEngine } from '@aprincar/progress-engine';
 import { RewardEngine } from '@aprincar/reward-engine';
-import { evaluateHandwriting } from '@aprincar/handwriting';
+import { assessHandwriting, evaluateHandwriting } from '@aprincar/handwriting';
 
 const progress = new ProgressEngine();
 const rewards = new RewardEngine();
@@ -236,6 +236,8 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                     evidence.profileId !== profileId ||
                     evidence.gameId !== gameId ||
                     evidence.trust !== 'official' ||
+                    evidence.metadata?.assessment === 'inconclusive' ||
+                    evidence.metadata?.assessment === 'retry' ||
                     !['success', 'observed'].includes(evidence.result)
                   )
                     throw new Error('Reward evidence is not eligible');
@@ -354,7 +356,9 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           if (p.name === 'handwriting.evaluate') {
             if (!manifest.permissions.includes('handwriting'))
               throw new Error('handwriting permission not declared');
-            return evaluateHandwriting(p.payload);
+            return p.payload?.includeAssessment === true
+              ? assessHandwriting(p.payload)
+              : evaluateHandwriting(p.payload);
           }
           if (p.name === 'haptics' && manifest.permissions.includes('haptics')) {
             navigator.vibrate?.(20);

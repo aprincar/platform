@@ -314,11 +314,14 @@
 
     async recordOutcome(result, metadata = {}, options = {}) {
       const failuresBeforeAttempt = this.consecutiveFailures;
-      const retry = result !== 'observed' && failuresBeforeAttempt > 0;
-      const visualCueShown = result !== 'observed' && this.roundVisualCueShown === true;
-      const assistance = options.assistance ?? (visualCueShown ? 'visual-cue' : 'none');
+      // A visible writing model is permanent guidance, distinct from a
+      // correction hint. An inconclusive check neither adds nor clears failures.
+      const writing = CFG.mode === 'handwriting' || CFG.mode === 'prewriting';
+      const retry = (writing || result !== 'observed') && failuresBeforeAttempt > 0;
+      const visualCueShown = (writing || result !== 'observed') && this.roundVisualCueShown === true;
+      const assistance = options.assistance ?? (visualCueShown ? 'visual-cue' : writing ? 'guided' : 'none');
       const independent = options.independent ??
-        (result === 'observed' ? true : failuresBeforeAttempt === 0);
+        (!writing && (result === 'observed' || failuresBeforeAttempt === 0));
 
       this.attempts += 1;
       const payload = {
@@ -365,6 +368,8 @@
 
     async submitResult(ok, metadata = {}, { retryMessage } = {}) {
       if (this.locked) return false;
+      const inconclusive = metadata.assessment === 'inconclusive';
+      if (inconclusive) ok = false;
       this.locked = true;
       this.updateState({ evidenceStatus: 'pending', inputReady: false });
       window.AprincarInstructions.stop();
@@ -372,7 +377,9 @@
       this.gameFeedback?.removeAttribute('data-result');
       this.statusText.setText('Guardando resposta...');
       try {
-        const evidence = await this.recordEvidence(ok, metadata);
+        const evidence = inconclusive
+          ? await this.recordOutcome('observed', metadata, { confidence: 0, independent: false })
+          : await this.recordEvidence(ok, metadata);
         if (ok) {
           if (typeof evidence?.evidenceId !== 'string' || !evidence.evidenceId) throw new Error('Evidence proof missing');
           this.updateState({ rewardStatus: 'pending' });
@@ -386,7 +393,7 @@
         console.warn('Aprincar result could not be confirmed', error);
         return false;
       }
-      this.updateState({ evidenceStatus: 'confirmed', lastResult: ok ? 'success' : 'failure' });
+      this.updateState({ evidenceStatus: 'confirmed', lastResult: inconclusive ? 'inconclusive' : ok ? 'success' : 'failure' });
       this.statusText.setText(ok ? 'Muito bem!' : (retryMessage ?? 'Tente outra vez!'));
       if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
       if (ok) {
@@ -429,10 +436,10 @@
           } else this.nextRound();
         }, 800);
       } else {
-        if (window.AprincarAudio) window.AprincarAudio.softError();
+        if (!inconclusive && window.AprincarAudio) window.AprincarAudio.softError();
         this.locked = false;
         this.updateState({ inputReady: true });
-        if (this.consecutiveFailures >= 2) this.showRoundAssistance();
+        if (!inconclusive && this.consecutiveFailures >= 2) this.showRoundAssistance();
       }
       return true;
     }
