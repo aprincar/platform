@@ -464,3 +464,7 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - `095446f` devolve a reserva de gravação da sessão após falha transacional de `storage.set`/`storage.remove`. Na integração `1fcc6dc`, 4/4 testes Chromium passaram, incluindo 120 falhas sintéticas de quota por operação e três cenários transacionais de progresso (`/projetos/kiver/aprincar-audit/integrado-125/storage.log`); typecheck passou. Não foi preenchida quota real nem testado aparelho físico.
 
 - `1fcc6dc` limpa o feedback obsoleto ao editar passos ou resposta na prévia interna de Matemática 8–10; 10/10 testes integrados passaram, inclusive Chromium (`/projetos/kiver/aprincar-audit/integrado-125/workshop.log`). Capturas em cinco tamanhos em `/projetos/kiver/aprincar-audit/workshop-feedback/`; a oficina continua fora do catálogo e depende de revisão pedagógica. Etapa 41 IN_PROGRESS.
+
+- Na revisão `1fcc6dc`, as sete provas v2 de recompensa passaram em Chromium com exit 0, inclusive contrato da versão 1.1.25 e concorrência entre abas (`/projetos/kiver/aprincar-audit/integrado-125/reward.log`). Não é validação da suíte completa.
+
+- `730c175` corrige alerta obsoleto ao trocar de uma proposta incompleta para outra válida na prévia de jornadas 4–7; 7/7 testes integrados passaram em Chromium e unidade (`/projetos/kiver/aprincar-audit/integrado-125/journeys.log`). Capturas em cinco tamanhos em `/projetos/kiver/aprincar-audit/journeys-error-recovery/`. O cenário de erro usa referência sinteticamente ausente; conteúdo e acessibilidade seguem em revisão. Etapa 40 IN_PROGRESS.
