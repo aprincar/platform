@@ -3,7 +3,12 @@ import { db, extensionCacheAdapter, liveQuery, persistStorage, type ChildProfile
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { normalizeThemePreference, observeThemePreference, type AprincarThemePreference } from './theme';
-import { mergeChildCatalog, visibleForChild } from '@aprincar/extension-registry';
+import {
+  mergeChildCatalog,
+  visibleForChild,
+  officialNetwork,
+  loadOfficialCatalog,
+} from '@aprincar/extension-registry';
 import {
   hasDownloadIntent,
   isDownloadRemoved,
@@ -41,70 +46,18 @@ export interface AppStore {
 }
 
 const C = createContext<AppStore | null>(null);
-const manager = new ExtensionManager(extensionCacheAdapter, { fetch: (url, options) => fetch(url, options) });
+const manager = new ExtensionManager(extensionCacheAdapter, officialNetwork);
 
 const CATALOG_KEY = 'bundledRegistryV1:' + import.meta.env.BASE_URL;
 
-function isBundledCatalog(value: unknown): value is RegistryEntry[] {
-  if (!Array.isArray(value) || !value.length) return false;
-  const ids = new Set<string>();
-  return value.every((entry) => {
-    if (
-      !entry ||
-      typeof entry.id !== 'string' ||
-      ids.has(entry.id) ||
-      entry.trust !== 'official' ||
-      typeof entry.publisher !== 'string' ||
-      typeof entry.version !== 'string' ||
-      typeof entry.name?.['pt-BR'] !== 'string' ||
-      !Array.isArray(entry.skills) ||
-      !entry.skills.every((skill: unknown) => typeof skill === 'string') ||
-      !/^[a-f0-9]{64}$/.test(entry.integrity) ||
-      typeof entry.entryUrl !== 'string' ||
-      typeof entry.manifestUrl !== 'string' ||
-      !/^\/(?!\/)[a-zA-Z0-9/_-]+\/game\.html$/.test(entry.entryUrl) ||
-      entry.manifestUrl !== entry.entryUrl.replace(/game\.html$/, 'manifest.json')
-    )
-      return false;
-    ids.add(entry.id);
-    return true;
-  });
-}
-
 async function loadRegistry(signal: AbortSignal) {
   const localUrl = `${import.meta.env.BASE_URL}registry.json`;
-  const request = async (url: string) => {
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    if (signal.aborted) abort();
-    else signal.addEventListener('abort', abort, { once: true });
-    const timer = window.setTimeout(abort, 6000);
-    try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        credentials: 'same-origin',
-        referrerPolicy: 'no-referrer',
-      });
-      if (!response.ok) throw new Error('Registry unavailable');
-      return (await response.json()) as unknown;
-    } finally {
-      window.clearTimeout(timer);
-      signal.removeEventListener('abort', abort);
-    }
-  };
-  let bundled: RegistryEntry[] = [];
-  try {
-    const entries = await request(localUrl);
-    if (!isBundledCatalog(entries)) throw new Error('Invalid bundled registry');
-    bundled = entries;
-    if (!signal.aborted) {
-      // A failed cache write must not discard a valid online catalog.
-      await db.settings.put({ key: CATALOG_KEY, value: entries }).catch(() => undefined);
-    }
-  } catch {
-    const saved = (await db.settings.get(CATALOG_KEY))?.value;
-    if (isBundledCatalog(saved)) bundled = saved;
-  }
+  const bundled = await loadOfficialCatalog(localUrl, signal, {
+    get: async () => (await db.settings.get(CATALOG_KEY))?.value,
+    put: async (value) => {
+      await db.settings.put({ key: CATALOG_KEY, value });
+    },
+  });
   // External catalogs remain disabled until a separate curation gate exists.
   return mergeChildCatalog(bundled, []);
 }
