@@ -34,21 +34,19 @@ for (const [index, mapping] of (Array.isArray(mappings) ? mappings : []).entries
     errors.push(`${prefix}: invalid BNCC code ${String(code)}`);
   else if (!bnccCodes.has(code)) errors.push(`${prefix}: unknown BNCC reference ${code}`);
   if (!relations.has(mapping.relation)) errors.push(`${prefix}: unsupported relation ${String(mapping.relation)}`);
-  if (
-    mapping.confidence !== undefined &&
-    (typeof mapping.confidence !== 'number' ||
-      !Number.isFinite(mapping.confidence) ||
-      mapping.confidence < 0 ||
-      mapping.confidence > 1)
-  )
-    errors.push(`${prefix}: confidence must be finite between 0 and 1`);
+  if (mapping.relation === 'direct')
+    errors.push(`${prefix}: direct relation requires independent review before publication`);
+  if (Object.hasOwn(mapping, 'confidence'))
+    errors.push(`${prefix}: numeric confidence is not supported in the published crosswalk`);
+  if (typeof mapping.notes !== 'string' || !mapping.notes.trim())
+    errors.push(`${prefix}: explanatory notes are required`);
 
   const catalogReference = bnccCodes.get(code);
   if (catalogReference && mapping.reference?.version !== bnccCatalog.version)
     errors.push(`${prefix}: BNCC version must be ${bnccCatalog.version}`);
-  if (catalogReference && mapping.reference?.stage && mapping.reference.stage !== catalogReference.stage)
+  if (catalogReference && mapping.reference?.stage !== catalogReference.stage)
     errors.push(`${prefix}: BNCC stage does not match catalog for ${code}`);
-  if (catalogReference?.grade && mapping.reference?.grade && mapping.reference.grade !== catalogReference.grade)
+  if (catalogReference?.grade && mapping.reference?.grade !== catalogReference.grade)
     errors.push(`${prefix}: BNCC grade does not match catalog for ${code}`);
 
   const duplicateKey = `${mapping.skillId}|${code}|${mapping.relation}`;
