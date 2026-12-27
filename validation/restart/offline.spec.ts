@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   clickCanvasTarget,
   clickThreeTarget,
+  allowCursivePractice,
   completeOnboarding,
   dragCanvasTarget,
   drawCanvasStroke,
@@ -194,7 +195,9 @@ for (const age of [5, 6]) {
           await navigator.serviceWorker.ready;
         });
         await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-        await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+        if (entries.some((entry) => entry.id === 'aprincar.cursive-letters'))
+          await allowCursivePractice(page);
+        else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
         const card = (id: string) => page.locator('[data-game-id="' + id + '"]');
         for (const { id } of entries) {
           await card(id).getByRole('button', { name: 'Biblioteca' }).click();

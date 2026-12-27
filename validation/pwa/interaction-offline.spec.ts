@@ -2,6 +2,7 @@ import { expect, test, type Frame, type Page } from '@playwright/test';
 import {
   clickCanvasTarget,
   clickThreeTarget,
+  allowCursivePractice,
   completeOnboarding,
   dragCanvasTarget,
   drawCanvasStroke,
@@ -193,7 +194,8 @@ for (const [gameId, title] of [
       await navigator.serviceWorker.ready;
     });
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+    if (gameId === 'aprincar.cursive-letters') await allowCursivePractice(page);
+    else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     const card = page.locator(`[data-game-id="${gameId}"]`);
     await card.getByRole('button', { name: 'Biblioteca' }).click();
     await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
