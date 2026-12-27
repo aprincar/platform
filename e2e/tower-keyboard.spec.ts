@@ -56,7 +56,7 @@ for (const [width, height] of [
     for (const action of actions) expect(overlaps(zone, action)).toBe(false);
     expect(overlaps(actions[0]!, actions[1]!)).toBe(false);
     await page.screenshot({
-      path: `/projetos/kiver/aprincar-audit/torre/after-${width}x${height}.png`,
+      path: test.info().outputPath(`tower-${width}x${height}.png`),
       fullPage: true,
     });
   });
