@@ -29,8 +29,21 @@
 
     observeWritingViewport() {
       if (this.writingViewportObserver) return;
-      const parent = this.game.canvas.parentElement;
+      const canvas = this.game.canvas;
+      const parent = canvas.parentElement;
       if (!parent) return;
+      // The sandbox cannot listen for mouseup in the parent window. Capture
+      // the mouse so Phaser receives the release and checks its coordinates
+      // even when it happens beyond the iframe. Touch keeps its native owner.
+      const captureMouse = event => {
+        if (event.pointerType === 'mouse' && event.button === 0) canvas.setPointerCapture?.(event.pointerId);
+      };
+      const cancelMouse = event => {
+        const mouse = this.input.mousePointer;
+        if (event.pointerType === 'mouse' && mouse) this.writingPointerUpOutside(mouse);
+      };
+      canvas.addEventListener('pointerdown', captureMouse);
+      canvas.addEventListener('pointercancel', cancelMouse);
       this.writingViewportObserver = new ResizeObserver(() => {
         const { width, height } = parent.getBoundingClientRect();
         if (width <= 0 || height <= 0 ||
@@ -40,6 +53,8 @@
       });
       this.writingViewportObserver.observe(parent);
       const cleanup = () => {
+        canvas.removeEventListener('pointerdown', captureMouse);
+        canvas.removeEventListener('pointercancel', cancelMouse);
         this.detachWritingListeners();
         this.writingViewportObserver?.disconnect();
         this.writingViewportObserver = null;

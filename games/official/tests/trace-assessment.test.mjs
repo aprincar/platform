@@ -31,6 +31,10 @@ function fixture(slug, reply) {
     window,
     console,
     Phaser: { Scene: class {}, Game: class {} },
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     aprincar: {
       capability: { request: () => reply },
       evidence: {
@@ -263,3 +267,40 @@ for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
     }
   });
 }
+
+test('Ateliê captures only primary mouse input and detaches listeners after the visit', () => {
+  const { scene } = fixture('write-a');
+  const captures = [];
+  const cancelled = [];
+  const lifecycle = new Map();
+  const canvas = Object.assign(new EventTarget(), {
+    parentElement: {},
+    setPointerCapture(id) {
+      captures.push(id);
+    },
+  });
+  scene.game = { canvas };
+  scene.events = {
+    once(name, fn) {
+      lifecycle.set(name, fn);
+    },
+  };
+  scene.input = { mousePointer: { id: 0 }, off() {} };
+  scene.writingPointerUpOutside = (pointer) => cancelled.push(pointer.id);
+  scene.observeWritingViewport();
+  scene.observeWritingViewport();
+  const send = (type, pointerType, button = 0) =>
+    canvas.dispatchEvent(Object.assign(new Event(type), { pointerType, pointerId: 8, button }));
+  send('pointerdown', 'touch');
+  send('pointerdown', 'mouse', 2);
+  send('pointercancel', 'touch');
+  assert.deepEqual(captures, []);
+  assert.deepEqual(cancelled, []);
+  send('pointerdown', 'mouse');
+  send('pointercancel', 'mouse');
+  lifecycle.get('shutdown')();
+  send('pointerdown', 'mouse');
+  send('pointercancel', 'mouse');
+  assert.deepEqual(captures, [8]);
+  assert.deepEqual(cancelled, [0]);
+});
