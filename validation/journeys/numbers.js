@@ -69,12 +69,20 @@ export function numbers(task, evaluate, { add, button, report }) {
   const select = add('select', '', add('label', 'Estratégia'));
   for (const [, label] of options) add('option', label, select);
   const form = add('div');
+  // Drafts belong only to this open set and are discarded when its view is replaced.
+  const drafts = new Map();
   function refresh() {
     form.replaceChildren();
     report('');
     const [estrategia, , fields] = options[select.selectedIndex];
+    if (drafts.has(estrategia)) {
+      form.append(drafts.get(estrategia));
+      return;
+    }
+    const content = add('div', '', form);
+    drafts.set(estrategia, content);
     function numeric(label, decimal = false) {
-      const input = add('input', '', add('label', label, form));
+      const input = add('input', '', add('label', label, content));
       input.inputMode = decimal ? 'decimal' : 'numeric';
       input.autocomplete = 'off';
       input.oninput = () => report('');
@@ -100,7 +108,7 @@ export function numbers(task, evaluate, { add, button, report }) {
         const checked = evaluate(task.id, { estrategia, passos, resposta: readResult() });
         report(checked.dica ?? checked.mensagem);
       },
-      form,
+      content,
       'primary',
     );
   }

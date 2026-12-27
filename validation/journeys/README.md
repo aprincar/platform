@@ -60,4 +60,4 @@ Em cada um dos seis temas, a pessoa revisora pode abrir **Apoio e atividade no p
 | Programação      | Registro de estados          | Deslocamento equivalente   | Depuração de um comando         | Destinos iguais com percursos diferentes   |
 | Malha            | Divisões internas e externas | Invariância por rotação    | Crescimento por coluna          | Regra geral de crescimento                 |
 
-A discussão é oral ou em papel. O verificador considera somente as respostas estruturadas da atividade principal. Não infere desempenho a partir da abertura do apoio. A sequência proposta exige avaliação docente e observação de transferência em contexto autorizado.
+Na atividade principal, alternar estratégias preserva os campos preenchidos enquanto o mesmo conjunto estiver aberto. Trocar o conjunto ou sair descarta as tentativas. A discussão é oral ou em papel. O verificador considera somente as respostas estruturadas da atividade principal. Não infere desempenho a partir da abertura do apoio. A sequência proposta exige avaliação docente e observação de transferência em contexto autorizado.
