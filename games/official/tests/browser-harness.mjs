@@ -328,6 +328,25 @@ export async function startBrowserHarness() {
   async function openGame(slug, options = {}) {
     const page = await createPage(chrome.debugPort, hostPrelude(options), options.viewport);
     const client = page.client;
+    if (options.captureScene) {
+      await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        Object.defineProperty(window, 'createAprincarPhaserConfig', {
+          configurable: true,
+          set(factory) {
+            Object.defineProperty(window, 'createAprincarPhaserConfig', { configurable: true, writable: true,
+              value(sceneClass, ...args) {
+                const create = sceneClass.prototype.create;
+                sceneClass.prototype.create = function (...values) {
+                  window.__HEADER_TEST_SCENE__ = this;
+                  return create.apply(this, values);
+                };
+                return factory(sceneClass, ...args);
+              }
+            });
+          }
+        });
+      ` });
+    }
     if (options.touch === true) {
       await client.send('Emulation.setTouchEmulationEnabled', {
         enabled: true,

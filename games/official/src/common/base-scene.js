@@ -217,9 +217,10 @@
         .setPosition(layout.header.x, layout.header.y)
         .setSize(layout.header.width, layout.header.height);
 
-      const titleWidth = Math.max(120, layout.width - 170);
+      const compactHeader = layout.width < 500;
+      const titleWidth = compactHeader ? layout.width - layout.padding * 2 : layout.width - 290;
       this.titleText
-        .setPosition(layout.width / 2, 14)
+        .setPosition(layout.width / 2, compactHeader ? 58 : 8)
         .setWordWrapWidth(titleWidth);
 
       this.levelText.setPosition(layout.width - layout.padding, 18);
