@@ -76,6 +76,8 @@
   let roundDemo = false;
   let answer = '';
   let locked = false;
+  let contextLost = false;
+  let contextNotice;
   let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
@@ -189,7 +191,7 @@
         const angle = angles[event.key];
         if (angle) {
           event.preventDefault();
-          if (!locked) {
+          if (!locked && !contextLost) {
             objects.forEach(mesh => {
               mesh.rotation.x += angle[0];
               mesh.rotation.y += angle[1];
@@ -312,7 +314,7 @@
         height: view.height,
         portrait: view.portrait
       },
-      inputReady: !locked,
+      inputReady: !locked && !contextLost,
       evidenceStatus,
       ...(evidenceStatus === 'unconfirmed' ? { lastResult: 'error' } : {}),
       attempts,
@@ -402,7 +404,7 @@
   }
 
   async function choose(mesh) {
-    if (locked || !objects.includes(mesh)) return;
+    if (locked || contextLost || !objects.includes(mesh)) return;
 
     const failuresBeforeAttempt = consecutiveFailures;
     const assistance =
@@ -506,7 +508,7 @@
   }
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (locked) return;
+    if (locked || contextLost) return;
     dragging = false;
     downPoint = { x: event.clientX, y: event.clientY };
     lastPoint = { ...downPoint };
@@ -514,7 +516,7 @@
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (locked || !downPoint || !lastPoint) return;
+    if (locked || contextLost || !downPoint || !lastPoint) return;
 
     const dx = (event.clientX - lastPoint.x) * 0.012;
     const dy = (event.clientY - lastPoint.y) * 0.008;
@@ -574,13 +576,14 @@
   }
 
   canvas.addEventListener('pointerup', (event) => {
+    const hadPointerDown = Boolean(downPoint);
     const wasDragging = dragging;
     downPoint = undefined;
     lastPoint = undefined;
     dragging = false;
     canvas.releasePointerCapture?.(event.pointerId);
 
-    if (wasDragging || locked) return;
+    if (!hadPointerDown || wasDragging || locked || contextLost) return;
 
     publish({ lastGesture: 'tap' });
 
@@ -592,6 +595,31 @@
     downPoint = undefined;
     lastPoint = undefined;
     dragging = false;
+  });
+
+  canvas.addEventListener('webglcontextlost', (event) => {
+    // Tell the browser that this context may be restored, and keep the round
+    // intact without allowing a hidden shape to be selected.
+    event.preventDefault();
+    contextLost = true;
+    controls.inert = true;
+    downPoint = undefined;
+    lastPoint = undefined;
+    dragging = false;
+    contextNotice = document.createElement('div');
+    contextNotice.setAttribute('role', 'alert');
+    contextNotice.style.cssText = 'position:fixed;inset:0;z-index:5;display:grid;place-content:center;padding:24px;text-align:center;background:#f7f6f2;color:#14213f;font-size:18px;font-weight:600;line-height:1.5;font-family:inherit';
+    contextNotice.textContent = 'Imagem indisponível. Aguarde a recuperação ou saia para escolher outra brincadeira.';
+    root.append(contextNotice);
+    publish();
+  });
+
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    controls.inert = false;
+    contextNotice?.remove();
+    contextNotice = undefined;
+    resize();
   });
 
   (async () => {
@@ -624,7 +652,7 @@
         (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);
     });
 
-    renderer.render(scene, camera);
+    if (!contextLost) renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
 
