@@ -3298,6 +3298,15 @@ a {
   background: var(--ap-surface);
   border-color: var(--ap-border);
 }
+:root[data-aprincar-theme='dark'] .approved-game-card-copy :is(span, small) {
+  color: var(--ap-muted);
+}
+:root[data-aprincar-theme='dark'] .approved-game-card-buttons button[data-variant='subtle'] {
+  color: var(--ap-primary-strong);
+}
+:root[data-aprincar-theme='dark'] .approved-game-card-buttons button[data-variant='subtle']:hover {
+  background-color: var(--ap-surface-muted);
+}
 :root[data-aprincar-theme='dark'] .approved-hero-copy h1,
 :root[data-aprincar-theme='dark'] .approved-game-card-copy strong,
 :root[data-aprincar-theme='dark'] .approved-section-head h2,
@@ -4317,7 +4326,13 @@ a {
 .approved-search-input input {
   min-height: calc(var(--ap-touch-target) + 8px);
   border-radius: 14px;
-  background: #fff;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.approved-search-input input::placeholder,
+.approved-search-input .mantine-Input-section {
+  color: var(--ap-muted);
+  opacity: 1;
 }
 /* Preserve the outer focus ring inside the horizontally scrolling filters. */
 .approved-catalog-tools .approved-chip-row {
