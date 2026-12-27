@@ -1,0 +1,7 @@
+# Ensaio local de ciclos
+
+Na raiz limpa, execute `npm ci`, `npm run build` e `npx playwright test -c validation/performance/playwright.config.ts`. Use `PLAYWRIGHT_EXECUTABLE_PATH` para indicar Chrome com sandbox quando necessário. O ensaio usa um perfil sintético descartável em 390 × 844 e exige a versão pronta no cache após recarregar offline. O diretório padrão de resultados é `test-results/performance`.
+
+A cada ciclo, o relógio começa no evento de acionamento do cartão. Termina no primeiro quadro em que há estado pronto e controle de carta com largura mensurável. O tempo de resposta de teclado vai do evento de tecla ao sinal de seleção acessível de uma carta. A medição inclui o tempo até a ativação nativa. O código mede 30 intervalos de quadros por ciclo. Os percentis usam a posição inteira superior da amostra ordenada. Quantifica nós, ouvintes, documentos, frames e heap depois de sair pelo diálogo, reabrir o catálogo e solicitar coleta de lixo ao Chrome. Compara as medianas dos primeiros e últimos cinco ciclos. A diferença de heap também inclui aquecimento do motor.
+
+Os limites de 2 s, 100 ms e 33 ms são os da etapa 48. Carga do sistema, versão do motor e medidas brutas acompanham o resultado. Um ensaio sob contenção não caracteriza um aparelho mínimo nem mede autonomia, temperatura, LCP, INP ou CLS em campo. Só contempla Memória dos Bichos. Nenhuma métrica é enviada pelo App.

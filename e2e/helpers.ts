@@ -107,7 +107,7 @@ export async function openGame(page: Page, gameId: string, title: string) {
   const iframe = page.locator(`iframe[title="${title}"]`);
   await expect(iframe).toBeVisible({ timeout: 15000 });
   const handle = await iframe.elementHandle();
-  const frame = await handle?.contentFrame();
+  const frame = await handle?.contentFrame().finally(() => handle.dispose());
   expect(frame).toBeTruthy();
   await expect
     .poll(async () => Boolean(await frame!.evaluate(() => window.__APRINCAR_GAME_STATE__)), {
