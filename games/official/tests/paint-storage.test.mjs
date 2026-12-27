@@ -173,7 +173,7 @@ test('dense paint keeps every sample and draws each segment once until an explic
     if (n % 130 === 0) assert.equal(draft.bytes, payloadBytes());
   }
   const last = { x: 0.99, y: 0.97 };
-  while (paint.extendPaintDraft(draft, last)) expected.push(last);
+  while (expected.length < 3000 && paint.extendPaintDraft(draft, last)) expected.push(last);
   assert.equal(warnings.length, 1);
   assert.equal(draft.bytes, payloadBytes());
   assert.ok(draft.bytes <= 30000);

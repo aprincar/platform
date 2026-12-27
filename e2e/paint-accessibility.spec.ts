@@ -1,5 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Frame } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+
+// WebKit can show the canvas before the scene has restored the gallery.
+// Poll the nullable state itself so an early read cannot abort the retry.
+async function expectRestoredStroke(frame: Frame, timeout?: number) {
+  await expect
+    .poll(() => frame.evaluate(() => window.__APRINCAR_GAME_STATE__), { timeout })
+    .toMatchObject({ inputReady: true, paintStrokeCount: 1 });
+}
 
 for (const viewport of [
   { width: 320, height: 568 },
@@ -68,9 +76,7 @@ for (const viewport of [
     await expect(page.frameLocator('iframe').locator('canvas')).toBeVisible({ timeout: 15000 });
     const restored = page.frames().find((item) => item !== page.mainFrame());
     expect(restored).toBeTruthy();
-    await expect
-      .poll(async () => (await getGameState(restored!)).paintStrokeCount, { timeout: 15000 })
-      .toBe(1);
+    await expectRestoredStroke(restored!, 15000);
   });
 }
 
@@ -99,6 +105,6 @@ test.describe('paint without dragging', () => {
     await expect(page.frameLocator('iframe').locator('canvas')).toBeVisible({ timeout: 15000 });
     const restored = page.frames().find((item) => item !== page.mainFrame());
     expect(restored).toBeTruthy();
-    await expect.poll(async () => (await getGameState(restored!)).paintStrokeCount).toBe(1);
+    await expectRestoredStroke(restored!);
   });
 });

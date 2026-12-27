@@ -106,5 +106,7 @@ test('rotation abandons the open paint stroke and keeps earlier ink', async ({ p
   await page.reload();
   await expect(page.frameLocator('iframe').locator('canvas')).toBeVisible();
   const restored = page.frames().find((item) => item !== page.mainFrame())!;
-  await expect.poll(async () => (await getGameState(restored)).paintStrokeCount).toBe(1);
+  await expect
+    .poll(() => restored.evaluate(() => window.__APRINCAR_GAME_STATE__))
+    .toMatchObject({ inputReady: true, paintStrokeCount: 1 });
 });
