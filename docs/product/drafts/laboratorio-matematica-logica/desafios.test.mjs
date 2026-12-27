@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avaliar, situacoes } from './desafios.mjs';
+import { avaliar, variantes as situacoes } from './desafios.mjs';
 
 function solucoes(tarefa) {
   const d = tarefa.dados;
@@ -26,6 +26,34 @@ function solucoes(tarefa) {
       },
     ];
   }
+  if (tarefa.tipo === 'fracao') {
+    const inicial = (100 * d.numerador) / d.denominador,
+      resposta = inicial - d.corte;
+    return [
+      { estrategia: 'unidade', passos: { unidade: 100 / d.denominador, inicial }, resposta },
+      { estrategia: 'centesimos', passos: { inicial, retirada: d.corte }, resposta },
+    ];
+  }
+  if (tarefa.tipo === 'programa') {
+    const ida = d.avanco * d.vezes,
+      recuo = d.volta * d.vezes,
+      deslocamento = ida - recuo,
+      resposta = d.inicio + deslocamento;
+    return [
+      { estrategia: 'ciclo', passos: { saldo: d.avanco - d.volta, deslocamento }, resposta },
+      { estrategia: 'movimentos', passos: { ida, recuo }, resposta },
+    ];
+  }
+  if (tarefa.tipo === 'malha') {
+    const { linhas: l, colunas: c } = d,
+      compartilhadas = (l - 1) * c + (c - 1) * l,
+      isoladas = 4 * l * c,
+      resposta = isoladas - compartilhadas;
+    return [
+      { estrategia: 'linhas', passos: { horizontais: c * (l + 1), verticais: l * (c + 1) }, resposta },
+      { estrategia: 'vizinhos', passos: { isoladas, compartilhadas }, resposta },
+    ];
+  }
   const valorX = (d.igualdade - d.termo) / d.coeficiente;
   return [
     {
@@ -37,12 +65,15 @@ function solucoes(tarefa) {
   ];
 }
 
-test('há três contextos sintéticos para cada ano proposto e ids distintos', () => {
-  assert.equal(situacoes.length, 12);
-  assert.equal(new Set(situacoes.map((s) => s.id)).size, 12);
+test('há seis temas e três variantes para cada ano proposto e ids distintos', () => {
+  assert.equal(situacoes.length, 72);
+  assert.equal(new Set(situacoes.map((s) => s.id)).size, 72);
   for (const ano of [6, 7, 8, 9]) {
     const itens = situacoes.filter((s) => s.anoProposto === ano);
-    assert.deepEqual(new Set(itens.map((s) => s.tipo)), new Set(['percentual', 'proporcao', 'algebra']));
+    assert.deepEqual(
+      new Set(itens.map((s) => s.tipo)),
+      new Set(['percentual', 'proporcao', 'algebra', 'fracao', 'programa', 'malha']),
+    );
     assert.ok(itens.every((s) => s.revisao === 'pendente'));
   }
 });

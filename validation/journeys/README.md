@@ -17,7 +17,7 @@ O teste requer Chromium com sandbox e WebKit. Se necessário, indique o executá
 | 2–3       | 12 cartões físicos e três propostas mediadas                                       | O adulto opera a tela. Sons são imitados em família, sem clipes aprovados.                   |
 | 4–5 e 6–7 | Dez trilhas, três contextos por trilha, 17 convites físicos                        | Mediação presencial. Sem pontuação, narração aprovada ou prontidão inferida.                 |
 | 8–10      | Cinco situações matemáticas com duas estratégias, bilhete, trajetos e planificação | O gabarito cobre apenas os passos modelados. A produção aberta requer leitura humana.        |
-| 11–14     | 12 situações matemáticas por ano proposto e cinco investigações de mídia           | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
+| 11–14     | Seis temas com três conjuntos por ano proposto e cinco investigações de mídia      | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
 
 O adulto seleciona o contexto e pode encerrar a qualquer momento. As observações ficam apenas na tela atual. Não há conta, acesso ao perfil, telemetria, certificado, gravação de voz, escrita de evidências ou integração com o SDK. Os testes verificam interação por toque emulado, teclado, recuperação, contraste das faces selecionadas, dimensões, bloqueio de APIs de armazenamento e ausência de pedidos HTTP. Eles não certificam aprendizagem, segurança de materiais físicos ou acessibilidade em dispositivo real.
 

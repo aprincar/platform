@@ -230,8 +230,29 @@ function labView() {
   const math = group('Modelagem matemática');
   math('Projeto de mural', structures);
   for (const task of lab.situacoes) {
-    const name = { percentual: 'Orçamento', proporcao: 'Proporção', algebra: 'Equação' }[task.tipo];
-    math(name + ' • ' + task.anoProposto + 'º ano', () => numbers(task, lab.avaliar, ui));
+    math(lab.titulos[task.tipo] + ' • ' + task.anoProposto + 'º ano', () => {
+      const picker = add('select', '', add('label', 'Versão do desafio'));
+      for (const label of ['Primeiro conjunto', 'Segundo conjunto', 'Terceiro conjunto'])
+        add('option', label, picker);
+      const diagram = add('div');
+      const body = add('div');
+      function show() {
+        const choice = lab.variantes.find(
+          (t) =>
+            t.tipo === task.tipo &&
+            t.anoProposto === task.anoProposto &&
+            t.variante === picker.selectedIndex + 1,
+        );
+        body.replaceChildren();
+        lab.desenharMalha(choice, diagram);
+        numbers(choice, lab.avaliar, {
+          ...ui,
+          add: (tag, text, parent = body, cls) => add(tag, text, parent, cls),
+        });
+      }
+      picker.onchange = show;
+      show();
+    });
   }
 }
 function home(i) {

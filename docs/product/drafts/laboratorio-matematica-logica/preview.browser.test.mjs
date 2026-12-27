@@ -57,6 +57,34 @@ function solutions(t) {
       { produto: d.itens * d.alvo, divisor: d.grupos, total, answer: total },
     ];
   }
+  if (t.tipo === 'fracao') {
+    const inicial = (100 * d.numerador) / d.denominador,
+      answer = inicial - d.corte;
+    return [
+      { unidade: 100 / d.denominador, inicial, answer },
+      { inicial, retirada: d.corte, answer },
+    ];
+  }
+  if (t.tipo === 'programa') {
+    const ida = d.avanco * d.vezes,
+      recuo = d.volta * d.vezes,
+      deslocamento = ida - recuo,
+      answer = d.inicio + deslocamento;
+    return [
+      { saldo: d.avanco - d.volta, deslocamento, answer },
+      { ida, recuo, answer },
+    ];
+  }
+  if (t.tipo === 'malha') {
+    const { linhas: l, colunas: c } = d,
+      compartilhadas = (l - 1) * c + (c - 1) * l,
+      isoladas = 4 * l * c,
+      answer = isoladas - compartilhadas;
+    return [
+      { horizontais: c * (l + 1), verticais: l * (c + 1), answer },
+      { isoladas, compartilhadas, answer },
+    ];
+  }
   const valorX = (d.igualdade - d.termo) / d.coeficiente;
   return [
     { subtracao: d.igualdade - d.termo, valorX, answer: valorX },
@@ -64,7 +92,7 @@ function solutions(t) {
   ];
 }
 
-test('todas as 24 estratégias aceitam passos válidos, distinguem erros e não aceitam campos vazios', async () => {
+test('as 48 estratégias das situações iniciais aceitam passos válidos, distinguem erros e não aceitam campos vazios', async () => {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -124,6 +152,13 @@ test('teclado, alternativa não modelada e layout em dispositivos emulados', asy
       true,
       `overflow ${width}`,
     );
+    await page.locator('#situation').selectOption('malha-9');
+    assert.equal(await page.locator('svg rect').count(), 30);
+    await page.locator('#answer').fill('8');
+    await page.locator('#variant').selectOption('3');
+    assert.equal(await page.locator('svg rect').count(), 40);
+    assert.equal(await page.locator('#answer').inputValue(), '');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const sizes = await page
       .locator('button, select, input[type=text]')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));

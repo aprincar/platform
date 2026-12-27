@@ -1,5 +1,7 @@
+import { estrategiasExtras } from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
 // Only named numeric fields from the two review modules. No free text grading.
 const strategies = {
+  ...estrategiasExtras,
   'feira-colecoes': [
     ['multiplicar', 'Multiplicar', { grupos: 'Cartões dentro das cestas' }],
     ['somar-grupos', 'Somar os grupos', { parcelas: ['Cartões na cesta', 7] }],
