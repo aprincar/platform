@@ -19,7 +19,18 @@
     port.start();readyResolve();port.postMessage({type:'game.ready',payload:{protocolVersion:1}});
   });
   async function request(type,payload={},stableRequestId){
-    await Promise.race([connected,new Promise(r=>setTimeout(r,350))]);
+    // In the sandbox even session.start must reach the host. A busy parent
+    // can deliver the channel after Phaser has already initialized.
+    if(!port && window.parent!==window){
+      let timer;
+      try{
+        await Promise.race([connected,new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(new Error('Game host connection timed out')),REQUEST_TIMEOUT_MS);
+        })]);
+      }finally{clearTimeout(timer);}
+    }else if(!port){
+      await Promise.race([connected,new Promise(r=>setTimeout(r,350))]);
+    }
     if(!port){emitDemo(type,payload);return {demo:true};}
     const requestId=stableRequestId??crypto.randomUUID();
     if(typeof requestId!=='string'||!requestId.length||requestId.length>128)throw new Error('Invalid request ID');

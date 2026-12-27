@@ -42,7 +42,7 @@ const css = `
 .aprincar-instruction-replay{pointer-events:auto;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:78px;border:1px solid #c9d9f3;border-radius:14px;background:#f2f7ff;color:#1745a5;font:800 14px/1.1 system-ui,sans-serif;padding:5px 10px;cursor:pointer}
 .aprincar-instruction-replay svg{width:21px;height:21px}
 .aprincar-basket-counter{position:fixed;transform:translateX(-50%);z-index:3;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:12px;background:#fff3cd;color:#78350f;font:800 13px/1.1 system-ui,sans-serif;white-space:nowrap}
-.aprincar-instruction-replay:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.aprincar-instruction-replay:focus-visible{outline:3px solid #1d4ed8;outline-offset:-3px}
 .three-ui .aprincar-instruction-replay{position:absolute;left:50%;top:5px;transform:translateX(-50%)}
 .three-ui--embedded .three-brand{display:none}
 .three-ui--embedded #three-level{left:14px;right:auto}
@@ -95,7 +95,7 @@ for (const game of games) {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.30',
+    version: '1.1.31',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },
