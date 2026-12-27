@@ -101,6 +101,7 @@ export const games = [
       scaffolding: 'Alvos grandes, pareamento visual e retry imediato.',
     },
     skillId: 'perception.colors.match',
+    secondarySkills: ['logic.classification.one-attribute'],
     ages: [2, 5],
     interests: ['colors', 'logic', 'drag'],
     playType: 'learning',

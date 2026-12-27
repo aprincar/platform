@@ -1,6 +1,6 @@
 // Mundo das Cores — Ateliê das Cores
 (() => {
-  const { C } = window.AprincarConstants;
+  const { C, FONT } = window.AprincarConstants;
   const COLOR_HEX = {
     violet: C.purple,
     coral: C.coral,
@@ -16,7 +16,72 @@
     sky: 'boat'
   };
 
+  const SYMBOLS = {
+    violet: {glyph:'●', name:'círculo'}, coral: {glyph:'▲', name:'triângulo'},
+    sun: {glyph:'■', name:'quadrado'}, leaf: {glyph:'◆', name:'losango'},
+    sky: {glyph:'★', name:'estrela'}
+  };
+
   class ColorMatchScene extends window.AprincarBaseScene {
+    async create() {
+      this.symbolMode = false;
+      await super.create();
+      this.createModeToggle();
+    }
+
+    createModeToggle() {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Formas';
+      button.setAttribute('aria-label', 'Usar formas');
+      button.setAttribute('aria-pressed', String(this.symbolMode));
+      button.style.cssText = 'pointer-events:auto;touch-action:manipulation;min-width:68px;min-height:48px;padding:4px 8px;border:2px solid #2563eb;border-radius:14px;background:#fff;color:#1745a5;font:700 14px/1 system-ui,sans-serif;cursor:pointer';
+      button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.outlineOffset = '1px'; });
+      button.addEventListener('blur', () => { button.style.outline = ''; });
+      button.addEventListener('click', () => {
+        if (this.locked || this.roundPauseOpen) return;
+        this.symbolMode = !this.symbolMode;
+        button.setAttribute('aria-pressed', String(this.symbolMode));
+        button.style.background = this.symbolMode ? '#dbeafe' : '#fff';
+        this.nextRound();
+      });
+      if (this.embeddedHud) {
+        const header = this.gameHud.querySelector('.aprincar-game-progress');
+        header.insertBefore(button, header.lastElementChild);
+      } else {
+        button.style.position = 'fixed';
+        button.style.right = '8px';
+        button.style.bottom = '10px';
+        button.style.zIndex = '6';
+        document.body.append(button);
+        this.positionStandaloneStatus();
+      }
+      this.modeButton = button;
+      const cleanup = () => button.remove();
+      this.events.once('shutdown', cleanup);
+      this.events.once('destroy', cleanup);
+    }
+
+    positionStandaloneStatus() {
+      if (this.embeddedHud || !this.mobileFirst) return;
+      const left = 55, right = 85;
+      this.statusText.setPosition(left + Math.max(0, this.layout.width - left - right) / 2, this.layout.height - (this.layout.portrait && this.layout.width <= 430 ? 60 : 34))
+        .setWordWrapWidth(Math.max(100, this.layout.width - left - right));
+    }
+
+    async recordEvidence(ok, metadata = {}) {
+      if (!this.symbolMode) return super.recordEvidence(ok, metadata);
+      const values = { ...metadata, target: SYMBOLS[metadata.target]?.glyph, selected: SYMBOLS[metadata.selected]?.glyph };
+      return this.recordOutcome(ok ? 'success' : 'failure', values, { skillId: 'logic.classification.one-attribute' });
+    }
+
+    async submitResult(ok, metadata = {}, options = {}) {
+      if (this.locked) return false;
+      if (this.modeButton) this.modeButton.disabled = true;
+      try { return await super.submitResult(ok, metadata, options); }
+      finally { if (this.modeButton && !this.locked) this.modeButton.disabled = false; }
+    }
+
     removeRoundControls() {
       this.controlObserver?.disconnect();
       this.controls?.remove();
@@ -83,6 +148,8 @@
     }
 
     nextRound() {
+      if (this.modeButton) this.modeButton.disabled = false;
+      this.positionStandaloneStatus();
       const restoreFocus = this.createRoundControls();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
@@ -96,7 +163,7 @@
       const options = this.challenge.options || [];
       const itemType = COLOR_ITEMS[this.challenge.answer] || 'car';
 
-      this.promptText.setText(`Leve a peça até a cor ${this.challenge.label}`);
+      this.promptText.setText(this.symbolMode ? 'Leve a peça até o símbolo igual' : `Leve a peça até a cor ${this.challenge.label}`);
 
       const sourceY = layout.portrait
         ? stage.top + Math.min(120, stage.height * 0.20)
@@ -110,18 +177,14 @@
       const sourceX = layout.portrait ? stage.centerX : stage.left + sourceDiameter / 2 + 8;
       const pieceContainer = this.add.container(sourceX, sourceY);
       const pieceGfx = this.add.graphics();
-      const answerColor = COLOR_HEX[this.challenge.answer] || C.blue;
+      const answerColor = this.symbolMode ? 0x254371 : (COLOR_HEX[this.challenge.answer] || C.blue);
       pieceGfx.fillStyle(answerColor, 0.22);
       pieceGfx.fillCircle(0, 0, sourceDiameter / 2);
       pieceGfx.lineStyle(3, answerColor, 0.9);
       pieceGfx.strokeCircle(0, 0, sourceDiameter / 2 - 4);
-      window.AprincarVectorArt.drawColorItem(
-        pieceGfx,
-        itemType,
-        0,
-        0,
-        sourceDiameter * 0.66
-      );
+      if (!this.symbolMode) {
+        window.AprincarVectorArt.drawColorItem(pieceGfx, itemType, 0, 0, sourceDiameter * 0.66);
+      }
 
       const hitZone = this.add.circle(
         0,
@@ -136,6 +199,12 @@
       selectionGfx.strokeCircle(0, 0, sourceDiameter / 2 + 4);
       selectionGfx.setVisible(false);
       pieceContainer.add([pieceGfx, selectionGfx, hitZone]);
+      if (this.symbolMode) {
+        const mark = this.add.text(0, 0, SYMBOLS[this.challenge.answer].glyph, {
+          fontFamily: FONT, fontSize: `${Math.round(sourceDiameter * 0.48)}px`, color: '#14213f'
+        }).setOrigin(0.5);
+        pieceContainer.add(mark);
+      }
       pieceContainer.setSize(sourceDiameter, sourceDiameter);
       this.roundGroup.add(pieceContainer);
       this.target(
@@ -180,7 +249,7 @@
         this.gameFeedback?.removeAttribute('data-result');
       };
       const pieceControl = this.addRoundControl(
-        this.controls, 'Selecionar peça', sourceX, sourceY,
+        this.controls, this.symbolMode ? `Selecionar peça, ${SYMBOLS[this.challenge.answer].name}` : 'Selecionar peça', sourceX, sourceY,
         sourceDiameter, sourceDiameter, selectPiece
       );
       pieceControl.setAttribute('aria-pressed', 'false');
@@ -200,7 +269,7 @@
       const slots = [];
       options.forEach((color, index) => {
         const cell = grid.points[index];
-        const hex = COLOR_HEX[color] || C.purple;
+        const hex = this.symbolMode ? 0x254371 : (COLOR_HEX[color] || C.purple);
         const slotWidth = window.AprincarLayout.clamp(
           cell.width * 0.78,
           layout.touchTarget,
@@ -241,15 +310,29 @@
         );
 
         slotContainer.add(slotGfx);
+        if (this.symbolMode) {
+          slotContainer.add(this.add.text(0, 4, SYMBOLS[color].glyph, {
+            fontFamily: FONT, fontSize: `${Math.round(Math.min(slotWidth, slotHeight) * 0.45)}px`, color: '#14213f'
+          }).setOrigin(0.5));
+        }
         slotContainer.setData('color', color);
         slotContainer.setData('width', slotWidth);
         slotContainer.setData('height', slotHeight);
         this.roundGroup.add(slotContainer);
         slotContainer.setSize(slotWidth, slotHeight);
         slotContainer.setInteractive({ useHandCursor: true });
-        slotContainer.on('pointerup', () => chooseDestination(color, 'tap'));
+        let destinationPointer = null;
+        slotContainer.on('pointerdown', pointer => { destinationPointer = pointer.id; });
+        slotContainer.on('pointerup', pointer => {
+          const valid = destinationPointer === pointer.id && !pointer.wasCanceled;
+          destinationPointer = null;
+          if (valid) chooseDestination(color, 'tap');
+        });
+        slotContainer.on('pointerout', pointer => {
+          if (destinationPointer === pointer.id) destinationPointer = null;
+        });
         this.addRoundControl(
-          this.destinations, `Destino ${index + 1}`, cell.x, cell.y,
+          this.destinations, this.symbolMode ? `Destino ${SYMBOLS[color].name}` : `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
         );
 
@@ -266,7 +349,7 @@
 
       window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
         threshold: 10,
-        onTap: selectPiece,
+        onTap: (pointer) => { if (!pointer.wasCanceled) selectPiece(); },
         onDragStart: () => setSelected(false),
         onDrag: (pointer) => {
           if (this.locked) return;
@@ -274,7 +357,13 @@
           pieceContainer.y = pointer.y;
           this.updateState({ lastGesture: 'drag' });
         },
-        onDragEnd: () => {
+        onDragEnd: (pointer) => {
+          if (pointer.wasCanceled) {
+            setSelected(false);
+            this.restorePiece(pieceContainer, sourceX, sourceY);
+            this.statusText.setText('Peça devolvida.');
+            return;
+          }
           if (this.locked) {
             this.restorePiece(pieceContainer, sourceX, sourceY);
             return;
@@ -297,7 +386,7 @@
 
           if (!hit) {
             this.restorePiece(pieceContainer, sourceX, sourceY, true);
-            this.statusText.setText('Peça devolvida. Escolha uma cor para continuar.');
+            this.statusText.setText(this.symbolMode ? 'Peça devolvida. Escolha uma forma para continuar.' : 'Peça devolvida. Escolha uma cor para continuar.');
             this.gameFeedback?.removeAttribute('data-result');
             this.updateState({ lastGesture: 'drop-outside' });
             return;
@@ -323,7 +412,7 @@
 
       window.__APRINCAR_GAME_STATE__ = {
         mode: 'color',
-        variant: 'colors',
+        variant: this.symbolMode ? 'symbols' : 'colors',
         familyId: 'creative',
         objective: window.APRINCAR_GAME_CONFIG.objective,
         level: this.level,
