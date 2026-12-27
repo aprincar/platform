@@ -35,7 +35,7 @@ export interface AppStore {
 }
 
 const C = createContext<AppStore | null>(null);
-const manager = new ExtensionManager(extensionCacheAdapter, { fetch: (url) => fetch(url) });
+const manager = new ExtensionManager(extensionCacheAdapter, { fetch: (url, options) => fetch(url, options) });
 
 const CATALOG_KEY = 'bundledRegistryV1:' + import.meta.env.BASE_URL;
 

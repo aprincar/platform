@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { ExtensionManager, sha256 } from '../extension-manager/src/index.ts';
 
 const manifest = {
@@ -45,6 +46,179 @@ class MemoryCache {
     this.map.delete(key);
   }
 }
+
+test('a stalled network download times out, releases its key and ignores late responses', async () => {
+  const html = '<h1>Ready</h1>';
+  const registration = await entry(html);
+  const cache = new MemoryCache();
+  const originalPut = cache.put.bind(cache);
+  let writes = 0;
+  cache.put = async (key, value) => {
+    writes++;
+    await originalPut(key, value);
+  };
+  let release!: () => void;
+  let first = true;
+  let sawAbort = false;
+  const late = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const manager = new ExtensionManager(
+    cache,
+    {
+      fetch: async (_url, options) => {
+        if (first) {
+          options?.signal?.addEventListener('abort', () => {
+            sawAbort = true;
+          });
+          await late; // A transport that ignores cancellation must not write later.
+        }
+        return { ok: true, json: async () => manifest, text: async () => html };
+      },
+    },
+    { networkTimeoutMs: 20 },
+  );
+  const firstOutcome = manager.resolve(registration).then(
+    () => 'resolved',
+    () => 'rejected',
+  );
+  const removal = manager.unpin(registration);
+  assert.equal(
+    await Promise.race([firstOutcome, new Promise((resolve) => setTimeout(() => resolve('stalled'), 100))]),
+    'rejected',
+  );
+  assert.equal(sawAbort, true);
+  await removal;
+  first = false;
+  assert.equal((await manager.resolve(registration)).html, html);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal((await cache.get(manager.key(registration)))?.html, html);
+  assert.equal(writes, 1);
+});
+
+test('a stalled response body times out without replacing the previous cached package', async () => {
+  const html = '<h1>Updated</h1>';
+  const registration = await entry(html);
+  const cache = new MemoryCache();
+  const old = { manifest, html: '<h1>Earlier</h1>', source: 'cache' };
+  await cache.put('aprincar.demo@1.0.0', old);
+  let release!: () => void;
+  const late = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const manager = new ExtensionManager(
+    cache,
+    {
+      fetch: async () => ({
+        ok: true,
+        json: async () => {
+          await late;
+          return manifest;
+        },
+        text: async () => html,
+      }),
+    },
+    { networkTimeoutMs: 20 },
+  );
+  const outcome = manager.resolve(registration).then(
+    () => 'resolved',
+    () => 'rejected',
+  );
+  assert.equal(
+    await Promise.race([outcome, new Promise((resolve) => setTimeout(() => resolve('stalled'), 100))]),
+    'rejected',
+  );
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(await cache.get(manager.key(registration)), old);
+});
+
+test('a slow cache write is awaited rather than abandoned at the network deadline', async () => {
+  const html = '<h1>Persistent</h1>';
+  const registration = await entry(html);
+  const cache = new MemoryCache();
+  const originalPut = cache.put.bind(cache);
+  let release!: () => void;
+  let entered!: () => void;
+  const writing = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  cache.put = async (key, value) => {
+    entered();
+    await blocked;
+    await originalPut(key, value);
+  };
+  const manager = new ExtensionManager(
+    cache,
+    {
+      fetch: async () => ({ ok: true, json: async () => manifest, text: async () => html }),
+    },
+    { networkTimeoutMs: 20 },
+  );
+  const outcome = manager.resolve(registration);
+  await writing;
+  assert.equal(
+    await Promise.race([
+      outcome.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      new Promise((resolve) => setTimeout(() => resolve('pending'), 70)),
+    ]),
+    'pending',
+  );
+  release();
+  assert.equal((await outcome).html, html);
+  assert.equal((await cache.get(manager.key(registration)))?.html, html);
+});
+
+test('a real stalled HTTP response is aborted when the download deadline expires', async () => {
+  const html = '<h1>HTTP fixture</h1>';
+  const registration = await entry(html);
+  const cache = new MemoryCache();
+  let closed!: () => void;
+  const requestClosed = new Promise<void>((resolve) => {
+    closed = resolve;
+  });
+  const server = createServer((request, response) => {
+    if (request.url === '/m.json') {
+      request.once('close', closed);
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end(html);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  try {
+    const manager = new ExtensionManager(
+      cache,
+      {
+        fetch: (url, options) => fetch(`http://127.0.0.1:${address.port}${url}`, options),
+      },
+      { networkTimeoutMs: 250 },
+    );
+    await assert.rejects(manager.resolve(registration), /timed out|abort/i);
+    assert.equal(
+      await Promise.race([
+        requestClosed.then(() => 'closed'),
+        new Promise((resolve) => setTimeout(() => resolve('open'), 1000)),
+      ]),
+      'closed',
+    );
+    assert.equal(await cache.get(manager.key(registration)), null);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});
 
 test('does not fetch a new official download without a manifest digest', async () => {
   const registration = { ...(await entry('<h1>New download</h1>')), manifestIntegrity: undefined };

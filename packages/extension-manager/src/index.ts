@@ -16,7 +16,11 @@ export interface FetchLikeResponse {
   json(): Promise<any>;
 }
 export interface ExtensionNetwork {
-  fetch(url: string): Promise<FetchLikeResponse>;
+  fetch(url: string, options?: { signal?: AbortSignal }): Promise<FetchLikeResponse>;
+}
+
+export interface ExtensionManagerOptions {
+  networkTimeoutMs?: number;
 }
 
 export class OfflineStorageQuotaError extends Error {
@@ -29,11 +33,16 @@ export class OfflineStorageQuotaError extends Error {
 export class ExtensionManager {
   private readonly cache: ExtensionCache;
   private readonly network: ExtensionNetwork;
+  private readonly networkTimeoutMs: number;
   private readonly pending = new Map<string, Promise<ResolvedExtension>>();
   private readonly operations = new Map<string, Promise<unknown>>();
-  constructor(cache: ExtensionCache, network: ExtensionNetwork) {
+  constructor(cache: ExtensionCache, network: ExtensionNetwork, options: ExtensionManagerOptions = {}) {
     this.cache = cache;
     this.network = network;
+    const timeout = options.networkTimeoutMs ?? 30_000;
+    if (!Number.isInteger(timeout) || timeout < 1 || timeout > 120_000)
+      throw new Error('Invalid extension network timeout');
+    this.networkTimeoutMs = timeout;
   }
   key(entry: Pick<RegistryEntry, 'id' | 'version'>): string {
     return `${entry.id}@${entry.version}`;
@@ -109,12 +118,36 @@ export class ExtensionManager {
     // download new official metadata without a catalog digest.
     if (entry.trust === 'official' && !/^[a-f0-9]{64}$/.test(entry.manifestIntegrity ?? ''))
       throw new Error('Missing or invalid manifest integrity for an official download');
-    const [manifestResponse, htmlResponse] = await Promise.all([
-      this.network.fetch(entry.manifestUrl),
-      this.network.fetch(entry.entryUrl),
-    ]);
-    if (!manifestResponse.ok || !htmlResponse.ok) throw new Error(`Unable to fetch extension ${key}`);
-    const manifestRaw = await manifestResponse.json();
+    // The deadline only covers network reads. A timeout must never race an
+    // IndexedDB write: an in-progress cache mutation retains the queue until
+    // it actually completes. Late network responses cannot reach cache.put.
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let manifestRaw: any;
+    let html: string;
+    try {
+      const networkRead = (async () => {
+        const [manifestResponse, htmlResponse] = await Promise.all([
+          this.network.fetch(entry.manifestUrl, { signal: controller.signal }),
+          this.network.fetch(entry.entryUrl, { signal: controller.signal }),
+        ]);
+        if (!manifestResponse.ok || !htmlResponse.ok) throw new Error(`Unable to fetch extension ${key}`);
+        const [raw, content] = await Promise.all([manifestResponse.json(), htmlResponse.text()]);
+        return { raw, content };
+      })();
+      const deadline = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error(`Extension download timed out: ${key}`));
+        }, this.networkTimeoutMs);
+      });
+      const result = await Promise.race([networkRead, deadline]);
+      manifestRaw = result.raw;
+      html = result.content;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      controller.abort();
+    }
     if (
       entry.manifestIntegrity !== undefined &&
       (!/^[a-f0-9]{64}$/.test(entry.manifestIntegrity) ||
@@ -126,7 +159,6 @@ export class ExtensionManager {
       throw new Error(`Invalid extension manifest: ${validation.errors.join('; ')}`);
     if (!matchesRegistry(validation.manifest, entry))
       throw new Error('Registry entry does not match extension manifest identity or skills');
-    const html = await htmlResponse.text();
     if (hasRemoteCode(html)) throw new Error('Remote executable code is forbidden');
     if (entry.integrity) {
       const actual = await sha256(html);
