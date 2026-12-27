@@ -20,7 +20,7 @@ for (const [width, height] of [
     const bounds = await change.boundingBox();
     expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(48);
     await change.tap();
-    await expect(frame.getByRole('button', { name: 'Usar cores' })).toBeVisible();
+    await expect(change).toHaveAttribute('aria-pressed', 'true');
     await waitForGameInput(frame);
     const state = await getGameState(frame);
     expect(state.challenge).toMatchObject({ criterion: 'shape' });
@@ -35,9 +35,11 @@ for (const [width, height] of [
     await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('failure');
     await waitForGameInput(frame);
     await page.screenshot({ path: info.outputPath('shapes.png') });
-    await frame.getByRole('button', { name: 'Usar cores' }).click();
+    await change.click();
+    await expect(change).toHaveAttribute('aria-pressed', 'false');
     expect((await getGameState(frame)).attempts).toBe(0);
     await change.click();
+    await expect(change).toHaveAttribute('aria-pressed', 'true');
     expect((await getGameState(frame)).challenge).toEqual(state.challenge);
     expect((await getGameState(frame)).attempts).toBe(1);
     if (width === 390) {
@@ -87,7 +89,9 @@ for (const [width, height] of [
       target: state.challenge.answer,
       selected: state.challenge.answer,
     });
-    await frame.getByRole('button', { name: 'Usar cores' }).tap();
+    await change.tap();
+    await expect(change).toHaveAttribute('aria-pressed', 'false');
+    expect((await getGameState(frame)).level).toBe(1);
     expect((await getGameState(frame)).challenge).toMatchObject({ criterion: 'color' });
   });
 }

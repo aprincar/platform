@@ -72,6 +72,8 @@
       }
     }
 
+    saveRoundProgress(nextLevel) { return window.AprincarRoundSession.save(nextLevel); }
+
     createChrome() {
       if (this.embeddedHud) {
         this.createEmbeddedHud();
@@ -414,7 +416,7 @@
         let progressWarning = '';
         if (CFG.roundSession && this.roundSaveAllowed) {
           try {
-            const saved = await window.AprincarRoundSession.save(this.level + 1);
+            const saved = await this.saveRoundProgress(this.level + 1);
             this.roundDemo = saved.demo;
           } catch (error) {
             this.roundSaveAllowed = false;

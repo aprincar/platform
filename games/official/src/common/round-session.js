@@ -3,8 +3,8 @@
   const key = 'round-progress:v1';
   const batchSize = 3;
 
-  async function restore() {
-    const value = await aprincar.storage.get(key);
+  async function restore(progressKey = key) {
+    const value = await aprincar.storage.get(progressKey);
     if (value?.demo) return { level: 1, demo: true };
     if (value == null) return { level: 1, demo: false };
     if (!Number.isSafeInteger(value.nextLevel) || value.nextLevel < 1) {
@@ -13,8 +13,8 @@
     return { level: value.nextLevel, demo: false };
   }
 
-  async function save(nextLevel) {
-    const reply = await aprincar.storage.advanceLevel(nextLevel);
+  async function save(nextLevel, progressKey = key) {
+    const reply = await aprincar.storage.advanceLevel(nextLevel, progressKey);
     if (reply?.demo) return { demo: true };
     if (reply?.saved !== true || !Number.isSafeInteger(reply.nextLevel) || reply.nextLevel < nextLevel) throw new Error('Round progress not confirmed');
     return { demo: false };

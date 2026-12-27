@@ -162,3 +162,63 @@ test('progress requires an active official session and a failed write can be ret
     ended: true,
   });
 });
+
+test('symbol checkpoint is scoped to color game and keeps transactional acknowledgement', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { createGameServices } = await load('/src/game-services.ts');
+    const profile = {
+      id: 'variant-profile',
+      name: 'Teste',
+      age: 5,
+      avatar: '⭐',
+      createdAt: new Date().toISOString(),
+    };
+    await db.profiles.add(profile);
+    const create = async (id: string) => {
+      const manifest = { id, contributes: { skills: [] }, permissions: ['storage'] };
+      const service = createGameServices(profile.id, id, 'official');
+      await service.handle({ type: 'session.start' }, manifest);
+      return { manifest, service };
+    };
+    const color = await create('aprincar.color-match');
+    const other = await create('aprincar.counting-animals');
+    const send = (target: any, key: string, nextLevel: number) =>
+      target.service.handle({ type: 'storage.advanceLevel', payload: { key, nextLevel } }, target.manifest);
+    const legacy = await send(color, 'round-progress:v1', 7);
+    const symbol = await send(color, 'round-progress:symbols:v1', 2);
+    await Promise.all([
+      send(color, 'round-progress:symbols:v1', 5),
+      send(color, 'round-progress:symbols:v1', 3),
+    ]);
+    const stale = await send(color, 'round-progress:symbols:v1', 1);
+    let rejected = false;
+    try {
+      await send(other, 'round-progress:symbols:v1', 2);
+    } catch {
+      rejected = true;
+    }
+    const rows = await db.gameState.filter((row: any) => row.profileId === profile.id).toArray();
+    return {
+      legacy,
+      symbol,
+      stale,
+      rejected,
+      rows: rows.map((row: any) => [row.key, row.value.nextLevel]).sort(),
+    };
+  }, process.cwd());
+  expect(result).toEqual({
+    legacy: { saved: true, nextLevel: 7 },
+    symbol: { saved: true, nextLevel: 2 },
+    stale: { saved: true, nextLevel: 5 },
+    rejected: true,
+    rows: [
+      ['round-progress:symbols:v1', 5],
+      ['round-progress:v1', 7],
+    ],
+  });
+});

@@ -106,22 +106,51 @@
       return super.recordEvidence(ok, metadata);
     }
 
+    progressKey(criterion) {
+      return criterion === 'shape' ? 'round-progress:symbols:v1' : 'round-progress:v1';
+    }
+
+    saveRoundProgress(nextLevel) {
+      return window.AprincarRoundSession.save(nextLevel, this.progressKey(this.criterion));
+    }
+
     nextRound() {
-      this.criteria = new Map();
+      this.criteria ??= new Map();
       this.criterion ??= 'color';
+      this.criteria.delete(this.criterion);
       this.openCriterion();
     }
 
-    switchCriterion() {
-      if (this.locked || this.gesture?.isDragging) return;
+    async switchCriterion() {
+      if (this.locked || this.roundPauseOpen || this.gesture?.isDragging) return;
+      const next = this.criterion === 'shape' ? 'color' : 'shape';
+      const previous = this.criteria.get(next);
+      this.locked = true;
+      this.updateState({ inputReady: false });
+      let progress = previous;
+      try {
+        if (!previous?.demo && previous?.saveAllowed !== false) {
+          const stored = await window.AprincarRoundSession.restore(this.progressKey(next));
+          progress = !previous || stored.level > previous.level ? stored : previous;
+        }
+      } catch {
+        this.locked = false;
+        this.statusText.setText('Não foi possível recuperar a fase. Peça ajuda a um adulto.');
+        this.updateState({ inputReady: true });
+        return;
+      }
       this.criteria.set(this.criterion, {
-        challenge: this.challenge,
-        attempts: this.attempts,
-        failures: this.consecutiveFailures,
-        cue: this.roundVisualCueShown
+        level: this.level, demo: this.roundDemo, saveAllowed: this.roundSaveAllowed,
+        challenge: this.challenge, attempts: this.attempts,
+        failures: this.consecutiveFailures, cue: this.roundVisualCueShown
       });
-      this.criterion = this.criterion === 'shape' ? 'color' : 'shape';
+      if (progress !== previous) this.criteria.delete(next);
+      this.level = progress.level;
+      this.roundDemo = progress.demo;
+      this.roundSaveAllowed = progress.saveAllowed !== false;
+      this.criterion = next;
       this.openCriterion();
+      this.modeButton.focus({ preventScroll: true });
     }
 
     openCriterion() {
@@ -165,9 +194,16 @@
       this.promptText.setText(prompt);
       const toggle = document.createElement('button');
       toggle.type = 'button';
-      toggle.textContent = shapes ? '● Cores' : '▲ Formas';
-      toggle.setAttribute('aria-label', shapes ? 'Usar cores' : 'Usar formas');
+      toggle.textContent = shapes ? '✓ Formas' : '▲ Formas';
+      toggle.setAttribute('aria-label', 'Usar formas');
+      toggle.setAttribute('aria-pressed', String(shapes));
+      toggle.title = shapes ? 'Voltar às cores' : 'Usar formas';
+      this.modeButton = toggle;
       toggle.style.cssText = 'position:absolute;pointer-events:auto;right:10px;width:96px;height:48px;border:2px solid #a7bfea;border-radius:16px;background:#fff;color:#1745a5;font:700 15px system-ui;cursor:pointer';
+      if (shapes) {
+        toggle.style.background = '#1745a5';
+        toggle.style.color = '#fff';
+      }
       toggle.style.top = (layout.header.height + (stage.top - layout.header.height - 48) / 2) + 'px';
       toggle.addEventListener('click', () => this.switchCriterion());
       toggle.addEventListener('focus', () => { toggle.style.outline = '3px solid #14213f'; });
@@ -261,7 +297,7 @@
         this.gameFeedback?.removeAttribute('data-result');
       };
       const pieceControl = this.addRoundControl(
-        this.controls, 'Selecionar peça', sourceX, sourceY,
+        this.controls, shapes ? `Selecionar peça, ${this.challenge.label}` : 'Selecionar peça', sourceX, sourceY,
         sourceDiameter, sourceDiameter, selectPiece
       );
       setSelected(resize?.selected === true);
@@ -332,7 +368,7 @@
         slotContainer.setInteractive({ useHandCursor: true });
         slotContainer.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) chooseDestination(color, 'tap'); });
         this.addRoundControl(
-          this.destinations, `Destino ${index + 1}`, cell.x, cell.y,
+          this.destinations, shapes ? `Destino ${this.challenge.optionLabels[index]}` : `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
         ).setAttribute('aria-description', this.challenge.optionLabels[index]);
 
@@ -411,7 +447,7 @@
       window.__APRINCAR_GAME_STATE__ = {
         ...resize?.state,
         mode: 'color',
-        variant: shapes ? 'shapes' : 'colors',
+        variant: shapes ? 'symbols' : 'colors',
         familyId: 'creative',
         objective: shapes ? 'Parear formas iguais.' : window.APRINCAR_GAME_CONFIG.objective,
         level: this.level,

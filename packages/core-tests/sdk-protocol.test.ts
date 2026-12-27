@@ -84,6 +84,13 @@ test('level checkpoint is restricted to its own key and an integer within bounds
   assert.equal(
     protocol.validateGameMessagePayload({
       type: 'storage.advanceLevel',
+      payload: { key: 'round-progress:symbols:v1', nextLevel: 2 },
+    }).ok,
+    true,
+  );
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'storage.advanceLevel',
       payload: { key: 'other', nextLevel: 1 },
     }).ok,
     false,
