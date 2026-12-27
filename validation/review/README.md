@@ -38,3 +38,18 @@ Planeje cobertura de quantidades, lógica, memória, linguagem, escrita, criaç�
 - Bloqueie a promoção, registre horário e SHA, reproduza localmente e encaminhe privacidade ao responsável designado. Em caso de exposição, preserve apenas evidência mínima sob acesso restrito. Não peça exportações infantis em tickets. Confira hash anterior, abertura offline e integridade do histórico após restauração local. Registre tempos de detecção, decisão e recuperação e comunique as medidas no canal acordado.
 - Se uma família perder acesso, explique a diferença entre dados no aparelho e jogos baixados. Antes de remover dados, ofereça as opções de exportação do responsável. Não prometa recuperação sem cópia verificada. Nunca peça PIN ou mídia da criança.
 - Revise mensalmente falhas, sugestões voluntárias de adultos e barreiras por contexto. Priorize segurança, falsas aprovações, perda de dados, acessibilidade, transferência e clareza. Registre issue, responsável, evidência anterior, regressão, data e resultado da revisão. Não use tempo de tela ou sequência de dias como meta.
+
+## Atividades em revisão privada
+
+Extraia o pacote em uma pasta vazia. Confira os hashes em `SHA256SUMS` antes de abrir qualquer HTML. Cada arquivo pode ser aberto diretamente pelo navegador, inclusive sem rede. O kit contém a licença da fonte Poppins em `OFL.txt`. Use apenas respostas fictícias. Não encaminhe as prévias a crianças.
+
+| Faixa     | Arquivo                            | O que revisar                                                      |
+| --------- | ---------------------------------- | ------------------------------------------------------------------ |
+| 2–3       | brincar-juntos.html                | Mediação e segurança do material de cada proposta                  |
+| 4–5 e 6–7 | jornadas-iniciais.html             | Adequação da linguagem e passagem da ação concreta à representação |
+| 8–10      | oficina-matematica.html            | Estratégias alternativas e justificativa da resposta               |
+| 8–10      | oficina-leitura-espaco.html        | Inferência, percurso e planificação                                |
+| 11–14     | laboratorio-matematica-logica.html | Argumento, cálculo e contraexemplo                                 |
+| 11–14     | laboratorio-leitura.html           | Leitura crítica, evidência e fonte                                 |
+
+Registre um parecer por arquivo em `previews` na cópia privada do dossiê. A prévia integrada está em `JORNADAS.html`. Todos os pareceres começam pendentes. Para repetir a verificação de abertura e interação nos dois motores, use `node --test validation/review/previews.browser.test.mjs`. Defina `APRINCAR_REVIEW_CAPTURES` com um diretório novo para guardar as capturas.

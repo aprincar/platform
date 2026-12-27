@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { verifyCloudflarePackage } from '../../scripts/verify-cloudflare-package.mjs';
+import { drafts, renderPreview } from './previews.mjs';
 import { bands, reviewMatrix } from './matrix.mjs';
 import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -51,6 +52,7 @@ const dossier = {
   pageConvention: draft.pageConvention,
   rows,
   internalOnly: literacyGames.map((g) => ({ slug: g.slug, objective: g.objective, ...forms })),
+  previews: drafts.map((id) => ({ file: id + '.html', ...forms })),
   journeys: bands.map((b) => ({ band: b.join('–'), ...forms })),
   decisions: [
     'jurídico',
@@ -100,7 +102,9 @@ write(
     '',
   ].join('\n'),
 );
+for (const id of drafts) write(id + '.html', renderPreview(id));
 for (const [name, path] of Object.entries({
+  'OFL.txt': 'apps/app/src/assets/fonts/OFL.txt',
   'ROTEIRO.md': 'validation/review/README.md',
   'JORNADAS.html': 'dist/journeys/index.html',
   'INVENTARIO.md': 'docs/privacy/INVENTARIO_TRATAMENTO.md',
