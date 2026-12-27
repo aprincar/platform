@@ -557,6 +557,34 @@ test('mouse cancellation stays scoped to Ateliê', async ({ page }) => {
   expect(await cancellations()).toEqual([]);
 });
 
+test('a missed mouse release cannot keep the next writing action locked', async ({ page }) => {
+  const cancellations = await observeMouseCancellations(page);
+  await completeOnboarding(page, 'Retomar', 6);
+  const { frame } = await openGame(page, 'aprincar.print-letters', 'Letras de Forma');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  const zone = state.targets.find((t) => t.kind === 'draw-zone')!;
+  const box = (await frame.locator('canvas').boundingBox())!;
+  const x = box.x + (zone.x! * box.width) / state.viewport!.width;
+  const y = box.y + (zone.y! * box.height) / state.viewport!.height;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 20, { steps: 4 });
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  // Reproduce an iframe losing mouseup when the pointer is released outside.
+  await frame.evaluate(() => {
+    window.addEventListener('mouseup', (event) => event.stopImmediatePropagation(), {
+      capture: true,
+      once: true,
+    });
+  });
+  await page.mouse.up();
+  await tap(page, frame, 'Limpar', false);
+  await expect.poll(async () => (await getGameState(frame)).lastGesture).toBe('clear');
+  expect((await getGameState(frame)).strokeCount).toBe(0);
+  expect(await cancellations()).toEqual([]);
+});
+
 test('a secondary touch cannot add ink or finish the owning gesture', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CDP multi-touch');
   await completeOnboarding(page, 'Multitoque');

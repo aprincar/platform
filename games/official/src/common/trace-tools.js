@@ -199,7 +199,20 @@
     const pointerUpOutside = pointer => finishStroke(pointer, true);
     scene.input.on('pointerup', pointerUp);
     scene.input.on('pointerupoutside', pointerUpOutside);
+    // A mouse released outside the sandbox can miss Phaser's mouseup.
+    // The next physical press proves the old mouse gesture ended. Recover
+    // before Phaser handles the new press, without canceling a finger's ink.
+    const canvas = scene.game.canvas;
+    const cancelStaleMouse = event => {
+      if (event.pointerType !== 'mouse' || (event.type === 'pointerdown' && event.button !== 0)) return;
+      const mouse = scene.input.mousePointer;
+      if (mouse) finishStroke(mouse, true);
+    };
+    canvas.addEventListener('pointerdown', cancelStaleMouse);
+    canvas.addEventListener('pointercancel', cancelStaleMouse);
     scene.detachTraceInput = (resizing = false) => {
+      canvas.removeEventListener('pointerdown', cancelStaleMouse);
+      canvas.removeEventListener('pointercancel', cancelStaleMouse);
       scene.input.off('pointerup', pointerUp);
       scene.input.off('pointerupoutside', pointerUpOutside);
       scene.detachTraceInput = null;
