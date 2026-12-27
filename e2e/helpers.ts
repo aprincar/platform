@@ -35,6 +35,7 @@ export type GameState = {
   matchedPairs?: number;
   moves?: number;
   strokeCount?: number;
+  attempts?: number;
   paintSaved?: boolean;
   paintStrokeCount?: number;
 };

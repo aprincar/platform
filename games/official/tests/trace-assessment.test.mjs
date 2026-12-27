@@ -270,17 +270,14 @@ for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
   });
 }
 
-test('Ateliê captures only primary mouse input and detaches listeners after the visit', () => {
-  const { scene } = fixture('write-a');
-  const captures = [];
+test('Ateliê handles host and native mouse cancellation only during the visit', () => {
+  const { scene, window } = fixture('write-a');
+  const host = new EventTarget();
+  window.addEventListener = host.addEventListener.bind(host);
+  window.removeEventListener = host.removeEventListener.bind(host);
   const cancelled = [];
   const lifecycle = new Map();
-  const canvas = Object.assign(new EventTarget(), {
-    parentElement: {},
-    setPointerCapture(id) {
-      captures.push(id);
-    },
-  });
+  const canvas = Object.assign(new EventTarget(), { parentElement: {} });
   scene.game = { canvas };
   scene.events = {
     once(name, fn) {
@@ -291,18 +288,15 @@ test('Ateliê captures only primary mouse input and detaches listeners after the
   scene.writingPointerUpOutside = (pointer) => cancelled.push(pointer.id);
   scene.observeWritingViewport();
   scene.observeWritingViewport();
-  const send = (type, pointerType, button = 0) =>
-    canvas.dispatchEvent(Object.assign(new Event(type), { pointerType, pointerId: 8, button }));
-  send('pointerdown', 'touch');
-  send('pointerdown', 'mouse', 2);
-  send('pointercancel', 'touch');
-  assert.deepEqual(captures, []);
+  const send = (pointerType) =>
+    canvas.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerType }));
+  send('touch');
   assert.deepEqual(cancelled, []);
-  send('pointerdown', 'mouse');
-  send('pointercancel', 'mouse');
+  send('mouse');
+  host.dispatchEvent(new Event('aprincar-mouse-cancel'));
+  assert.deepEqual(cancelled, [0, 0]);
   lifecycle.get('shutdown')();
-  send('pointerdown', 'mouse');
-  send('pointercancel', 'mouse');
-  assert.deepEqual(captures, [8]);
-  assert.deepEqual(cancelled, [0]);
+  send('mouse');
+  host.dispatchEvent(new Event('aprincar-mouse-cancel'));
+  assert.deepEqual(cancelled, [0, 0]);
 });

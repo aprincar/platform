@@ -240,7 +240,7 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
     const original = MessagePort.prototype.postMessage;
     // Both the first reply and the idempotent replay must be lost.
     let droppedId: string | undefined;
-    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
       const m = message as {
         type?: string;
         requestId?: string;
@@ -349,6 +349,7 @@ test('rotation preserves completed ink and cancels the unfinished stroke', async
   await waitForGameInput(frame);
   const touch = browserName === 'chromium';
   const original = await getGameState(frame);
+  expect(original.attempts).toBe(0);
   const evidenceCount = () =>
     page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -444,8 +445,23 @@ test('rotation preserves completed ink and cancels the unfinished stroke', async
   expect(await evidenceCount()).toBe(initialEvidence + 1);
 });
 
+async function observeMouseCancellations(page: Page) {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const send = MessagePort.prototype.postMessage;
+    const signals: unknown[] = [];
+    Object.defineProperty(window, '__mouseSignals', { value: signals });
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
+      if ((message as { type?: string })?.type === 'host.mouseCancel') signals.push(message);
+      return Reflect.apply(send, this, [message, ...args]);
+    } as typeof send;
+  });
+  return () => page.evaluate(() => (window as unknown as { __mouseSignals: unknown[] }).__mouseSignals);
+}
+
 test('outside release or canceled touch abandons only the active stroke', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CDP touch cancellation plus real mouse release');
+  const cancellations = await observeMouseCancellations(page);
   await completeOnboarding(page, 'Cancelamento');
   const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
   await waitForGameInput(frame);
@@ -476,6 +492,13 @@ test('outside release or canceled touch abandons only the active stroke', async 
   await page.mouse.down();
   await page.mouse.move(xy(middle!).x, xy(middle!).y, { steps: 4 });
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
+  // A window message, even from the page, is not a host-channel notification.
+  await page.locator('iframe').evaluate((element: HTMLIFrameElement) => {
+    element.contentWindow?.postMessage({ type: 'host.mouseCancel' }, '*');
+  });
+  await frame.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect((await getGameState(frame)).strokeCount).toBe(2);
+  expect(await cancellations()).toEqual([]);
   await page.mouse.move(canvas.x + canvas.width / 2, Math.max(0, canvas.y - 5), { steps: 4 });
   await page.mouse.up();
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
@@ -511,6 +534,27 @@ test('outside release or canceled touch abandons only the active stroke', async 
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
   await tap(page, frame, 'Conferir', true);
   await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
+  expect(await cancellations()).toEqual([{ type: 'host.mouseCancel' }]);
+});
+
+test('mouse cancellation stays scoped to Ateliê', async ({ page }) => {
+  const cancellations = await observeMouseCancellations(page);
+  await completeOnboarding(page, 'Escopo', 6);
+  const { frame } = await openGame(page, 'aprincar.print-letters', 'Letras de Forma');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  const area = state.targets.find((t) => t.kind === 'draw-zone')!;
+  const box = (await frame.locator('canvas').boundingBox())!;
+  const x = box.x + (area.x! * box.width) / state.viewport!.width;
+  await page.mouse.move(x, box.y + (area.y! * box.height) / state.viewport!.height);
+  await page.mouse.down();
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  await page.mouse.move(x, box.y - 5, { steps: 4 });
+  await page.mouse.up();
+  const clear = state.targets.find((t) => t.kind === 'action' && t.value === 'Limpar')!;
+  await clickCanvasTarget(page, frame, clear);
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
+  expect(await cancellations()).toEqual([]);
 });
 
 test('a secondary touch cannot add ink or finish the owning gesture', async ({ page, browserName }) => {

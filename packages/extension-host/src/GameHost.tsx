@@ -131,8 +131,46 @@ export function GameHost({
         [channel.port2],
       );
 
+      // A release in the host is invisible to the sandboxed Ateliê. Only
+      // relay the cancellation of a mouse drag that left this exact frame.
+      const writing =
+        manifest.id === 'aprincar.write-a' &&
+        manifest.publisher === 'aprincar' &&
+        manifest.permissions.includes('handwriting');
+      let outsideMouse: number | undefined;
+      const leave = (event: PointerEvent) => {
+        if (event.isTrusted && event.pointerType === 'mouse' && (event.buttons & 1) === 1)
+          outsideMouse = event.pointerId;
+      };
+      const enter = (event: PointerEvent) => {
+        if (event.pointerId === outsideMouse) outsideMouse = undefined;
+      };
+      const release = (event: PointerEvent) => {
+        if (
+          !active ||
+          !event.isTrusted ||
+          event.pointerType !== 'mouse' ||
+          event.pointerId !== outsideMouse ||
+          (event.type === 'pointerup' && event.button !== 0)
+        )
+          return;
+        outsideMouse = undefined;
+        channel.port1.postMessage({ type: 'host.mouseCancel' });
+      };
+      if (writing) {
+        frame.addEventListener('pointerout', leave);
+        frame.addEventListener('pointerover', enter);
+        window.addEventListener('pointerup', release, true);
+        window.addEventListener('pointercancel', release, true);
+      }
       disposeConnection = () => {
         active = false;
+        if (writing) {
+          frame.removeEventListener('pointerout', leave);
+          frame.removeEventListener('pointerover', enter);
+          window.removeEventListener('pointerup', release, true);
+          window.removeEventListener('pointercancel', release, true);
+        }
         channel.port1.onmessage = null;
         channel.port1.close();
         if (portRef.current === channel.port1) portRef.current = null;

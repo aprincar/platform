@@ -32,17 +32,14 @@
       const canvas = this.game.canvas;
       const parent = canvas.parentElement;
       if (!parent) return;
-      // The sandbox cannot listen for mouseup in the parent window. Capture
-      // the mouse so Phaser receives the release and checks its coordinates
-      // even when it happens beyond the iframe. Touch keeps its native owner.
-      const captureMouse = event => {
-        if (event.pointerType === 'mouse' && event.button === 0) canvas.setPointerCapture?.(event.pointerId);
-      };
+      // An external release is relayed on the connected host channel. Native
+      // cancellation still works standalone. Never finish another finger's ink.
       const cancelMouse = event => {
+        if (event.type === 'pointercancel' && event.pointerType !== 'mouse') return;
         const mouse = this.input.mousePointer;
-        if (event.pointerType === 'mouse' && mouse) this.writingPointerUpOutside(mouse);
+        if (mouse) this.writingPointerUpOutside(mouse);
       };
-      canvas.addEventListener('pointerdown', captureMouse);
+      window.addEventListener('aprincar-mouse-cancel', cancelMouse);
       canvas.addEventListener('pointercancel', cancelMouse);
       this.writingViewportObserver = new ResizeObserver(() => {
         const { width, height } = parent.getBoundingClientRect();
@@ -53,7 +50,7 @@
       });
       this.writingViewportObserver.observe(parent);
       const cleanup = () => {
-        canvas.removeEventListener('pointerdown', captureMouse);
+        window.removeEventListener('aprincar-mouse-cancel', cancelMouse);
         canvas.removeEventListener('pointercancel', cancelMouse);
         this.detachWritingListeners();
         this.writingViewportObserver?.disconnect();
