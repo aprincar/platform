@@ -25,6 +25,22 @@
   class ColorMatchScene extends window.AprincarBaseScene {
     async create() {
       this.symbolMode = false;
+      const syncViewport = () => {
+        if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
+          this.scale.resize(window.innerWidth, window.innerHeight);
+          if (this.statusText && !this.roundPauseOpen) {
+            this.layoutChrome();
+            this.onViewportResize();
+          }
+        }
+      };
+      window.addEventListener('resize', syncViewport);
+      const viewportObserver = new ResizeObserver(syncViewport);
+      viewportObserver.observe(document.documentElement);
+      this.events.once('shutdown', () => {
+        window.removeEventListener('resize', syncViewport);
+        viewportObserver.disconnect();
+      });
       await super.create();
       this.modeStates = {};
       this.createModeToggle();
@@ -120,7 +136,8 @@
     }
 
     createRoundControls() {
-      const restoreFocus = this.controls?.contains(document.activeElement);
+      const restoreFocus = this.controls?.contains(document.activeElement)
+        ? document.activeElement.getAttribute('aria-label') : null;
       this.removeRoundControls();
       const controls = document.createElement('div');
       controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
@@ -181,13 +198,37 @@
     nextRound() {
       if (this.modeButton) this.modeButton.disabled = false;
       this.positionStandaloneStatus();
-      const restoreFocus = this.createRoundControls();
+      this.colorGesture?.destroy();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
       this.challenge = generateColorChallenge({ rng, seed, level: this.level });
+      this.selectedPiece = false;
+      this.renderRound();
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.viewport?.width === this.layout.width && previous?.viewport?.height === this.layout.height) return;
+      const wasDown = this.colorGesture?.isDown;
+      this.colorGesture?.destroy();
+      this.roundGroup.destroy(true);
+      if (wasDown) {
+        this.input.resetPointers();
+        for (const pointer of this.input.manager.pointers) this.input.setDragState(pointer, 0);
+        this.selectedPiece = false;
+      }
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.positionStandaloneStatus();
+      this.renderRound(previous);
+    }
+
+    renderRound(previous = {}) {
+      const restoreFocus = this.createRoundControls();
 
       const layout = this.layout;
       const stage = layout.stage;
@@ -267,9 +308,10 @@
         gapY: layout.portrait ? 18 : 14
       });
 
-      let selectedPiece = false;
+      let selectedPiece = Boolean(this.selectedPiece);
       const setSelected = (selected) => {
         selectedPiece = selected;
+        this.selectedPiece = selected;
         selectionGfx.setVisible(selected);
         pieceControl.setAttribute('aria-pressed', String(selected));
       };
@@ -283,7 +325,8 @@
         this.controls, this.symbolMode ? `Selecionar peça, ${SYMBOLS[this.challenge.answer].name}` : 'Selecionar peça', sourceX, sourceY,
         sourceDiameter, sourceDiameter, selectPiece
       );
-      pieceControl.setAttribute('aria-pressed', 'false');
+      pieceControl.setAttribute('aria-pressed', String(selectedPiece));
+      selectionGfx.setVisible(selectedPiece);
       // Keep the source before destinations in keyboard navigation order.
       this.controls.insertBefore(pieceControl, this.destinations);
       const chooseDestination = (color, interaction) => {
@@ -378,7 +421,7 @@
         slots.push(slotContainer);
       });
 
-      window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
+      this.colorGesture = window.AprincarInputGestures.attachTapOrDrag(this, pieceContainer, {
         threshold: 10,
         onTap: (pointer) => { if (!pointer.wasCanceled) selectPiece(); },
         onDragStart: () => setSelected(false),
@@ -438,10 +481,14 @@
       });
 
       this.positionControls();
-      this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
-      if (restoreFocus) pieceControl.focus({ preventScroll: true });
+      if (!previous.viewport) this.statusText.setText('Toque na peça e depois no destino, ou arraste.');
+      if (restoreFocus) {
+        const target = previous.viewport && [...this.controls.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === restoreFocus);
+        (target || pieceControl).focus({ preventScroll: true });
+      }
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...previous,
         mode: 'color',
         variant: this.symbolMode ? 'symbols' : 'colors',
         familyId: 'creative',
@@ -455,7 +502,7 @@
           portrait: layout.portrait
         },
         attempts: this.attempts,
-        inputReady: true
+        inputReady: previous.inputReady ?? true
       };
     }
 
