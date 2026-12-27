@@ -21,6 +21,9 @@
       const paletteHeight = layout.portrait ? 96 : 72;
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const compactLandscape = layout.landscape && layout.height <= 560;
+      // The shared stage has a 160px minimum. In a short iframe the footer starts earlier.
+      const availableHeight = Math.max(layout.touchTarget, stage.bottom - stage.top);
+      const singleRow = compactLandscape && availableHeight < 160;
 
       let canvasBounds;
       let paletteBounds;
@@ -29,16 +32,19 @@
 
       if (compactLandscape) {
         const gap = 10;
-        const paletteWidth = Math.min(190, Math.max(150, stage.width * 0.24));
-        const checkWidth = Math.min(170, Math.max(140, stage.width * 0.20));
+        const paletteCols = singleRow && stage.width >= 540 ? PALETTE.length : 2;
+        const paletteWidth = singleRow
+          ? paletteCols * layout.touchTarget + (paletteCols - 1) * 8
+          : Math.min(190, Math.max(150, stage.width * 0.24));
+        const checkWidth = Math.min(170, Math.max(108, stage.width * 0.20));
         paletteBounds = {
           left: stage.left,
           top: stage.top,
           width: paletteWidth,
-          height: stage.height
+          height: availableHeight
         };
         const paletteGrid = window.AprincarLayout.grid(PALETTE.length, paletteBounds, {
-          cols: 2,
+          cols: paletteCols,
           gapX: 8,
           gapY: 8
         });
@@ -46,12 +52,12 @@
         canvasBounds = {
           left: stage.left + paletteWidth + gap,
           top: stage.top,
-          width: Math.max(260, stage.width - paletteWidth - checkWidth - gap * 2),
-          height: stage.height
+          width: Math.max(layout.touchTarget, stage.width - paletteWidth - checkWidth - gap * 2),
+          height: availableHeight
         };
         checkPosition = {
           x: stage.right - checkWidth / 2,
-          y: stage.centerY,
+          y: stage.top + availableHeight / 2,
           width: checkWidth
         };
       } else {
@@ -126,11 +132,12 @@
       board.strokeRoundedRect(canvasBounds.left, canvasBounds.top, canvasBounds.width, canvasBounds.height, 18);
       this.roundGroup.add(board);
 
-      for (const region of regions) {
-        const x = canvasBounds.left + region.x * canvasBounds.width;
-        const y = canvasBounds.top + region.y * canvasBounds.height;
-        const w = Math.max(layout.touchTarget, region.w * canvasBounds.width);
-        const h = Math.max(layout.touchTarget, region.h * canvasBounds.height);
+      for (const [index, region] of regions.entries()) {
+        const x = canvasBounds.left + (singleRow ? (index + 0.5) / regions.length : region.x) * canvasBounds.width;
+        const y = canvasBounds.top + (singleRow ? 0.5 : region.y) * canvasBounds.height;
+        const w = Math.max(layout.touchTarget, (singleRow ? 0.24 : region.w) * canvasBounds.width);
+        const h = singleRow ? Math.max(layout.touchTarget, Math.min(w, canvasBounds.height * 0.64))
+          : Math.max(layout.touchTarget, region.h * canvasBounds.height);
         let shape;
         if (region.type === 'circle') {
           shape = this.add.circle(x, y, Math.min(w, h) / 2, 0xf8fafc)
@@ -162,16 +169,21 @@
         });
       }
 
+      const checkLabel = 'Conferir pintura';
       const check = this.addCardButton(
         checkPosition.x,
         checkPosition.y,
         checkPosition.width,
         buttonHeight,
-        'Conferir pintura',
+        checkLabel,
         '__check__',
         C.sun,
         'action'
       );
+      const label = this.roundGroup.getFirst('text', checkLabel);
+      if (label.width > checkPosition.width - 16) {
+        label.setFontSize(18).setWordWrapWidth(checkPosition.width - 16);
+      }
       check.removeAllListeners('pointerup');
       check.on('pointerup', async () => {
         if (this.locked) return;
