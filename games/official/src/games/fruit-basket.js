@@ -24,6 +24,8 @@
     nextRound() {
       this.clearRound();
       this.counterBadge?.remove();
+      this.compactControls?.remove();
+      this.compactReady = false;
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
@@ -48,6 +50,9 @@
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const side = !layout.portrait;
       const actualHeight = stage.bottom - stage.top;
+      this.compactPages = side && actualHeight < 130;
+      this.bankPage = 0;
+      this.basketPage = 0;
       const gap = 8;
       const actionColumn = Math.min(132, Math.max(104, stage.width * 0.17));
       const bankWidth = Math.floor((stage.width - actionColumn - gap * 2) * 0.54);
@@ -131,6 +136,7 @@
         gapY: side ? 4 : 8
       });
 
+      this.compactAreas = { bank: { left: fruitArea.left, width: fruitArea.width }, basket: { left: this.basketBounds.left, width: basketWidth }, y: stage.bottom - 25 };
       const slotCols = Math.min(5, count);
       const slotRows = Math.ceil(count / slotCols);
       const slotWidth = basketWidth / slotCols;
@@ -156,12 +162,12 @@
       for (let index = 0; index < count; index += 1) {
         const cell = fruitGrid.points[index];
         const fruitType = FRUIT_TYPES[index % FRUIT_TYPES.length];
-        const visualSize = side ? Math.min(62, Math.max(24, Math.min(cell.width, cell.height) * 0.70)) : window.AprincarLayout.clamp(
+        const visualSize = this.compactPages ? 38 : side ? Math.min(62, Math.max(24, Math.min(cell.width, cell.height) * 0.70)) : window.AprincarLayout.clamp(
           Math.min(cell.width, cell.height) * 0.64,
           46,
           layout.portrait ? 62 : 70
         );
-        const hitSize = side ? Math.min(Math.max(layout.touchTarget, visualSize + 10), cell.width - 2, cell.height - 2) : Math.max(layout.touchTarget, visualSize + 10);
+        const hitSize = this.compactPages ? 48 : side ? Math.min(Math.max(layout.touchTarget, visualSize + 10), cell.width - 2, cell.height - 2) : Math.max(layout.touchTarget, visualSize + 10);
 
         const fruitContainer = this.add.container(cell.x, cell.y);
         const fruitGfx = this.add.graphics();
@@ -234,23 +240,7 @@
           },
           onTap: (pointer) => {
             if (this.locked || isCancelled(pointer)) return;
-
-            if (fruitContainer.getData('picked') === true) {
-              this.removeFruit(fruit);
-              if (window.AprincarAudio) window.AprincarAudio.pop();
-              this.publishFruits('tap-remove');
-              return;
-            }
-
-            this.placeFruit(fruit);
-            this.tweens.add({
-              targets: basketContainer,
-              scale: 1.04,
-              duration: 100,
-              yoyo: true
-            });
-            if (window.AprincarAudio) window.AprincarAudio.drop();
-            this.publishFruits('tap-fallback');
+            this.toggleFruit(fruit, basketContainer);
           }
         });
       }
@@ -311,6 +301,12 @@
         });
       });
 
+      if (this.compactPages) {
+        this.makeCompactControls(basketContainer, remove, check);
+        this.compactReady = true;
+        this.renderCompact();
+      }
+
       const state = {
         mode: 'counting',
         variant: 'fruit',
@@ -318,7 +314,7 @@
         objective: window.APRINCAR_GAME_CONFIG.objective,
         level: this.level,
         challenge: this.challenge,
-        targets: this.testTargets,
+        targets: this.visibleTargets(),
         selectedCount: this.selected,
         fruitStates: this.fruitSnapshot(),
         basketBounds: this.basketBounds,
@@ -340,6 +336,144 @@
       });
     }
 
+    visibleTargets() {
+      if (!this.compactReady) return this.testTargets;
+      return this.testTargets.filter(target => !target.value.startsWith?.('fruit-') || this.visibleFruit.has(target.value));
+    }
+
+    makeCompactControls(basketContainer, remove, check) {
+      this.compactControls = document.createElement('div');
+      this.compactControls.setAttribute('aria-label', 'Controles da cesta');
+      document.body.append(this.compactControls);
+      this.compactButtons = new Map();
+      this.compactActions = { remove, check, basketContainer };
+      this.compactArrows = [];
+      this.compactPageLabels = {};
+      for (const collection of ['bank', 'basket']) {
+        const area = this.compactAreas[collection];
+        const pageLabel = this.add.text(area.left + area.width / 2, this.compactAreas.y - 32, '', {
+          fontFamily: FONT, fontSize: '14px', color: C.ink, backgroundColor: '#ffffff'
+        }).setOrigin(0.5);
+        this.roundGroup.add(pageLabel);
+        this.compactPageLabels[collection] = pageLabel;
+        for (const direction of [-1, 1]) {
+          const x = direction < 0 ? area.left + 24 : area.left + area.width - 24;
+          const y = this.compactAreas.y;
+          const box = this.add.rectangle(x, y, 48, 48, C.white, 1).setStrokeStyle(2, 0xdce8f7).setInteractive();
+          const text = this.add.text(x, y, direction < 0 ? '‹' : '›', {
+            fontFamily: FONT, fontSize: '32px', color: C.ink
+          }).setOrigin(0.5);
+          this.roundGroup.add([box, text]);
+          const label = `${collection === 'bank' ? 'Frutas disponíveis' : 'Frutas na cesta'}: página ${direction < 0 ? 'anterior' : 'seguinte'}`;
+          const turn = () => {
+            if (this.locked) return;
+            const key = collection === 'bank' ? 'bankPage' : 'basketPage';
+            const count = collection === 'bank' ? this.fruits.length - this.basket.length : this.basket.length;
+            this[key] = Phaser.Math.Clamp(this[key] + direction, 0, Math.max(0, Math.ceil(count / 2) - 1));
+            this.renderCompact();
+            this.publishFruits('page');
+          };
+          box.on('pointerup', pointer => { if (!isCancelled(pointer)) turn(); });
+          this.target(label, x, y, 48, 48, 'page');
+          this.compactArrows.push({ key: `${collection}-${direction}`, x, y, label, turn, box, text, collection, direction });
+        }
+      }
+      if (!this.compactCleanupRegistered) {
+        this.compactCleanupRegistered = true;
+        const cleanup = () => { this.compactControls?.remove(); this.compactCleanupRegistered = false; };
+        this.events.once('shutdown', cleanup);
+        this.events.once('destroy', cleanup);
+      }
+    }
+
+    renderCompact() {
+      const groups = { bank: this.fruits.filter(f => f.container.getData('picked') !== true), basket: this.basket };
+      this.visibleFruit = new Set();
+      for (const collection of ['bank', 'basket']) {
+        const pageKey = collection === 'bank' ? 'bankPage' : 'basketPage';
+        this[pageKey] = Math.min(this[pageKey], Math.max(0, Math.ceil(groups[collection].length / 2) - 1));
+        const visible = groups[collection].slice(this[pageKey] * 2, this[pageKey] * 2 + 2);
+        this.compactPageLabels[collection].setText(`Página ${this[pageKey] + 1} de ${Math.max(1, Math.ceil(groups[collection].length / 2))}`);
+        visible.forEach((fruit, index) => {
+          fruit.container.setPosition(this.compactAreas[collection].left + 72 + index * 48, this.compactAreas.y);
+          fruit.container.setScale(1);
+          if (collection === 'bank') {
+            fruit.homeX = fruit.container.x;
+            fruit.homeY = fruit.container.y;
+          }
+          this.visibleFruit.add(fruit.id);
+        });
+      }
+      for (const fruit of this.fruits) {
+        const visible = this.visibleFruit.has(fruit.id);
+        fruit.container.setVisible(visible);
+        if (fruit.container.input) fruit.container.input.enabled = visible;
+        for (const target of this.testTargets.filter(t => t.value === fruit.id)) {
+          target.x = fruit.container.x; target.y = fruit.container.y; target.w = 48; target.h = 48;
+        }
+      }
+      const entries = [];
+      for (const fruit of this.fruits.filter(f => this.visibleFruit.has(f.id))) {
+        const picked = fruit.container.getData('picked') === true;
+        entries.push({ key: fruit.id, x: fruit.container.x, y: fruit.container.y, w: 48, h: 48,
+          label: `${picked ? 'Retirar' : 'Colocar'} fruta ${Number(fruit.id.split('-')[1])}`,
+          activate: () => { if (!this.locked) this.toggleFruit(fruit, this.compactActions.basketContainer); } });
+      }
+      for (const arrow of this.compactArrows) {
+        const page = arrow.collection === 'bank' ? this.bankPage : this.basketPage;
+        const pages = Math.max(1, Math.ceil(groups[arrow.collection].length / 2));
+        const disabled = arrow.direction < 0 ? page === 0 : page === pages - 1;
+        arrow.box.setAlpha(disabled ? 0.55 : 1); arrow.text.setAlpha(disabled ? 0.55 : 1);
+        entries.push({ key: arrow.key, x: arrow.x, y: arrow.y, w: 48, h: 48,
+          label: `${arrow.label}, página ${page + 1} de ${pages}`, activate: arrow.turn, disabled });
+      }
+      for (const [label, control] of [['Retirar', this.compactActions.remove], ['Conferir', this.compactActions.check]]) {
+        const target = this.testTargets.find(t => t.kind === 'action' && t.value === label);
+        entries.push({ key: label, ...target, label, activate: () => control.emit('pointerup') });
+      }
+      const canvas = this.game.canvas.getBoundingClientRect();
+      const sx = canvas.width / this.scale.width, sy = canvas.height / this.scale.height;
+      const keys = new Set(entries.map(e => e.key));
+      for (const [key, button] of this.compactButtons) if (!keys.has(key)) { button.remove(); this.compactButtons.delete(key); }
+      for (const entry of entries) {
+        let button = this.compactButtons.get(entry.key);
+        if (!button) {
+          button = document.createElement('button'); button.type = 'button';
+          button.style.cssText = 'position:fixed;z-index:5;opacity:0;pointer-events:none;';
+          button.addEventListener('focus', () => { button.style.opacity = '0.35'; });
+          button.addEventListener('blur', () => { button.style.opacity = '0'; });
+          button.addEventListener('click', () => button.activate());
+          this.compactControls.append(button); this.compactButtons.set(entry.key, button);
+        }
+        button.activate = entry.activate;
+        button.setAttribute('aria-label', entry.label);
+        button.disabled = !!entry.disabled;
+        button.style.left = `${canvas.left + (entry.x - entry.w / 2) * sx}px`;
+        button.style.top = `${canvas.top + (entry.y - entry.h / 2) * sy}px`;
+        button.style.width = `${entry.w * sx}px`; button.style.height = `${entry.h * sy}px`;
+      }
+    }
+
+    toggleFruit(fruit, basketContainer) {
+      const fruitContainer = fruit.container;
+      if (fruitContainer.getData('picked') === true) {
+        this.removeFruit(fruit);
+        if (window.AprincarAudio) window.AprincarAudio.pop();
+        this.publishFruits('tap-remove');
+        return;
+      }
+
+      this.placeFruit(fruit);
+      this.tweens.add({
+        targets: basketContainer,
+        scale: 1.04,
+        duration: 100,
+        yoyo: true
+      });
+      if (window.AprincarAudio) window.AprincarAudio.drop();
+      this.publishFruits('tap-fallback');
+    }
+
     positionCounter() {
       const canvas = this.game.canvas.getBoundingClientRect();
       const scaleX = canvas.width / this.scale.width;
@@ -351,6 +485,7 @@
 
     onViewportResize() {
       if (this.counterBadge?.isConnected) this.positionCounter();
+      if (this.compactReady) this.renderCompact();
     }
 
     recordEvidence(ok, metadata = {}) {
@@ -388,6 +523,12 @@
     }
 
     syncBasket() {
+      if (this.compactPages) {
+        this.selected = this.basket.length;
+        this.counterBadge.textContent = 'Na cesta: ' + this.selected;
+        if (this.compactReady) this.renderCompact();
+        return;
+      }
       this.basket.forEach((fruit, index) => {
         const slot = this.basketSlots[index];
         fruit.container.x = slot.x;
@@ -416,6 +557,7 @@
     }
 
     publishFruits(lastGesture) {
+      if (this.compactReady) this.renderCompact();
       for (const fruit of this.fruits) {
         for (const target of this.testTargets) {
           if (
@@ -430,7 +572,7 @@
       }
 
       this.updateState({
-        targets: this.testTargets,
+        targets: this.visibleTargets(),
         selectedCount: this.selected,
         fruitStates: this.fruitSnapshot(),
         basketBounds: this.basketBounds,

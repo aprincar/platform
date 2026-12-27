@@ -81,8 +81,10 @@ test('reversible counting publishes interactive targets at their current visual 
   for (const source of [fruitBasket, blockTower]) {
     assert.match(source, /target\.x = .*\.container\.x/);
     assert.match(source, /target\.y = .*\.container\.y/);
-    assert.match(source, /targets:\s*this\.testTargets/);
   }
+  assert.match(blockTower, /targets:\s*this\.testTargets/);
+  assert.match(fruitBasket, /targets:\s*this\.visibleTargets\(\)/);
+  assert.match(fruitBasket, /this\.visibleFruit\.has\(target\.value\)/);
 });
 
 test('browser harness waits for Chrome exit and retries temporary directory cleanup', () => {
