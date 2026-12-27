@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
+
 export default defineConfig({
   testDir: './validation/cloudflare',
   timeout: 90_000,
@@ -22,6 +24,7 @@ export default defineConfig({
     },
   ],
   use: {
+    launchOptions: { ...(executablePath ? { executablePath } : {}), chromiumSandbox: true },
     baseURL: 'http://127.0.0.1:4185',
     serviceWorkers: 'allow',
     trace: 'retain-on-failure',
