@@ -5,7 +5,38 @@
     '🐙': 'polvo', '🐶': 'cachorro', '🐱': 'gato', '🦁': 'leão', '🐵': 'macaco' };
 
   class MemoryAnimalsScene extends window.AprincarBaseScene {
+    // Phaser's smoothed frame delta can stretch 450 ms into several seconds
+    // under load. Use elapsed time on active frames, while preserving at least
+    // the original 450 - 2 * 120 ms with both faces fully visible.
+    afterPairVisible(cards, resolve) {
+      this.cancelPairWait?.();
+      const start = performance.now();
+      let revealed;
+      const reset = () => { revealed = undefined; };
+      const frame = () => {
+        if (document.hidden || !cards.every(card => card.getData('frontGfx').visible && card.scaleX >= 1)) {
+          reset();
+          return;
+        }
+        const now = performance.now();
+        revealed ??= now;
+        if (now - start < 450 || now - revealed < 210) return;
+        this.cancelPairWait();
+        resolve();
+      };
+      this.cancelPairWait = () => {
+        this.events.off('postupdate', frame);
+        this.events.off('pause', reset);
+        document.removeEventListener('visibilitychange', reset);
+        this.cancelPairWait = null;
+      };
+      this.events.on('postupdate', frame);
+      this.events.on('pause', reset);
+      document.addEventListener('visibilitychange', reset);
+    }
+
     removeMemoryControls() {
+      this.cancelPairWait?.();
       this.memoryControlObserver?.disconnect();
       this.memoryControls?.remove();
       this.memoryControls = null;
@@ -365,7 +396,8 @@
       const [a, b] = this.memoryOpen;
       const same = a.getData('card').pairId === b.getData('card').pairId;
 
-      this.time.delayedCall(450, async () => {
+      const pair = this.memoryOpen;
+      this.afterPairVisible(pair, async () => {
         if (same) {
           if (window.AprincarAudio) window.AprincarAudio.chime();
           a.setData('matched', true);
@@ -393,7 +425,7 @@
         } else {
           this.statusText.setText('Tente outro par!');
           if (this.gameFeedback) this.gameFeedback.dataset.result = 'retry';
-          for (const card of [a, b]) {
+          const closed = pair.map(card => new Promise(resolve => {
             this.tweens.add({
               targets: card,
               scaleX: 0,
@@ -408,18 +440,23 @@
                 this.tweens.add({
                   targets: card,
                   scaleX: 1,
-                  duration: 120
+                  duration: 120,
+                  onComplete: () => resolve()
                 });
               }
             });
-          }
+          }));
 
           this.updateState({
             lastResult: 'observed',
             moves: this.memoryMoves
           });
           try {
-            await this.recordOutcome('observed', { memoryMismatch: true }, { independent: false, assistance: 'none' });
+            await Promise.all([
+              ...closed,
+              this.recordOutcome('observed', { memoryMismatch: true }, { independent: false, assistance: 'none' })
+            ]);
+            if (this.memoryOpen !== pair) return;
           } catch (error) {
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             if (this.gameFeedback) delete this.gameFeedback.dataset.result;
