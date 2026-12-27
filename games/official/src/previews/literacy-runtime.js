@@ -11,6 +11,7 @@
   const progressLabel = get('round-progress');
   const meter = get('round-meter');
   let listeningControls;
+  let listeningEvidencePending = false;
   let audioOperation = 0;
   function showProgress(index, total) {
     progressLabel.hidden = false;
@@ -136,9 +137,11 @@
         if (result === 'unassessed') return;
         for (const option of options) option.disabled = true;
         replay.disabled = true;
+        listeningEvidencePending = true;
         const event = { targetId: target.id, result, attempts: listening.state.attempts,
           playback: { status: 'played', clipId: challenge.audioId } };
         void confirmEvidence(event, () => {
+          listeningEvidencePending = false;
           say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
           replay.disabled = listening.state.complete;
           if (result === 'success') {
@@ -253,6 +256,7 @@
     audioOperation++;
     listening?.cancel();
     listeningControls = undefined;
+    listeningEvidencePending = false;
     player.stop();
     mode = next;
     get('panel').dataset.mode = mode;
@@ -302,8 +306,8 @@
     if (mode === 'listen' && listeningControls) {
       // Keep the same challenge, attempts and completed state. Only revoke playback readiness.
       for (const option of listeningControls.options) option.disabled = true;
-      listeningControls.replay.disabled = listening.state.complete;
-      if (!listening.state.complete) say(effective ? 'O áudio está silenciado.' : 'Toque em Ouvir som para continuar.');
+      listeningControls.replay.disabled = listening.state.complete || listeningEvidencePending;
+      if (!listening.state.complete && !listeningEvidencePending) say(effective ? 'O áudio está silenciado.' : 'Toque em Ouvir som para continuar.');
     } else if (mode === 'explore') {
       say(effective ? 'O áudio está silenciado.' : 'Toque nas peças para descobrir.');
     }

@@ -233,3 +233,50 @@ test('repeated practice remains usable without claiming a new record', async ({ 
   const calls = await page.evaluate(() => (window as any).__literacyFixture.calls);
   expect(calls).toHaveLength(4);
 });
+
+for (const viewport of [
+  { width: 320, height: 720 },
+  { width: 390, height: 844 },
+  { width: 568, height: 320 },
+  { width: 820, height: 1180 },
+  { width: 1280, height: 800 },
+])
+  test(`mute changes cannot bypass a pending listening acknowledgement at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await openListeningFixture(page, 'pending');
+    const answer = await page.evaluate(() => (window as any).__syntheticAnswer as string);
+    const options = await page.locator('#choices button').allTextContents();
+    await page.getByRole('button', { name: options.find((label) => label !== answer)!, exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Guardando');
+    await page.getByRole('button', { name: 'Silenciar áudio' }).click();
+    await expect(page.getByRole('button', { name: 'Ouvir som' })).toBeDisabled();
+    await expect(page.getByRole('status')).toContainText('Guardando');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('muted-pending.png'), fullPage: true });
+    await page.evaluate(() => (window as any).AprincarAudio.setMuted(true));
+    await page.evaluate(() => (window as any).AprincarAudio.setMuted(false));
+    await expect(page.getByRole('button', { name: 'Ouvir som' })).toBeDisabled();
+    await page.evaluate(() => (window as any).__literacyFixture.resolve({ accepted: true }));
+    await expect(page.getByRole('button', { name: 'Ouvir som' })).toBeEnabled();
+    await expect(page.getByRole('status')).toContainText('Escute mais uma vez');
+  });
+
+test('mute changes retain a failed acknowledgement and retry', async ({ page }) => {
+  await openListeningFixture(page, 'retry');
+  const answer = await page.evaluate(() => (window as any).__syntheticAnswer as string);
+  const options = await page.locator('#choices button').allTextContents();
+  await page.getByRole('button', { name: options.find((label) => label !== answer)!, exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Tentar guardar novamente' });
+  await expect(retry).toBeFocused();
+  await page.getByRole('button', { name: 'Silenciar áudio' }).click();
+  await expect(page.getByRole('status')).toContainText('Não foi possível guardar');
+  await expect(page.getByRole('button', { name: 'Ouvir som' })).toBeDisabled();
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Ouvir som' })).toBeEnabled();
+  const calls = await page.evaluate(() => (window as any).__literacyFixture.calls);
+  expect(calls).toHaveLength(3);
+  expect(calls.every((call: any) => call.id === calls[0].id)).toBe(true);
+});
