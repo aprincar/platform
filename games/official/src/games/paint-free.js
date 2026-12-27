@@ -84,9 +84,48 @@
       if (!this.embeddedHud && this.paintAnnouncements) this.paintAnnouncements.textContent = message;
     }
 
-    paintSizeExceeded(draft) {
-      const strokes = draft ? [...this.paintStrokes, draft] : this.paintStrokes;
-      return new TextEncoder().encode(JSON.stringify({ strokes, savedAt: new Date().toISOString() })).length > 30000;
+    createPaintDraft(point) {
+      const stroke = { color: this.selectedColor, width: this.brushSize / this.paintBounds.width,
+        normalizedWidth: true, points: [point] };
+      // Measure the full UTF-8 payload once. Preserve headroom below the SDK's
+      // 32 KiB limit and reserve the duplicate point needed to make a tap visible.
+      const strokes = [...this.paintStrokes, stroke];
+      const bytes = new TextEncoder().encode(JSON.stringify({ strokes, savedAt: new Date().toISOString() })).length;
+      if (bytes + 1 + JSON.stringify(point).length > 30000) {
+        this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+        return null;
+      }
+      return { stroke, bytes };
+    }
+
+    appendPaintPoint(draft, point) {
+      // All new points contain only numeric x/y and serialize as ASCII. Include
+      // the separating comma. Do not encode or replay any earlier points here.
+      const bytes = draft.bytes + 1 + JSON.stringify(point).length;
+      if (bytes > 30000) return false;
+      draft.bytes = bytes;
+      draft.stroke.points.push(point);
+      return true;
+    }
+
+    extendPaintDraft(draft, point) {
+      const previous = draft.stroke.points.at(-1);
+      if (!this.appendPaintPoint(draft, point)) {
+        this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+        return false;
+      }
+      this.drawPaintSegment(draft.stroke, previous, point);
+      return true;
+    }
+
+    commitPaintDraft(draft, gesture) {
+      const points = draft.stroke.points;
+      if (points.length === 1) this.extendPaintDraft(draft, { ...points[0] });
+      this.paintStrokes.push(draft.stroke);
+      this.paintDirty = true;
+      this.confirmDelete = false;
+      this.confirmNew = false;
+      this.updateState({ paintStrokeCount: this.paintStrokes.length, paintSaved: false, lastGesture: gesture });
     }
 
     drawKeyboardCursor(visible) {
@@ -105,17 +144,9 @@
 
     finishKeyboardStroke() {
       if (!this.paintKeyboardStroke) return;
-      if (this.paintKeyboardStroke.points.length === 1) {
-        this.paintKeyboardStroke.points.push({ ...this.paintKeyboardStroke.points[0] });
-        if (this.paintSizeExceeded()) {
-          this.paintStrokes.pop();
-          this.updateState({ paintStrokeCount: this.paintStrokes.length });
-          this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
-        }
-      }
+      this.commitPaintDraft(this.paintKeyboardStroke, 'keyboard-draw');
       this.paintKeyboardStroke = null;
       this.paintAreaControl?.setAttribute('aria-pressed', 'false');
-      this.redrawPaint();
     }
 
     handlePaintKey(event) {
@@ -132,20 +163,10 @@
           this.finishKeyboardStroke();
           this.announcePaint('Traço terminado.');
         } else {
-          const stroke = { color: this.selectedColor, width: this.brushSize / this.paintBounds.width,
-            normalizedWidth: true, points: [{ ...this.paintKeyboardPoint }] };
-          this.paintStrokes.push(stroke);
-          if (this.paintSizeExceeded()) {
-            this.paintStrokes.pop();
-            this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
-            return;
-          }
-          this.paintKeyboardStroke = stroke;
+          this.paintKeyboardStroke = this.createPaintDraft({ ...this.paintKeyboardPoint });
+          if (!this.paintKeyboardStroke) return;
           this.paintAreaControl?.setAttribute('aria-pressed', 'true');
-          this.paintDirty = true;
-          this.confirmDelete = false;
-          this.confirmNew = false;
-          this.updateState({ paintStrokeCount: this.paintStrokes.length, paintSaved: false, lastGesture: 'keyboard-draw' });
+          this.updateState({ paintStrokeCount: this.paintStrokes.length + 1 });
           this.announcePaint('Setas desenham. Espaço termina.');
         }
         return;
@@ -155,15 +176,9 @@
       const point = { x: Math.max(0.02, Math.min(0.98, Math.round((previous.x + delta[0] * 0.04) * 10000) / 10000)),
         y: Math.max(0.02, Math.min(0.98, Math.round((previous.y + delta[1] * 0.04) * 10000) / 10000)) };
       if (point.x === previous.x && point.y === previous.y) return;
-      if (this.paintKeyboardStroke) {
-        this.paintKeyboardStroke.points.push(point);
-        if (this.paintSizeExceeded()) {
-          this.paintKeyboardStroke.points.pop();
-          this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
-          this.finishKeyboardStroke();
-          return;
-        }
-        this.redrawPaint();
+      if (this.paintKeyboardStroke && !this.extendPaintDraft(this.paintKeyboardStroke, point)) {
+        this.finishKeyboardStroke();
+        return;
       }
       this.paintKeyboardPoint = point;
       this.drawKeyboardCursor(true);
@@ -258,31 +273,37 @@
     }
 
     onViewportResize() {
-      if (!this.paintStrokes || !this.paintGraphics) return;
+      if (!this.paintStrokes || !this.paintTexture) return;
       this.nextRound();
       this.redrawPaint();
       this.updateState({ paintStrokeCount: this.paintStrokes.length, paintId: this.paintId });
     }
 
+    drawPaintSegment(stroke, from, to) {
+      const { width, height } = this.paintTexture;
+      const ctx = this.paintTexture.getContext();
+      ctx.globalAlpha = stroke.color === 0xffffff ? 1 : 0.95;
+      ctx.strokeStyle = ctx.fillStyle = '#' + stroke.color.toString(16).padStart(6, '0');
+      ctx.lineWidth = stroke.normalizedWidth ? stroke.width * width : stroke.width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (from.x === to.x && from.y === to.y) {
+        ctx.arc(to.x * width, to.y * height, ctx.lineWidth / 2, 0, 2 * Math.PI);
+        ctx.fill();
+      } else {
+        ctx.moveTo(from.x * width, from.y * height);
+        ctx.lineTo(to.x * width, to.y * height);
+        ctx.stroke();
+      }
+    }
+
     redrawPaint() {
-      if (!this.paintGraphics || !this.paintBounds) return;
-      this.paintGraphics.clear();
-      const bounds = this.paintBounds;
+      if (!this.paintTexture) return;
+      const { width, height } = this.paintTexture;
+      this.paintTexture.getContext().clearRect(0, 0, width, height);
       for (const stroke of this.paintStrokes) {
         const points = stroke.points;
-        this.paintGraphics.lineStyle(stroke.normalizedWidth ? stroke.width * bounds.width : stroke.width, stroke.color, stroke.color === 0xffffff ? 1 : 0.95);
-        for (let i = 1; i < points.length; i++) {
-          if (points[i - 1].x === points[i].x && points[i - 1].y === points[i].y) {
-            this.paintGraphics.fillStyle(stroke.color, stroke.color === 0xffffff ? 1 : 0.95);
-            this.paintGraphics.fillCircle(bounds.left + points[i].x * bounds.width, bounds.top + points[i].y * bounds.height,
-              (stroke.normalizedWidth ? stroke.width * bounds.width : stroke.width) / 2);
-            continue;
-          }
-          this.paintGraphics.lineBetween(
-            bounds.left + points[i - 1].x * bounds.width, bounds.top + points[i - 1].y * bounds.height,
-            bounds.left + points[i].x * bounds.width, bounds.top + points[i].y * bounds.height
-          );
-        }
+        for (let i = 1; i < points.length; i++) this.drawPaintSegment(stroke, points[i - 1], points[i]);
       }
     }
 
@@ -528,8 +549,15 @@
         .setInteractive();
 
       this.paintBounds = drawingBounds;
-      this.paintGraphics = this.add.graphics();
-      this.roundGroup.add([canvasGfx, canvasZone, this.paintGraphics]);
+      // A single reusable CanvasTexture holds the rendered ink. Phaser otherwise
+      // replays every Graphics command on every frame, even with the pen idle.
+      const width = Math.ceil(drawingBounds.width);
+      const height = Math.ceil(drawingBounds.height);
+      if (!this.paintTexture) this.paintTexture = this.textures.createCanvas('paint-ink', width, height);
+      else this.paintTexture.setSize(width, height);
+      const ink = this.add.image(drawingBounds.left, drawingBounds.top, this.paintTexture.key)
+        .setOrigin(0).setDisplaySize(drawingBounds.width, drawingBounds.height);
+      this.roundGroup.add([canvasGfx, canvasZone, ink]);
       this.target(
         'paint-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -560,31 +588,14 @@
       // Keep a live preview out of the saved and undoable strokes. An interrupted
       // gesture can then be discarded without changing earlier ink or dirty state.
       let current = null;
-      let previous = null;
-      const full = () => this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
       const finish = (pointer, outside = false) => {
         if (!current || pointer !== this.paintPointer) return;
-        let canceled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
+        const canceled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
           pointer.x > layout.width || pointer.y > layout.height;
-        const dot = current.points.length === 1;
-        if (!canceled && dot) {
-          current.points.push({ ...current.points[0] });
-          if (this.paintSizeExceeded(current)) {
-            canceled = true;
-            full();
-          }
-        }
-        if (!canceled) {
-          this.paintStrokes.push(current);
-          this.paintDirty = true;
-          this.confirmDelete = false;
-          this.confirmNew = false;
-          this.updateState({ paintSaved: false, lastGesture: 'draw' });
-        }
+        if (canceled) this.redrawPaint();
+        else this.commitPaintDraft(current, 'draw');
         this.paintPointer = null;
         current = null;
-        previous = null;
-        if (canceled || dot) this.redrawPaint();
         this.updateState({ paintStrokeCount: this.paintStrokes.length, inputReady: !this.locked });
       };
       canvasZone.on('pointerdown', pointer => {
@@ -592,30 +603,15 @@
         if (this.paintPointer === pointer) finish(pointer, true);
         if (this.paintPointer) return;
         this.finishKeyboardStroke();
-        const draft = { color: this.selectedColor, width: this.brushSize / drawingBounds.width,
-          normalizedWidth: true, points: [this.normPoint(pointer, canvasZone)] };
-        if (this.paintSizeExceeded(draft)) {
-          full();
-          return;
-        }
+        current = this.createPaintDraft(this.normPoint(pointer, canvasZone));
+        if (!current) return;
         this.paintPointer = pointer;
-        current = draft;
-        previous = { x: pointer.x, y: pointer.y };
         this.updateState({ paintStrokeCount: this.paintStrokes.length + 1 });
       });
 
       canvasZone.on('pointermove', pointer => {
         if (this.locked || !pointer.isDown || pointer !== this.paintPointer || !current) return;
-        current.points.push(this.normPoint(pointer, canvasZone));
-        if (this.paintSizeExceeded(current)) {
-          current.points.pop();
-          full();
-          return;
-        }
-        this.paintGraphics.lineStyle(this.brushSize, current.color, current.color === 0xffffff ? 1 : 0.95);
-        this.paintGraphics.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
-        previous.x = pointer.x;
-        previous.y = pointer.y;
+        this.extendPaintDraft(current, this.normPoint(pointer, canvasZone));
       });
 
       const release = pointer => finish(pointer);
@@ -780,5 +776,5 @@
     }
   }
 
-  new Phaser.Game(window.createAprincarPhaserConfig(PaintFreeScene));
+  new Phaser.Game(window.createAprincarPhaserConfig(PaintFreeScene, { type: Phaser.CANVAS }));
 })();

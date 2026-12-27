@@ -41,6 +41,7 @@ function fixture() {
   };
   let Scene;
   vm.runInNewContext(source, {
+    TextEncoder,
     window: {
       AprincarConstants: { C: {} },
       AprincarBaseScene: class {},
@@ -140,4 +141,53 @@ test('a first edit of an unindexed legacy drawing preserves its last key and ini
   assert.equal(data.get('paint:last').strokes[0].color, 789);
   assert.deepEqual(data.get('paint:index'), { version: 1, ids: ['last'] });
   assert.equal(data.size, 2);
+});
+
+test('dense paint keeps every sample and draws each segment once until an explicit replay', async () => {
+  const { scene } = fixture();
+  const paint = scene();
+  await paint.restorePaintGallery();
+  paint.paintBounds = { width: 320, height: 360 };
+  paint.brushSize = 10;
+  paint.selectedColor = 0xef4444;
+  const calls = [];
+  paint.drawPaintSegment = (stroke, from, to) => calls.push([stroke.color, from, to]);
+  paint.updateState = () => {};
+  const warnings = [];
+  paint.announcePaint = (message) => warnings.push(message);
+  const start = { x: 0.1, y: 0.5 };
+  const draft = paint.createPaintDraft(start);
+  const expected = [start];
+  const payloadBytes = () =>
+    new TextEncoder().encode(
+      JSON.stringify({
+        strokes: [...paint.paintStrokes, draft.stroke],
+        savedAt: new Date().toISOString(),
+      }),
+    ).byteLength;
+  for (let n = 1; n <= 1040; n++) {
+    const point = { x: Math.round(n * 8) / 10000, y: Math.round(5000 + n) / 10000 };
+    assert.equal(paint.extendPaintDraft(draft, point), true);
+    expected.push(point);
+    assert.equal(calls.length, n);
+    if (n % 130 === 0) assert.equal(draft.bytes, payloadBytes());
+  }
+  const last = { x: 0.99, y: 0.97 };
+  while (paint.extendPaintDraft(draft, last)) expected.push(last);
+  assert.equal(warnings.length, 1);
+  assert.equal(draft.bytes, payloadBytes());
+  assert.ok(draft.bytes <= 30000);
+  assert.ok(draft.bytes + 1 + JSON.stringify(last).length > 30000);
+  assert.equal(calls.length, expected.length - 1);
+  assert.deepEqual(structuredClone(draft.stroke.points), expected);
+  paint.commitPaintDraft(draft, 'draw');
+  await paint.storePainting();
+  const reopened = scene();
+  await reopened.restorePaintGallery();
+  assert.deepEqual(structuredClone(reopened.paintStrokes[1].points), expected);
+  const drawn = [];
+  reopened.paintTexture = { width: 360, height: 405, getContext: () => ({ clearRect() {} }) };
+  reopened.drawPaintSegment = (stroke, from, to) => drawn.push([stroke.color, from, to]);
+  reopened.redrawPaint();
+  assert.deepEqual(drawn.slice(1), calls);
 });
