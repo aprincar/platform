@@ -13,19 +13,30 @@
 
   class PrintLettersScene extends window.AprincarBaseScene {
     nextRound() {
+      this.detachTraceInput?.();
       this.clearRound();
+      this.strokes = [];
       this.levelText.setText(`Fase ${this.level}`);
       const entries = CFG.answers || Object.keys(PATHS);
       const key = entries[(this.level - 1) % entries.length];
-      const paths = PATHS[key];
-      const layout = this.layout;
-      const { drawingBounds, actions } = TRACE.writingLayout(layout);
       this.challenge = {
         answer: key,
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
       };
       this.promptText.setText(`Trace a letra de forma ${key}`);
 
+      this.renderTraceRound();
+    }
+
+    onViewportResize() {
+      TRACE.resizeTraceBoard(this);
+    }
+
+    renderTraceRound(previousState = { inputReady: true }) {
+      const key = this.challenge.answer;
+      const paths = PATHS[key];
+      const layout = this.layout;
+      const { drawingBounds, actions } = TRACE.writingLayout(layout);
       const background = this.add.graphics();
       background.fillStyle(0xffffff, 1);
       background.fillRoundedRect(
@@ -77,59 +88,13 @@
         'draw-zone'
       );
 
-      this.strokes = [];
-      let current = null;
-      let previous = null;
-
-      zone.on('pointerdown', (pointer) => {
-        if (this.locked) return;
-        caption?.setVisible(false);
-        current = [];
-        previous = { x: pointer.x, y: pointer.y };
-        this.strokes.push(current);
-        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
-        this.updateState({ strokeCount: this.strokes.length, lastGesture: 'draw' });
-      });
-
-      zone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || !current || !previous) return;
-        TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
-        ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
-        ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
-        previous = { x: pointer.x, y: pointer.y };
-      });
-
-      this.input.on('pointerup', () => {
-        if (!this.locked && current?.length >= 2) {
-          this.statusText.setText('Traço registrado. Toque em Conferir.');
-          this.gameFeedback?.removeAttribute('data-result');
-        }
-        current = null;
-        previous = null;
-        this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked });
-      });
-
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
       const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
         'Conferir', '__check__', C.sun, 'action');
 
-      clear.removeAllListeners('pointerup');
-      clear.on('pointerup', () => {
-        if (this.locked) return;
-        ink.clear();
-        caption?.setVisible(true);
-        this.strokes = [];
-        current = null; previous = null;
-        this.statusText.setText('');
-        this.gameFeedback?.removeAttribute('data-result');
-        this.updateState({ strokeCount: 0, lastGesture: 'clear' });
-      });
-
-      check.removeAllListeners('pointerup');
-      check.on('pointerup', async () => {
-        if (this.locked) return;
+      TRACE.bindTraceInput(this, { zone, ink, caption, drawingBounds, clear, check }, async () => {
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
         const { score, retryMessage, outcome } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
@@ -143,6 +108,7 @@
       });
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...previousState,
         mode: CFG.mode,
         variant: 'print',
         familyId: 'literacy',
@@ -157,8 +123,9 @@
           height: layout.height,
           portrait: layout.portrait
         },
-        strokeCount: 0,
-        inputReady: true
+        attempts: this.attempts,
+        strokeCount: this.strokes.length,
+        inputReady: !this.locked && previousState.inputReady
       };
     }
   }

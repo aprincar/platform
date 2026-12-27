@@ -300,3 +300,89 @@ test('Ateliê handles host and native mouse cancellation only during the visit',
   host.dispatchEvent(new Event('aprincar-mouse-cancel'));
   assert.deepEqual(cancelled, [0, 0]);
 });
+
+for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
+  test(slug + ' keeps pending input locked and reprojects only completed ink on resize', async () => {
+    const { scene, window, events, check } = fixture(slug);
+    const listeners = new EventEmitter();
+    scene.input = {
+      on: (type, fn) => listeners.on(type, fn),
+      off: (type, fn) => (fn ? listeners.off(type, fn) : listeners.removeAllListeners(type)),
+      resetPointers() {},
+    };
+    let zone;
+    const rendered = [];
+    const surface = scene.add;
+    scene.add = {
+      container: () => surface,
+      rectangle: () => {
+        zone = new EventEmitter();
+        zone.setInteractive = () => zone;
+        return zone;
+      },
+      circle: () => surface,
+      text: () => surface,
+      graphics: () =>
+        new Proxy(
+          {},
+          { get: (_, key) => (key === 'lineBetween' ? (...args) => rendered.push(args) : () => surface) },
+        ),
+    };
+    const portrait = {
+      width: 320,
+      height: 510,
+      portrait: true,
+      touchTarget: 52,
+      stage: { left: 14, top: 114, right: 306, bottom: 452, width: 292, centerX: 160 },
+    };
+    const landscape = {
+      width: 568,
+      height: 262,
+      portrait: false,
+      touchTarget: 52,
+      stage: { left: 14, top: 106, right: 554, bottom: 208, width: 540, centerX: 284 },
+    };
+    scene.layout = portrait;
+    scene.nextRound();
+    const state = () => window.__APRINCAR_GAME_STATE__;
+    const challenge = state().challenge;
+    const pending = check();
+    assert.equal(scene.locked, true);
+    scene.layout = landscape;
+    scene.onViewportResize();
+    assert.equal(state().inputReady, false);
+    assert.equal(state().evidenceStatus, 'pending');
+    assert.equal(events.length, 1);
+    await pending;
+    assert.equal(state().lastResult, 'inconclusive');
+    const [a, b] = state().guidePoints[0];
+    const down = { ...a, id: 1, isDown: true };
+    zone.emit('pointerdown', down);
+    zone.emit('pointermove', { ...down, ...b });
+    listeners.emit('pointerup', { ...down, ...b, isDown: false });
+    const completed = structuredClone(scene.strokes);
+    zone.emit('pointerdown', down);
+    assert.equal(scene.strokes.length, 2);
+    for (const layout of [portrait, landscape, portrait]) {
+      rendered.length = 0;
+      scene.layout = layout;
+      scene.onViewportResize();
+      assert.equal(state().strokeCount, 1);
+      assert.equal(state().inputReady, true);
+      assert.deepEqual(state().challenge, challenge);
+      assert.equal(state().attempts, 1);
+      assert.equal(state().lastResult, 'inconclusive');
+      assert.deepEqual(structuredClone(scene.strokes), completed);
+      assert.equal(listeners.listenerCount('pointerup'), 1);
+      assert.equal(listeners.listenerCount('pointerupoutside'), 1);
+      assert.equal(events.length, 1);
+      assert.equal(rendered.length, 1);
+      const [start, end] = state().guidePoints[0];
+      for (const [i, expected] of [start.x, start.y, end.x, end.y].entries())
+        assert.ok(Math.abs(rendered[0][i] - expected) < 0.001);
+    }
+    scene.events.emit('shutdown');
+    assert.equal(listeners.listenerCount('pointerup'), 0);
+    assert.equal(listeners.listenerCount('pointerupoutside'), 0);
+  });
+}

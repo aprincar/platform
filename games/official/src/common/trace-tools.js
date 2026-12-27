@@ -76,10 +76,10 @@
 
   // Fit the actual visible stage (which excludes the HTML header and footer),
   // not a minimum height that may extend under the action buttons.
-  function writingLayout(layout, withReference = false, compactLandscape = false) {
+  function writingLayout(layout, withReference = false, wideTrail = false) {
     const stage = layout.stage;
     const actualHeight = stage.bottom - stage.top;
-    const compactSide = compactLandscape && !layout.portrait && actualHeight >= 100 && actualHeight < 140;
+    const compactSide = !withReference && !layout.portrait && actualHeight >= 100 && actualHeight < 140;
     const buttonHeight = compactSide ? 48 : Math.max(layout.touchTarget, 58);
     const gap = compactSide ? 4 : 8;
     const side = !layout.portrait && (compactSide || actualHeight >= buttonHeight * 2 + gap + 8);
@@ -91,7 +91,10 @@
       const availableWidth = stage.width - (availableLeft - stage.left) - actionWidth - gap;
       const inset = compactSide ? 2 : 6;
       const height = actualHeight - inset * 2;
-      const width = Math.min(availableWidth, height * (withReference ? 1.75 : compactSide ? 4 : 2.4));
+      // The wide horizontal trail can use extra space without stretching
+      // print and cursive letters beyond their regular landscape ratio.
+      const maxAspect = withReference ? 1.75 : compactSide && wideTrail ? 4 : 2.4;
+      const width = Math.min(availableWidth, height * maxAspect);
       drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + inset, width, height };
       if (withReference) referenceBounds = { left: stage.left, top: stage.top + 6, width: referenceWidth, height };
       const x = stage.right - actionWidth / 2;
@@ -111,6 +114,153 @@
         { x: stage.centerX + width / 2 + 6, y: buttonY, width, height: buttonHeight }];
     }
     return { drawingBounds, referenceBounds, actions };
+  }
+
+  // Resize only the drawing surface. Clearing the round here would reset
+  // assistance, attempts and the evidence lock while an acknowledgement is pending.
+  function resizeTraceBoard(scene) {
+    const state = window.__APRINCAR_GAME_STATE__;
+    if (!scene.challenge || !scene.roundGroup || !state ||
+        (state.viewport?.width === scene.layout.width && state.viewport?.height === scene.layout.height)) return;
+    scene.detachTraceInput?.(true);
+    scene.roundGroup.destroy(true);
+    scene.roundGroup = scene.add.container(0, 0);
+    scene.testTargets = [];
+    scene.renderTraceRound(state);
+  }
+
+  function bindTraceInput(scene, { zone, ink, caption, drawingBounds, clear, check }, onCheck) {
+    const { C } = window.AprincarConstants;
+    const layout = scene.layout;
+    let current = null;
+    let previous = null;
+    let pointerId = null;
+    let actionPointer = null;
+    const redrawInk = () => {
+      ink.clear();
+      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
+      for (const stroke of scene.strokes) {
+        for (let index = 1; index < stroke.length; index += 1) {
+          const a = stroke[index - 1], b = stroke[index];
+          ink.lineBetween(
+            drawingBounds.left + a.x * drawingBounds.width,
+            drawingBounds.top + a.y * drawingBounds.height,
+            drawingBounds.left + b.x * drawingBounds.width,
+            drawingBounds.top + b.y * drawingBounds.height
+          );
+        }
+      }
+    };
+
+    if (scene.strokes.length) {
+      caption?.setVisible(false);
+      redrawInk();
+    }
+
+    zone.on('pointerdown', (pointer) => {
+      if (scene.locked || current) return;
+      pointerId = pointer.id;
+      caption?.setVisible(false);
+      current = [];
+      previous = { x: pointer.x, y: pointer.y };
+      scene.strokes.push(current);
+      appendPoint(current, normalizePoint(pointer, drawingBounds));
+      scene.updateState({ strokeCount: scene.strokes.length, lastGesture: 'draw' });
+    });
+
+    zone.on('pointermove', (pointer) => {
+      if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
+      appendPoint(current, normalizePoint(pointer, drawingBounds));
+      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
+      ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
+      previous = { x: pointer.x, y: pointer.y };
+    });
+
+    const finishStroke = (pointer, outside) => {
+      if (actionPointer?.id === pointer.id) actionPointer = null;
+      if (!current || pointer.id !== pointerId) return;
+      const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
+        pointer.x > layout.width || pointer.y > layout.height;
+      if (cancelled) {
+        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        redrawInk();
+        if (!scene.strokes.length) caption?.setVisible(true);
+        scene.statusText.setText('Continue o desenho.');
+      } else if (!scene.locked && current.length >= 2) {
+        scene.statusText.setText('Traço registrado. Toque em Conferir.');
+        scene.gameFeedback?.removeAttribute('data-result');
+      }
+      current = null;
+      previous = null;
+      pointerId = null;
+      scene.updateState({ strokeCount: scene.strokes.length, inputReady: !scene.locked });
+    };
+    const pointerUp = pointer => finishStroke(pointer, false);
+    const pointerUpOutside = pointer => finishStroke(pointer, true);
+    scene.input.on('pointerup', pointerUp);
+    scene.input.on('pointerupoutside', pointerUpOutside);
+    scene.detachTraceInput = (resizing = false) => {
+      scene.input.off('pointerup', pointerUp);
+      scene.input.off('pointerupoutside', pointerUpOutside);
+      scene.detachTraceInput = null;
+      if (current && resizing) {
+        // An unfinished gesture belongs to the old coordinate system.
+        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        scene.input.resetPointers();
+        scene.statusText.setText('Continue o desenho.');
+      }
+    };
+    if (!scene.traceCleanupRegistered) {
+      scene.traceCleanupRegistered = true;
+      // A sandboxed frame may resize after Phaser's window resize event.
+      // Observe its actual container and let the scale manager emit the resize.
+      const parent = scene.game?.canvas?.parentElement;
+      const observer = parent && new ResizeObserver(() => {
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - scene.scale.width) < 1 && Math.abs(height - scene.scale.height) < 1)) return;
+        scene.scale.getParentBounds();
+        scene.scale.refresh();
+      });
+      observer?.observe(parent);
+      const cleanup = () => {
+        observer?.disconnect();
+        scene.detachTraceInput?.();
+        scene.traceCleanupRegistered = false;
+        scene.events.off('shutdown', cleanup);
+        scene.events.off('destroy', cleanup);
+      };
+      scene.events.once('shutdown', cleanup);
+      scene.events.once('destroy', cleanup);
+    }
+
+    const armAction = (pointer, button) => {
+      if (!scene.locked && !current && !actionPointer) actionPointer = { id: pointer.id, button };
+    };
+    const releaseAction = (pointer, button) => {
+      if (actionPointer?.id !== pointer.id || actionPointer.button !== button) return false;
+      actionPointer = null;
+      return !pointer.wasCanceled && !scene.locked && !current;
+    };
+    clear.removeAllListeners('pointerup');
+    clear.on('pointerdown', pointer => armAction(pointer, clear));
+    clear.on('pointerup', pointer => {
+      if (!releaseAction(pointer, clear)) return;
+      ink.clear();
+      caption?.setVisible(true);
+      scene.strokes = [];
+      current = null; previous = null; pointerId = null;
+      scene.statusText.setText('');
+      scene.gameFeedback?.removeAttribute('data-result');
+      scene.updateState({ strokeCount: 0, lastGesture: 'clear' });
+    });
+
+    check.removeAllListeners('pointerup');
+    check.on('pointerdown', pointer => armAction(pointer, check));
+    check.on('pointerup', async pointer => {
+      if (!releaseAction(pointer, check)) return;
+      await onCheck();
+    });
   }
 
   function normalizePoint(pointer, bounds) {
@@ -267,6 +417,8 @@
     drawStartCue,
     normalizePoint,
     writingLayout,
+    resizeTraceBoard,
+    bindTraceInput,
     appendPoint,
     coverage,
     assessTrace
