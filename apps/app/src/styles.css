@@ -3953,6 +3953,24 @@ a {
   border: 2px solid var(--ap-primary);
   background: var(--ap-primary-soft);
 }
+.profile-cursive-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ap-text);
+  background: var(--ap-primary-soft);
+  cursor: pointer;
+}
+.profile-cursive-choice input {
+  flex: 0 0 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ap-primary-strong);
+  cursor: inherit;
+}
 .profile-age-dialog .mantine-Modal-body {
   overflow-wrap: anywhere;
 }

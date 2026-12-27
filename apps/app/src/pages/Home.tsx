@@ -6,7 +6,7 @@ import { db } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   recommendNextExperience,
-  isAgeEligible,
+  isEligibleForProfile,
   hasValidChildAge,
   type LearningRecommendation,
 } from '@aprincar/learning-engine';
@@ -28,8 +28,7 @@ const HOME_FAMILY_LABELS: Record<string, string> = {
 export function Home() {
   const { profile, registry, libraryIds, isOfflineReady } = useAppStore();
   const [recommendation, setRecommendation] = useState<{
-    profileId: string;
-    age: number | undefined;
+    profile: typeof profile;
     offline: boolean;
     registry: typeof registry;
     offlineReadyIds?: ReadonlySet<string>;
@@ -55,7 +54,7 @@ export function Home() {
       offlineCandidates().then((ids) =>
         Promise.all(
           registry
-            .filter((entry) => ids.has(entry.id) && isAgeEligible(entry, profile.age))
+            .filter((entry) => ids.has(entry.id) && isEligibleForProfile(entry, profile))
             .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
         ),
       ),
@@ -67,8 +66,7 @@ export function Home() {
           .map((session) => session.extensionId);
         const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([id]) => id));
         setRecommendation({
-          profileId: profile.id,
-          age: profile.age,
+          profile,
           offline,
           registry,
           offlineReadyIds,
@@ -85,17 +83,15 @@ export function Home() {
         });
       })
       .catch(() => {
-        if (active)
-          setRecommendation({ profileId: profile.id, age: profile.age, offline, registry, value: null });
+        if (active) setRecommendation({ profile, offline, registry, value: null });
       });
     return () => {
       active = false;
     };
   }, [profile, registry, libraryIds, offline, isOfflineReady]);
-  const fitting = registry.filter((entry) => isAgeEligible(entry, profile?.age));
+  const fitting = registry.filter((entry) => isEligibleForProfile(entry, profile));
   const recommendationReady =
-    recommendation?.profileId === profile?.id &&
-    recommendation?.age === profile?.age &&
+    recommendation?.profile === profile &&
     recommendation?.offline === offline &&
     recommendation?.registry === registry;
   const ranked = recommendationReady ? recommendation.value : null;

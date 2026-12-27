@@ -4,7 +4,7 @@ import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
-import { hasValidChildAge, isAgeEligible } from '@aprincar/learning-engine';
+import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
 import { Link } from '@tanstack/react-router';
 
@@ -49,9 +49,9 @@ export function Discover() {
         const queryOk = !q || hay.includes(q.toLowerCase());
         const activeFilter =
           DISCOVERY_FILTERS.find((filter) => filter.id === category) ?? DISCOVERY_FILTERS[0];
-        return isAgeEligible(entry, profile?.age) && queryOk && activeFilter.matches(entry.id);
+        return isEligibleForProfile(entry, profile) && queryOk && activeFilter.matches(entry.id);
       }),
-    [registry, profile?.age, q, category],
+    [registry, profile, q, category],
   );
 
   // Paint two desktop rows (four stacked on narrow screens) first. React

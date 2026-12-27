@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  allowCursivePractice,
   completeOnboarding,
   openGame,
   getGameState,
@@ -57,6 +58,7 @@ test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
         fs.mkdirSync(gameDir, { recursive: true });
 
         await page.setViewportSize({ width: vp.width, height: vp.height });
+        if (game.id === 'aprincar.cursive-letters') await allowCursivePractice(page);
         const { frame } = await openGame(page, game.id, game.title);
         await waitForGameInput(frame);
         await page.waitForTimeout(300);

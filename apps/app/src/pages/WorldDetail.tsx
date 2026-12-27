@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { WORLDS, type WorldInfo } from '../worlds';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { officialLiteracyGameIds, isAgeEligible } from '@aprincar/learning-engine';
+import { officialLiteracyGameIds, isEligibleForProfile } from '@aprincar/learning-engine';
 import { LearningTrailCard } from '../components/LearningTrailCard';
 
 export function WorldDetail() {
@@ -16,7 +16,9 @@ export function WorldDetail() {
     world.id === 'literacy' ? [...world.gameIds, ...officialLiteracyGameIds(registry)] : world.gameIds;
   const games = gameIds
     .map((id) => registry.find((game) => game.id === id))
-    .filter((game): game is NonNullable<typeof game> => Boolean(game) && isAgeEligible(game!, profile?.age));
+    .filter(
+      (game): game is NonNullable<typeof game> => Boolean(game) && isEligibleForProfile(game!, profile),
+    );
 
   return (
     <div className="aprincar-page approved-world-detail">

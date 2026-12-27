@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   getTrailProgress,
-  isAgeEligible,
+  isEligibleForProfile,
   resolveLearningTrail,
   nextTrailStep,
   type TrailStepProgress,
@@ -16,7 +16,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
   const trailKey = trail?.steps.map((step) => step.id).join(':');
   const [offline, setOffline] = useState(!navigator.onLine);
   const [snapshot, setSnapshot] = useState<{
-    profileId: string;
+    profile: typeof profile;
     trailKey: string;
     offline: boolean;
     progress: TrailStepProgress[];
@@ -45,7 +45,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
           .filter((entry) => {
             return (
               entry.trust === 'official' &&
-              isAgeEligible(entry, profile.age) &&
+              isEligibleForProfile(entry, profile) &&
               trail.steps.some((step) => step.gameId === entry.id)
             );
           })
@@ -56,7 +56,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
         if (!active) return;
         const available = new Set(entries.filter(([, ready]) => ready).map(([id]) => id));
         setSnapshot({
-          profileId: profile.id,
+          profile,
           trailKey: trailKey!,
           offline,
           progress: getTrailProgress(trail, profile.id, evidence, available, Date.now()),
@@ -72,7 +72,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
 
   if (!trail || !profile) return null;
   const progress =
-    snapshot?.profileId === profile.id && snapshot.trailKey === trailKey && snapshot.offline === offline
+    snapshot?.profile === profile && snapshot.trailKey === trailKey && snapshot.offline === offline
       ? snapshot.progress
       : null;
   const next = progress ? nextTrailStep(progress) : undefined;

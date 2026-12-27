@@ -27,7 +27,12 @@ import {
 } from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
 import type { SkillState } from '@aprincar/extension-contracts';
-import { hasValidChildAge, isAgeEligible, summarizeLearningTrails } from '@aprincar/learning-engine';
+import {
+  canConsiderCursive,
+  hasValidChildAge,
+  isEligibleForProfile,
+  summarizeLearningTrails,
+} from '@aprincar/learning-engine';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
 import {
   BarChart3,
@@ -77,11 +82,11 @@ export function Parent() {
         ? summarizeLearningTrails(
             current.profileId,
             current.evidence,
-            registry.filter((entry) => isAgeEligible(entry, profile?.age)),
+            registry.filter((entry) => isEligibleForProfile(entry, profile)),
             Date.now(),
           )
         : [],
-    [current, registry, profile?.age],
+    [current, registry, profile],
   );
 
   // Add profile modal
@@ -100,10 +105,12 @@ export function Parent() {
   const [clockError, setClockError] = useState('');
   const [editingProfile, setEditingProfile] = useState<ChildProfile | null>(null);
   const [profileAge, setProfileAge] = useState<number | string>('');
+  const [cursiveReady, setCursiveReady] = useState(false);
   const [ageError, setAgeError] = useState('');
   const [ageSaving, setAgeSaving] = useState(false);
   const editAge = (child: ChildProfile) => {
     setProfileAge(hasValidChildAge(child.age) ? child.age : '');
+    setCursiveReady(canConsiderCursive(child.age) && child.cursiveReadyAge === child.age);
     setAgeError('');
     setEditingProfile(child);
   };
@@ -688,8 +695,27 @@ export function Parent() {
             allowDecimal={false}
             clampBehavior="none"
             value={profileAge}
-            onChange={setProfileAge}
+            onChange={(value) => {
+              if (value !== profileAge) setCursiveReady(false);
+              setProfileAge(value);
+            }}
           />
+          {canConsiderCursive(Number(profileAge)) && (
+            <label className="profile-cursive-choice">
+              <input
+                type="checkbox"
+                checked={cursiveReady}
+                onChange={(event) => setCursiveReady(event.currentTarget.checked)}
+              />
+              <span>
+                <strong>Permitir a Oficina de Cursiva</strong>
+                <Text component="span" display="block" size="sm">
+                  Observei que a criança já traça curvas e letras com conforto e quer experimentar a cursiva.
+                  A prática é opcional.
+                </Text>
+              </span>
+            </label>
+          )}
           {ageError && (
             <Text role="alert" c="red">
               {ageError}
@@ -733,8 +759,15 @@ export function Parent() {
                       throw new Error('Authorization expired');
                     // Compare with the record shown when the dialog opened, even
                     // if a concurrent tab has already refreshed the current profile.
-                    if (!Object.is(saved.age, editingProfile.age)) throw new Error('Age already updated');
-                    await db.profiles.put({ ...saved, age });
+                    if (
+                      !Object.is(saved.age, editingProfile.age) ||
+                      saved.cursiveReadyAge !== editingProfile.cursiveReadyAge
+                    )
+                      throw new Error('Profile already updated');
+                    const next = { ...saved, age };
+                    if (canConsiderCursive(age) && cursiveReady) next.cursiveReadyAge = age;
+                    else delete next.cursiveReadyAge;
+                    await db.profiles.put(next);
                   });
                   await refresh();
                   setEditingProfile(null);

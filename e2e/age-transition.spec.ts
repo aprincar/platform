@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  allowCursivePractice,
   clickCanvasTarget,
   completeOnboarding,
   confirmAdult,
@@ -106,7 +107,8 @@ test('changing age keeps the same profile, real play history, library and missio
   await expect(page.getByText('7 anos · Ativo agora')).toBeVisible();
   await expect(child.locator('iframe[title="Conte os Bichos"]')).toBeVisible();
   const resumed = await (await child.locator('iframe').elementHandle())!.contentFrame();
-  await waitForGameInput(resumed!);
+  // The newly eligible iframe can be attached before its game has initialized.
+  await expect.poll(() => resumed!.evaluate(() => window.__APRINCAR_GAME_STATE__?.inputReady)).toBe(true);
   expect((await getGameState(resumed!)).level).toBe(initial.level + 1);
 });
 
@@ -124,4 +126,75 @@ test('a stale age form cannot overwrite another adult’s update', async ({ page
   await save(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
   expect((await records(page)).profiles[0]).toMatchObject({ age: 7 });
+});
+
+const cursive = '[data-game-id="aprincar.cursive-letters"]';
+test('cursive requires explicit adult readiness even within the age range', async ({ page }) => {
+  await completeOnboarding(page, 'Traçado', 6);
+  await page.goto('/discover');
+  await expect(page.locator('[data-game-id="aprincar.print-letters"]')).toBeVisible();
+  await expect(page.locator(cursive)).toHaveCount(0);
+  await page.goto('/play/aprincar.cursive-letters');
+  await expect(page.getByText(/Esta brincadeira ainda não está disponível/)).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('cursive permission is revocable while offline and a saved game cannot bypass it', async ({
+  page,
+  context,
+}) => {
+  await completeOnboarding(page, 'Cursiva', 6);
+  await allowCursivePractice(page);
+  const card = page.locator(cursive);
+  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
+  await expect(card.getByRole('button', { name: 'Disponibilizar offline' })).toHaveCount(0);
+  await page.goto('/library');
+  await expect(page.getByText('1 de 1 offline')).toBeVisible();
+  const other = await context.newPage();
+  await openProfile(other);
+  await context.setOffline(true);
+  await card.getByRole('link', { name: 'Jogar Oficina de Cursiva' }).click();
+  const game = page.locator('iframe[title="Oficina de Cursiva"]');
+  await expect(game).toBeVisible();
+  await edit(other).click();
+  const readiness = other.getByRole('checkbox', { name: /Permitir a Oficina de Cursiva/ });
+  await expect(readiness).toBeChecked();
+  await readiness.uncheck();
+  await save(other).click();
+  await expect(game).toHaveCount(0);
+  await expect(page.getByText(/Esta brincadeira ainda não está disponível/)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('0 de 0 offline')).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await edit(other).click();
+  await readiness.check();
+  await save(other).click();
+  await expect(page.getByText('1 de 1 offline')).toBeVisible();
+  await expect(card).toBeVisible();
+  await edit(other).click();
+  await ageField(other).fill('7');
+  await expect(readiness).not.toBeChecked();
+  await save(other).click();
+  await expect(card).toHaveCount(0);
+  await context.setOffline(false);
+  await page.goto('/world/literacy');
+  await expect(page.locator('[data-game-id="aprincar.print-letters"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test('readiness never transfers to another profile at the same age', async ({ page }) => {
+  await completeOnboarding(page, 'Primeiro', 6);
+  await allowCursivePractice(page);
+  await openProfile(page);
+  await page.getByRole('button', { name: 'Novo Perfil' }).click();
+  await page.getByLabel('Nome ou apelido').fill('Segundo');
+  await page.getByRole('textbox', { name: 'Idade', exact: true }).fill('6');
+  await page.getByRole('button', { name: 'Salvar Perfil' }).click();
+  await expect(
+    page.getByRole('button', { name: /Segundo.*6 anos · Ativo agora/, pressed: true }),
+  ).toBeVisible();
+  await page.goto('/discover');
+  await expect(page.locator('[data-game-id="aprincar.print-letters"]')).toBeVisible();
+  await expect(page.locator(cursive)).toHaveCount(0);
 });

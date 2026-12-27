@@ -3,7 +3,7 @@ import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
-import { resolveLearningTrail, isAgeEligible } from '@aprincar/learning-engine';
+import { resolveLearningTrail, isEligibleForProfile } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
@@ -32,6 +32,7 @@ export function Play() {
   const identity = JSON.stringify([
     profile?.id,
     profile?.age,
+    entry && isEligibleForProfile(entry, profile),
     gameId,
     entry?.version,
     entry?.integrity,
@@ -113,7 +114,7 @@ function PlayRuntime() {
     setError('');
     setLimitReached(false);
     setTrackingReady(false);
-    if (!entry || !profile || !isAgeEligible(entry, profile.age)) return;
+    if (!entry || !profile || !isEligibleForProfile(entry, profile)) return;
     let active = true;
 
     void (async () => {
@@ -149,7 +150,7 @@ function PlayRuntime() {
   ]);
 
   const services = useMemo(() => {
-    if (!profile || !entry || !isAgeEligible(entry, profile.age)) return null;
+    if (!profile || !entry || !isEligibleForProfile(entry, profile)) return null;
     const runtime = createGameServices(profile.id, gameId, entry.trust);
     return {
       ...runtime,
@@ -406,7 +407,7 @@ function PlayRuntime() {
           <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
         ) : !entry ? (
           <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
-        ) : profile && !isAgeEligible(entry, profile.age) ? (
+        ) : profile && !isEligibleForProfile(entry, profile) ? (
           <div style={{ padding: '0 16px', textAlign: 'center' }}>
             <GameError
               message="Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?"

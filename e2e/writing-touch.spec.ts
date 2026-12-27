@@ -1,5 +1,12 @@
 import { expect, test, type Page, type Frame } from '@playwright/test';
-import { completeOnboarding, openGame, getGameState, waitForGameInput, clickCanvasTarget } from './helpers';
+import {
+  allowCursivePractice,
+  completeOnboarding,
+  openGame,
+  getGameState,
+  waitForGameInput,
+  clickCanvasTarget,
+} from './helpers';
 type Point = { x: number; y: number };
 test.use({ hasTouch: true });
 async function draw(page: Page, frame: Frame, points: Point[], touch: boolean) {
@@ -193,6 +200,7 @@ for (const game of [
     async ({ page, browserName }) => {
       const touch = browserName === 'chromium';
       await completeOnboarding(page, 'Teste', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
+      if (game[0] === 'aprincar.cursive-letters') await allowCursivePractice(page);
       const { frame } = await openGame(page, game[0]!, game[1]!);
       test.setTimeout(180000);
       for (let phase = 1; phase <= Number(game[2]); phase++) {
@@ -663,6 +671,7 @@ for (const game of [
       test.setTimeout(120000);
       const touch = browserName === 'chromium';
       await completeOnboarding(page, 'Traçado', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
+      if (game[0] === 'aprincar.cursive-letters') await allowCursivePractice(page);
       const { frame } = await openGame(page, game[0], game[1]);
       await waitForGameInput(frame);
       const status = frame.getByRole('status');

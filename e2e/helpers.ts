@@ -257,3 +257,17 @@ export async function confirmAdult(page: Page, pin = '2468') {
   await input.fill(pin);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
+
+export async function allowCursivePractice(page: Page) {
+  await page.goto('/parent');
+  await confirmAdult(page);
+  await page.getByRole('button', { name: /^Perfis \(/ }).click();
+  await page.getByRole('button', { name: 'Idade e atividades' }).click();
+  const choice = page.getByRole('checkbox', { name: /Permitir a Oficina de Cursiva/ });
+  await expect(choice).not.toBeChecked();
+  await choice.check();
+  await page.getByRole('button', { name: 'Salvar idade' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/discover');
+  await expect(page.locator('[data-game-id="aprincar.cursive-letters"]')).toBeVisible();
+}

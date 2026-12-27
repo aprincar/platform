@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { clickCanvasTarget, completeOnboarding, openGame, getGameState, waitForGameInput } from './helpers';
+import {
+  clickCanvasTarget,
+  allowCursivePractice,
+  completeOnboarding,
+  openGame,
+  getGameState,
+  waitForGameInput,
+} from './helpers';
 
 type Point = { x: number; y: number };
 
@@ -12,6 +19,7 @@ for (const [id, title] of [
     title + ' paints the start cue above the background and clears the caption while drawing',
     async ({ page }) => {
       await completeOnboarding(page, 'Trilhas', 6);
+      if (id === 'aprincar.cursive-letters') await allowCursivePractice(page);
       const { frame } = await openGame(page, id, title);
       await waitForGameInput(frame);
       const state = await getGameState(frame);

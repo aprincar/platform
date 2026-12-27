@@ -10,6 +10,8 @@ export interface ChildProfile {
   id: string;
   name: string;
   age?: number;
+  /** Adult permission for optional practice at this age, never evidence of mastery. */
+  cursiveReadyAge?: number;
   avatar: string;
   interests?: string[];
   focusSkills?: string[];

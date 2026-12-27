@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { clickCanvasTarget, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  clickCanvasTarget,
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 for (const [id, title] of [
   ['aprincar.prewriting-trails', 'Caminhos da Escrita'],
@@ -8,6 +15,7 @@ for (const [id, title] of [
 ] as const) {
   test(`${title} stores the guided trace summary without raw points`, async ({ page }) => {
     await completeOnboarding(page, 'Teste', 6);
+    if (id === 'aprincar.cursive-letters') await allowCursivePractice(page);
     const { frame } = await openGame(page, id, title);
     await waitForGameInput(frame);
     const state = await getGameState(frame);

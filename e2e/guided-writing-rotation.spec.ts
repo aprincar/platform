@@ -1,5 +1,11 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 type Point = { x: number; y: number };
 const portrait = { width: 320, height: 568 };
@@ -54,6 +60,7 @@ for (const [id, title] of [
     async ({ page, browserName }) => {
       test.setTimeout(120000);
       await completeOnboarding(page, 'Rotação', 6);
+      if (id === 'aprincar.cursive-letters') await allowCursivePractice(page);
       const { frame } = await openGame(page, id, title);
       await waitForGameInput(frame);
       const touch = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
