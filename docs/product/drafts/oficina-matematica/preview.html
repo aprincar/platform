@@ -18,37 +18,22 @@
       </p>
       <header>
         <p class="eyebrow">Oficina de Matemática</p>
-        <h1>Organizando coleções</h1>
-        <p>Explore uma forma de reunir quantidades. Você pode usar papel ou objetos para pensar.</p>
+        <h1>Explorando ideias matemáticas</h1>
+        <p>Escolha uma situação para explorar. Você pode usar papel ou objetos para pensar.</p>
       </header>
+      <label for="situation">Escolha uma situação</label>
+      <select id="situation"></select>
       <section aria-labelledby="problem-title">
         <p id="progress" class="progress">Etapa 1 de 2 · Planejar</p>
         <h2 id="problem-title" tabindex="-1">Uma exposição de plantas</h2>
         <p id="problem"></p>
         <form id="form" novalidate>
           <fieldset id="strategy-fields">
-            <legend>Como você quer organizar as cestas?</legend>
-            <label class="choice"
-              ><input type="radio" name="strategy" value="multiplicar" checked /> Calcular a quantidade nas
-              cestas</label
-            >
-            <label class="choice"
-              ><input type="radio" name="strategy" value="somar-grupos" /> Somar a quantidade de cada
-              cesta</label
-            >
+            <legend>Como você quer resolver?</legend>
+            <div id="strategies"></div>
           </fieldset>
-          <div id="multiplication">
-            <label for="groups">Quantos cartões há nas sete cestas?</label
-            ><input id="groups" type="number" inputmode="numeric" min="0" max="10000" step="1" />
-          </div>
-          <fieldset id="addition" hidden>
-            <legend>Quantos cartões há em cada cesta?</legend>
-            <div class="fields" id="basket-fields"></div>
-          </fieldset>
-          <div id="answer-area" hidden>
-            <label for="answer">Quantos cartões há ao todo, incluindo os três separados?</label
-            ><input id="answer" type="number" inputmode="numeric" min="0" max="10000" step="1" />
-          </div>
+          <div id="plan-fields"></div>
+          <div id="answer-area" hidden></div>
           <p id="feedback" role="status" aria-live="polite"></p>
           <div class="actions">
             <button type="submit" id="submit">Continuar</button

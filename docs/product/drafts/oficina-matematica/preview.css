@@ -121,7 +121,8 @@ label {
   flex: none;
   accent-color: #2563eb;
 }
-input[type='number'] {
+input[type='number'],
+input[type='text'] {
   display: block;
   width: min(100%, 180px);
   min-height: 52px;
@@ -213,4 +214,20 @@ h2:focus-visible {
   section {
     padding: 16px;
   }
+}
+select {
+  display: block;
+  max-width: 100%;
+  min-height: 52px;
+  margin: 8px 0 16px;
+  padding: 8px 12px;
+  border: 2px solid #8fa7cc;
+  border-radius: 12px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+select:focus-visible {
+  outline: 3px solid #245cf6;
+  outline-offset: 3px;
 }
