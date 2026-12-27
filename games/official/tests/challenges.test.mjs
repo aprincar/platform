@@ -163,4 +163,14 @@ test('memory starts with two pairs and reaches ten without duplicate cards', () 
   assert.equal(first.cards.length, 4);
   assert.equal(high.pairs, 10);
   assert.equal(high.cards.length, 20);
+  for (let expected = 2; expected <= 10; expected++) {
+    const level = 1 + 3 * (expected - 2);
+    const board = generateMemoryChallenge({ rng: createSeededRandom(level), seed: level, level });
+    const counts = new Map();
+    for (const card of board.cards) counts.set(card.pairId, (counts.get(card.pairId) ?? 0) + 1);
+    assert.equal(board.pairs, expected);
+    assert.equal(counts.size, expected);
+    for (const count of counts.values()) assert.equal(count, 2);
+  }
+  assert.equal(generateMemoryChallenge({ rng: createSeededRandom(100), seed: 100, level: 100 }).pairs, 10);
 });
