@@ -72,6 +72,10 @@ const fields = document.querySelector('#fields');
 const feedback = document.querySelector('#feedback');
 const answer = document.querySelector('#answer');
 let current;
+function clearFeedback() {
+  feedback.textContent = '';
+  delete feedback.dataset.result;
+}
 
 for (const item of situacoes) {
   const option = document.createElement('option');
@@ -95,8 +99,7 @@ function renderFields() {
     label.append(input);
     fields.append(label);
   }
-  feedback.textContent = '';
-  delete feedback.dataset.result;
+  clearFeedback();
 }
 function renderSituation() {
   const id = select.value + (variant.value === '1' ? '' : '-v' + variant.value);
@@ -128,6 +131,7 @@ function integer(value) {
   const result = Number(trimmed);
   return Number.isSafeInteger(result) && result <= 1_000_000 ? result : null;
 }
+form.addEventListener('input', clearFeedback);
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const passos = Object.fromEntries(
@@ -152,8 +156,4 @@ select.addEventListener('change', () => {
   renderSituation();
 });
 variant.addEventListener('change', renderSituation);
-form.addEventListener('input', () => {
-  feedback.textContent = '';
-  delete feedback.dataset.result;
-});
 renderSituation();

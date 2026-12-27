@@ -174,3 +174,30 @@ test('teclado, alternativa não modelada e layout em dispositivos emulados', asy
     await page.close();
   }
 });
+
+test('editing a checked response clears stale feedback and result state', async () => {
+  const page = await browser.newPage();
+  await page.goto(url);
+  const values = solutions(situacoes[0])[0];
+  for (const [key, value] of Object.entries(values))
+    await page.locator(key === 'answer' ? '#answer' : `[name="${key}"]`).fill(String(value));
+  await page.getByRole('button', { name: 'Conferir passos e resposta' }).click();
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), 'concluida');
+  await page.locator('#answer').fill(String(values.answer + 1));
+  assert.equal(await page.locator('#feedback').innerText(), '');
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), null);
+  await page.getByRole('button', { name: 'Conferir passos e resposta' }).click();
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), 'resultado');
+  await page.locator('[name=umPorCento]').fill('9');
+  assert.equal(await page.locator('#feedback').innerText(), '');
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), null);
+  await page.getByRole('button', { name: 'Conferir passos e resposta' }).click();
+  await page.locator('input[name=estrategia]').nth(1).check();
+  assert.equal(await page.locator('#feedback').innerText(), '');
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), null);
+  await page.getByRole('button', { name: 'Conferir passos e resposta' }).click();
+  await page.getByRole('button', { name: 'Limpar respostas' }).click();
+  assert.equal(await page.locator('#feedback').innerText(), '');
+  assert.equal(await page.locator('#feedback').getAttribute('data-result'), null);
+  await page.close();
+});
