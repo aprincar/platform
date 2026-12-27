@@ -27,6 +27,8 @@ As etapas 39–45 continuam abertas até completar as famílias e variantes do p
 
 A coleção inicial mantém suas cinco situações. As 24 situações adicionais ficam agrupadas por ano proposto, com escolha livre, duas variações por contexto e duas estratégias por variação. A revisão confere os passos antes de pedir o resultado. Voltar à estratégia mantém a tentativa enquanto a variação estiver aberta. Trocar o conjunto ou sair da atividade descarta os valores. As comparações e os convites fora da tela aparecem após conferir o raciocínio e o resultado. A indicação de ano aguarda avaliação.
 
+No trajeto, a descrição acessível do mapa informa linhas, colunas, pontos de referência e barreiras; a posição atual é anunciada a cada movimento. Na planificação, cada casa tem uma descrição de linha e coluna, sem substituir a malha visual. Os testes verificam a descrição computada e o teclado nos navegadores; o uso com leitores de tela reais ainda requer validação independente.
+
 Nas duas leituras, a posição das opções muda a cada abertura durante a mesma sessão. A resposta fechada remete ao texto. A justificativa é oral ou em papel e aguarda revisão humana. A prévia não avalia nem armazena essa produção.
 
 ### Projeto de mural

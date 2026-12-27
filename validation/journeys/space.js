@@ -10,6 +10,14 @@ export function route({ add, button, report }) {
     'Vá do início (I) à biblioteca (B), passando pelo jardim (J). Evite as barreiras (×). O norte fica acima.',
   );
   const board = add('div', '', undefined, 'board');
+  const coordinates = ([x, y]) => `linha ${y + 1}, coluna ${x + 1}`;
+  board.setAttribute('role', 'img');
+  board.setAttribute(
+    'aria-label',
+    `Mapa com ${mapa.altura} linhas e ${mapa.largura} colunas. A primeira linha fica ao norte. ` +
+      `Início: ${coordinates(mapa.inicio)}. Jardim: ${coordinates(mapa.jardim)}. ` +
+      `Biblioteca: ${coordinates(mapa.destino)}. Barreiras: ${mapa.bloqueios.map(coordinates).join('; ')}.`,
+  );
   const point = ([x, y]) => y * mapa.largura + x;
   const blocks = mapa.bloqueios.map(point);
   const cells = Array.from({ length: 16 }, (_, i) =>
@@ -104,6 +112,10 @@ export function net({ add, button, report }) {
       board,
     );
     cell.setAttribute('aria-label', 'Casa ' + (n + 1));
+    const description = add('small', `Linha ${Math.floor(n / 4) + 1}, coluna ${(n % 4) + 1}.`, cell);
+    description.id = `net-cell-coordinate-${n + 1}`;
+    description.hidden = true;
+    cell.setAttribute('aria-describedby', description.id);
     cell.setAttribute('aria-pressed', 'false');
   }
   button(
