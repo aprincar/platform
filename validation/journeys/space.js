@@ -20,6 +20,11 @@ export function route({ add, button, report }) {
   );
   const point = ([x, y]) => y * mapa.largura + x;
   const blocks = mapa.bloqueios.map(point);
+  const landmarks = new Map([
+    [point(mapa.inicio), 'Início'],
+    [point(mapa.jardim), 'Jardim'],
+    [point(mapa.destino), 'Biblioteca'],
+  ]);
   const cells = Array.from({ length: 16 }, (_, i) =>
     add(
       'span',
@@ -49,6 +54,7 @@ export function route({ add, button, report }) {
       ', coluna ' +
       ((path.at(-1) % 4) + 1) +
       '. ' +
+      (landmarks.has(path.at(-1)) ? landmarks.get(path.at(-1)) + '. ' : '') +
       moves.join(' → ');
     report('');
   }
