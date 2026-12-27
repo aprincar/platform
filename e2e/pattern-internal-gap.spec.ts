@@ -56,7 +56,9 @@ for (const [width, height] of [
           x - geometry.carWidth / 2 >= slot.x! + slot.w! / 2 - 0.01,
       ).toBe(true);
     }
-    // Keep the iframe origin intact for the next touch in Chromium.
+    // A clipped iframe screenshot can leave Chromium's touch coordinates in
+    // the outer viewport space. Capture the full screen without changing the
+    // touch interaction or its assertions.
     await expect(iframe).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath(`internal-${width}x${height}.png`) });
     if (width === 568) {
