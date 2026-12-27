@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "status": "pending-review",
+  "source": "https://basenacionalcomum.mec.gov.br/images/BNCC_20dez_site.pdf",
+  "sourceVersion": "2018",
+  "scope": "Relações propostas para revisão independente. Não alteram o catálogo publicado nem certificam domínio.",
+  "skills": [
+    {
+      "id": "creativity.visual-expression",
+      "references": [
+        "EI03TS02",
+        "EF15AR02",
+        "EF15AR04"
+      ],
+      "note": "Expressão e experimentação são observações abertas; não atribuir nota de criatividade."
+    },
+    {
+      "id": "literacy.letter.recognition",
+      "references": [
+        "EF01LP04"
+      ],
+      "note": "Discriminar letras de outros sinais apoia apenas parte do objetivo; não demonstra leitura ou som."
+    },
+    {
+      "id": "logic.patterns.ab",
+      "references": [
+        "EF01MA10",
+        "EF02MA11"
+      ],
+      "note": "Completar um padrão simples apoia a exploração de sequências; a regra precisa ser explicada em outro contexto."
+    },
+    {
+      "id": "logic.patterns.abc",
+      "references": [
+        "EF01MA10",
+        "EF02MA11"
+      ],
+      "note": "Completar um motivo de três elementos é prática parcial, sem provar a regra por um clique."
+    },
+    {
+      "id": "math.addition.concrete",
+      "references": [
+        "EF01MA08"
+      ],
+      "note": "Juntar objetos pode apoiar problemas de adição quando a transformação é observável; não prova cálculo formal."
+    },
+    {
+      "id": "math.compare.quantities",
+      "references": [
+        "EI03ET07",
+        "EF01MA03"
+      ],
+      "note": "Comparar coleções pequenas é prática parcial; selecionar uma resposta não demonstra a estratégia."
+    },
+    {
+      "id": "math.counting.1-10",
+      "references": [
+        "EI03ET07",
+        "EF01MA02"
+      ],
+      "note": "Contar pequenas coleções é parte dos objetivos; escolha isolada de numeral não prova contagem."
+    },
+    {
+      "id": "math.geometry.solids",
+      "references": [
+        "EF01MA13",
+        "EF02MA14"
+      ],
+      "note": "Explorar sólidos e relacioná-los a objetos pode apoiar parte dos objetivos; não comprova geometria completa."
+    },
+    {
+      "id": "math.number-symbol.1-10",
+      "references": [
+        "EI03ET07",
+        "EF01MA01"
+      ],
+      "note": "Associar numeral e quantidade apoia parte do objetivo e não prova contagem um a um."
+    },
+    {
+      "id": "math.subtraction.concrete",
+      "references": [
+        "EF01MA08"
+      ],
+      "note": "Retirar objetos de uma coleção pode apoiar problemas de subtração quando a transformação é observável."
+    },
+    {
+      "id": "motor.prewriting.curves",
+      "references": [
+        "EI02CG05",
+        "EI03CG05"
+      ],
+      "note": "Traçado de curvas é uma experiência manual mediada, sem diagnóstico de coordenação ou domínio de escrita."
+    },
+    {
+      "id": "motor.prewriting.lines",
+      "references": [
+        "EI02CG05",
+        "EI03CG05"
+      ],
+      "note": "Traçado de linhas é uma experiência manual mediada e não equivale à escrita convencional."
+    },
+    {
+      "id": "perception.colors.match",
+      "references": [
+        "EI02ET05",
+        "EI03ET05"
+      ],
+      "note": "Pareamento por cor apoia classificação por atributo; uma alternativa por símbolo observa outra prática."
+    },
+    {
+      "id": "perception.visual.discrimination",
+      "references": [
+        "EI02ET05",
+        "EI03ET05"
+      ],
+      "note": "Encontrar pares pode apoiar comparação de atributos; não comprova melhora geral da memória."
+    },
+    {
+      "id": "writing.copy-letter",
+      "references": [],
+      "note": "Sem vínculo direto proposto: cópia isolada exige tarefa própria e não comprova escrita de palavras ou textos."
+    },
+    {
+      "id": "writing.cursive.join",
+      "references": [],
+      "note": "Sem vínculo direto proposto: seguir uma ligadura não comprova escrita de palavras ou frases."
+    },
+    {
+      "id": "writing.cursive.trace",
+      "references": [
+        "EF01LP11"
+      ],
+      "note": "Traçar um modelo cursivo é apoio parcial à exploração de formatos e não demonstra fluência ou relação entre formas."
+    },
+    {
+      "id": "writing.trace-letter",
+      "references": [
+        "EI03CG05",
+        "EF01LP11"
+      ],
+      "note": "Seguir um guia é prática manual assistida; não equivale a cópia independente ou escrita espontânea."
+    }
+  ],
+  "sourcePages": {
+    "EI02CG05": 47,
+    "EI02ET05": 51,
+    "EI03CG05": 47,
+    "EI03ET05": 51,
+    "EI03ET07": 52,
+    "EI03TS02": 48,
+    "EF01LP04": 99,
+    "EF01LP11": 101,
+    "EF01MA01": 279,
+    "EF01MA02": 279,
+    "EF01MA03": 279,
+    "EF01MA08": 279,
+    "EF01MA10": 279,
+    "EF01MA13": 279,
+    "EF02MA11": 283,
+    "EF02MA14": 283,
+    "EF15AR02": 201,
+    "EF15AR04": 201
+  },
+  "pageConvention": "Número de página do arquivo PDF, não número impresso. Revisão da associação depende do contexto integral e de profissional."
+}

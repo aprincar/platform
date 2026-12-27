@@ -49,3 +49,41 @@ test('curriculum skill catalog stays aligned with the published skill graph', ()
   ) as string[];
   assert.deepEqual([...ids].sort(), SKILLS.map((skill) => skill.id).sort());
 });
+
+test('every skill declared by an official game has a draft review record', async () => {
+  const { games } = await import('../../games/official/src/config/games.mjs');
+  const draft = JSON.parse(
+    fs.readFileSync(
+      new URL('../../content/curriculum-bncc/draft-official-review.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {
+    status: string;
+    source: string;
+    sourcePages: Record<string, number>;
+    skills: { id: string; references: string[]; note: string }[];
+  };
+  const official = [
+    ...new Set(
+      games.flatMap((game: { skillId: string; secondarySkills?: string[] }) => [
+        game.skillId,
+        ...(game.secondarySkills ?? []),
+      ]),
+    ),
+  ].sort();
+  assert.equal(draft.status, 'pending-review');
+  assert.match(draft.source, /^https:\/\/basenacionalcomum\.mec\.gov\.br\//);
+  assert.deepEqual(draft.skills.map((row) => row.id).sort(), official);
+  for (const row of draft.skills) {
+    assert.ok(row.note.length > 20, row.id);
+    assert.ok(
+      row.references.every(
+        (code) =>
+          /^(EI|EF)\d{2}[A-Z]{2}\d{2}$/.test(code) &&
+          Number.isInteger(draft.sourcePages[code]) &&
+          draft.sourcePages[code]! > 0,
+      ),
+      row.id,
+    );
+  }
+});
