@@ -704,8 +704,9 @@ await scenario('Pintura Livre: touch desenho persiste no storage e produz eviden
     }, { label: 'paint-free: paintSaved' });
 
     const host = await page.host();
-    assert.ok(host.storage['paint:last'], 'paint-free: storage paint:last ausente');
-    assert.ok(Array.isArray(host.storage['paint:last'].strokes));
+    const savedId = host.storage['paint:index']?.ids?.[0];
+    assert.ok(savedId, 'paint-free: desenho ausente do índice');
+    assert.ok(Array.isArray(host.storage[`paint:${savedId}`]?.strokes));
     await assertEvidence(page, 'observed');
     const evidence = await evidencePayloads(page);
     const observed = evidence.find((payload) => payload.result === 'observed');

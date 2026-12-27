@@ -8,6 +8,7 @@ const three = fs.readFileSync(new URL('../src/runtime/three-runtime.js', import.
 const brand = fs.readFileSync(new URL('../src/runtime/brand.js', import.meta.url), 'utf8');
 const fruitBasket = fs.readFileSync(new URL('../src/games/fruit-basket.js', import.meta.url), 'utf8');
 const blockTower = fs.readFileSync(new URL('../src/games/block-tower.js', import.meta.url), 'utf8');
+const paintSource = fs.readFileSync(new URL('../src/games/paint-free.js', import.meta.url), 'utf8');
 const browserHarness = fs.readFileSync(new URL('./browser-harness.mjs', import.meta.url), 'utf8');
 const registryBuilder = fs.readFileSync(new URL('../scripts/build-registry.mjs', import.meta.url), 'utf8');
 const prewriting = fs.readFileSync(new URL('../src/games/prewriting-trails.js', import.meta.url), 'utf8');
@@ -43,6 +44,11 @@ test('painting draws real strokes, persists them through SDK storage and records
   assert.match(runtime, /aprincar\.storage\.set\(['"]paint:last['"]/);
   assert.match(runtime, /result:\s*['"]observed['"]/);
   assert.deepEqual(paint.permissions, ['storage']);
+});
+
+test('modular painting saves individual creations in the SDK index', () => {
+  assert.match(paintSource, /aprincar\.storage\.set\(`paint:\$\{id\}`/);
+  assert.match(paintSource, /aprincar\.storage\.set\(['"]paint:index['"]/);
 });
 
 test('handwriting rotates across the official starter letters and reduces guide assistance by level', () => {
