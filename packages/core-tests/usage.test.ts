@@ -45,3 +45,12 @@ test('overlapping tabs and duplicate checkpoints do not inflate recorded daily t
   ];
   assert.equal(sumUsageSecondsForDay(sessions, '2026-08-27'), 960);
 });
+
+test('counts host segments and legacy sessions while ignoring SDK sessions', () => {
+  const sessions = [
+    { startedAt: localIso('2026-08-27', '10:00:00'), durationSeconds: 60, source: 'host' as const },
+    { startedAt: localIso('2026-08-27', '10:00:00'), durationSeconds: 120, source: 'sdk' as const },
+    { startedAt: localIso('2026-08-27', '10:02:00'), durationSeconds: 30 },
+  ];
+  assert.equal(sumUsageSecondsForDay(sessions, '2026-08-27'), 90);
+});

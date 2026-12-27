@@ -90,6 +90,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
               profileId,
               extensionId: gameId,
               startedAt: new Date().toISOString(),
+              source: 'sdk',
             });
           });
           sessionId = id;

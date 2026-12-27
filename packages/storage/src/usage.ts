@@ -1,6 +1,7 @@
 export interface UsageSession {
   startedAt: string;
   durationSeconds?: number;
+  source?: 'host' | 'sdk';
 }
 
 export function localDay(date = new Date()): string {
@@ -20,6 +21,8 @@ export function sumUsageSecondsForDay(sessions: UsageSession[], day: string): nu
   if (!Number.isFinite(start.getTime())) return 0;
   const intervals: Array<[number, number]> = [];
   for (const session of sessions) {
+    // SDK sessions describe learning events. Host segments own screen time.
+    if (session.source === 'sdk') continue;
     const from = Date.parse(session.startedAt);
     const duration = session.durationSeconds ?? 0;
     if (!Number.isFinite(from) || !Number.isFinite(duration) || duration <= 0) continue;

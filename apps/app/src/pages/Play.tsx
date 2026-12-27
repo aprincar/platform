@@ -147,38 +147,76 @@ function PlayRuntime() {
     };
   }, [profile?.id, profile?.age, gameId, entry?.trust, retry]);
 
-  // Checkpoint even without a configured limit so a browser crash loses at most
-  // one interval of recorded usage. The limit is a local parental control.
+  // Screen time belongs to the host, independently of messages sent by a game.
   useEffect(() => {
-    if (!services || !profile || !resolved || limitReached || error) return;
+    if (!services || !profile || !resolved || limitReached || error || helpOpen || exitDialogOpen) return;
     let active = true;
-    let running = false;
-    const check = async () => {
-      if (!active || running) return;
-      running = true;
-      try {
-        await services.checkpoint();
-        if (limitMinutes > 0) {
-          const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
-          if (active && sumUsageSecondsForDay(sessions, localDay()) >= limitMinutes * 60) {
-            setExitDialogOpen(false);
-            setHelpOpen(false);
-            stopLocalInstruction();
-            setLimitReached(true);
-          }
+    let segment: { id: string; start: number } | null = null;
+    let queue = Promise.resolve();
+    const saveSegment = async (finish: boolean) => {
+      if (!segment) return;
+      const current = segment;
+      if (finish) segment = null;
+      const seconds = Math.max(0, Math.floor((performance.now() - current.start) / 1000));
+      await db.transaction('rw', [db.profiles, db.sessions], async () => {
+        if (!(await db.profiles.get(profile.id))) return;
+        const row = await db.sessions.get(current.id);
+        if (row && !row.endedAt) {
+          await db.sessions.put({
+            ...row,
+            durationSeconds: Math.max(row.durationSeconds ?? 0, seconds),
+            ...(finish ? { endedAt: new Date().toISOString() } : {}),
+          });
         }
-      } catch {
-        if (active && limitMinutes > 0) setError('Não foi possível conferir o tempo de brincadeira.');
-      } finally {
-        running = false;
+      });
+    };
+    const check = async () => {
+      if (!active || document.visibilityState !== 'visible') {
+        await saveSegment(true);
+        return;
+      }
+      if (!segment) {
+        const id = crypto.randomUUID();
+        await db.transaction('rw', [db.profiles, db.sessions], async () => {
+          if (!(await db.profiles.get(profile.id))) throw new Error('Profile is no longer available');
+          await db.sessions.add({
+            id,
+            profileId: profile.id,
+            extensionId: gameId,
+            startedAt: new Date().toISOString(),
+            source: 'host',
+          });
+        });
+        segment = { id, start: performance.now() };
+      } else await saveSegment(false);
+      const limit = Number((await db.settings.get(`dailyLimit:${profile.id}`))?.value ?? 0);
+      if (!active) return;
+      setLimitMinutes(limit);
+      if (limit > 0) {
+        const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
+        if (active && sumUsageSecondsForDay(sessions, localDay()) >= limit * 60) {
+          setExitDialogOpen(false);
+          setHelpOpen(false);
+          stopLocalInstruction();
+          setLimitReached(true);
+        }
       }
     };
-    const timer = window.setInterval(() => void check(), 5000);
+    const schedule = () => {
+      queue = queue.then(check).catch(() => {
+        if (active) setError('Não foi possível conferir o tempo de brincadeira.');
+      });
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    const timer = window.setInterval(schedule, 5000);
     return () => {
       active = false;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', schedule);
+      void queue.then(() => saveSegment(true)).catch(() => undefined);
     };
-  }, [services, profile?.id, resolved, limitMinutes, limitReached, error]);
+  }, [services, profile?.id, gameId, resolved, limitReached, error, helpOpen, exitDialogOpen]);
 
   const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
 

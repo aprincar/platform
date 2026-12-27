@@ -470,7 +470,7 @@ export function Parent() {
           {activeTab === 'history' && current && (
             <div className="parent-card approved-parent-card">
               <h3 style={{ marginBottom: 14 }}>Linha do Tempo de Brincadeiras</h3>
-              {sessions.length === 0 ? (
+              {sessions.filter((session) => session.source !== 'host').length === 0 ? (
                 <div className="empty-state">Nenhuma sessão registrada recentemente.</div>
               ) : (
                 <Table verticalSpacing="sm">
@@ -483,21 +483,24 @@ export function Parent() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {sessions.slice(0, 15).map((s) => (
-                      <Table.Tr key={s.id} data-game-id={s.extensionId}>
-                        <Table.Td>
-                          <strong>
-                            {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
-                              s.extensionId}
-                          </strong>
-                        </Table.Td>
-                        <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
-                        <Table.Td>
-                          {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
-                        </Table.Td>
-                        <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
-                      </Table.Tr>
-                    ))}
+                    {sessions
+                      .filter((session) => session.source !== 'host')
+                      .slice(0, 15)
+                      .map((s) => (
+                        <Table.Tr key={s.id} data-game-id={s.extensionId}>
+                          <Table.Td>
+                            <strong>
+                              {registry.find((entry) => entry.id === s.extensionId)?.name['pt-BR'] ??
+                                s.extensionId}
+                            </strong>
+                          </Table.Td>
+                          <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
+                          <Table.Td>
+                            {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
+                          </Table.Td>
+                          <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
+                        </Table.Tr>
+                      ))}
                   </Table.Tbody>
                 </Table>
               )}

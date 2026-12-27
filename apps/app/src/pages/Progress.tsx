@@ -42,7 +42,10 @@ export function Progress() {
           profileId,
           states,
           rewardCount: rewards.length,
-          sessionSeconds: sessions.reduce((sum, row) => sum + Math.max(0, row.durationSeconds ?? 0), 0),
+          sessionSeconds: sessions.reduce(
+            (sum, row) => sum + (row.source === 'sdk' ? 0 : Math.max(0, row.durationSeconds ?? 0)),
+            0,
+          ),
           todaySeconds: sumUsageSecondsForDay(sessions, localDay()),
         };
       })

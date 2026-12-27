@@ -42,6 +42,7 @@ export interface GameSessionRow {
   startedAt: string;
   endedAt?: string;
   durationSeconds?: number;
+  source?: 'host' | 'sdk';
 }
 export interface MissionHistoryRow {
   id: string;
