@@ -129,3 +129,58 @@ test('landscape path accepts touch across the guide and keeps actions reachable'
   await page.touchscreen.tap(point.x, point.y);
   await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
 });
+
+test('canceled touch on Conferir does not submit a path attempt', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native touch cancellation uses Chromium CDP.');
+  await completeOnboarding(page, 'Cancelar');
+  const { frame } = await openGame(page, 'aprincar.prewriting-trails', 'Caminhos da Escrita');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  const action = state.targets.find((target) => target.kind === 'action' && target.value === 'Conferir')!;
+  const box = (await frame.locator('canvas').boundingBox())!;
+  const point = {
+    x: box.x + (action.x! * box.width) / state.viewport!.width,
+    y: box.y + (action.y! * box.height) / state.viewport!.height,
+  };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await cdp.detach();
+  await expect(frame.locator('.aprincar-game-feedback')).not.toContainText('Faça um traço');
+  expect((await getGameState(frame)).attempts).toBe(state.attempts);
+  const evidence = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('aprincar');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        const r = db.transaction('evidence').objectStore('evidence').count();
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  expect(evidence).toBe(0);
+  const zone = state.targets.find((target) => target.kind === 'draw-zone')!;
+  const at = (x: number, y: number) => ({
+    x: box.x + (x * box.width) / state.viewport!.width,
+    y: box.y + (y * box.height) / state.viewport!.height,
+  });
+  const cdp2 = await page.context().newCDPSession(page);
+  await cdp2.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [at(zone.x! - zone.w! / 4, zone.y!)],
+  });
+  await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(zone.x!, zone.y!)] });
+  await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  const clear = state.targets.find((target) => target.kind === 'action' && target.value === 'Limpar')!;
+  await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(clear.x!, clear.y!)] });
+  await cdp2.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await cdp2.detach();
+  expect((await getGameState(frame)).strokeCount).toBe(1);
+});
