@@ -602,6 +602,14 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - Em `edfde5b`, build, 222/222 testes principais, typecheck, lint e 16/16 testes integrados Chromium de gestos, erro de galeria e recompensa passaram (`/projetos/kiver/aprincar-audit/gesture-integrado/`). A matriz PWA ainda está em execução; os limites de dispositivo físico, revisão pedagógica e os skips WebKit acima permanecem.
 
+- A matriz PWA isolada de `edfde5b06b79cf67ede010256e9f1e1051076da5` passou 14/14 em Chrome sandbox com Service Worker (`/projetos/kiver/aprincar-audit/pwa-edfde5b-MaRnH5/`); SHA-256 de `matrix.log`: `26cc289bd578f219ab1cdeb178cbe1e644be99b39aa25c08ac977cebf21908b0`. Exercita uma rodada offline por jogo, não todos os gestos, WebKit ou aparelhos físicos. Etapa 46 IN_PROGRESS.
+
+- A partição `23/32` na revisão de produto `edfde5b` teve 15 PASS e uma falha no teste sintético de host antigo: o método extraído não tinha acesso à constante de conflito adicionada pelo produto (`/projetos/kiver/aprincar-audit/gesture-integrado/shard23.log`, trace preservado). `88e3d63` usa as constantes reais no harness; a repetição completa passou 16/16 (`shard23-retry.log`). A execução original continua falha.
+
+- `58bde32` acrescenta coordenadas acessíveis ao mapa e à malha da prévia interna 8–10 sem mudar o visual; em integração passaram os testes Chromium e WebKit (`/projetos/kiver/aprincar-audit/gesture-integrado/space-a11y.log`), e a cópia isolada passou as cinco jornadas offline em nove tamanhos. Não há teste com leitor de tela real ou aprovação pedagógica; a prévia segue fora do catálogo. Etapa 42 IN_PROGRESS.
+
+- Em `edfde5b`, 20/20 ciclos locais de desempenho passaram: abertura p95 919,1 ms, teclado máximo 51,9 ms e frame p95 16,8 ms, sob condições registradas em `/projetos/kiver/aprincar-audit/perf-edfde5b-ClbexB/`. A primeira tentativa de Web Vitals não iniciou Chromium por variável ausente; na repetição celular e tablet passaram, mas desktop falhou na quarta visita por ausência de primeira entrada e será repetido. Esses ensaios emulados não substituem aparelho de entrada físico. Etapa 48 IN_PROGRESS.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
