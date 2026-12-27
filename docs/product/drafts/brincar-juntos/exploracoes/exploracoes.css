@@ -1,0 +1,71 @@
+@import url('../../oficina-matematica/preview.css');
+main {
+  display: grid;
+  gap: 16px;
+}
+header {
+  padding: 8px 4px;
+}
+section p {
+  max-width: 65ch;
+}
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+.color {
+  flex: 1 1 150px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.color span {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.color-blue {
+  background: #eaf2ff;
+  color: #123d9a;
+}
+.color-yellow {
+  background: #fff3cd;
+  color: #653d00;
+}
+.color-green {
+  background: #e4f7ec;
+  color: #14532d;
+}
+.color[aria-pressed='true'],
+.actions button[aria-pressed='true'] {
+  outline: 3px solid #102a65;
+  outline-offset: 2px;
+}
+.story-scene {
+  display: flex;
+  justify-content: center;
+  gap: clamp(32px, 12vw, 96px);
+  align-items: center;
+  min-height: 108px;
+  border-radius: 16px;
+  background: #eef6ff;
+  color: #1745a5;
+  font-size: 3rem;
+}
+.result {
+  min-height: 3em;
+  color: #163b80;
+  font-weight: 700;
+}
+
+.leaf {
+  display: block;
+  width: 44px;
+  height: 30px;
+  border-radius: 100% 0 100% 0;
+  background: #14875a;
+  transform: rotate(-28deg);
+}
