@@ -107,8 +107,10 @@ export function structures({ add, button, report }) {
       report('');
     };
     const row = add('div', '', body, mode === 0 ? 'row panel-dimensions' : 'row');
+    let answerForm;
     function number(label, decimal = false) {
-      const input = add('input', '', add('label', label, body));
+      answerForm ??= add('form', '', body);
+      const input = add('input', '', add('label', label, answerForm));
       input.inputMode = decimal ? 'decimal' : 'numeric';
       input.autocomplete = 'off';
       input.oninput = () => report('');
@@ -179,15 +181,17 @@ export function structures({ add, button, report }) {
         'Escreva o algoritmo com cartões. Convide outra pessoa a executá-lo e indique qual par de comandos pode ser repetido.';
     }
     draw();
-    button(
-      'Conferir',
-      () => {
-        const result = check();
-        report(result.ok ? 'A construção atende às condições. Explique como você conferiu.' : result.hint);
-      },
-      body,
-      'primary',
-    );
+    const submit = () => {
+      const result = check();
+      report(result.ok ? 'A construção atende às condições. Explique como você conferiu.' : result.hint);
+    };
+    if (answerForm) {
+      add('button', 'Conferir', answerForm, 'primary');
+      answerForm.onsubmit = (event) => {
+        event.preventDefault();
+        submit();
+      };
+    } else button('Conferir', submit, body, 'primary');
     add('aside', transfer, body);
   }
   level.onchange = () => show(mode);

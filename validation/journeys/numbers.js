@@ -79,7 +79,7 @@ export function numbers(task, evaluate, { add, button, report }) {
       form.append(drafts.get(estrategia));
       return;
     }
-    const content = add('div', '', form);
+    const content = add('form', '', form);
     drafts.set(estrategia, content);
     function numeric(label, decimal = false) {
       const input = add('input', '', add('label', label, content));
@@ -101,16 +101,13 @@ export function numbers(task, evaluate, { add, button, report }) {
       return () => ({ numerador: n(), denominador: d() });
     }
     const readResult = result();
-    button(
-      'Conferir',
-      () => {
-        const passos = Object.fromEntries(steps.map(([key, read]) => [key, read()]));
-        const checked = evaluate(task.id, { estrategia, passos, resposta: readResult() });
-        report(checked.dica ?? checked.mensagem);
-      },
-      content,
-      'primary',
-    );
+    add('button', 'Conferir', content, 'primary');
+    content.onsubmit = (event) => {
+      event.preventDefault();
+      const passos = Object.fromEntries(steps.map(([key, read]) => [key, read()]));
+      const checked = evaluate(task.id, { estrategia, passos, resposta: readResult() });
+      report(checked.dica ?? checked.mensagem);
+    };
   }
   select.onchange = refresh;
   refresh();
