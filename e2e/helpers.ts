@@ -151,14 +151,19 @@ function logicalViewport(state: GameState) {
   return { width: 960, height: 640 };
 }
 
-async function canvasPoint(frame: Frame, logical: { x: number; y: number }) {
+async function canvasTransform(frame: Frame) {
   const box = await canvasBox(frame);
   const state = await getGameState(frame);
   const viewport = logicalViewport(state);
-  return {
+  return (logical: { x: number; y: number }) => ({
     x: box.x + (logical.x / viewport.width) * box.width,
     y: box.y + (logical.y / viewport.height) * box.height,
-  };
+  });
+}
+
+async function canvasPoint(frame: Frame, logical: { x: number; y: number }) {
+  const transform = await canvasTransform(frame);
+  return transform(logical);
 }
 
 export async function clickCanvasTarget(page: Page, frame: Frame, target: GameTarget) {
@@ -188,12 +193,14 @@ export async function drawCanvasStroke(page: Page, frame: Frame, points: Array<{
   const [first, ...rest] = points;
   expect(first).toBeTruthy();
 
-  const start = await canvasPoint(frame, first!);
+  // A stroke uses one coordinate system. Re-read layout before every new stroke.
+  const transform = await canvasTransform(frame);
+  const start = transform(first!);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
 
   for (const point of rest) {
-    const next = await canvasPoint(frame, point);
+    const next = transform(point);
     await page.mouse.move(next.x, next.y, { steps: 5 });
   }
 
