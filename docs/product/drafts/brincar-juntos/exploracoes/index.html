@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Explorações compartilhadas — prévia interna</title>
+    <link rel="stylesheet" href="exploracoes.css" />
+    <script type="module" src="exploracoes.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão adulta. Conteúdo não aprovado e não disponível no aplicativo.
+      </p>
+      <header>
+        <p class="eyebrow">Brincar juntos · proposta de 2 a 3 anos</p>
+        <h1>Explorar com um adulto</h1>
+        <p>O adulto conduz e decide quando parar. A tela é opcional; continuar fora dela também é brincar.</p>
+      </header>
+      <section aria-labelledby="colors-title">
+        <h2 id="colors-title">Cores compartilhadas</h2>
+        <p>
+          Escolha uma opção e conversem. Se quiserem, procurem juntos algo parecido fora da tela. Não é um
+          teste de cores.
+        </p>
+        <div class="colors" role="group" aria-label="Escolher uma cor para explorar">
+          <button type="button" class="color color-blue" data-color="azul" aria-pressed="false">
+            <span aria-hidden="true">●</span> Azul
+          </button>
+          <button type="button" class="color color-yellow" data-color="amarelo" aria-pressed="false">
+            <span aria-hidden="true">★</span> Amarelo
+          </button>
+          <button type="button" class="color color-green" data-color="verde" aria-pressed="false">
+            <span aria-hidden="true">▲</span> Verde
+          </button>
+        </div>
+        <p id="color-result" class="result" role="status">Escolha uma opção ou sigam de outro jeito.</p>
+        <button type="button" id="color-clear">Limpar escolha</button>
+      </section>
+      <section aria-labelledby="story-title">
+        <h2 id="story-title">Uma história para inventar</h2>
+        <p>
+          O adulto conta: “Uma folha encontrou uma nuvem no jardim.” Pergunte o que pode acontecer, aceite
+          gestos, palavras ou outra ideia.
+        </p>
+        <div class="story-scene" aria-hidden="true"><span>☁</span><span class="leaf"></span></div>
+        <div class="actions" role="group" aria-label="Escolher um rumo para a história">
+          <button type="button" data-story="passear" aria-pressed="false">Passear pelo jardim</button>
+          <button type="button" data-story="descansar" aria-pressed="false">Descansar juntas</button>
+        </div>
+        <p id="story-result" class="result" role="status">
+          Vocês podem escolher, inventar outra ideia ou parar.
+        </p>
+        <button type="button" id="story-clear">Começar outra história</button>
+      </section>
+      <section aria-labelledby="sound-title">
+        <h2 id="sound-title">Sons do cotidiano</h2>
+        <p>
+          Esta exploração ainda não está disponível: gravações locais e revisão adulta continuam pendentes. Se
+          quiserem, escutem juntos sons seguros do ambiente, sem usar a tela.
+        </p>
+      </section>
+      <p class="footnote">
+        Nenhuma resposta é salva ou enviada. A prévia não coleta nomes, imagem ou voz. A idade, mediação,
+        acessibilidade e materiais exigem revisão independente antes de qualquer integração.
+      </p>
+    </main>
+  </body>
+</html>
