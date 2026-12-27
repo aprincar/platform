@@ -286,6 +286,12 @@ test('real A→B→A releases preserve progress and do not resurrect a removed d
     ).toBe(false);
     await page.getByRole('link', { name: 'Perfil', exact: true }).click();
     await page.getByRole('link', { name: /Área do responsável/ }).click();
+    await expect(
+      page
+        .getByLabel('PIN do responsável')
+        .or(page.getByRole('link', { name: /Gerenciador Offline/ }))
+        .first(),
+    ).toBeVisible();
     if (await page.getByLabel('PIN do responsável').isVisible()) await confirmAdult(page);
     await page.getByRole('link', { name: /Gerenciador Offline/ }).click();
     if (await page.getByLabel('PIN do responsável').isVisible()) await confirmAdult(page);
