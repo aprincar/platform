@@ -523,3 +523,32 @@ test('matching shapes cannot be mistaken for a color choice in storage', () => {
   assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.shapes.match'), {});
   assert.deepEqual(protocol.evidenceMetadataForStorage(color, game, 'perception.colors.match'), color);
 });
+
+test('pattern task metadata distinguishes a gap from construction without storing a child sequence', () => {
+  for (const assessment of ['pattern-gap', 'pattern-construction']) {
+    const metadata = { assessment, patternLength: 2, scaffold: false };
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'evidence.submit',
+        payload: { skillId: 'logic.patterns.ab', result: 'success', metadata },
+      }).ok,
+      true,
+    );
+    assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, 'aprincar.pattern-play'), metadata);
+    for (const id of [undefined, 'aprincar.counting-animals', 'aprincar.unregistered']) {
+      assert.deepEqual(protocol.evidenceMetadataForStorage(metadata, id), {
+        patternLength: 2,
+        scaffold: false,
+      });
+    }
+  }
+  assert.deepEqual(
+    protocol.evidenceMetadataForStorage(
+      { assessment: 'pattern-construction: ●■●■', selected: '●■●■', target: 'criança' },
+      'aprincar.pattern-play',
+    ),
+    {},
+  );
+  const legacy = { selected: '●', target: '▲', patternLength: 2, interaction: 'tap' };
+  assert.deepEqual(protocol.evidenceMetadataForStorage(legacy, 'aprincar.pattern-play'), legacy);
+});

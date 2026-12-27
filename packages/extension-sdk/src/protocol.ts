@@ -129,7 +129,13 @@ const SHAPE_MATCH_DOMAINS = choices(['circle', 'triangle', 'square', 'diamond', 
 const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
   ['aprincar.counting-animals', choices(['left', 'right', 'equal'])],
   ['aprincar.color-match', choices(['violet', 'coral', 'sun', 'leaf', 'sky'])],
-  ['aprincar.pattern-play', choices(['●', '▲', '■', '◆', '★'])],
+  [
+    'aprincar.pattern-play',
+    {
+      ...choices(['●', '▲', '■', '◆', '★']),
+      assessment: new Set(['pattern-gap', 'pattern-construction']),
+    },
+  ],
   [
     'aprincar.letter-hunt',
     {
