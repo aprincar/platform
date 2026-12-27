@@ -38,8 +38,14 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await expect(iframe).toBeVisible();
   const countingFrame = await (await iframe.elementHandle())?.contentFrame();
   if (!countingFrame) throw new Error('counting iframe missing');
+  await expect
+    .poll(async () => Boolean(await countingFrame.evaluate(() => window.__APRINCAR_GAME_STATE__)), {
+      timeout: 15000,
+    })
+    .toBe(true);
   await waitForGameInput(countingFrame);
   const countingState = await getGameState(countingFrame);
+  expect(countingState.level).toBe(initial.level + 1);
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const canvas = (await countingFrame.locator('canvas').boundingBox())!;
   const selectCountingTarget = async (target: (typeof countingState.targets)[number]) => {
