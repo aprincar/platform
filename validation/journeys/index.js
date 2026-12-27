@@ -254,14 +254,16 @@ function labView() {
         guide.replaceChildren();
         const transfer = transferFor(choice);
         add('summary', 'Apoio e atividade no papel', guide);
-        add('h3', 'O que ajuda', guide);
-        add('p', transfer.support, guide);
-        add('h3', 'Experimente fora da tela', guide);
-        add('p', transfer.prompt, guide);
+        const paper = add('aside', '', guide);
+        paper.setAttribute('aria-label', 'Atividade no papel');
+        add('h3', 'O que ajuda', paper);
+        add('p', transfer.support, paper);
+        add('h3', 'Experimente fora da tela', paper);
+        add('p', transfer.prompt, paper);
         add(
           'p',
           transfer.discuss + ' Converse sobre sua solução. A proposta no papel fica sem nota.',
-          guide,
+          paper,
           'hint',
         );
         body.replaceChildren();

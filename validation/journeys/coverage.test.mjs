@@ -313,8 +313,13 @@ function checkPackage({ cards, early, workshop, lab, leituras, investigations, c
     check(guide && !guide.open, 'year-specific transfer disclosure');
     const toggle = guide.querySelector('summary');
     toggle.click();
+    const paper = guide.querySelector('aside[aria-label="Atividade no papel"]');
+    check(
+      paper && !paper.textContent.includes(task.prompt),
+      'paper task is separate from the structured prompt',
+    );
     for (const line of Object.values(task.transfer))
-      check(guide.innerText.includes(line), 'guide mismatch for ' + task.title);
+      check(paper.innerText.includes(line), 'guide mismatch for ' + task.title);
     check(
       !guide.querySelector('input, textarea, [contenteditable]') && guide.innerText.includes('sem nota'),
       'transfer must stay ungraded',

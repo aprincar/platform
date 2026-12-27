@@ -436,3 +436,13 @@ article > .row {
 .investigation .source svg {
   display: block;
 }
+
+.transfer aside {
+  margin-block: 8px 24px;
+}
+.transfer aside h3:first-child {
+  margin-top: 0;
+}
+.transfer aside p:last-child {
+  margin-bottom: 0;
+}
