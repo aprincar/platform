@@ -4,6 +4,53 @@
   const PAINT_COLORS = [C.blue, C.coral, C.leaf, C.sun, C.purple, C.orange, C.ink];
 
   class PaintFreeScene extends window.AprincarBaseScene {
+    async create() {
+      this.locked = true;
+      await super.create();
+      try {
+        const saved = await aprincar.storage.get('paint:last');
+        if (saved && Array.isArray(saved.strokes)) {
+          this.paintStrokes = saved.strokes.map(stroke => Array.isArray(stroke)
+            ? { color: C.blue, width: 10, points: stroke }
+            : stroke).filter(stroke => Array.isArray(stroke?.points));
+          this.redrawPaint();
+          this.updateState({ paintStrokeCount: this.paintStrokes.length });
+        }
+      } catch (error) {
+        this.statusText.setText('Não foi possível recuperar o desenho.');
+        console.warn('Could not restore drawing', error);
+        this.updateState({ inputReady: false });
+        return;
+      }
+      this.locked = false;
+      this.updateState({ inputReady: true });
+    }
+
+    onViewportResize() {
+      if (!this.paintStrokes || !this.paintGraphics) return;
+      const strokes = this.paintStrokes;
+      this.nextRound();
+      this.paintStrokes = strokes;
+      this.redrawPaint();
+      this.updateState({ paintStrokeCount: strokes.length });
+    }
+
+    redrawPaint() {
+      if (!this.paintGraphics || !this.paintBounds) return;
+      this.paintGraphics.clear();
+      const bounds = this.paintBounds;
+      for (const stroke of this.paintStrokes) {
+        const points = stroke.points;
+        this.paintGraphics.lineStyle(stroke.width, stroke.color, 0.95);
+        for (let i = 1; i < points.length; i++) {
+          this.paintGraphics.lineBetween(
+            bounds.left + points[i - 1].x * bounds.width, bounds.top + points[i - 1].y * bounds.height,
+            bounds.left + points[i].x * bounds.width, bounds.top + points[i].y * bounds.height
+          );
+        }
+      }
+    }
+
     nextRound() {
       this.clearRound();
       this.levelText.setText('Estúdio Livre');
@@ -13,7 +60,7 @@
       const stage = layout.stage;
       this.selectedColor = C.blue;
       this.brushSize = layout.portrait ? 10 : 12;
-      this.paintStrokes = [];
+      this.paintStrokes = this.paintStrokes || [];
 
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const compactLandscape = layout.landscape && layout.height <= 560;
@@ -156,6 +203,7 @@
         )
         .setInteractive();
 
+      this.paintBounds = drawingBounds;
       this.paintGraphics = this.add.graphics();
       this.roundGroup.add([canvasGfx, canvasZone, this.paintGraphics]);
       this.target(
@@ -172,7 +220,7 @@
 
       canvasZone.on('pointerdown', (pointer) => {
         if (this.locked) return;
-        current = [];
+        current = { color: this.selectedColor, width: this.brushSize, points: [] };
         previous = {
           x: pointer.x,
           y: pointer.y,
@@ -180,7 +228,14 @@
           size: this.brushSize
         };
         this.paintStrokes.push(current);
-        current.push(this.normPoint(pointer, canvasZone));
+        current.points.push(this.normPoint(pointer, canvasZone));
+        if (new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000) {
+          this.paintStrokes.pop();
+          current = null;
+          previous = null;
+          this.statusText.setText('O desenho está cheio. Guarde para preservar sua pintura.');
+          return;
+        }
         this.updateState({
           paintStrokeCount: this.paintStrokes.length,
           lastGesture: 'draw'
@@ -190,11 +245,15 @@
       canvasZone.on('pointermove', (pointer) => {
         if (this.locked || !pointer.isDown || !current || !previous) return;
 
-        const totalPoints = this.paintStrokes.reduce(
-          (sum, stroke) => sum + stroke.length,
-          0
-        );
-        if (totalPoints < 500) current.push(this.normPoint(pointer, canvasZone));
+        const point = this.normPoint(pointer, canvasZone);
+        // The SDK accepts 32 KiB per value. Stop before the limit and leave
+        // the already visible drawing intact rather than silently dropping ink.
+        current.points.push(point);
+        if (new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000) {
+          current.points.pop();
+          this.statusText.setText('O desenho está cheio. Guarde para preservar sua pintura.');
+          return;
+        }
 
         this.paintGraphics.lineStyle(
           previous.size,
@@ -240,11 +299,12 @@
         let confirmed = false;
         try {
           await aprincar.storage.set('paint:last', {
+            version: 2,
             strokes: this.paintStrokes,
             savedAt: new Date().toISOString()
           });
 
-          await this.recordOutcome(
+          if (this.paintStrokes.some(stroke => stroke.points.length > 1)) await this.recordOutcome(
             'observed',
             {
               creative: true,
@@ -307,9 +367,8 @@
     normPoint(pointer, zone) {
       const bounds = zone.getBounds();
       return {
-        x: (pointer.x - bounds.left) / bounds.width,
-        y: (pointer.y - bounds.top) / bounds.height,
-        t: Date.now()
+        x: Math.round((pointer.x - bounds.left) / bounds.width * 10000) / 10000,
+        y: Math.round((pointer.y - bounds.top) / bounds.height * 10000) / 10000
       };
     }
   }
