@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   PROTOCOL_VERSION,
   isGameMessage,
@@ -36,6 +36,7 @@ export function GameHost({
   onRequestExit?: () => void;
   grantedPermissions?: readonly Permission[];
 }) {
+  const [mountFrame, setMountFrame] = useState(false);
   const ref = useRef<HTMLIFrameElement>(null);
   const portRef = useRef<MessagePort | null>(null);
   const mutedRef = useRef(muted);
@@ -49,6 +50,13 @@ export function GameHost({
     mutedRef.current = muted;
     portRef.current?.postMessage({ type: 'host.audio', muted });
   }, [muted]);
+
+  // StrictMode replays the initial effect cleanup. WebKit can already
+  // have delivered srcdoc's only load event by then, leaving a closed port.
+  // Insert the frame on the first update, before painting the game.
+  useLayoutEffect(() => {
+    setMountFrame(true);
+  }, []);
 
   // A srcdoc iframe can finish loading before passive effects run,
   // leaving the game without its host channel. Listen during commit.
@@ -185,7 +193,9 @@ export function GameHost({
       frame.removeEventListener('load', onLoad);
       disposeConnection?.();
     };
-  }, [html, manifest, services, grantedPermissions]);
+  }, [mountFrame, html, manifest, services, grantedPermissions]);
+
+  if (!mountFrame) return null;
 
   return (
     <iframe
