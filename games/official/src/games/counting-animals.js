@@ -6,8 +6,8 @@
   class CountingAnimalsScene extends window.AprincarBaseScene {
     // Keep the original canvas input and game rules; native buttons provide
     // focus and keyboard/assistive-technology activation of the same actions.
-    createRoundControls() {
-      const restoreFocus = this.controls?.contains(document.activeElement);
+    createRoundControls(resizing) {
+      const focused = this.controlTargets?.findIndex(({ button }) => button === document.activeElement) ?? -1;
       this.removeRoundControls();
       const controls = document.createElement('div');
       controls.setAttribute('role', 'group');
@@ -22,9 +22,20 @@
       this.controls = controls;
       this.countStatus = status;
       this.controlTargets = [];
-      const resize = () => this.positionControls();
-      this.controlObserver = new ResizeObserver(resize);
-      this.controlObserver.observe(this.game.canvas);
+      const canvas = this.game.canvas;
+      const parent = canvas.parentElement;
+      this.controlObserver = new ResizeObserver(() => {
+        // WebKit can resize the iframe without notifying Phaser on return.
+        const bounds = parent?.getBoundingClientRect();
+        if (bounds?.width > 0 && bounds.height > 0 &&
+            (Math.abs(bounds.width - this.scale.width) >= 1 || Math.abs(bounds.height - this.scale.height) >= 1)) {
+          this.scale.getParentBounds();
+          this.scale.refresh();
+        }
+        this.positionControls();
+      });
+      this.controlObserver.observe(canvas);
+      if (parent) this.controlObserver.observe(parent);
       if (!this.controlCleanupRegistered) {
         this.controlCleanupRegistered = true;
         this.events.once('shutdown', () => {
@@ -33,7 +44,7 @@
         });
         this.events.once('destroy', () => this.removeRoundControls());
       }
-      return restoreFocus;
+      return !resizing && focused >= 0 ? 0 : focused;
     }
 
     removeRoundControls() {
@@ -132,6 +143,8 @@
     }
 
     publishRound(state) {
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.challenge === state.challenge) state = { ...previous, ...state };
       // InputPlugin registers newly interactive canvas objects on pre-update.
       // Publishing readiness before the first completed frame can lose a tap.
       state.inputReady = false;
@@ -251,7 +264,7 @@
       equalButton.style.cursor = 'pointer';
       equalButton.style.touchAction = 'manipulation';
       this.positionControls();
-      if (restoreFocus) this.controlTargets[0]?.button.focus({preventScroll: true});
+      if (restoreFocus >= 0) this.controlTargets[restoreFocus]?.button.focus({preventScroll: true});
       this.publishRound({
         mode: 'counting', variant: 'animals', familyId: 'quantities',
         objective: window.APRINCAR_GAME_CONFIG.objective, level: this.level,
@@ -261,14 +274,42 @@
       });
     }
 
-    nextRound() {
-      this.clearRound();
-      const restoreFocus = this.createRoundControls();
-      this.levelText.setText(`Fase ${this.level}`);
+    get tappedAnimals() {
+      return this.countedAnimals.size;
+    }
 
+    nextRound() {
+      if (this.roundGroup) this.tweens.killTweensOf(this.roundGroup.list);
+      this.clearRound();
+      this.countedAnimals = new Map();
+      this.comparisonScaffoldShown = false;
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
       this.challenge = generateAnimalChallenge({ rng, seed, level: this.level });
+      this.renderRound(false);
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      if (this.renderedLayout?.width === this.layout.width && this.renderedLayout.height === this.layout.height) return;
+      // Keep the challenge, numbered animals and any outstanding answer intact.
+      // clearRound would unlock input, reset attempts and erase feedback.
+      const status = this.countStatus.textContent;
+      const withHint = this.comparisonScaffoldShown || this.roundAssistanceHint?.active;
+      this.tweens.killTweensOf(this.roundGroup.list);
+      this.roundAssistanceHint = null;
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderRound(true);
+      this.countStatus.textContent = status;
+      if (withHint) this.showRoundAssistance();
+    }
+
+    renderRound(resizing) {
+      this.renderedLayout = this.layout;
+      const restoreFocus = this.createRoundControls(resizing);
+      this.levelText.setText(`Fase ${this.level}`);
       if (this.challenge.type === 'comparison') {
         this.comparisonRound(restoreFocus);
         return;
@@ -280,7 +321,6 @@
       const count = items.length;
       const animalType = ANIMAL_TYPES[(this.level - 1) % ANIMAL_TYPES.length];
 
-      this.tappedAnimals = 0;
       this.promptText.setText('Toque nos bichos. Quantos são?');
 
       // On a short landscape stage, stack the answers in a separate side
@@ -375,30 +415,34 @@
           ease: 'Sine.easeInOut'
         });
 
+        const drawBadge = ordinal => {
+          const badge = this.add.text(
+            cell.x + visualSize * 0.28,
+            cell.y - visualSize * 0.34,
+            String(ordinal),
+            {
+              fontFamily: FONT,
+              fontSize: layout.portrait ? '17px' : '20px',
+              fontStyle: 'bold',
+              color: '#166534',
+              backgroundColor: '#dcfce7',
+              padding: { x: 5, y: 3 }
+            }
+          ).setOrigin(0.5);
+
+          this.roundGroup.add(badge);
+        };
+        const counted = this.countedAnimals.get(index);
+        if (counted) drawBadge(counted);
+
         const countAnimal = () => {
           if (this.locked) return;
 
-          if (!animalContainer.getData('counted')) {
-            animalContainer.setData('counted', true);
-            this.tappedAnimals += 1;
+          if (!this.countedAnimals.has(index)) {
+            this.countedAnimals.set(index, this.tappedAnimals + 1);
             button.setAttribute('aria-pressed', 'true');
             this.countStatus.textContent = `Bichos contados: ${this.tappedAnimals}`;
-
-            const badge = this.add.text(
-              cell.x + visualSize * 0.28,
-              cell.y - visualSize * 0.34,
-              String(this.tappedAnimals),
-              {
-                fontFamily: FONT,
-                fontSize: layout.portrait ? '17px' : '20px',
-                fontStyle: 'bold',
-                color: '#166534',
-                backgroundColor: '#dcfce7',
-                padding: { x: 5, y: 3 }
-              }
-            ).setOrigin(0.5);
-
-            this.roundGroup.add(badge);
+            drawBadge(this.tappedAnimals);
             this.updateState({
               tappedAnimals: this.tappedAnimals,
               lastGesture: 'tap-animal'
@@ -415,7 +459,7 @@
           });
         };
         const button = this.addRoundControl(
-          'Contar bicho', cell.x, cell.y, hitSize, hitSize, countAnimal, false
+          'Contar bicho', cell.x, cell.y, hitSize, hitSize, countAnimal, Boolean(counted)
         );
         hitZone.on('pointerdown', countAnimal);
       });
@@ -455,7 +499,7 @@
         );
       });
       this.positionControls();
-      if (restoreFocus) this.controlTargets[0]?.button.focus({ preventScroll: true });
+      if (restoreFocus >= 0) this.controlTargets[restoreFocus]?.button.focus({ preventScroll: true });
 
       this.publishRound({
         mode: 'counting',
