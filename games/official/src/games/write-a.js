@@ -45,11 +45,65 @@
 
     updateState(values) {
       super.updateState(values);
-      if (this.modeButton) {
-        this.modeButton.disabled = Boolean(
-          this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke
-        );
+      const unavailable = Boolean(this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke);
+      for (const { button } of this.writingActionTargets ?? []) {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
       }
+      if (this.modeButton) {
+        this.modeButton.disabled = unavailable;
+      }
+    }
+
+    positionWritingActions() {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, width, height } of this.writingActionTargets ?? []) {
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`,
+          top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      }
+    }
+
+    configureWritingActions(actions, clearDrawing, checkDrawing, exploring) {
+      if (!this.gameHud) return;
+      if (!this.writingActionLayer) {
+        const layer = document.createElement('div');
+        layer.setAttribute('role', 'group');
+        layer.setAttribute('aria-label', 'Ações do desenho');
+        layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+        this.writingActionButtons = Array.from({ length: 2 }, () => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.style.cssText = 'position:fixed;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+          button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.boxShadow = '0 0 0 3px #fff'; });
+          button.addEventListener('blur', () => { button.style.outline = ''; button.style.boxShadow = ''; });
+          button.addEventListener('click', () => button.activate?.());
+          layer.append(button);
+          return button;
+        });
+        document.body.append(layer);
+        this.writingActionLayer = layer;
+        const cleanup = () => {
+          this.writingActionLayer?.remove();
+          this.writingActionLayer = null;
+          this.writingActionTargets = [];
+        };
+        this.events.once('shutdown', cleanup);
+        this.events.once('destroy', cleanup);
+      }
+      const labels = ['Limpar', exploring ? 'Desfazer' : 'Conferir'];
+      const callbacks = [clearDrawing, checkDrawing];
+      this.writingActionTargets = actions.map((action, index) => {
+        const button = this.writingActionButtons[index];
+        button.setAttribute('aria-label', labels[index]);
+        button.activate = callbacks[index];
+        return { button, ...action };
+      });
+      this.positionWritingActions();
     }
 
     nextRound() {
@@ -91,12 +145,15 @@
       canvas.addEventListener('pointercancel', cancelMouse);
       this.writingViewportObserver = new ResizeObserver(() => {
         const { width, height } = parent.getBoundingClientRect();
-        if (width <= 0 || height <= 0 ||
-            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
-        this.scale.getParentBounds();
-        this.scale.refresh();
+        if (width > 0 && height > 0 &&
+            (Math.abs(width - this.scale.width) >= 1 || Math.abs(height - this.scale.height) >= 1)) {
+          this.scale.getParentBounds();
+          this.scale.refresh();
+        }
+        this.positionWritingActions();
       });
       this.writingViewportObserver.observe(parent);
+      this.writingViewportObserver.observe(canvas);
       const cleanup = () => {
         window.removeEventListener('aprincar-mouse-cancel', cancelMouse);
         canvas.removeEventListener('pointercancel', cancelMouse);
@@ -360,8 +417,8 @@
       };
       clear.removeAllListeners('pointerup');
       clear.on('pointerdown', pointer => armAction(pointer, clear));
-      clear.on('pointerup', pointer => {
-        if (!releaseAction(pointer, clear)) return;
+      const clearDrawing = () => {
+        if (this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke || exploring !== this.exploring) return;
         this.strokes = [];
         redrawInk();
         this.activeStroke = null;
@@ -370,12 +427,13 @@
         this.statusText.setText('');
         this.gameFeedback?.removeAttribute('data-result');
         this.updateState({ strokeCount: 0, lastGesture: 'clear' });
-      });
+      };
+      clear.on('pointerup', pointer => { if (releaseAction(pointer, clear)) clearDrawing(); });
 
       check.removeAllListeners('pointerup');
       check.on('pointerdown', pointer => armAction(pointer, check));
-      check.on('pointerup', async pointer => {
-        if (!releaseAction(pointer, check) || exploring !== this.exploring) return;
+      const checkDrawing = async () => {
+        if (this.locked || this.roundPauseOpen || this.pendingEvaluation || this.activeStroke || exploring !== this.exploring) return;
         if (exploring) {
           this.strokes.pop();
           redrawInk();
@@ -426,7 +484,9 @@
           this.statusText.setText('Não foi possível conferir. Tente novamente.');
           console.warn('Aprincar handwriting evaluation unavailable', error);
         }
-      });
+      };
+      check.on('pointerup', pointer => { if (releaseAction(pointer, check)) return checkDrawing(); });
+      this.configureWritingActions(actions, clearDrawing, checkDrawing, exploring);
 
       window.__APRINCAR_GAME_STATE__ = {
         ...previousState,
