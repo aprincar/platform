@@ -151,7 +151,8 @@
       const value = cardContainer.getData('accessibleValue');
       button.setAttribute('aria-label', state === 'fechada' ? `Carta ${number}, fechada` : `Carta ${number}, ${state}, ${value}`);
       button.setAttribute('aria-pressed', String(state !== 'fechada'));
-      if (state === 'par encontrado') button.setAttribute('aria-disabled', 'true');
+      if (state === 'fechada') button.removeAttribute('aria-disabled');
+      else button.setAttribute('aria-disabled', 'true');
     }
 
     updateMemoryNavigation() {
