@@ -129,7 +129,19 @@ test('four 3D solids remain visible and apart after rotation and hint', async ({
       s.targets.find((t) => t.value === s.challenge.answer)!,
     );
     await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
-    if (level === 3) await frame.getByRole('button', { name: 'Continuar', exact: true }).click();
+    if (level === 3) {
+      const pause = frame.getByRole('dialog');
+      await expect(pause).toContainText('Que outro objeto tem essa forma?');
+      await page.screenshot({ path: test.info().outputPath('everyday-solids.png'), scale: 'css' });
+      await pause.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await waitForGameInput(frame);
+    const next = await getGameState(frame);
+    const color = (t: { value: string | number }) => (t as { color?: number }).color;
+    for (const target of next.targets) {
+      const previous = s.targets.find((item) => item.value === target.value);
+      if (previous) expect(color(target)).not.toBe(color(previous));
+    }
   }
   await waitForGameInput(frame);
   await page.screenshot({ path: test.info().outputPath('phase5.png'), scale: 'css' });

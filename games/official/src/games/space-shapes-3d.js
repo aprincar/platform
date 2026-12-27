@@ -75,6 +75,7 @@
   let roundSaveAllowed = true;
   let roundDemo = false;
   let answer = '';
+  let seed;
   let locked = false;
   let contextLost = false;
   let contextNotice;
@@ -88,21 +89,25 @@
     {
       id: 'cube',
       label: 'cubo',
+      example: 'Um dado lembra um cubo.',
       geom: () => new THREE.BoxGeometry(1.6, 1.6, 1.6)
     },
     {
       id: 'sphere',
       label: 'esfera',
+      example: 'Uma bola lembra uma esfera.',
       geom: () => new THREE.SphereGeometry(1.05, 40, 24)
     },
     {
       id: 'cone',
       label: 'cone',
+      example: 'Uma casquinha de sorvete lembra um cone.',
       geom: () => new THREE.ConeGeometry(1.05, 1.9, 40)
     },
     {
       id: 'cylinder',
       label: 'cilindro',
+      example: 'Uma lata lembra um cilindro.',
       geom: () => new THREE.CylinderGeometry(0.95, 0.95, 1.8, 40)
     }
   ];
@@ -293,6 +298,8 @@
         value: object.userData.id,
         kind: 'shape',
         color: object.material.color.getHex(),
+        pitch: object.rotation.x,
+        yaw: object.rotation.y,
         x, y, w: size, h: size,
         normalized: { x: x / view.width, y: y / view.height }
       };
@@ -307,6 +314,7 @@
       familyId: 'spatial',
       objective: CFG.objective,
       level,
+      seed,
       challenge: { answer },
       targets: publishedTargets(),
       viewport: {
@@ -324,6 +332,7 @@
 
   function round() {
     const restoreFocus = controls.contains(document.activeElement);
+    const previous = new Map(objects.map(mesh => [mesh.userData.id, mesh.material.color.getHex()]));
     cancelGesture();
     window.AprincarInstructions.stop();
     objects.forEach((object) => {
@@ -340,23 +349,22 @@
 
     document.getElementById('three-level').textContent = `Fase ${level}`;
 
-    const seed = (Date.now() % 100000) + level * 131;
-    const rng = createSeededRandom(seed);
-    const shuffled = [...defs];
-
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(rng() * (index + 1));
-      [shuffled[index], shuffled[swapIndex]] = [
-        shuffled[swapIndex],
-        shuffled[index]
-      ];
-    }
-
-    const pool = shuffled.slice(
-      0,
-      Math.min(4, 3 + Math.floor(level / 5))
-    );
+    seed = (Date.now() % 100000) + level * 131;
+    // Spread consecutive clock ticks before the first draw of the shared LCG.
+    const rng = createSeededRandom(Math.imul(seed, 0x9e3779b1));
+    const pool = shuffle(rng, defs).slice(0, level < 5 ? 3 : 4);
     answer = pool[Math.floor(rng() * pool.length)].id;
+    // The same tilted starting view for all options keeps the top of a
+    // cylinder visible, without marking a particular solid by its angle.
+    const pitch = 0.48 + rng() * 0.14;
+    const yaw = 0.38 + rng() * 0.24;
+    const palette = shuffle(rng, defs.map(def => spatialColorFor(def.id, level)));
+    // Preserve a change of color between rounds, including repeated solids.
+    // Of four shifts, at least one avoids all matches. With four shared
+    // solids the forbidden shifts sum to 0 mod 4, unlike {0,1,2,3}.
+    for (let shift = 0; shift < 3 && pool.some((def, i) => previous.get(def.id) === palette[i]); shift++) {
+      palette.push(palette.shift());
+    }
 
     const answerDef = pool.find((item) => item.id === answer);
     document.getElementById('three-prompt').textContent =
@@ -364,19 +372,16 @@
     document.getElementById('three-status').textContent =
       'Arraste para observar e toque na forma correta.';
 
-    pool.forEach((definition) => {
+    pool.forEach((definition, index) => {
       const mesh = new THREE.Mesh(
         definition.geom(),
         new THREE.MeshStandardMaterial({
-          color: spatialColorFor(definition.id, level),
+          color: palette[index],
           roughness: 0.45,
           metalness: 0.04
         })
       );
-      // Show depth from the first frame, even for reduced-motion users.
-      // A cylinder in the upper row is viewed from below the center of
-      // its mesh; a shallow tilt can cancel out and make it look flat.
-      mesh.rotation.set(definition.id === 'cylinder' ? 0.52 : 0.22, 0.45, 0);
+      mesh.rotation.set(pitch, yaw, 0);
       mesh.userData = {
         ...definition,
         baseX: 0,
@@ -388,7 +393,6 @@
 
     resize();
     createShapeControls(restoreFocus);
-    publish({ seed });
   }
 
   function showAnswerHint() {
@@ -455,7 +459,7 @@
     }
 
     status.textContent = ok
-      ? 'Isso! Você reconheceu a forma ✨'
+      ? 'Isso! ' + mesh.userData.example
       : 'Quase! Gire e observe de novo.';
     evidenceStatus = 'confirmed';
     publish({ lastResult: ok ? 'success' : 'failure', assistance, independent });
@@ -485,11 +489,14 @@
           roundPauseOpen = true;
           publish({ roundPause: true });
           const warning = progressWarning || (roundDemo ? 'Nesta demonstração, a fase não será guardada ao sair.' : '');
-          window.AprincarRoundSession.offer(() => {
+          const pause = window.AprincarRoundSession.offer(() => {
             roundPauseOpen = false;
             completedInVisit = 0;
             round();
           }, warning);
+          const idea = document.createElement('p');
+          idea.textContent = mesh.userData.example + ' Que outro objeto tem essa forma?';
+          pause.querySelector('.aprincar-break-actions').before(idea);
         } else round();
       }, 850);
       return;
@@ -647,7 +654,7 @@
 
   function loop(time) {
     if (!roundPauseOpen) objects.forEach((object, index) => {
-      if (!reducedMotion.matches) object.rotation.y += 0.004 + index * 0.001;
+      if (!reducedMotion.matches) object.rotation.y += 0.005;
       object.position.y = object.userData.baseY +
         (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);
     });
