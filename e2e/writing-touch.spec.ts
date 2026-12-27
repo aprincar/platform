@@ -50,6 +50,14 @@ async function tap(page: Page, frame: Frame, value: string, touch: boolean) {
   );
 }
 
+async function continueAfterNaturalPause(frame: Frame, phase: number) {
+  if (phase % 3 !== 0) return;
+  const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sair da brincadeira' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+}
+
 test('a child can write A in three separate strokes and retry without carrying old ink', async ({
   page,
   browserName,
@@ -170,6 +178,7 @@ test('a child can write A in three separate strokes and retry without carrying o
         touch,
       );
     await tap(page, frame, 'Conferir', touch);
+    await continueAfterNaturalPause(frame, phase);
     await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
   }
 });
@@ -210,6 +219,7 @@ for (const game of [
         if (phase === 1) await page.screenshot({ path: test.info().outputPath('trace.png'), scale: 'css' });
         await tap(page, frame, 'Conferir', touch);
         await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
+        await continueAfterNaturalPause(frame, phase);
         await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
       }
     },
