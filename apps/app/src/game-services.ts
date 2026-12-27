@@ -354,17 +354,22 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
           budget.consume('storageWrite');
           const key = `${profileId}:${gameId}:${p.key}`;
-          await db.transaction('rw', [db.profiles, db.gameState], async () => {
-            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-            await db.gameState.put({
-              id: key,
-              profileId,
-              extensionId: gameId,
-              key: String(p.key),
-              value: p.value,
-              updatedAt: new Date().toISOString(),
+          await db
+            .transaction('rw', [db.profiles, db.gameState], async () => {
+              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              await db.gameState.put({
+                id: key,
+                profileId,
+                extensionId: gameId,
+                key: String(p.key),
+                value: p.value,
+                updatedAt: new Date().toISOString(),
+              });
+            })
+            .catch((error: unknown) => {
+              budget.release('storageWrite');
+              throw error;
             });
-          });
           return { saved: true };
         }
         case 'storage.advanceLevel': {
@@ -420,10 +425,15 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         case 'storage.remove': {
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
           budget.consume('storageWrite');
-          await db.transaction('rw', [db.profiles, db.gameState], async () => {
-            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-            await db.gameState.delete(`${profileId}:${gameId}:${p.key}`);
-          });
+          await db
+            .transaction('rw', [db.profiles, db.gameState], async () => {
+              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              await db.gameState.delete(`${profileId}:${gameId}:${p.key}`);
+            })
+            .catch((error: unknown) => {
+              budget.release('storageWrite');
+              throw error;
+            });
           return { removed: true };
         }
         case 'capability.request': {

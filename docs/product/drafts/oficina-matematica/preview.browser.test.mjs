@@ -432,3 +432,25 @@ test('os 48 percursos preenchem os controles corretos e oferecem comparação e 
   assert.equal(totals, 48);
   await page.close();
 });
+
+test('feedback is cleared as the answer or plan changes', async () => {
+  const page = await browser.newPage();
+  await page.goto(url);
+  await page.getByLabel('Quantos cartões há nas sete cestas?').fill('28');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  const answer = page.getByLabel(/Quantos cartões há ao todo/);
+  await answer.fill('31');
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+  assert.match(await page.getByRole('status').innerText(), /estratégia e o resultado combinam/);
+  await answer.fill('30');
+  assert.equal(await page.getByRole('status').innerText(), '');
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+  assert.match(await page.getByRole('status').innerText(), /junte os três/);
+  await page.getByRole('button', { name: 'Voltar à estratégia' }).click();
+  await page.getByLabel('Quantos cartões há nas sete cestas?').fill('');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  assert.match(await page.getByRole('status').innerText(), /Preencha/);
+  await page.getByLabel('Quantos cartões há nas sete cestas?').fill('28');
+  assert.equal(await page.getByRole('status').innerText(), '');
+  await page.close();
+});
