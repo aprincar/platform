@@ -97,8 +97,10 @@ const inconclusive = {
 for (const slug of ['print-letters', 'cursive-letters', 'prewriting-trails', 'write-a']) {
   test(slug + ' incomplete input remains neutral and does not create a hint or failure', async () => {
     const { scene, window, events, check } = fixture(slug, inconclusive);
+    scene.gameFeedback = { dataset: {}, removeAttribute() {} };
     await check();
     assert.equal(window.__APRINCAR_GAME_STATE__.lastResult, 'inconclusive');
+    assert.equal(scene.gameFeedback.dataset.result, 'inconclusive');
     assert.equal(window.__APRINCAR_GAME_STATE__.inputReady, true);
     assert.equal(scene.level, 1);
     assert.equal(scene.locked, false);

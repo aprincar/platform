@@ -395,7 +395,7 @@
       }
       this.updateState({ evidenceStatus: 'confirmed', lastResult: inconclusive ? 'inconclusive' : ok ? 'success' : 'failure' });
       this.statusText.setText(ok ? 'Muito bem!' : (retryMessage ?? 'Tente outra vez!'));
-      if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
+      if (this.gameFeedback) this.gameFeedback.dataset.result = inconclusive ? 'inconclusive' : ok ? 'success' : 'retry';
       if (ok) {
         this.stars += 2;
         this.starText.setText(`⭐ ${this.stars}`);
