@@ -98,3 +98,16 @@ Reconciliar HEAD, status e origin/develop antes de cada rodada. Retomar a primei
 | 55–56  | #56, #60–61, #84                                      |
 
 Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos. O canal de reporte privado de vulnerabilidades está desativado; sua ativação depende de gestão do repositório.
+
+## Avanço da retomada
+
+- `d58fde2`: Poppins local, licença OFL e hashes. Teste Chromium 1/1, build isolado com dez fontes em precache e recarga offline. Capturas após mudança em `/tmp/aprincar-evidencias/fontes`; comparação formal anterior e WebKit pendentes. Etapa 08 permanece IN_PROGRESS.
+- `dcb52b1`: filtro etário compartilhado entre recomendação, Home, catálogo, mundo, biblioteca, trilhas e acesso direto. E2E Chromium 2/2 e testes unitários 9/9. Capturas posteriores em `/tmp/aprincar-evidencias/elegibilidade`; prontidão, autorização adulta, revisão externa e WebKit pendentes. Etapa 11 permanece IN_PROGRESS.
+- Lint e typecheck passaram na árvore atual, incluindo alterações de segurança ainda não commitadas. Os resultados deverão ser repetidos no candidato final.
+- Evidências da baseline estão em `/tmp/aprincar-baseline-2vK3EF/audit`; comandos ainda em andamento. O primeiro format:check falhou por arquivos auxiliares na cópia. Após remoção dos auxiliares, passou.
+- `e8d66fc`: jogos Phaser e 3D aguardam confirmação antes do sucesso/avanço. Testes oficiais 75/75 e seis cenários focados Chromium passaram. App embutido, WebKit e replay idempotente persistente pendentes. Etapa 15 IN_PROGRESS.
+- `4a36cf4`: catálogo infantil restrito a oficiais, sem consulta a provedores externos, e host rejeita evidências/recompensas não oficiais. E2E 3/3, cabeçalho tablet 4/4 e testes de catálogo 4/4. Capturas em `/tmp/aprincar-evidencias/community-visual`. Restam hardening, integridade, WebKit e revisão visual. Etapa 06 IN_PROGRESS.
+- No SHA `f6ce632`, passaram lint, formato após exclusão de arquivos temporários, typecheck, 90 testes unitários, build, boundaries, check:content, verify:official, audit npm, testes nativos e PWA com Chrome e sandbox. A suíte E2E foi interrompida por queda de servidor; Cloudflare inicial falhou por cópia sem metadados Git. Repetições em curso.
+- `a180a90`: medição de tempo pelo host, inclusive sem sessão SDK. Regressões cobriram segundo plano, diálogos, fechamento antecipado, duas abas e limite. Restam perdas de até 5 segundos por interrupção abrupta e análise de relógio. Etapa 05 IN_PROGRESS.
+- Baseline `f6ce632`: Cloudflare build e validação sem publicação, snapshot e oito cenários Cloudflare passaram em clone Git isolado. PWA 1/1 passou com sandbox. E2E em portas exclusivas em andamento; duas tentativas anteriores perderam o servidor, com um retry por iframe desconectado registrado.
+- Auditoria `f6ce632`: 627 componentes no SBOM, zero vulnerabilidades npm reportadas. Revisar dois componentes cuja licença não foi detectada automaticamente. Artefatos em `/projetos/kiver/aprincar-audit/f6ce632`.
