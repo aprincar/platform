@@ -5,7 +5,11 @@ const fractions = [
   [3, 5],
   [5, 8],
 ];
-const positive = (text) => (typeof text === 'string' && /^[1-9]\d{0,3}$/.test(text) ? Number(text) : null);
+const positive = (text) => {
+  if (typeof text !== 'string' || !/^\d+$/.test(text)) return null;
+  const significant = text.replace(/^0+/, '');
+  return /^[1-9]\d{0,3}$/.test(significant) ? Number(significant) : null;
+};
 const yes = { ok: true };
 const retry = (hint) => ({ ok: false, hint });
 const valid = (i) => Number.isInteger(i) && i >= 0 && i < 4;
