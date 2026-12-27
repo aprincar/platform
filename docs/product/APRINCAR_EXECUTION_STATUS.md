@@ -2,6 +2,10 @@
 
 Base inicial: `d109e0d344933cac2ca29eb08d1f1ec79e765f04` em `develop`. Os critérios e dependências estão no plano diretor. As referências apontam para trabalho realizado ou preparação do aceite. Só um resultado com SHA, escopo e saída registrados vale como prova. As dependências indicam a ordem para fechar cada etapa. O trabalho independente pode prosseguir.
 
+## Checkpoint de continuidade — 27/12/2026, candidato posterior
+
+`develop` avançou localmente até `cd0dfec`, bundle candidato `1.1.55-prewriting.1`, integrado a partir de `codex/reconciliacao-integral` sem publicação. A linha concorrente `local/homologacao-integral` foi reconciliada até `122c771`; conferir novamente ambas as referências e os worktrees antes de prosseguir. O checkpoint integral abaixo é histórico. A suíte principal passou 224/224, tipos e lint passaram na revisão de produto `73477b9`; a suíte de navegador integral e as matrizes PWA, visual, desempenho e migração ainda precisam ser executadas no mesmo SHA final. As evidências e limitações das correções posteriores constam no fim deste ledger. A partição 30/32 estava em andamento em `/projetos/kiver/aprincar-audit/tower-access-integrado/shard30.log`. Permanecem NO-GO técnico e de produção, sem aprovação pedagógica presumida.
+
 ## Checkpoint integral de 27/12/2026
 
 Base local `16aa599`. Integração isolada em `local/homologacao-integral` com `develop` até `48a83e1`. Candidato local congelado `5c1c789`, jogos 1.1.46-basket.1. Ver [registro de homologação](HOMOLOGACAO_INTEGRAL.md) e a fila abaixo antes de retomar. Em 27/12 às 08h45 de Cuiabá, 222 casos de núcleo passaram. As suítes App/Hub, PWA, desempenho e telas têm recibos separados em `/projetos/kiver/aprincar-audit/integral/5c1c789`. Provas de outras revisões são históricas. NO-GO técnico e de produção.
