@@ -5,11 +5,15 @@ test('keyboard builds ten distinct blocks, undoes excess and checks an inexact t
   await completeOnboarding(page, 'Teste');
   const { frame } = await openGame(page, 'aprincar.block-tower', 'Torre de Blocos');
   await waitForGameInput(frame);
+  await expect(frame.getByRole('status')).toHaveCount(1);
+  const countAnnouncement = frame.locator('[data-tower-count]');
+  await expect(countAnnouncement).toHaveAttribute('aria-live', 'polite');
   for (let i = 1; i <= 10; i++) {
     const block = frame.getByRole('button', { name: `Adicionar bloco ${i} à torre` });
     await block.focus();
     await page.keyboard.press(i % 2 ? 'Enter' : 'Space');
     await expect.poll(async () => (await getGameState(frame)).selectedCount).toBe(i);
+    await expect(countAnnouncement).toHaveText(`${i} ${i === 1 ? 'bloco' : 'blocos'} na torre`);
   }
   await frame.getByRole('button', { name: 'Remover último bloco' }).focus();
   await page.keyboard.press('Enter');

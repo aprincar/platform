@@ -13,7 +13,9 @@
       layer.setAttribute('aria-label', 'Controles da torre');
       layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
       const status = document.createElement('span');
-      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.setAttribute('aria-atomic', 'true');
+      status.setAttribute('data-tower-count', '');
       status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
       layer.append(status);
       document.body.append(layer);
