@@ -640,6 +640,12 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - `15e730a` aceita inteiros positivos equivalentes com zeros à esquerda no mural interno 11–14, mantendo limite 1–9999 e rejeição de formatos inválidos. Na integração passaram 6/6 testes de domínio e navegador (`/projetos/kiver/aprincar-audit/gesture-integrado/leading.log`); a cópia isolada reproduziu a falha e passou cenários Chromium/WebKit em quatro tamanhos (`/projetos/kiver/aprincar-audit/leading-zero/`). O conteúdo não foi promovido nem aprovado. Etapa 43 IN_PROGRESS.
 
+- A partição `26/32` na revisão de produto `4e0c4a6` passou 16/16 em Chromium, incluindo Padrões, cancelamento e pausa de Caminhos da Escrita (`/projetos/kiver/aprincar-audit/memory-availability-integrado/shard26.log`). Não equivale à suíte integral nem a aparelhos físicos.
+
+- A matriz visual automatizada de `abeb2b9` passou 70/70 casos e produziu 210 capturas em 390×844, 844×390, 820×1180, 1180×820 e 1440×900, Chrome sandbox, nos estados início/interação/após (`/projetos/kiver/aprincar-audit/visual-abeb2b9-f7JCJv/`). SHA-256 de `screenshots.sha256`: `a2c0d60ea1b3a8c0974fbec97127b72140d290500a29698db00f9edab17839a9`. Amostras de 13 jogos foram inspecionadas; algumas interações são tentativas, não necessariamente sucessos. Não cobre 320 px integralmente, WebKit, toque físico, leitor real ou avaliação visual humana. Etapa 50 IN_PROGRESS.
+
+- A correção isolada de controles acessíveis do Ateliê de Letras passou 5/5 regressões WebKit, mas uma execução Chromium teve 4/5 PASS e não avançou de fase em 10 s; trace em `/projetos/kiver/aprincar-audit/4e0c-access/chromium-regression-fail/`. A causa não foi demonstrada e uma repetição isolada está em andamento. Etapas 20 e 27 IN_PROGRESS.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
