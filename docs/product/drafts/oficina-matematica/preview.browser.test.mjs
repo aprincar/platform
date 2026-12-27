@@ -103,6 +103,25 @@ test('telas compactas e amplas mantêm controles visíveis e foco por teclado', 
         path: join(process.env.APRINCAR_PREVIEW_SCREENSHOTS, `preview-${width}x${height}.png`),
         fullPage: true,
       });
+    await page.getByLabel('Escolha uma situação').selectOption('reparticao-equipes');
+    await page.getByLabel('Distribuir entre as quatro equipes').check();
+    await page.evaluate(() => document.fonts.ready);
+    if (process.env.APRINCAR_PREVIEW_SCREENSHOTS)
+      await page.screenshot({
+        path: join(process.env.APRINCAR_PREVIEW_SCREENSHOTS, `equipes-${width}x${height}.png`),
+        fullPage: true,
+      });
+    const fields = await page
+      .locator('#plan-fields .fields input')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+    assert.equal(fields.length, 4);
+    for (let i = 1; i < fields.length; i++) {
+      const distance = Math.abs(fields[i] - fields[i - 1]);
+      assert.ok(
+        distance < 1 || distance >= 48,
+        `${width}px · campos da mesma linha desalinhados por ${distance}px`,
+      );
+    }
     await page.getByLabel('Escolha uma situação').selectOption('reta-fracao');
     await page.getByLabel('Usar uma representação decimal').check();
     await page.getByLabel('Quantos centésimos representam três quartos?').fill('75');

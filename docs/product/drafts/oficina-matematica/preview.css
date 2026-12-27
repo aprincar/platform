@@ -242,7 +242,7 @@ fieldset {
 #plan-fields label {
   display: block;
 }
-#plan-fields label + label {
+#plan-fields > label + label {
   margin-top: 16px;
 }
 .choice:has(input:checked) {
