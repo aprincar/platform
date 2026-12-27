@@ -3,6 +3,7 @@ export { liveQuery } from 'dexie';
 import type {
   EvidenceEvent,
   ResolvedExtension,
+  RegistryEntry,
   RewardEvent,
   SkillState,
 } from '../../extension-contracts/src/types.ts';
@@ -97,6 +98,10 @@ export class AprincarDatabase extends Dexie {
   }
 }
 export const db = new AprincarDatabase();
+export const offlineDownloadRevision = (
+  entry: Pick<RegistryEntry, 'version' | 'integrity' | 'manifestIntegrity'>,
+) => JSON.stringify([entry.version, entry.integrity, entry.manifestIntegrity ?? null]);
+
 export const extensionCacheAdapter = {
   async get(key: string) {
     const row = await db.extensionCache.get(key);
@@ -104,12 +109,24 @@ export const extensionCacheAdapter = {
       ? { manifest: row.manifest, html: row.html, source: row.source, resolvedAt: row.resolvedAt }
       : null;
   },
-  async put(key: string, value: ResolvedExtension) {
+  async put(
+    key: string,
+    value: ResolvedExtension,
+    entry?: Pick<RegistryEntry, 'id' | 'version' | 'integrity' | 'manifestIntegrity'>,
+  ) {
     // A removed download must not reappear when an already-running game
     // finishes fetching in another tab. It can still play the verified bytes
     // for this session, but no longer persists them until explicitly requested.
     await db.transaction('rw', [db.settings, db.extensionCache], async () => {
       if ((await db.settings.get(`offlineDownloadIntentV1:${value.manifest.id}`))?.value === false) return;
+      const revision = await db.settings.get(`offlineDownloadRevisionV1:${value.manifest.id}`);
+      // A game may finish downloading after a newer explicit offline request.
+      // It can play its verified bytes, but must not replace that download.
+      if (
+        revision &&
+        (!entry || entry.id !== value.manifest.id || revision.value !== offlineDownloadRevision(entry))
+      )
+        return;
       await db.extensionCache.put({ ...value, key });
     });
   },

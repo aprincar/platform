@@ -7,7 +7,7 @@ import { validateExtensionManifest } from '../../extension-contracts/src/validat
 
 export interface ExtensionCache {
   get(key: string): Promise<ResolvedExtension | null>;
-  put(key: string, value: ResolvedExtension): Promise<void>;
+  put(key: string, value: ResolvedExtension, entry: RegistryEntry): Promise<void>;
   remove(key: string): Promise<void>;
 }
 export interface FetchLikeResponse {
@@ -173,7 +173,7 @@ export class ExtensionManager {
       resolvedAt: new Date().toISOString(),
     };
     try {
-      await this.cache.put(key, resolved);
+      await this.cache.put(key, resolved, entry);
     } catch (error) {
       if (error instanceof Error && error.name === 'QuotaExceededError') {
         throw new OfflineStorageQuotaError(error);

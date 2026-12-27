@@ -1,11 +1,10 @@
-import { db, extensionCacheAdapter } from '@aprincar/storage';
+import { db, extensionCacheAdapter, offlineDownloadRevision } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
 
 const intentKey = (id: string) => `offlineDownloadIntentV1:${id}`;
 const revisionKey = (id: string) => `offlineDownloadRevisionV1:${id}`;
-const revisionOf = (entry: RegistryEntry) =>
-  JSON.stringify([entry.version, entry.integrity, entry.manifestIntegrity ?? null]);
+const revisionOf = offlineDownloadRevision;
 const network = { fetch: (url: string, options?: { signal?: AbortSignal }) => fetch(url, options) };
 
 export async function isDownloadRemoved(entry: Pick<RegistryEntry, 'id'>): Promise<boolean> {
