@@ -147,7 +147,9 @@ test.describe('Semantic gameplay for every official game family', () => {
     await clickCanvasTarget(page, frame, targetFor(first.id)!);
     await page.waitForTimeout(250);
     await clickCanvasTarget(page, frame, targetFor(mismatch!.id)!);
-    await expect.poll(async () => (await getGameState(frame)).lastResult, { timeout: 10000 }).toBe('failure');
+    await expect
+      .poll(async () => (await getGameState(frame)).lastResult, { timeout: 10000 })
+      .toBe('observed');
     await waitForGameInput(frame);
 
     const pairs = new Map<string, string[]>();

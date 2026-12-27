@@ -762,7 +762,7 @@ await scenario('Memoria dos Bichos: mismatch desbloqueia e todos os pares conclu
     await touchTap(page.client, targetCenter(targetBy(state, 'memory-card', mismatch.id)));
     await waitFor(async () => {
       const current = await page.state();
-      return current.lastResult === 'failure' && current.inputReady === true;
+      return current.lastResult === 'observed' && current.inputReady === true;
     }, { label: 'memory-animals: mismatch retry', timeoutMs: 3500 });
     await delay(160);
 
@@ -788,7 +788,8 @@ await scenario('Memoria dos Bichos: mismatch desbloqueia e todos os pares conclu
     }
 
     await waitForResult(page, 'success', 3500);
-    await assertEvidence(page, 'failure');
+    await assertEvidence(page, 'observed');
+    assert.ok(!(await evidencePayloads(page)).some(payload => payload.result === 'failure'));
     await assertEvidence(page, 'success');
   });
 });

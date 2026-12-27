@@ -339,11 +339,11 @@
           }
 
           this.updateState({
-            lastResult: 'failure',
+            lastResult: 'observed',
             moves: this.memoryMoves
           });
           try {
-            await this.recordEvidence(false, { memoryMismatch: true });
+            await this.recordOutcome('observed', { memoryMismatch: true }, { independent: false, assistance: 'none' });
           } catch (error) {
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             if (this.gameFeedback) delete this.gameFeedback.dataset.result;
