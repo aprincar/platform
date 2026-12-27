@@ -10,6 +10,21 @@
     { name: 'coral', color: C.coral, symbol: '■' }
   ];
 
+  // Match the centered touch area published for accessible controls, even
+  // when the visible ink is inset or the region is a smaller circle.
+  function enableTarget(shape, width, height) {
+    shape.setInteractive({
+      useHandCursor: true,
+      hitArea: new Phaser.Geom.Rectangle((shape.width - width) / 2, (shape.height - height) / 2, width, height),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains
+    });
+  }
+
+  // Phaser dispatches pointerup for both touchend and touchcancel.
+  const onTap = (action) => (pointer) => {
+    if (!pointer.wasCanceled) action();
+  };
+
   class GuidedPaintingScene extends window.AprincarBaseScene {
     createControls() {
       const focusedIndex = this.controlTargets?.findIndex(({ button }) => button === document.activeElement) ?? -1;
@@ -181,8 +196,8 @@
         const cell = cells[index];
         const size = Math.max(layout.touchTarget, Math.min(cell.width, cell.height, 64));
         const swatch = this.add.circle(cell.x, cell.y, size / 2 - 3, entry.color)
-          .setStrokeStyle(3, entry.name === this.selected.name ? 0x14213f : 0xffffff)
-          .setInteractive({ useHandCursor: true });
+          .setStrokeStyle(3, entry.name === this.selected.name ? 0x14213f : 0xffffff);
+        enableTarget(swatch, size, size);
         const label = this.add.text(cell.x, cell.y, entry.symbol, {
           fontFamily: FONT,
           fontSize: `${Math.round(size * 0.40)}px`,
@@ -204,7 +219,7 @@
         const button = this.addControl(`Tinta ${entry.name}`, cell.x, cell.y, size, size, () => select('keyboard-color'));
         button.setAttribute('aria-pressed', String(entry === this.selected));
         paletteControls.push({ entry, swatch, button });
-        swatch.on('pointerup', () => select('tap-color'));
+        swatch.on('pointerup', onTap(() => select('tap-color')));
       });
 
       const roundShift = (this.level - 1) % PALETTE.length;
@@ -243,7 +258,7 @@
         }
         const fill = PALETTE.find((entry) => entry.name === this.painted[region.id]);
         if (fill) shape.setFillStyle(fill.color, 1);
-        shape.setInteractive({ useHandCursor: true });
+        enableTarget(shape, w, h);
 
         const cue = this.add.circle(x, y - h / 2 + 18, 14, region.target.color)
           .setStrokeStyle(2, 0xffffff);
@@ -268,7 +283,7 @@
           this.publish(regions, canvasBounds, 'paint-region');
         };
         const button = this.addControl(label(), x, y, w, h, paint);
-        shape.on('pointerup', paint);
+        shape.on('pointerup', onTap(paint));
       }
 
       const checkLabel = 'Conferir pintura';
@@ -297,7 +312,7 @@
           paintedRegions: Object.keys(this.painted).length
         });
       };
-      check.on('pointerup', checkPainting);
+      check.on('pointerup', onTap(checkPainting));
       this.addControl('Conferir pintura', checkPosition.x, checkPosition.y, checkPosition.width, buttonHeight, checkPainting);
       this.positionControls();
       if (focusedIndex >= 0) this.controlTargets[resizing ? focusedIndex : 0]?.button.focus({ preventScroll: true });
