@@ -12,7 +12,32 @@
   };
 
   class PrewritingTrailsScene extends window.AprincarBaseScene {
+    async create() {
+      const syncViewport = () => {
+        if (!this.mobileFirst || window.innerWidth <= 0 || window.innerHeight <= 0) return;
+        this.scale.resize(window.innerWidth, window.innerHeight);
+        // The Phaser scene is paused while the modal is open; keep its board
+        // and retained ink in sync without changing dialog focus or progress.
+        if (this.roundPauseOpen) {
+          this.layoutChrome();
+          this.onViewportResize();
+        }
+      };
+      window.addEventListener('resize', syncViewport);
+      const observer = new ResizeObserver(syncViewport);
+      observer.observe(document.documentElement);
+      this.events.once('shutdown', () => {
+        window.removeEventListener('resize', syncViewport);
+        observer.disconnect();
+      });
+      await super.create();
+    }
+
     nextRound() {
+      if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
+        this.scale.resize(window.innerWidth, window.innerHeight);
+        this.layoutChrome();
+      }
       if (this.trailPointerUp) this.detachTrailListeners();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
@@ -118,7 +143,9 @@
           fontFamily: window.AprincarConstants.FONT,
           fontSize: layout.portrait ? '12px' : '13px',
           fontStyle: 'bold',
-          color: '#166534'
+          color: '#166534',
+          backgroundColor: '#ffffff',
+          padding: { left: 3, right: 3 }
         });
         this.roundGroup.add([marker, markerText]);
       }
