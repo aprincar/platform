@@ -1,4 +1,4 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, getEventListeners } from 'node:events';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -57,6 +57,7 @@ function fixture(slug, reply) {
   }
   const scene = new Scene();
   const surface = new Proxy({}, { get: () => () => surface });
+  scene.game = { canvas: new EventTarget() };
   scene.add = surface;
   scene.roundGroup = surface;
   scene.input = surface;
@@ -384,5 +385,27 @@ for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
     scene.events.emit('shutdown');
     assert.equal(listeners.listenerCount('pointerup'), 0);
     assert.equal(listeners.listenerCount('pointerupoutside'), 0);
+  });
+}
+
+
+for(const slug of ['print-letters','cursive-letters','prewriting-trails']){
+  test(slug+' never stacks recovery listeners across rounds and releases them on shutdown',()=>{
+    const {scene,events}=fixture(slug,inconclusive);
+    const canvas=scene.game.canvas;
+    for(const name of ['pointerdown','pointercancel']){
+      assert.equal(getEventListeners(canvas,name).length,1);
+    }
+    const old=getEventListeners(canvas,'pointerdown')[0];
+    scene.nextRound();
+    assert.notEqual(getEventListeners(canvas,'pointerdown')[0],old);
+    for(const name of ['pointerdown','pointercancel']){
+      assert.equal(getEventListeners(canvas,name).length,1);
+    }
+    scene.events.emit('shutdown');
+    for(const name of ['pointerdown','pointercancel']){
+      assert.equal(getEventListeners(canvas,name).length,0);
+    }
+    assert.deepEqual(events,[]);
   });
 }
