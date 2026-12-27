@@ -4,12 +4,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
+import { casos } from './gabaritos.fixture.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const allowed = {
   '/': ['preview.html', 'text/html'],
   '/preview.css': ['preview.css', 'text/css'],
+  '/percursos.mjs': ['percursos.mjs', 'text/javascript'],
   '/preview.mjs': ['preview.mjs', 'text/javascript'],
   '/desafios.mjs': ['desafios.mjs', 'text/javascript'],
 };
@@ -36,10 +38,13 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH,
-  chromiumSandbox: true,
-});
+const browser =
+  process.env.APRINCAR_PREVIEW_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH,
+        chromiumSandbox: true,
+      });
 const url = `http://127.0.0.1:${server.address().port}/`;
 test.after(async () => {
   await browser.close();
@@ -236,5 +241,175 @@ test('outras situações aceitam estratégias estruturadas e distinguem processo
   await page.getByLabel('Escreva a posição em forma decimal').fill('outra');
   await page.getByRole('button', { name: 'Conferir', exact: true }).click();
   assert.match(await page.getByRole('status').innerText(), /ou explique outra representação/);
+  await page.close();
+});
+
+test('percursos por ano verificam a estratégia antes da resposta e oferecem comparação sem guardar dados', async () => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await page.goto(url);
+  const select = page.getByLabel('Escolha uma situação');
+  assert.deepEqual(
+    await select.locator('optgroup').evaluateAll((groups) => groups.map((g) => [g.label, g.children.length])),
+    [
+      ['Coleção inicial', 5],
+      ['3º ano', 4],
+      ['4º ano', 4],
+      ['5º ano', 4],
+    ],
+  );
+  await select.selectOption('mudas-1');
+  assert.match(await page.locator('#context').textContent(), /3º ano.*1 de 2/);
+  assert.equal(await page.locator('#ruler').isVisible(), false);
+  await page.locator('#plan-fields input:visible').fill('73');
+  await page.locator('#submit').tap();
+  await page.locator('#answer').fill('55');
+  await page.locator('#submit').tap();
+  assert.equal(await page.locator('#comparison').isVisible(), true);
+  await select.selectOption('ciclovia-1');
+  assert.equal(await page.locator('#comparison').isVisible(), false);
+  assert.equal(await page.locator('#marks span').count(), 9);
+  assert.equal(await page.getByRole('img', { name: /0 m a 800 m.*8 intervalos.*3º/ }).count(), 1);
+  const step = page.getByLabel('Quantos metros mede cada trecho?');
+  await step.fill('101');
+  await page.locator('#submit').tap();
+  assert.match(await page.getByRole('status').innerText(), /Oito trechos/);
+  assert.equal(await page.locator('#answer').isVisible(), false);
+  await step.fill('100');
+  await page.locator('#submit').tap();
+  const answer = page.locator('#answer');
+  await answer.fill('301');
+  await page.locator('#submit').tap();
+  assert.match(await page.getByRole('status').innerText(), /Conte os intervalos/);
+  assert.equal(await page.locator('#comparison').isVisible(), false);
+  await answer.fill('300');
+  await page.locator('#submit').tap();
+  assert.match(await page.locator('#comparison').innerText(), /três metades/);
+  assert.match(await page.locator('#transfer').innerText(), /tira de papel/);
+  await page.getByRole('button', { name: 'Tentar outro caminho' }).tap();
+  assert.equal(await page.getByLabel('Dividir ao meio várias vezes').isChecked(), true);
+  assert.equal(await page.locator('#comparison').isVisible(), false);
+  await page.getByLabel('Quantos metros há em metade da ciclovia?').fill('400');
+  await page.getByLabel('Quantos metros há em um quarto?').fill('200');
+  await page.locator('#submit').tap();
+  assert.equal(await answer.inputValue(), '');
+  await answer.fill('300');
+  await page.locator('#submit').tap();
+  assert.equal(await page.locator('#comparison').isVisible(), true);
+  await answer.fill('350');
+  assert.equal(await page.locator('#submit').isVisible(), true);
+  assert.equal(await page.locator('#comparison').isVisible(), false);
+  assert.equal(await page.getByRole('status').innerText(), '');
+  await page.getByRole('button', { name: 'Mudar os números' }).tap();
+  assert.match(await page.locator('#context').textContent(), /4º ano.*2 de 2/);
+  assert.equal(await step.inputValue(), '');
+  assert.equal(await page.getByRole('img', { name: /640 m.*5º/ }).count(), 1);
+  await select.selectOption('fita-1');
+  assert.equal(await page.locator('#marks span').count(), 11);
+  await page.getByLabel('Quantos centímetros indica o início do trecho?').fill('130');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'answer');
+  await answer.fill('1,3501');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#comparison').isVisible(), false);
+  await answer.fill('1,350000');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#comparison').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'compare-title');
+  assert.equal(await page.locator('#submit').isVisible(), false);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'other');
+  await select.selectOption('feira-colecoes');
+  for (const id of ['alternate', 'ruler', 'comparison', 'context'])
+    assert.equal(await page.locator('#' + id).isVisible(), false);
+  assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  await page.close();
+});
+
+test('a reta, os dois caminhos e a comparação ficam legíveis em retrato e paisagem', async () => {
+  const page = await browser.newPage();
+  await page.goto(url);
+  for (const [width, height] of [
+    [320, 720],
+    [390, 844],
+    [568, 320],
+    [820, 1180],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByLabel('Escolha uma situação').selectOption('fita-1');
+    await page.getByLabel('Voltar a partir do fim').check();
+    for (const name of ['reta', 'comparacao']) {
+      if (name === 'comparacao') {
+        await page.getByLabel('Quantos centímetros indica o fim do trecho?').fill('140');
+        await page.getByLabel('Quantos intervalos separam a marca do fim?').fill('5');
+        await page.locator('#submit').click();
+        await page.locator('#answer').fill('1.35');
+        await page.locator('#submit').click();
+        assert.equal(await page.locator('#comparison').isVisible(), true);
+      }
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        false,
+        `${name} ${width}×${height}`,
+      );
+      const small = await page
+        .locator('button:visible, select, summary, .choice:visible, input:visible:not([type=radio])')
+        .evaluateAll((elements) =>
+          elements
+            .filter((element) => {
+              const { width, height } = element.getBoundingClientRect();
+              return width < 48 || height < 48;
+            })
+            .map((element) => element.outerHTML),
+        );
+      assert.deepEqual(small, []);
+      if (process.env.APRINCAR_PREVIEW_SCREENSHOTS)
+        await page.screenshot({
+          path: join(process.env.APRINCAR_PREVIEW_SCREENSHOTS, `${name}-${width}x${height}.png`),
+          fullPage: true,
+        });
+    }
+    await page.getByLabel('Escolha uma situação').selectOption('mudas-1');
+  }
+  await page.close();
+});
+
+test('os 48 percursos preenchem os controles corretos e oferecem comparação e transferência', async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } });
+  await page.goto(url);
+  // Exercício do DOM com os gabaritos do Node, complementar aos gestos e ao teclado acima.
+  const totals = await page.evaluate((examples) => {
+    const get = (id) => document.getElementById(id);
+    const select = get('situation');
+    let completed = 0;
+    for (const [id, answer, strategies] of examples) {
+      for (const [key, steps] of Object.entries(strategies)) {
+        select.value = id.replace(/-2$/, '-1');
+        select.dispatchEvent(new Event('change'));
+        if (id.endsWith('-2')) get('alternate').click();
+        const radio = document.querySelector(`input[value="${key}"]`);
+        radio.click();
+        const fields = get('plan-fields').querySelectorAll('[data-strategy-panel]:not([hidden]) input');
+        if (fields.length !== Object.keys(steps).length) throw new Error(`${id} · ${key} · campos`);
+        fields.forEach((field, index) => {
+          field.value = Object.values(steps)[index];
+        });
+        get('submit').click();
+        if (get('answer-area').hidden) throw new Error(`${id} · ${key} · plano`);
+        get('answer').value = answer;
+        get('submit').click();
+        if (get('comparison').hidden || !get('compare').textContent || !get('transfer').textContent)
+          throw new Error(`${id} · ${key} · conferência`);
+        if (document.documentElement.scrollWidth > innerWidth) throw new Error(`${id} · ${key} · largura`);
+        completed++;
+      }
+    }
+    return completed;
+  }, casos);
+  assert.equal(totals, 48);
   await page.close();
 });

@@ -1,4 +1,5 @@
 import { avaliar, situacoes } from './desafios.mjs';
+import { avaliarPercurso, percursos } from './percursos.mjs';
 
 const get = (id) => document.getElementById(id);
 const form = get('form');
@@ -155,11 +156,42 @@ function readFields(fields) {
     ]),
   );
 }
+function renderRuler(reta) {
+  const ruler = get('ruler');
+  ruler.hidden = !reta;
+  if (!reta) return;
+  const { inicio, fim, intervalos, marca } = reta;
+  ruler.setAttribute(
+    'aria-label',
+    `Reta de ${inicio} a ${fim} com ${intervalos} intervalos iguais. Marca no fim do ${marca}º intervalo a partir da esquerda.`,
+  );
+  get('start').textContent = inicio;
+  get('end').textContent = fim;
+  get('marks').replaceChildren();
+  for (let i = 0; i <= intervalos; i++) {
+    const tick = document.createElement('span');
+    if (i === marca) tick.className = 'marked';
+    get('marks').append(tick);
+  }
+}
+function clearFeedback() {
+  feedback.textContent = '';
+  get('comparison').hidden = true;
+  get('submit').hidden = false;
+}
 function setup() {
   stage = 1;
-  feedback.textContent = '';
   get('problem-title').textContent = definition.title;
-  get('problem').textContent = situacoes.find((item) => item.id === definition.id).enunciado;
+  get('problem').textContent =
+    definition.enunciado ?? situacoes.find((item) => item.id === definition.id).enunciado;
+  get('variant').hidden = !definition.ano;
+  get('support').hidden = !definition.ano;
+  get('support').open = false;
+  if (definition.ano) {
+    get('context').textContent = `${definition.ano}º ano · Variação ${definition.variante} de 2`;
+    get('readiness').textContent = definition.requisito;
+  }
+  renderRuler(definition.reta);
   get('strategies').replaceChildren();
   get('plan-fields').replaceChildren();
   get('answer-area').replaceChildren();
@@ -188,6 +220,7 @@ function setupAnswer() {
   answerInputs = makeFields(get('answer-area'), specs, 'answer');
 }
 function render() {
+  clearFeedback();
   const planning = stage === 1;
   get('progress').textContent = planning ? 'Etapa 1 de 2 · Planejar' : 'Etapa 2 de 2 · Conferir';
   get('strategy-fields').hidden = !planning;
@@ -198,9 +231,9 @@ function render() {
   get('back').hidden = planning;
   get('restart').hidden = planning;
 }
+form.addEventListener('input', clearFeedback);
 form.addEventListener('change', (event) => {
   if (event.target.name === 'strategy') {
-    feedback.textContent = '';
     setupAnswer();
     render();
   }
@@ -214,8 +247,14 @@ form.addEventListener('submit', (event) => {
       feedback.textContent = 'Preencha os campos com números inteiros de 0 a 10000.';
       return;
     }
+    if (definition.ano) {
+      const plan = avaliarPercurso(definition.id, { estrategia: strategy(), passos });
+      if (plan.etapa !== 'planejada') {
+        feedback.textContent = plan.dica;
+        return;
+      }
+    }
     stage = 2;
-    feedback.textContent = '';
     render();
     get('answer').focus();
     return;
@@ -224,30 +263,64 @@ form.addEventListener('submit', (event) => {
   let resposta;
   if (definition.id === 'reta-fracao') resposta = strategy() === 'decimal' ? answers.decimal : answers;
   else resposta = answers.resposta;
-  const result = avaliar(definition.id, { estrategia: strategy(), passos, resposta });
+  const evaluate = definition.ano ? avaliarPercurso : avaliar;
+  const result = evaluate(definition.id, { estrategia: strategy(), passos, resposta });
   feedback.textContent = result.dica;
+  if (result.comparacao) {
+    get('compare').textContent = result.comparacao;
+    get('transfer').textContent = definition.transferencia;
+    get('comparison').hidden = false;
+    get('submit').hidden = true;
+    get('compare-title').focus();
+  }
   if (result.etapa === 'processo') feedback.textContent += ' Você pode voltar à estratégia e alterá-la.';
 });
 get('back').addEventListener('click', () => {
   stage = 1;
-  feedback.textContent = '';
   render();
   const first = planInputs.get(strategy())[0];
   (first.input || first.inputs[0]).focus();
 });
-get('restart').addEventListener('click', () => {
+function restart() {
   setup();
   get('problem-title').focus();
+}
+get('restart').addEventListener('click', restart);
+get('other').addEventListener('click', () => {
+  const other = form.querySelector('input[name="strategy"]:not(:checked)');
+  other.checked = true;
+  stage = 1;
+  setupAnswer();
+  render();
+  other.focus();
 });
-for (const item of definitions) {
-  const option = document.createElement('option');
-  option.value = item.id;
-  option.textContent = item.title;
-  get('situation').append(option);
+get('alternate').addEventListener('click', () => {
+  definition = percursos.find(
+    (item) => item.grupo === definition.grupo && item.variante !== definition.variante,
+  );
+  restart();
+});
+function addGroup(label, items) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  for (const item of items) {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = item.title;
+    group.append(option);
+  }
+  get('situation').append(group);
+}
+addGroup('Coleção inicial', definitions);
+for (const ano of [3, 4, 5]) {
+  addGroup(
+    `${ano}º ano`,
+    percursos.filter((item) => item.ano === ano && item.variante === 1),
+  );
 }
 get('situation').addEventListener('change', () => {
-  definition = definitions.find((item) => item.id === get('situation').value);
-  setup();
-  get('problem-title').focus();
+  const id = get('situation').value;
+  definition = definitions.find((item) => item.id === id) ?? percursos.find((item) => item.id === id);
+  restart();
 });
 setup();

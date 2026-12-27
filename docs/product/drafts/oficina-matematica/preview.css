@@ -156,7 +156,8 @@ button {
   background: #fff;
   color: #1745a5;
 }
-button[type='submit'] {
+button[type='submit'],
+#other {
   background: #1d4ed8;
   color: #fff;
 }
@@ -181,15 +182,19 @@ details[open] summary::before {
 details p {
   margin: 0 0 8px;
 }
+#feedback:empty {
+  margin: 0;
+}
 #feedback {
-  min-height: 1.5em;
+  min-height: 1px;
   color: #163b80;
   font-weight: 650;
 }
 button:focus-visible,
 input:focus-visible,
 summary:focus-visible,
-h2:focus-visible {
+h2:focus-visible,
+h3:focus-visible {
   outline: 3px solid #245cf6;
   outline-offset: 3px;
 }
@@ -230,4 +235,99 @@ select {
 select:focus-visible {
   outline: 3px solid #245cf6;
   outline-offset: 3px;
+}
+fieldset {
+  min-width: 0;
+}
+#plan-fields label {
+  display: block;
+}
+#plan-fields label + label {
+  margin-top: 16px;
+}
+.choice:has(input:checked) {
+  border-color: #1d4ed8;
+  background: #eef5ff;
+}
+#variant,
+#limits,
+#marks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#variant {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #dce8f7;
+}
+#context {
+  margin: 0;
+  font-weight: 700;
+}
+#ruler {
+  margin: 20px 0;
+  padding: 24px 16px 12px;
+  border-radius: 12px;
+  background: #eef5ff;
+  color: #163b80;
+}
+#limits {
+  margin-top: 10px;
+  font-weight: 700;
+}
+#marks {
+  position: relative;
+  height: 24px;
+}
+#marks::before {
+  content: '';
+  position: absolute;
+  inset: 11px 0;
+  background: currentColor;
+}
+#marks span {
+  width: 2px;
+  height: 14px;
+  background: currentColor;
+}
+#marks .marked {
+  position: relative;
+  height: 24px;
+  box-shadow: 0 0 0 1px #1d4ed8;
+  background: #1d4ed8;
+}
+#marks .marked::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  background: #1d4ed8;
+  border-radius: 50%;
+}
+#comparison {
+  background: #eef5ff;
+  border-radius: 16px;
+  padding: 16px;
+}
+#comparison h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+#comparison p {
+  margin: 4px 0 0;
+}
+#other {
+  margin: 12px 0 20px;
+}
+@media (max-width: 480px) {
+  button,
+  select {
+    width: 100%;
+  }
 }
