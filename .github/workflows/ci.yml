@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,7 +47,23 @@ jobs:
       - run: npm run verify:official
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Build the pinned 1.1.20 PWA for the real A → B → A test
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=95fcd6602923159b430c93b8040d41d5c9c14cb9
+          git merge-base --is-ancestor "$baseline" HEAD
+          previous="$RUNNER_TEMP/aprincar-pwa-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$previous"
+          git archive "$baseline" | tar -x -C "$previous"
+          cd "$previous"
+          npm ci
+          npm run build
+          test -s apps/app/dist/sw.js
       - name: Verify offline in the built PWA
+        env:
+          APRINCAR_RELEASE_A_DIR: ${{ runner.temp }}/aprincar-pwa-${{ github.run_id }}-${{ github.run_attempt }}/apps/app/dist
+          APRINCAR_RELEASE_B_DIR: ${{ github.workspace }}/apps/app/dist
         run: npx playwright test --config playwright.pwa.config.ts --max-failures=1
       - name: Semantic and responsive E2E
         run: npm run test:e2e

@@ -14,3 +14,7 @@ A primeira tentativa verificou por engano o hash do manifesto formatado em vez d
 Para reproduzir, mantenha builds independentes e informe seus diretórios `apps/app/dist` em `APRINCAR_RELEASE_A_DIR` e `APRINCAR_RELEASE_B_DIR`; execute `npx playwright test --config=playwright.pwa.config.ts real-release-migration.spec.ts`. O servidor local do teste usa a porta 4213. Os diretórios precisam conter os arquivos reais de cada build, sem substituir `sw.js`, registry, manifesto ou HTML por marcadores sintéticos.
 
 Este ensaio não verifica ZIP de release, cabeçalhos Cloudflare/Worker, quota durante a migração, instalação em aparelho físico, WebKit ou todos os jogos. O teste usa localhost e cabeçalhos simples de cache, sem deploy; nenhuma aprovação de release é inferida. A etapa 47 permanece aberta até reunir os critérios restantes no candidato final.
+
+## CI e referência de comparação
+
+O job de verificação constrói a versão 1.1.20 a partir do ancestral `95fcd6602923159b430c93b8040d41d5c9c14cb9` em uma pasta temporária separada. Entrega ao Playwright os dois diretórios compilados. A falta desse ancestral interrompe o job. Ao integrar por squash ou trocar a referência, garanta que a revisão de comparação continue acessível no histórico e confira novamente os três hashes. No ensaio local de 27/12, a cópia extraída com `git archive` e a árvore isolada anterior produziram os mesmos bytes para registry, service worker e HTML, conforme `aprincar-audit/integral/ci45/hashes`. O CI remoto da integração continua pendente.
