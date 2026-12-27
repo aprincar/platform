@@ -359,3 +359,5 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - Uma instalação isolada encontrou `ENOSPC` por escassez de inodes em `/tmp`. A revisão automática rejeitou a remoção das dependências temporárias proposta pela frente; os diretórios foram preservados e a frente continuou em outro filesystem, sem contornar a rejeição. Monitorar capacidade para próximas execuções.
 
 - No código de `05f4f75`, a build integrada passou; os cenários de perda/restauração do contexto e WebGL indisponível passaram 2/2, e o cenário responsivo do gerenciador passou 1/1, em Chromium sandbox. Logs `/projetos/kiver/aprincar-audit/integrado-05f4f75/`. O cenário visual inclui teclado e download/remoção; não substitui teste com leitor real ou WebKit.
+
+- No código de `05f4f75`, atualização por mudança de integridade, recuperação de quota e intenção/remoção concorrente passaram 3/3 em Chromium com Vite dev e polling (`/projetos/kiver/aprincar-audit/integrado-05f4f75/offline.log`). A troca entre versões no teste de intenção usa manifesto sintético; releases reais e WebKit permanecem pendentes.
