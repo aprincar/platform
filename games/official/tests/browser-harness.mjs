@@ -176,7 +176,7 @@ function hostPrelude(options = {}) {
     '    const channel = new MessageChannel();',
     '    channel.port1.onmessage = (event) => {',
     '      const message = event.data;',
-    '      host.events.push({ type: message && message.type, payload: message && message.payload || null });',
+    '      host.events.push({ type: message && message.type, requestId: message && message.requestId || null, payload: message && message.payload || null });',
     '      if (!message || !message.requestId) return;',
     '      const payload = message.payload || {};',
     '      if (message.type === "storage.set") { host.storage[payload.key] = payload.value; respond(channel.port1, message, { saved: true }); return; }',

@@ -67,6 +67,42 @@ async function waitForEvidenceCount(page, count) {
   }, { label: page.slug + ': evidence count=' + count });
 }
 
+function assertMutationDeliveries(events, type, silent) {
+  const requests = events.filter(event => event.type === type);
+  assert.equal(requests.length, silent ? 2 : 1);
+  assert.ok(requests[0].requestId, `${type}: request ID missing`);
+  if (silent) {
+    assert.equal(requests[1].requestId, requests[0].requestId, `${type}: retry must reuse the request ID`);
+    assert.deepEqual(requests[1].payload, requests[0].payload, `${type}: retry must preserve the attempt`);
+  }
+}
+
+async function waitForNextRound(page, prior, touch = false) {
+  let continuedAfterBreak = false;
+  return waitFor(async () => {
+    const state = await page.state();
+    if (state.level > prior && state.inputReady) {
+      assert.equal(state.level, prior + 1, 'continuation must not skip a level');
+      if (prior % 3 === 0) assert.equal(continuedAfterBreak, true, 'the third success must offer a choice');
+      return state;
+    }
+    const button = await page.client.evaluate(`(() => {
+      const element = document.querySelector('dialog[open] [data-action="continue"]');
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+    if (button) {
+      assert.equal(state.inputReady, false, 'the game must wait for the voluntary choice');
+      assert.equal((await page.host()).storage['round-progress:v1'].nextLevel, prior + 1);
+      continuedAfterBreak = true;
+      if (touch) await touchTap(page.client, button);
+      else await mouseTap(page.client, button);
+    }
+    return false;
+  }, { label: `${page.slug}: next round after voluntary choice`, timeoutMs: 12000 });
+}
+
 async function assertEvidence(page, result) {
   await waitFor(async () => {
     const payloads = await evidencePayloads(page);
@@ -111,8 +147,9 @@ await scenario('Counting Animals: unconfirmed reward does not advance', async ()
       assert.equal(state.level, initial.level);
       assert.notEqual(state.lastResult, 'success');
       const events = (await page.host()).events;
-      assert.equal(events.filter(event => event.type === 'reward.request').length, 1);
-      assert.equal(events.filter(event => event.type === 'evidence.submit').length, 1);
+      assertMutationDeliveries(events, 'reward.request', rewardResponse === false);
+      assertMutationDeliveries(events, 'evidence.submit', false);
+      assert.equal(events.filter(event => event.type === 'storage.advanceLevel').length, 0);
     });
   }
 });
@@ -129,7 +166,8 @@ await scenario('Counting Animals: evidence rejection or silence never reports su
       assert.notEqual(state.lastResult, 'success');
       const events = (await page.host()).events;
       assert.equal(events.filter(event => event.type === 'reward.request').length, 0);
-      assert.equal(events.filter(event => event.type === 'evidence.submit').length, 1);
+      assertMutationDeliveries(events, 'evidence.submit', evidenceResponse === false);
+      assert.equal(events.filter(event => event.type === 'storage.advanceLevel').length, 0);
     });
   }
 });
@@ -141,10 +179,7 @@ await scenario('Conte os Bichos: pista real em escolha e comparação', async ()
       while (state.level < level) {
         const prior = state.level;
         await mouseTap(page.client, choiceTarget(state, state.challenge.answer));
-        state = await waitFor(async () => {
-          const next = await page.state();
-          return next.level > prior && next.inputReady && next;
-        }, { label: 'counting-animals: advance to comparison' });
+        state = await waitForNextRound(page, prior);
       }
       const priorCount = (await evidencePayloads(page)).length;
       const wrong = wrongChoice(state);
@@ -509,10 +544,8 @@ await scenario('Trem dos Padroes: attempts, assistance, drag e reset por rodada'
 await scenario('Trem dos Padroes: AB e ABC produzem evidencia da habilidade correspondente', async () => {
   await withGame('pattern-play', { touch: true, viewport: { width: 390, height: 844, mobile: true } }, async (page) => {
     for (let level = 1; level <= 5; level++) {
-      const state = await waitFor(async () => {
-        const current = await page.state();
-        return current.level === level && current.inputReady ? current : false;
-      }, { label: 'pattern progression level ' + level, timeoutMs: 8000 });
+      const state = level === 1 ? await waitForInputReady(page) : await waitForNextRound(page, level - 1, true);
+      assert.equal(state.level, level);
       assert.equal(state.challenge.motif.length, level < 5 ? 2 : 3);
       await touchTap(page.client, targetCenter(targetBy(state, 'choice', state.challenge.answer)));
       const events = await waitForEvidenceCount(page, level);
@@ -849,8 +882,9 @@ await scenario('Formas no Espaco 3D: recompensa não confirmada impede avanço',
         assert.equal(state.level, initial.level);
         assert.notEqual(state.lastResult, 'success');
         const host = await page.host();
-        assert.equal(host.events.filter(event => event.type === 'reward.request').length, 1);
-        assert.equal(host.events.filter(event => event.type === 'evidence.submit').length, 1);
+        assertMutationDeliveries(host.events, 'reward.request', rewardResponse === false);
+        assertMutationDeliveries(host.events, 'evidence.submit', false);
+        assert.equal(host.events.filter(event => event.type === 'storage.advanceLevel').length, 0);
       },
     );
   }
@@ -871,7 +905,8 @@ await scenario('Formas no Espaco 3D: evidence rejection or silence never awards 
       await mouseTap(page.client, targetCenter(state.targets.find(t => t.value === state.challenge.answer)));
       assert.equal((await page.state()).evidenceStatus, 'unconfirmed');
       const events = (await page.host()).events;
-      assert.equal(events.filter(e => e.type === 'evidence.submit').length, 1);
+      assertMutationDeliveries(events, 'evidence.submit', evidenceResponse === false);
+      assert.equal(events.filter(e => e.type === 'storage.advanceLevel').length, 0);
       assert.equal(events.filter(e => e.type === 'reward.request').length, 0);
     });
   }
