@@ -371,10 +371,11 @@
       this.gameFeedback?.removeAttribute('data-result');
       this.statusText.setText('Guardando resposta...');
       try {
-        await this.recordEvidence(ok, metadata);
+        const evidence = await this.recordEvidence(ok, metadata);
         if (ok) {
+          if (typeof evidence?.evidenceId !== 'string' || !evidence.evidenceId) throw new Error('Evidence proof missing');
           this.updateState({ rewardStatus: 'pending' });
-          const reward = await aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2 });
+          const reward = await aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2, proofVersion: 2, evidenceId: evidence.evidenceId });
           if (!reward?.id && reward?.granted !== true) throw new Error('Reward acknowledgement missing');
         }
       } catch (error) {

@@ -103,6 +103,14 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
       return { ok: true };
     }
     case 'reward.request':
+      if (
+        (payload.proofVersion !== undefined || payload.evidenceId !== undefined) &&
+        (payload.proofVersion !== 2 ||
+          typeof payload.evidenceId !== 'string' ||
+          payload.evidenceId.length === 0 ||
+          payload.evidenceId.length > 128)
+      )
+        return { ok: false, error: 'reward evidence proof is invalid' };
       if (payload.amount !== undefined && !finiteInRange(payload.amount, 1, 50))
         return { ok: false, error: 'reward amount must be finite between 1 and 50' };
       if (

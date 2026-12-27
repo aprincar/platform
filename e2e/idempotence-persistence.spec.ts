@@ -36,7 +36,12 @@ test('retries survive service recreation and concurrent delivery without duplica
       new Function('return import("/src/game-services.ts")') as () => Promise<any>
     )();
     const gameId = 'aprincar.counting-animals';
-    const manifest = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
+    const manifest = {
+      id: gameId,
+      version: '1.1.4',
+      contributes: { skills: ['math.counting.1-10'] },
+      permissions: [],
+    };
     const first = createGameServices(profile.id, gameId, 'official');
     await first.handle({ type: 'session.start' }, manifest);
     const concurrent = createGameServices(profile.id, gameId, 'official');
@@ -127,7 +132,12 @@ test('receipt failure rolls back the mutation and deleting a profile removes its
     )();
     const profile = (await db.profiles.toArray())[0];
     const gameId = 'aprincar.counting-animals';
-    const manifest = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
+    const manifest = {
+      id: gameId,
+      version: '1.1.4',
+      contributes: { skills: ['math.counting.1-10'] },
+      permissions: [],
+    };
     const service = createGameServices(profile.id, gameId, 'official');
     await service.handle({ type: 'session.start' }, manifest);
     const message = {
@@ -192,7 +202,12 @@ test('a saved acknowledgement can be recovered after a browser reload', async ({
         new Function('return import("/src/game-services.ts")') as () => Promise<any>
       )();
       const gameId = 'aprincar.counting-animals';
-      const manifest = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
+      const manifest = {
+        id: gameId,
+        version: '1.1.4',
+        contributes: { skills: ['math.counting.1-10'] },
+        permissions: [],
+      };
       const service = createGameServices('idempotence-profile', gameId, 'official');
       if (startSession) await service.handle({ type: 'session.start' }, manifest);
       return service.handle(

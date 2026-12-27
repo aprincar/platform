@@ -121,6 +121,8 @@ export interface SkillState {
 
 export interface RewardEvent {
   id: string;
+  /** Present only when this reward was bound to a confirmed v2 evidence event. */
+  evidenceId?: string;
   profileId: string;
   gameId: string;
   reason: string;

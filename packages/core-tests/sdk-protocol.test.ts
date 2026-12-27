@@ -124,3 +124,25 @@ test('evidence must declare a result, and legacy cues are normalized conservativ
   });
   assert.throws(() => normalizeEvidenceOutcome({}), /explicit/);
 });
+
+test('validates explicit reward evidence proofs without changing the legacy payload', () => {
+  assert.equal(
+    protocol.validateGameMessagePayload({ type: 'reward.request', payload: { amount: 1 } }).ok,
+    true,
+  );
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'reward.request',
+      payload: { amount: 1, proofVersion: 2, evidenceId: 'proof-id' },
+    }).ok,
+    true,
+  );
+  for (const payload of [
+    { proofVersion: 2 },
+    { evidenceId: 'proof-id' },
+    { proofVersion: 1, evidenceId: 'proof-id' },
+    { proofVersion: 2, evidenceId: '' },
+    { proofVersion: 2, evidenceId: 'x'.repeat(129) },
+  ])
+    assert.equal(protocol.validateGameMessagePayload({ type: 'reward.request', payload }).ok, false);
+});

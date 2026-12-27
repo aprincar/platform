@@ -436,7 +436,8 @@
       });
       if (response?.accepted !== true) throw new Error('Evidence acknowledgement missing');
       if (ok) {
-        const reward = await aprincar.rewards.request({ reason: 'geometry-3d', amount: 2 });
+        if (typeof response.evidenceId !== 'string' || !response.evidenceId) throw new Error('Evidence proof missing');
+        const reward = await aprincar.rewards.request({ reason: 'geometry-3d', amount: 2, proofVersion: 2, evidenceId: response.evidenceId });
         if (!reward?.id && reward?.granted !== true) throw new Error('Reward acknowledgement missing');
       }
     } catch (error) {

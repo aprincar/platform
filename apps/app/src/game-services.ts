@@ -69,7 +69,9 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   p.attempts,
                   p.metadata,
                 ]
-              : [message.type, p.reason, p.amount],
+              : p.proofVersion === 2
+                ? [message.type, p.reason, p.amount, p.proofVersion, p.evidenceId]
+                : [message.type, p.reason, p.amount],
           )
         : '';
       const getReceipt = async () => {
@@ -165,7 +167,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                     .toArray();
                   await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
                 }
-                const response = { accepted: true, affectsProgress: ev.result !== 'observed' };
+                const response = {
+                  accepted: true,
+                  affectsProgress: ev.result !== 'observed',
+                  evidenceId: ev.id,
+                };
                 await saveReceipt(response);
                 return response;
               },
@@ -186,25 +192,63 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           let budgetReserved = false;
           const currentSession = sessionId;
           return db
-            .transaction('rw', [db.profiles, db.sessions, db.rewards, db.mutationReceipts], async () => {
-              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-              const prior = await getReceipt();
-              if (prior) return prior.response;
-              if (!currentSession) throw new Error('Start a session before requesting a reward');
-              const session = await db.sessions.get(currentSession);
-              if (
-                !session ||
-                session.endedAt ||
-                session.profileId !== profileId ||
-                session.extensionId !== gameId
-              )
-                throw new Error('Reward requires an active session for this profile and game');
-              budget.consume('reward');
-              budgetReserved = true;
-              await db.rewards.add(event);
-              await saveReceipt(event);
-              return event;
-            })
+            .transaction(
+              'rw',
+              [db.profiles, db.sessions, db.evidence, db.rewards, db.mutationReceipts],
+              async () => {
+                if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+                const legacyVersions = new Set(['1.1.0', '1.1.1', '1.1.2', '1.1.3', '1.1.4']);
+                const requiresProof = manifest.version === '1.1.5';
+                if (!requiresProof && !legacyVersions.has(manifest.version))
+                  throw new Error('Unrecognized official reward contract');
+                if (requiresProof && p.proofVersion !== 2)
+                  throw new Error('Reward evidence proof is required');
+                const prior = await getReceipt();
+                if (prior) return prior.response;
+                if (!currentSession) throw new Error('Start a session before requesting a reward');
+                const session = await db.sessions.get(currentSession);
+                if (
+                  !session ||
+                  session.endedAt ||
+                  session.profileId !== profileId ||
+                  session.extensionId !== gameId
+                )
+                  throw new Error('Reward requires an active session for this profile and game');
+                if (p.proofVersion === 2) {
+                  const evidence = await db.evidence.get(p.evidenceId);
+                  if (
+                    !evidence ||
+                    evidence.profileId !== profileId ||
+                    evidence.gameId !== gameId ||
+                    evidence.trust !== 'official' ||
+                    !['success', 'observed'].includes(evidence.result)
+                  )
+                    throw new Error('Reward evidence is not eligible');
+                  if (evidence.sessionId !== currentSession) {
+                    const origin = await db.sessions.get(evidence.sessionId);
+                    if (
+                      !origin ||
+                      !origin.endedAt ||
+                      origin.profileId !== profileId ||
+                      origin.extensionId !== gameId
+                    )
+                      throw new Error('Reward evidence belongs to an active or unavailable session');
+                  }
+                  const claimed = await db.rewards
+                    .where('profileId')
+                    .equals(profileId)
+                    .filter((reward) => reward.evidenceId === evidence.id)
+                    .first();
+                  if (claimed) throw new Error('Evidence has already received a reward');
+                  event.evidenceId = evidence.id;
+                }
+                budget.consume('reward');
+                budgetReserved = true;
+                await db.rewards.add(event);
+                await saveReceipt(event);
+                return event;
+              },
+            )
             .catch((error: unknown) => {
               if (budgetReserved) budget.release('reward');
               throw error;

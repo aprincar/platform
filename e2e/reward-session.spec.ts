@@ -10,7 +10,12 @@ test('new reward requires an active game session while a saved acknowledgement c
     const { createGameServices } = await load('/src/game-services.ts');
     const profileId = 'reward-session-profile';
     const gameId = 'aprincar.counting-animals';
-    const manifest = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
+    const manifest = {
+      id: gameId,
+      version: '1.1.4',
+      contributes: { skills: ['math.counting.1-10'] },
+      permissions: [],
+    };
     await db.profiles.add({
       id: profileId,
       name: 'Teste',

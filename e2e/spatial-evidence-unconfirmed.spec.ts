@@ -115,3 +115,54 @@ test('3D recovers one lost acknowledgement by retrying without duplicate evidenc
   });
   expect(counts).toEqual({ evidence: 1, rewards: 1 });
 });
+
+test('3D does not claim success when an older host acknowledgement has no evidence proof', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const original = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message: unknown, ...args: unknown[]) {
+      const value = message as {
+        type?: string;
+        ok?: boolean;
+        payload?: { accepted?: boolean; evidenceId?: string };
+      };
+      if (value?.type === 'host.response' && value.ok && value.payload?.accepted === true) {
+        const payload = { ...value.payload };
+        delete payload.evidenceId;
+        return Reflect.apply(original, this, [{ ...value, payload }, ...args]);
+      }
+      return Reflect.apply(original, this, [message, ...args]);
+    } as typeof original;
+  });
+  await completeOnboarding(page, 'Teste');
+  const { frame } = await openGame(page, 'aprincar.space-shapes-3d', 'Formas no Espaço 3D');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  await clickCanvasTarget(
+    page,
+    frame,
+    state.targets.find((target) => target.value === state.challenge.answer)!,
+  );
+  await expect(frame.getByRole('status')).toContainText('Registro não confirmado');
+  expect((await getGameState(frame)).level).toBe(1);
+  expect((await getGameState(frame)).inputReady).toBe(false);
+  const counts = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const count = (name: string) =>
+      new Promise<number>((resolve, reject) => {
+        const request = db.transaction(name, 'readonly').objectStore(name).count();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const result = { evidence: await count('evidence'), rewards: await count('rewards') };
+    db.close();
+    return result;
+  });
+  expect(counts).toEqual({ evidence: 1, rewards: 0 });
+});

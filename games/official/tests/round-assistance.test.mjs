@@ -60,11 +60,11 @@ test('a real choice cue starts only after rendering and clears for the next roun
 });
 
 test('success remains pending until both acknowledgements arrive', async () => {
-  let acceptEvidence, acceptReward;
+  let acceptEvidence, acceptReward, rewardPayload;
   const evidence = new Promise(resolve => { acceptEvidence = resolve; });
   const reward = new Promise(resolve => { acceptReward = resolve; });
   const window = { APRINCAR_GAME_CONFIG: { mode: 'test' }, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} }, setTimeout() { throw new Error('must not advance before confirmation'); } };
-  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: { evidence: { submit: () => evidence }, rewards: { request: () => reward } }, console });
+  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: { evidence: { submit: () => evidence }, rewards: { request: payload => { rewardPayload = payload; return reward; } } }, console });
   const scene = new window.AprincarBaseScene();
   const messages = [];
   scene.statusText = { setText: value => messages.push(value) };
@@ -74,8 +74,10 @@ test('success remains pending until both acknowledgements arrive', async () => {
   const pending = scene.submitResult(true);
   assert.equal(messages.at(-1), 'Guardando resposta...');
   assert.equal(scene.stars, 0);
-  acceptEvidence({ accepted: true });
+  acceptEvidence({ accepted: true, evidenceId: 'confirmed-evidence' });
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(rewardPayload.evidenceId, 'confirmed-evidence');
+  assert.equal(rewardPayload.proofVersion, 2);
   assert.equal(scene.stars, 0);
   acceptReward(null);
   assert.equal(await pending, false);
@@ -84,8 +86,8 @@ test('success remains pending until both acknowledgements arrive', async () => {
   assert.equal(messages.at(-1), 'Registro não confirmado. Saia e tente de novo.');
 });
 
-test('rejected or missing evidence does not report success or ask for reward', async () => {
-  for (const evidenceResponse of [Promise.reject(new Error('offline')), Promise.resolve({ demo: true })]) {
+test('rejected evidence or an acknowledgement without proof never reports success or asks for reward', async () => {
+  for (const evidenceResponse of [Promise.reject(new Error('offline')), Promise.resolve({ demo: true }), Promise.resolve({ accepted: true })]) {
     let rewardRequests = 0;
     const window = { APRINCAR_GAME_CONFIG: {}, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} } };
     vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: { evidence: { submit: () => evidenceResponse }, rewards: { request: () => { rewardRequests++; } } }, console });
