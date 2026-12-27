@@ -1,4 +1,11 @@
-import { useTransition, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useTransition,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
@@ -748,6 +755,20 @@ export function GameExitDialog({
   onCancel: () => void;
 }) {
   const [leaving, startLeaving] = useTransition();
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // An exit request from the sandbox arrives through a MessagePort.
+    // Capture the opener before the dialog autofocus runs. A passive
+    // effect can already see the cancel button instead of the iframe.
+    const active = document.activeElement;
+    opener.current = opened && active instanceof HTMLElement ? active : null;
+  }, [opened]);
+  const cancel = () => {
+    if (leaving) return;
+    const target = opener.current;
+    onCancel();
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  };
   const confirm = (button: HTMLButtonElement) => {
     if (leaving) return;
     startLeaving(async () => {
@@ -763,7 +784,8 @@ export function GameExitDialog({
   return (
     <Modal
       opened={opened}
-      onClose={onCancel}
+      onClose={cancel}
+      returnFocus={false}
       closeOnEscape={!leaving}
       centered
       title="Quer sair do jogo agora?"
@@ -780,7 +802,7 @@ export function GameExitDialog({
         {leaving && <span style={{ gridArea: '1 / 1' }}>Saindo do jogo…</span>}
       </Text>
       <Group justify="flex-end" mt="lg">
-        <Button mih={44} variant="subtle" color="gray" onClick={onCancel} disabled={leaving} data-autofocus>
+        <Button mih={44} variant="subtle" color="gray" onClick={cancel} disabled={leaving} data-autofocus>
           Continuar jogando
         </Button>
         <Button
