@@ -1,5 +1,11 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 

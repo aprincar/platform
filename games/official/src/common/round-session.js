@@ -32,6 +32,9 @@
       '<button type="button" data-action="exit">Sair da brincadeira</button></div>';
     const style = document.createElement('style');
     style.textContent = '.aprincar-round-break{box-sizing:border-box;width:min(90vw,420px);max-height:90vh;overflow:auto;border:1px solid #dce8f7;border-radius:22px;padding:24px;background:#fff;color:#0f172a;font-family:system-ui,sans-serif;box-shadow:0 20px 55px rgba(37,99,235,.15)}.aprincar-round-break::backdrop{background:rgba(15,23,42,.55)}.aprincar-round-break h2{font-size:24px;line-height:1.2;margin:0 0 12px}.aprincar-round-break p{font-size:16px;line-height:1.45;margin:0 0 18px}.aprincar-round-break .aprincar-break-warning:empty,.aprincar-round-break .aprincar-break-audio-notice:empty{display:none}.aprincar-round-break .aprincar-instruction-replay{min-height:52px;margin:0 0 14px}.aprincar-break-actions{display:flex;flex-wrap:wrap;gap:12px}.aprincar-break-actions button{min-height:52px;flex:1 1 150px;border:2px solid #2563eb;border-radius:12px;background:white;color:#1d4ed8;font:600 16px system-ui;cursor:pointer;padding:8px 16px}.aprincar-break-actions button:focus-visible{outline:3px solid #245cf6;outline-offset:3px}';
+    // In a short embedded viewport the browser may scroll just enough
+    // to show the button, leaving its keyboard focus outline clipped.
+    style.textContent += '@media(max-height:320px){.aprincar-round-break{padding:12px 18px;max-height:calc(100vh - 12px)}.aprincar-round-break h2{font-size:21px;margin-bottom:6px}.aprincar-round-break p{margin-bottom:10px}.aprincar-round-break .aprincar-instruction-replay{margin-bottom:10px}.aprincar-break-actions button{padding:6px 10px;scroll-margin:8px}}';
     document.head.append(style);
     document.body.append(dialog);
     const heading = dialog.querySelector('h2');

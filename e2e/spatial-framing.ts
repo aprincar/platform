@@ -4,7 +4,7 @@ import { clickCanvasTarget, dragCanvasTarget, getGameState, waitForGameInput } f
 type Bounds = { x: number; y: number; right: number; bottom: number; area: number };
 
 // Measure the actually rendered, colored silhouettes, not the clamped hit targets.
-async function silhouettes(page: Page, frame: Frame) {
+export async function silhouettes(page: Page, frame: Frame) {
   await frame.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );

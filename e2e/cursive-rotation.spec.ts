@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 test('a completed cursive stroke survives viewport rotation', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });

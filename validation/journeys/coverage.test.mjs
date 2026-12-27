@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { transferFor } from './transfer.mjs';
 import { investigations } from './investigations.mjs';
 import { atividades } from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
 import { titulos, variantes } from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
@@ -90,6 +91,7 @@ const lab = variantes.map((task) => ({
   variant: task.variante,
   prompt: task.enunciado,
   paths: paths(task),
+  transfer: transferFor(task),
 }));
 
 // The existing browser suite covers real touch, keyboard and geometry.
@@ -307,7 +309,29 @@ function checkPackage({ cards, early, workshop, lab, leituras, investigations, c
     click(task.title);
     change(main.querySelector('select'), task.variant - 1);
     includes(task.prompt);
+    const guide = main.querySelector('.transfer');
+    check(guide && !guide.open, 'year-specific transfer disclosure');
+    const toggle = guide.querySelector('summary');
+    toggle.click();
+    const paper = guide.querySelector('aside[aria-label="Atividade no papel"]');
+    check(
+      paper && !paper.textContent.includes(task.prompt),
+      'paper task is separate from the structured prompt',
+    );
+    for (const line of Object.values(task.transfer))
+      check(paper.innerText.includes(line), 'guide mismatch for ' + task.title);
+    check(
+      !guide.querySelector('input, textarea, [contenteditable]') && guide.innerText.includes('sem nota'),
+      'transfer must stay ungraded',
+    );
+    toggle.click();
     verifyPaths(task.paths, 'Os passos informados e o resultado são coerentes nesta situação.');
+    toggle.click();
+    change(main.querySelector('select'), task.variant % 3);
+    check(
+      !guide.open && !guide.textContent.includes(task.transfer.prompt) && !status(),
+      'new data must clear old guide and feedback',
+    );
     back();
   }
   for (const task of investigations) {

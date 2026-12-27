@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { allowCursivePractice, completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
+import {
+  allowCursivePractice,
+  completeOnboarding,
+  getGameState,
+  openGame,
+  waitForGameInput,
+} from './helpers';
 
 test('pending evidence survives rotation without duplicate writes or lost focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
