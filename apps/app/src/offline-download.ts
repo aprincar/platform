@@ -1,3 +1,4 @@
+import { officialNetwork } from '@aprincar/extension-registry';
 import { db, extensionCacheAdapter, offlineDownloadRevision } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
@@ -6,7 +7,6 @@ const intentPrefix = 'offlineDownloadIntentV1:';
 const intentKey = (id: string) => intentPrefix + id;
 const revisionKey = (id: string) => `offlineDownloadRevisionV1:${id}`;
 const revisionOf = offlineDownloadRevision;
-const network = { fetch: (url: string, options?: { signal?: AbortSignal }) => fetch(url, options) };
 
 // Read two key ranges in the same snapshot before checking an entire catalog.
 // A cache index key can also belong to a legacy download without an intent.
@@ -48,7 +48,7 @@ function guardedManager(entry: RegistryEntry, token: string) {
         });
       },
     },
-    network,
+    officialNetwork,
   );
 }
 

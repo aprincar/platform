@@ -1,3 +1,4 @@
+import { loadOfficialCatalog, loadPublicListing } from './network.ts';
 import type { RegistryEntry, TrustLevel } from '@aprincar/extension-contracts';
 export function mergeRegistries(...registries: RegistryEntry[][]): RegistryEntry[] {
   const map = new Map<string, RegistryEntry>();
@@ -36,4 +37,16 @@ export function mergeChildCatalog(bundled: RegistryEntry[], external: RegistryEn
       })),
   );
   return mergeRegistries(bundled, candidates);
+}
+
+export { officialNetwork, loadOfficialCatalog } from './network.ts';
+
+export async function loadHubCatalog(localUrl: string, additionalUrls: string[], signal: AbortSignal) {
+  const bundled = await loadOfficialCatalog(localUrl, signal);
+  const listings: RegistryEntry[][] = [];
+  for (const url of additionalUrls) {
+    if (signal.aborted) break;
+    listings.push(await loadPublicListing(url, signal));
+  }
+  return mergeChildCatalog(bundled, listings);
 }
