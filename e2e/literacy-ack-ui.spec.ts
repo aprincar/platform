@@ -280,3 +280,54 @@ test('mute changes retain a failed acknowledgement and retry', async ({ page }) 
   expect(calls).toHaveLength(3);
   expect(calls.every((call: any) => call.id === calls[0].id)).toBe(true);
 });
+
+test('context assembly is private, reversible and keeps the answer hidden until success', async ({
+  page,
+  context,
+}, info) => {
+  await context.setOffline(true);
+  await page.setContent(draftHtml);
+  const panel = page.locator('#panel');
+  await page.getByRole('button', { name: 'Jogar sem modelo' }).click();
+  await expect(panel).toHaveAttribute('data-practice', 'literacy.word.assemble-context');
+  await expect(page.locator('#word-model')).toHaveText('');
+  await expect(page.locator('#word-picture')).toHaveAttribute('alt', '');
+  await expect(panel).not.toContainText(/mola/i);
+  await expect(page.locator('#instruction')).toContainText('fio enrolado');
+  for (const size of [
+    { width: 320, height: 720 },
+    { width: 820, height: 1180 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const button of await panel.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+    }
+    await page.screenshot({ path: info.outputPath('context-' + size.width + '.png'), fullPage: true });
+  }
+  const piece = (name: string) => page.getByRole('button', { name, exact: true });
+  await piece('LA').click();
+  await piece('MO').click();
+  await piece('Conferir').click();
+  await expect(page.locator('#word-model')).toHaveText('');
+  await piece('Desfazer').click();
+  await piece('Desfazer').click();
+  await piece('MO').click();
+  await piece('LA').click();
+  await piece('Conferir').click();
+  await expect(page.locator('#word-model')).toHaveText('MOLA');
+  await expect(page.locator('#instruction')).toContainText('no papel');
+  await piece('Próxima palavra').click();
+  await expect(page.locator('#word-model')).toHaveText('');
+  await piece('Usar modelo').click();
+  await expect(panel).toHaveAttribute('data-practice', 'literacy.word.assemble-model');
+  await expect(page.locator('#word-model')).toHaveText('MIMO');
+});
+
+test('context assembly is absent in the assessed candidate', async ({ page }) => {
+  await page.setContent(candidateFixture);
+  await expect(page.locator('#word-model')).toHaveText('MALA');
+  await expect(page.getByRole('button', { name: 'Jogar sem modelo' })).toHaveCount(0);
+});

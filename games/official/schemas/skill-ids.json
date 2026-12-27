@@ -48,5 +48,6 @@
   "writing.cursive.trace",
   "writing.cursive.join",
   "literacy.syllable.sound-match",
-  "literacy.word.assemble-model"
+  "literacy.word.assemble-model",
+  "literacy.word.assemble-context"
 ]

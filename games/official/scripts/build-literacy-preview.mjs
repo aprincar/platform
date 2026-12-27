@@ -13,6 +13,7 @@ const sources = [
   'src/challenges/literacy.mjs',
   'src/common/pedagogical-audio.mjs',
   'src/challenges/literacy-session.mjs',
+  'src/challenges/context-assembly.mjs',
   'src/challenges/literacy-host.mjs',
   'src/challenges/literacy-illustrations.mjs',
   'src/challenges/literacy-evidence.mjs',

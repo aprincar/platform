@@ -25,6 +25,7 @@
     meter.hidden = true;
   }
   let wordIndex = 0;
+  let fromContext = false;
   let listeningIndex = 0;
   let listeningOrder = [];
   let family = catalog.families[0];
@@ -181,14 +182,19 @@
   function showWord(focusPieceId) {
     const item = inFamily(catalog.words)[wordIndex];
     get('heading').textContent = 'Monte a palavra';
-    get('instruction').textContent = 'Encontre as sílabas de ' + item.label + '.';
-    get('word-model').hidden = false;
-    get('word-model').textContent = item.label;
+    const clue = fromContext && !word.state.complete ? contextAssembly.clues[item.id] : null;
+    get('instruction').textContent = clue || (fromContext
+      ? 'Leiam juntos. Depois, escrevam a palavra no papel e inventem uma frase.'
+      : 'Encontre as sílabas de ' + item.label + '.');
+    get('word-model').hidden = Boolean(clue);
+    get('word-model').textContent = clue ? '' : item.label;
+    get('panel').dataset.practice = fromContext ? contextAssembly.skill : literacySkills.word;
     showProgress(wordIndex, inFamily(catalog.words).length);
     const illustration = literacyIllustration(item.id);
     picture.hidden = !illustration;
     if (illustration) picture.src = illustration;
-    picture.alt = item.label;
+    // The adjacent clue is also accessible without the illustration.
+    picture.alt = clue ? '' : item.label;
     slots.hidden = false;
     slots.replaceChildren();
     choices.replaceChildren();
@@ -233,6 +239,17 @@
       });
     }, Boolean(wordPending) || !state.canSubmit);
     confirm.classList.add('primary');
+    // Only the unscored preview may offer the new exercise. Move to a
+    // different target before hiding the model to avoid disclosing it.
+    if (!assessmentEnabled && !state.complete && !state.selected.length && !state.attempts) {
+      button(actions, fromContext ? 'Usar modelo' : 'Jogar sem modelo', () => {
+        fromContext = !fromContext;
+        if (fromContext) wordIndex = (wordIndex + 1) % inFamily(catalog.words).length;
+        startWord();
+        say(fromContext ? 'Use a pista e monte a palavra.' : 'Observe a palavra e escolha as sílabas.');
+        get('heading').focus();
+      });
+    }
     if (state.complete && !wordPending && (!assessmentEnabled || wordConfirmed)) button(actions, 'Próxima palavra', () => {
       wordIndex = (wordIndex + 1) % inFamily(catalog.words).length;
       startWord();
@@ -260,6 +277,10 @@
     listeningEvidencePending = false;
     player.stop();
     mode = next;
+    if (mode !== 'word') {
+      fromContext = false;
+      delete get('panel').dataset.practice;
+    }
     get('panel').dataset.mode = mode;
     get('word-model').hidden = true;
     // Listening starts with the audio control, then the answer choices.

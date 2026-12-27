@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SKILLS, getSkill } from '../skill-graph/src/index.ts';
 
-test('ships a unique, internally consistent 50-skill starter graph', () => {
-  assert.equal(SKILLS.length, 50);
+test('ships a unique, internally consistent 51-skill starter graph', () => {
+  assert.equal(SKILLS.length, 51);
+  const context = getSkill('literacy.word.assemble-context');
+  assert.equal(context?.evidenceMode, 'observational');
+  assert.deepEqual(context?.prerequisites, ['literacy.word.assemble-model']);
+  assert.deepEqual(context?.ageGuidance, { min: 6, max: 8 });
   assert.equal(new Set(SKILLS.map((skill) => skill.id)).size, SKILLS.length);
   for (const skill of SKILLS)
     for (const prerequisite of skill.prerequisites)
