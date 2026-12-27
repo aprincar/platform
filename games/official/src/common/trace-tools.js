@@ -129,24 +129,26 @@
   // pressure, direction, motor diagnosis, or proof of conventional writing.
   function traceMetrics(strokes, paths, tolerance = 0.13) {
     const drawn = segments(strokes || []);
-    const guide = segments(paths.map(stroke => stroke.map(([x,y]) => ({x,y}))));
-    const targets = samplePaths(paths);
-    if (!drawn.length || !guide.length || !targets.length) {
+    const components = paths.map(path => segments([path.map(([x,y]) => ({x,y}))]));
+    const lengths = components.map(lines => lines.reduce((sum, line) => sum + line.length, 0));
+    const guide = components.flatMap((lines, index) => lines.map(line => ({ ...line, index })));
+    if (!drawn.length || !guide.length || lengths.some(length => !length)) {
       return { score: 0, precision: 0, hasInk: drawn.length > 0 };
     }
     const near = (point, lines) => lines.some(({a,b}) => distanceToSegment(point,a,b) <= tolerance);
     // Each separate guide component matters, including small marks such as the dot on i.
     const points = (strokes || []).flat().filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
-    const componentRecall = paths.map(path => {
+    const dotRadius = Math.min(tolerance, 0.08);
+    const componentRecall = paths.map((path, index) => {
       const samples = samplePaths([path]);
-      const component = segments([path.map(([x,y]) => ({x,y}))]);
-      const componentLength = component.reduce((sum, segment) => sum + segment.length, 0);
       // A tap can represent a tiny mark (such as the dot of i), but isolated
       // taps along a long path are not evidence that the path was traced.
-      const dotLike = componentLength <= Math.min(tolerance, 0.08);
-      return samples.filter(point => near(point, drawn) || (dotLike && points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= Math.min(tolerance, 0.08)))).length / samples.length;
+      const dotLike = lengths[index] <= dotRadius;
+      return samples.filter(point => dotLike
+        ? points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= dotRadius)
+        : near(point, drawn)).length / samples.length;
     });
-    const recall = Math.min(...componentRecall);
+    const travel = paths.map(() => 0);
     let tracedLength = 0;
     let closeLength = 0;
     for (const {a,b,length} of drawn) {
@@ -156,14 +158,40 @@
         const t = (i + 0.5) / steps;
         const point = { x: a.x + (b.x-a.x)*t, y: a.y + (b.y-a.y)*t };
         tracedLength += weight;
-        if (near(point, guide)) closeLength += weight;
+        // Credit a piece of ink to just one component. Three horizontal bars
+        // passing near the stem of E cannot supply the stem's missing movement.
+        let nearest = -1;
+        let distance = Infinity;
+        for (const line of guide) {
+          const d = distanceToSegment(point, line.a, line.b);
+          if (d < distance) {
+            nearest = line.index;
+            distance = d;
+          }
+        }
+        if (distance <= tolerance) {
+          closeLength += weight;
+          travel[nearest] += weight;
+        }
       }
     }
+    // Allow several pen lifts, but do not let the tolerance radius turn
+    // many almost stationary taps into a complete line. Dots can be taps.
+    const support = lengths.map((length, i) => {
+      if (length <= dotRadius) return 1;
+      const ratio = travel[i] / length;
+      return ratio ? Math.min(1, 2 * ratio, 1.8 / ratio) : 0;
+    });
     const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
     const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
     // Excessive backtracking or oscillation is not equivalent to following a guide.
     const efficiency = Math.min(1, 1.8 * guideLength / tracedLength);
-    return { score: Math.min(recall, precision, efficiency), precision, hasInk: true };
+    return {
+      score: Math.min(...componentRecall, ...support, precision, efficiency),
+      precision,
+      hasInk: true,
+      insufficient: tracedLength < guideLength * 0.05
+    };
   }
 
   function coverage(strokes, paths, tolerance = 0.13) {
@@ -172,14 +200,14 @@
 
   // Describe only geometric observations, never handwriting ability or stroke order.
   function assessTrace(strokes, paths, tolerance, threshold) {
-    const { score, precision, hasInk } = traceMetrics(strokes, paths, tolerance);
-    if (score >= threshold) return { score };
+    const { score, precision, hasInk, insufficient } = traceMetrics(strokes, paths, tolerance);
+    if (score >= threshold) return { score, outcome: 'matched' };
     const retryMessage = !hasInk
       ? 'Faça um traço no caminho.'
       : precision < threshold
         ? 'Trace mais perto da linha.'
         : 'Tente completar o caminho.';
-    return { score, retryMessage };
+    return { score, retryMessage, outcome: !hasInk || insufficient ? 'inconclusive' : 'retry' };
   }
 
   window.AprincarTraceTools = {

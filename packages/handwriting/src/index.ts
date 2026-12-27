@@ -19,10 +19,18 @@ export interface HandwritingResult {
 type Point = { x: number; y: number };
 
 export function evaluateHandwriting(input: HandwritingInput): HandwritingResult {
+  // Preserve the protocol v1 summary and its metadata allowlist.
+  return assessHandwriting(input).result;
+}
+
+export function assessHandwriting(input: HandwritingInput): {
+  outcome: 'inconclusive' | 'retry' | 'matched';
+  result: HandwritingResult;
+} {
   if (!input || typeof input.symbol !== 'string' || !Array.isArray(input.strokes)) return empty();
   const strokes = input.strokes
     .filter((stroke) => Array.isArray(stroke) && stroke.length >= 2)
-    .map((stroke) => stroke.map(({ x, y }) => ({ x, y })));
+    .map((stroke) => stroke.map((p) => ({ x: p?.x, y: p?.y })));
   const points = strokes.flat();
   if (points.length < 3 || points.some((p) => !validPoint(p))) return empty();
 
@@ -39,12 +47,16 @@ export function evaluateHandwriting(input: HandwritingInput): HandwritingResult 
   const structure = scoreSymbol(symbol, strokes, Math.min(...xs), Math.min(...ys), width, height);
   const shape = clamp(structure * 0.72 + pathScore * 0.28, 0, 1);
   const confidence = clamp(structure * 0.62 + coverage * 0.2 + pathScore * 0.18, 0, 1);
+  const recognized = structure >= 0.7 && confidence >= 0.58;
   return {
-    recognized: structure >= 0.7 && confidence >= 0.58,
-    confidence: rounded(confidence),
-    shape: rounded(shape),
-    coverage: rounded(coverage),
-    structure: rounded(structure),
+    outcome: recognized ? 'matched' : 'retry',
+    result: {
+      recognized,
+      confidence: rounded(confidence),
+      shape: rounded(shape),
+      coverage: rounded(coverage),
+      structure: rounded(structure),
+    },
   };
 }
 
@@ -123,14 +135,14 @@ const LETTER_PATHS: Record<string, Point[][]> = Object.fromEntries(
   }).map(([symbol, paths]) => [symbol, paths.map((path) => path.map(([x, y]) => ({ x: x!, y: y! })))]),
 );
 
-type Segment = { a: Point; b: Point; length: number };
+type Segment = { a: Point; b: Point; length: number; component: number };
 
 function lineSegments(paths: Point[][]): Segment[] {
   return paths
-    .flatMap((path) =>
+    .flatMap((path, component) =>
       path.slice(1).map((b, i) => {
         const a = path[i]!;
-        return { a, b, length: Math.hypot(b.x - a.x, b.y - a.y) };
+        return { a, b, length: Math.hypot(b.x - a.x, b.y - a.y), component };
       }),
     )
     .filter((s) => s.length > 0);
@@ -141,7 +153,7 @@ function distanceToSegment(p: Point, { a, b, length }: Segment): number {
   return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
 }
 
-function nearFraction(from: Segment[], to: Segment[], tolerance: number): number {
+function nearFraction(from: Segment[], to: Segment[], tolerance: number, travel?: number[]): number {
   let total = 0,
     close = 0;
   for (const segment of from) {
@@ -154,7 +166,20 @@ function nearFraction(from: Segment[], to: Segment[], tolerance: number): number
         y: segment.a.y + t * (segment.b.y - segment.a.y),
       };
       total += weight;
-      if (to.some((line) => distanceToSegment(p, line) <= tolerance)) close += weight;
+      let nearest: Segment | undefined;
+      let distance = Infinity;
+      for (const line of to) {
+        const d = distanceToSegment(p, line);
+        if (d < distance) {
+          nearest = line;
+          distance = d;
+        }
+        if (!travel && distance <= tolerance) break;
+      }
+      if (nearest && distance <= tolerance) {
+        close += weight;
+        if (travel) travel[nearest.component] = travel[nearest.component]! + weight;
+      }
     }
   }
   return total ? close / total : 0;
@@ -178,7 +203,15 @@ function scoreSymbol(
   const guide = lineSegments(template);
   if (!drawn.length) return 0;
   const tolerance = 0.125;
-  const precision = nearFraction(drawn, guide, tolerance);
+  const travel = template.map(() => 0);
+  const precision = nearFraction(drawn, guide, tolerance, travel);
+  // Each component needs actual travel, even when the pen is lifted.
+  // A cloud of nearly stationary marks can otherwise cover every guide sample.
+  const support = template.map((path, i) => {
+    const length = lengthOf(path);
+    const ratio = travel[i]! / length;
+    return ratio ? Math.min(1, 2 * ratio, 1.8 / ratio) : 0;
+  });
   const componentRecall = Math.min(
     ...template.map((path) => nearFraction(lineSegments([path]), drawn, tolerance)),
   );
@@ -187,7 +220,7 @@ function scoreSymbol(
   const drawnLength = drawn.reduce((sum, segment) => sum + segment.length, 0);
   const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
   const efficiency = Math.min(1, (1.8 * guideLength) / drawnLength);
-  return Math.min(precision, componentRecall, efficiency);
+  return Math.min(precision, componentRecall, efficiency, ...support);
 }
 
 function validPoint(point: Point) {
@@ -214,6 +247,9 @@ function clamp(value: number, min: number, max: number) {
 function rounded(value: number) {
   return Number(value.toFixed(3));
 }
-function empty(): HandwritingResult {
-  return { recognized: false, confidence: 0, shape: 0, coverage: 0, structure: 0 };
+function empty() {
+  return {
+    outcome: 'inconclusive' as const,
+    result: { recognized: false, confidence: 0, shape: 0, coverage: 0, structure: 0 },
+  };
 }
