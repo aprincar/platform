@@ -498,7 +498,7 @@ a {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
   .hero-star-mascot {
     animation: none;
@@ -3294,7 +3294,7 @@ a {
     border-bottom: 1px solid var(--ap-border);
     padding: 9px 14px;
   }
-  :root[data-aprincar-theme='dark'] .approved-mobile-topbar {
+  :root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-mobile-topbar {
     background: var(--ap-surface);
   }
   .approved-home {
@@ -4274,7 +4274,7 @@ a {
 }
 .approved-catalog-header h1 {
   margin: 0;
-  color: #0f172a;
+  color: var(--ap-navy);
   font-size: clamp(30px, 4.4vw, 46px);
   letter-spacing: -0.035em;
 }
