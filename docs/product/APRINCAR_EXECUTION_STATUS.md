@@ -610,6 +610,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - Em `edfde5b`, 20/20 ciclos locais de desempenho passaram: abertura p95 919,1 ms, teclado máximo 51,9 ms e frame p95 16,8 ms, sob condições registradas em `/projetos/kiver/aprincar-audit/perf-edfde5b-ClbexB/`. A primeira tentativa de Web Vitals não iniciou Chromium por variável ausente; na repetição celular e tablet passaram, mas desktop falhou na quarta visita por ausência de primeira entrada e será repetido. Esses ensaios emulados não substituem aparelho de entrada físico. Etapa 48 IN_PROGRESS.
 
+- A repetição desktop isolada de Web Vitals em `edfde5b` passou oito visitas; a execução anterior com falha permanece preservada. p75 LCP/INP/CLS: celular 728 ms/120 ms/0; tablet 668 ms/120 ms/0; desktop na repetição 476 ms/72 ms/0,000378. Ambiente: Xeon 5318Y, 16 vCPUs apresentados, 121 GiB de RAM, Chrome 159 com sandbox, DPR 1 e Memória em Canvas; pressão de CPU e detalhes em `/projetos/kiver/aprincar-audit/perf-edfde5b-ClbexB/`. São ensaios laboratoriais emulados, não métricas de campo, bateria ou aparelho mínimo; etapa 48 IN_PROGRESS.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
