@@ -46,15 +46,12 @@ const VIEWPORT_CLASSES = [
 ];
 
 test.describe('APRINCAR Final Consistency Screenshots Matrix', () => {
-  test.beforeEach(async ({ page }) => {
-    await completeOnboarding(page, 'Kiver');
-  });
-
   for (const game of GAMES) {
     for (const vp of VIEWPORT_CLASSES) {
       test(`${game.slug} [${vp.name}] - 100% viewport fit, no overlay, responsive verification`, async ({
         page,
       }) => {
+        await completeOnboarding(page, 'Kiver', game.slug === 'cursive-letters' ? 6 : 5);
         const gameDir = path.join(rootValidationDir, game.slug);
         fs.mkdirSync(gameDir, { recursive: true });
 

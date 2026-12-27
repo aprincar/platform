@@ -45,7 +45,7 @@ declare global {
   }
 }
 
-export async function completeOnboarding(page: Page, name: string) {
+export async function completeOnboarding(page: Page, name: string, age?: number) {
   await page.goto('/');
   const state = await Promise.race([
     page
@@ -76,6 +76,7 @@ export async function completeOnboarding(page: Page, name: string) {
   await expect(page.getByRole('heading', { name: 'Quantos anos?' })).toBeVisible({
     timeout: 10000,
   });
+  if (age !== undefined) await page.getByLabel('Idade aproximada').fill(String(age));
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('heading', { name: 'O que gosta de explorar?' })).toBeVisible({
     timeout: 10000,
