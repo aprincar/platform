@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { literacyDraft } from '../src/challenges/literacy.mjs';
-import { isCalendarDate, loadReviewedRecordings, recordingChecklist, validateWav } from '../scripts/literacy-recordings.mjs';
+import { isCalendarDate, isReviewDate, loadReviewedRecordings, recordingChecklist, validateWav } from '../scripts/literacy-recordings.mjs';
 
 // Synthetic alternating PCM is a parser fixture only, never pedagogical audio.
 function fixtureWav() {
@@ -68,7 +68,7 @@ test('only reviewed unchanged audio is embedded; draft and original remain untou
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 
-test('impossible calendar dates do not approve a recording', () => {
+test('impossible or future dates do not approve a recording', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-audio-date-'));
   try {
     const bytes = fixtureWav();
@@ -78,11 +78,14 @@ test('impossible calendar dates do not approve a recording', () => {
     fs.writeFileSync(path.join(directory, row.file), bytes);
     fs.writeFileSync(path.join(directory, 'recordings.json'), JSON.stringify({version:1,locale:'pt-BR',recordings:[row]}));
     assert.throws(() => loadReviewedRecordings(literacyDraft, directory), /review/);
+    row.reviewedAt = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    fs.writeFileSync(path.join(directory, 'recordings.json'), JSON.stringify({version:1,locale:'pt-BR',recordings:[row]}));
+    assert.throws(() => loadReviewedRecordings(literacyDraft, directory), /review/);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 
 
-test('impossible calendar dates do not approve the content review', () => {
+test('impossible or future dates do not approve the content review', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-content-date-'));
   try {
     const script = fileURLToPath(new URL('../scripts/literacy-review-kit.mjs', import.meta.url));
@@ -94,6 +97,10 @@ test('impossible calendar dates do not approve the content review', () => {
     fs.writeFileSync(file, JSON.stringify(sheet));
     const report = JSON.parse(execFileSync(process.execPath, [script], { env, encoding: 'utf8' }));
     assert.ok(report.issues.includes('Catalog approval missing'));
+    sheet.reviewedAt = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    fs.writeFileSync(file, JSON.stringify(sheet));
+    const futureReport = JSON.parse(execFileSync(process.execPath, [script], { env, encoding: 'utf8' }));
+    assert.ok(futureReport.issues.includes('Catalog approval missing'));
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -103,4 +110,12 @@ test('review date accepts valid leap days and rejects malformed or impossible da
   for (const value of ['2025-02-29', '2026-02-30', '2026-04-31', '2026-13-01', '2026-2-01', '', null]) {
     assert.equal(isCalendarDate(value), false, String(value));
   }
+});
+
+test('review dates allow the current UTC day and reject later or malformed dates', () => {
+  assert.equal(isReviewDate('2026-12-02', '2026-12-02'), true);
+  assert.equal(isReviewDate('2026-12-01', '2026-12-02'), true);
+  assert.equal(isReviewDate('2026-12-03', '2026-12-02'), false);
+  assert.equal(isReviewDate('2026-02-30', '2026-12-02'), false);
+  assert.equal(isReviewDate('2026-01-01', '2026-02-30'), false);
 });

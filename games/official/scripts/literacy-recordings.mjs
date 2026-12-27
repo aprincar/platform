@@ -12,6 +12,11 @@ export function isCalendarDate(value) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
+// A review can only have happened on or before the current UTC calendar day.
+export function isReviewDate(value, today = new Date().toISOString().slice(0, 10)) {
+  return isCalendarDate(today) && isCalendarDate(value) && value <= today;
+}
+
 // Limit recordings to simple PCM WAV, which can be produced by free tools
 // and decoded by supported browsers without a separate codec or network.
 export function validateWav(bytes) {
@@ -87,7 +92,7 @@ export function loadReviewedRecordings(catalog, directory) {
     if (row.status === 'pending') continue;
     if (row.status !== 'approved' || !nonempty(row.recordedBy) || !nonempty(row.reviewedBy) ||
         !nonempty(row.license) || row.recordedBy.trim() === row.reviewedBy.trim() ||
-        !isCalendarDate(row.reviewedAt) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
+        !isReviewDate(row.reviewedAt) || !/^[a-f0-9]{64}$/.test(row.sha256 ?? '')) {
       throw new Error('Missing independent review or license: ' + row.id);
     }
     const audioPath = path.join(directory, item.file);

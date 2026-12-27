@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { literacyDraft, validateLiteracyCatalog } from '../src/challenges/literacy.mjs';
 import { literacyIllustration } from '../src/challenges/literacy-illustrations.mjs';
-import { isCalendarDate, loadReviewedRecordings } from './literacy-recordings.mjs';
+import { isReviewDate, loadReviewedRecordings } from './literacy-recordings.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const content = path.join(root, 'content', 'literacy-recordings');
@@ -60,7 +60,7 @@ if (fs.existsSync(reviewFile)) {
     }
   }
   if (review.status === 'approved' && nonempty(review.reviewedBy) &&
-      isCalendarDate(review.reviewedAt)) {
+      isReviewDate(review.reviewedAt)) {
     catalog.status = 'approved';
     catalog.reviewedBy = review.reviewedBy;
   }

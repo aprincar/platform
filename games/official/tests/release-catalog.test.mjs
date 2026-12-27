@@ -43,3 +43,10 @@ test('an approved manifest or HTML cannot be silently replaced', () => {
   assert.throws(() => assertArtifactApproval({ ...expected, manifestSha256: 'd'.repeat(64) }, expected));
   assert.throws(() => assertArtifactApproval(expected, undefined));
 });
+
+test('release approval rejects impossible and future review dates', () => {
+  const invalid = sheet(); invalid.reviewedAt = '2026-02-30';
+  assert.throws(() => validateReleaseApproval(invalid));
+  const future = sheet(); future.reviewedAt = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  assert.throws(() => validateReleaseApproval(future));
+});
