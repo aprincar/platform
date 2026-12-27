@@ -1,0 +1,24 @@
+# Revisão local das cinco jornadas
+
+Este material é exclusivo para revisão por adultos. Execute na raiz do monorepo após `npm ci`.
+
+```sh
+node --test docs/product/drafts/*/*.test.mjs
+node validation/journeys/build.mjs
+node --test validation/journeys/browser.test.mjs
+```
+
+Abra `dist/journeys/index.html` no navegador sem rede. O arquivo reúne os dados de revisão, os avaliadores originais, a marca e a fonte local licenciada. O comando imprime seu SHA-256. A prévia fica separada das compilações do App, Hub e Worker. Não inclua o arquivo em nenhum catálogo. Mantenha apenas dados fictícios durante os testes.
+
+O teste requer Chromium com sandbox e WebKit. Se necessário, indique o executável Chrome em `PLAYWRIGHT_EXECUTABLE_PATH`. As variáveis opcionais `WEBKIT_LIBRARY_PATH` e `WEBKIT_PRELOAD` destinam-se a bibliotecas locais verificadas. As capturas ficam em `test-results/journeys`, ou no local definido por `JOURNEY_REPORT`. Use uma pasta externa ao Playwright para conservar as provas entre execuções.
+
+| Faixa     | Material para o revisor                                                            | Limite                                                                                       |
+| --------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2–3       | 12 cartões físicos e três propostas mediadas                                       | O adulto opera a tela. Sons são imitados em família, sem clipes aprovados.                   |
+| 4–5 e 6–7 | Dez trilhas, três contextos por trilha, 17 convites físicos                        | Mediação presencial. Sem pontuação, narração aprovada ou prontidão inferida.                 |
+| 8–10      | Cinco situações matemáticas com duas estratégias, bilhete, trajetos e planificação | O gabarito cobre apenas os passos modelados. A produção aberta requer leitura humana.        |
+| 11–14     | 12 situações matemáticas por ano proposto e cinco investigações de mídia           | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
+
+O adulto seleciona o contexto e pode encerrar a qualquer momento. As observações ficam apenas na tela atual. Não há conta, acesso ao perfil, telemetria, certificado, gravação de voz, escrita de evidências ou integração com o SDK. Os testes verificam interação por toque emulado, teclado, recuperação, contraste das faces selecionadas, dimensões, bloqueio de APIs de armazenamento e ausência de pedidos HTTP. Eles não certificam aprendizagem, segurança de materiais físicos ou acessibilidade em dispositivo real.
+
+As etapas 39–45 continuam abertas até completar as famílias e variantes do plano, a integração por prontidão, o áudio, as atividades de transferência, a homologação dos conteúdos e a validação de cada percurso. A disponibilidade deste arquivo não autoriza piloto com crianças.

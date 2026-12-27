@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync } from 'node:fs';
+
+const url = pathToFileURL('dist/journeys/index.html').href;
+const output = process.env.JOURNEY_REPORT || 'test-results/journeys';
+mkdirSync(output, { recursive: true });
+
+for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' • five journeys with no network or progress writes', async () => {
+    const browser = await engine.launch(
+      engine === chromium
+        ? { chromiumSandbox: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+        : {
+            env: {
+              ...process.env,
+              LD_LIBRARY_PATH: process.env.WEBKIT_LIBRARY_PATH ?? process.env.LD_LIBRARY_PATH ?? '',
+              LD_PRELOAD: process.env.WEBKIT_PRELOAD ?? process.env.LD_PRELOAD ?? '',
+            },
+          },
+    );
+    try {
+      const page = await browser.newPage({ offline: true, hasTouch: true });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('request', (req) => {
+        if (/^https?:/.test(req.url())) errors.push(req.url());
+      });
+      page.setDefaultTimeout(20000);
+      await page.addInitScript(() => {
+        for (const [target, name] of [
+          [IDBFactory.prototype, 'open'],
+          [Storage.prototype, 'setItem'],
+          [Storage.prototype, 'removeItem'],
+          [Storage.prototype, 'clear'],
+        ])
+          target[name] = () => {
+            throw new Error('Unexpected storage access');
+          };
+      });
+      await page.goto(url);
+      const click = async (name) => page.getByRole('button', { name, exact: true }).tap();
+      const verify = async (text) =>
+        page.getByText(text, { exact: false }).first().waitFor({ state: 'visible' });
+      const capture = async (name) => {
+        await page.evaluate(() => document.fonts.ready);
+        const bad = await page.evaluate(() => [
+          ...(document.documentElement.scrollWidth > innerWidth ? ['overflow'] : []),
+          ...[...document.querySelectorAll('button,input,select')]
+            .filter((e) => e.offsetWidth < 48 || e.offsetHeight < 48)
+            .map((e) => e.outerHTML),
+        ]);
+        assert.deepEqual(bad, []);
+        await page.screenshot({ path: output + '/' + engine.name() + '-' + name + '.png', fullPage: true });
+      };
+      for (const width of [320, 390, 430, 568, 844, 768, 820, 1280, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 568 ? 320 : width === 844 ? 390 : width < 700 ? 844 : width < 1000 ? 1180 : 900,
+        });
+        await page.emulateMedia({ colorScheme: width === 430 ? 'dark' : 'light', reducedMotion: 'reduce' });
+        await page.reload();
+        await page.waitForSelector('nav');
+        await capture(width + '-inicio');
+        await click('2–3 anos');
+        await verify('Pares de meias');
+
+        await click('Pares de meias');
+        await verify('dois pares de meias');
+        await capture(width + '-cartoes');
+        await click('Marcar observação');
+        await verify('Observação marcada');
+        await click('Voltar à jornada');
+        await click('4–5 anos');
+        await click('Rimas e sons de palavras');
+        await verify('bola, mola e gato');
+        await click('Outro contexto');
+        await verify('mão, pão e meia');
+        await click('Voltar à jornada');
+        await click('6–7 anos');
+        await click('Palavras em contexto');
+        await capture(width + '-palavras');
+        await click('Voltar à jornada');
+        await click('8–10 anos');
+        await click('O mapa da feira de invenções');
+        await click('jardim');
+        await verify('Releia');
+        await click('biblioteca');
+        await verify('aparece no texto');
+        await click('Voltar à jornada');
+        await click('Caminho até a biblioteca');
+        for (const dir of ['Leste', 'Norte', 'Norte', 'Norte', 'Leste', 'Leste']) await click(dir);
+        await click('Conferir');
+        await verify('chega à biblioteca');
+        await capture(width + '-mapa');
+        await click('Voltar à jornada');
+        await click('Planificação do cubo');
+        for (const id of [2, 6, 7, 8, 9, 12]) await click('Casa ' + id);
+        await click('Conferir');
+        await verify('ligados pelas bordas');
+        for (const id of [9, 12, 5, 10]) await click('Casa ' + id);
+        await click('Conferir');
+        await verify('seis faces');
+        assert.ok(
+          await page.locator('.board button[aria-pressed=true]').evaluateAll(
+            (buttons) =>
+              buttons.length === 6 &&
+              buttons.every((btn) => {
+                const style = getComputedStyle(btn);
+                const luminance = (value) =>
+                  value
+                    .match(/[0-9]+/g)
+                    .slice(0, 3)
+                    .map((v) => Number(v) / 255)
+                    .reduce(
+                      (sum, v, i) =>
+                        sum +
+                        [0.2126, 0.7152, 0.0722][i] *
+                          (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+                      0,
+                    );
+                const l = [luminance(style.color), luminance(style.backgroundColor)];
+                return (Math.max(...l) + 0.05) / (Math.min(...l) + 0.05) >= 4.5;
+              }),
+          ),
+          'Selected cube faces must remain legible',
+        );
+        await capture(width + '-cubo');
+        await click('Voltar à jornada');
+        await click('11–14 anos');
+        await click('Orçamento • 6º ano');
+        const fill = async (...values) => {
+          for (const [i, value] of values.entries()) await page.getByRole('textbox').nth(i).fill(value);
+        };
+        await fill('3', '60', '60');
+        await click('Conferir');
+        await verify('Confira o valor');
+        await fill('4', '60', '60');
+        await click('Conferir');
+        await verify('coerentes');
+        await capture(width + '-calculo');
+        await click('Voltar à jornada');
+        await click('Comparar textos');
+        await page.getByRole('button', { name: /Em cada consulta/ }).press('Enter');
+        await verify('pendente de revisão');
+        await capture(width + '-leitura');
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
