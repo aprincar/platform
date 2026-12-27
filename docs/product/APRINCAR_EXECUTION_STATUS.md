@@ -257,3 +257,9 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - `766f275` adiciona teste do service worker compilado em duas abas, com espera, ativação explícita e A→B→A usando marcadores sintéticos, seguido de reload offline. Passou 1/1 isolado em Chrome com sandbox (`/projetos/kiver/aprincar-audit/pwa-rollback/lifecycle-final.log`); não são releases oficiais distintas nem teste completo de migração e rollback. Etapa 47 permanece IN_PROGRESS.
 
 - Os dois testes da parte 3/16 incompatíveis com prévia passaram 2/2 no Vite de desenvolvimento com Chrome sandbox, sem execução automática de build (`/projetos/kiver/aprincar-audit/integrado-147c29e/dev-source-regression.log`). A combinação dos resultados não substitui repetição da suíte inteira no SHA final. O teste de ciclo de vida sintético do SW integrado passou 1/1 (`sw-lifecycle.log` no mesmo diretório).
+
+## Vínculo de recompensa e evidência
+
+- `43de5c3` introduz contrato v2 nos bundles 1.1.5: ACK de evidência fornece identificador persistido; nova recompensa exige prova válida e consumo único transacional por perfil/jogo, incluindo criação observacional. Recibos são idempotentes; versões 1.1.0–1.1.4 permanecem legadas sem vínculo inferido. Detalhes e riscos em `docs/product/REWARD_PROOF_V2.md`.
+- Na cópia isolada, 23 cenários E2E Chromium, concorrência/reloads diretos em WebKit, `check:content` e snapshot de 14 jogos passaram; o WebKit integrado do GameHost não foi homologado. No checkout integrado `43de5c3`, `npm test` passou 111/111 e typecheck/lint/formatação passaram; E2E integrado em andamento em `/projetos/kiver/aprincar-audit/integrado-43de5c3/`.
+- O chamador ainda não preserva automaticamente o requestId após crash; sessões órfãs podem bloquear recuperação. Compatibilidade com host antigo é falha neutra, não rollback completo. Origem assinada, cache legado e adequação pedagógica da recompensa continuam pendentes; etapas 15 e 16 IN_PROGRESS.
