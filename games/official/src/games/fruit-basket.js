@@ -312,14 +312,7 @@
       );
       bindBasketAction(check, () => {
         if (this.locked) return;
-        const { startCount, operation, change, answer } = this.challenge;
-        const delta = this.moves.added - this.moves.removed;
-        const ok = this.selected === answer && this.selected === startCount + delta &&
-          delta === (operation === 'subtract' ? -change : change);
-        this.submitResult(ok, {
-          selected: this.selected,
-          target: this.challenge.answer
-        });
+        this.checkCollection();
       });
 
       if (this.compactPages) {
@@ -507,6 +500,17 @@
     onViewportResize() {
       if (this.counterBadge?.isConnected) this.positionCounter();
       if (this.compactReady) this.renderCompact();
+    }
+
+    checkCollection() {
+      const { startCount, operation, change, answer } = this.challenge;
+      const delta = this.moves.added - this.moves.removed;
+      const ok = this.selected === answer && this.selected === startCount + delta &&
+        delta === (operation === 'subtract' ? -change : change);
+      return this.submitResult(ok, {
+        selected: this.selected,
+        target: this.challenge.answer
+      });
     }
 
     recordEvidence(ok, metadata = {}) {
