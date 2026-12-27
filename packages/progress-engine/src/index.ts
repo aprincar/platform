@@ -12,6 +12,47 @@ function trustWeight(evidence: EvidenceEvent): number {
   return trustOf(evidence) === 'community' ? 0.5 : 1;
 }
 
+type Practice = { gameId: string; sessionId: string; time: number };
+
+// Chronological fold. If the first practice differs on both axes, it is
+// already the earliest possible witness. For a later event sharing its
+// game, retain the first other game and the next such event with a different
+// session. At most one of those sessions can be excluded. The same argument
+// applies with game and session reversed. Never persist a list of visits.
+function trackSpacing(totals: Totals, event: EvidenceEvent) {
+  if (totals.spacedPractice) return;
+  const { gameId, sessionId } = event;
+  const current = { gameId, sessionId, time: totals.lastTime };
+  const first = totals.firstPractice;
+  if (!first) {
+    totals.firstPractice = current;
+    return;
+  }
+  for (const earlier of [first, ...totals.otherGames, ...totals.otherSessions]) {
+    if (
+      earlier.gameId !== gameId &&
+      earlier.sessionId !== sessionId &&
+      current.time - earlier.time >= 24 * 60 * 60 * 1000
+    ) {
+      totals.spacedPractice = true;
+      return;
+    }
+  }
+  // Replace arrays instead of mutating a snapshot that can survive an aborted transaction.
+  if (
+    first.gameId !== gameId &&
+    totals.otherGames.length < 2 &&
+    totals.otherGames[0]?.sessionId !== sessionId
+  )
+    totals.otherGames = [...totals.otherGames, current];
+  if (
+    first.sessionId !== sessionId &&
+    totals.otherSessions.length < 2 &&
+    totals.otherSessions[0]?.gameId !== gameId
+  )
+    totals.otherSessions = [...totals.otherSessions, current];
+}
+
 // Only the original precision sums enter the next calculation. Never reconstruct
 // them from rounded confidence or from a historical SkillState.
 function emptyTotals(profileId: string, skillId: string) {
@@ -31,6 +72,10 @@ function emptyTotals(profileId: string, skillId: string) {
     independentSessions: new Set<string>(),
     trustedSessions: new Set<string>(),
     trustedContexts: new Set<string>(),
+    firstPractice: undefined as Practice | undefined,
+    otherGames: [] as Practice[],
+    otherSessions: [] as Practice[],
+    spacedPractice: false,
     lastTime: -Infinity,
     lastId: '',
     updatedAt: new Date(0).toISOString(),
@@ -74,6 +119,7 @@ function record(totals: Totals, event: EvidenceEvent) {
     // child's entire session history, even in memory.
     if (totals.independentSessions.size < 2) totals.independentSessions.add(event.sessionId);
     if (trustOf(event) !== 'community') {
+      trackSpacing(totals, event);
       totals.trustedIndependentSuccesses++;
       if (totals.trustedSessions.size < 3) totals.trustedSessions.add(event.sessionId);
       if (totals.trustedContexts.size < 3) totals.trustedContexts.add(event.gameId);
@@ -122,11 +168,12 @@ function evaluate(totals: Totals): SkillState {
     score >= 0.8 &&
     trustedIndependentSuccesses >= 3 &&
     trustedContexts.size >= 3 &&
-    trustedSessions.size >= 3
+    trustedSessions.size >= 3 &&
+    totals.spacedPractice
   )
     state = 'consolidated';
   return {
-    evaluationVersion: 2,
+    evaluationVersion: 3,
     hasUnscoredEvidence: scored !== total,
     profileId,
     skillId,
@@ -195,11 +242,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-// Historical aggregates may have counted an invented first attempt. Keep the
+// Historical aggregates may lack verified attempts or spaced practice. Keep the
 // persisted record untouched and expose only the presence of practice until
 // the current evaluator recalculates it from evidence with known provenance.
 export function visibleSkillState(state: SkillState): SkillState {
-  if (state.evaluationVersion === 2) return state;
+  if (state.evaluationVersion === 3) return state;
   return {
     ...state,
     state: state.evidenceCount > 0 ? 'exploring' : 'unknown',

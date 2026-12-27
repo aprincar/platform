@@ -406,7 +406,7 @@ export function Parent() {
                           evidenceCount={s.evidenceCount}
                           contextCount={s.contextCount}
                           confidence={s.confidence}
-                          confidenceAvailable={s.evaluationVersion === 2 && !s.hasUnscoredEvidence}
+                          confidenceAvailable={s.evaluationVersion === 3 && !s.hasUnscoredEvidence}
                           description={skillDef?.description['pt-BR']}
                           onClick={() =>
                             navigate({ to: '/parent/skills/$skillId', params: { skillId: s.skillId } })
@@ -479,7 +479,7 @@ export function Parent() {
                     evidenceCount={st?.evidenceCount ?? 0}
                     contextCount={st?.contextCount ?? 0}
                     confidence={st?.confidence ?? 0}
-                    confidenceAvailable={!st || (st.evaluationVersion === 2 && !st.hasUnscoredEvidence)}
+                    confidenceAvailable={!st || (st.evaluationVersion === 3 && !st.hasUnscoredEvidence)}
                     description={sk.description['pt-BR']}
                     onClick={() => navigate({ to: '/parent/skills/$skillId', params: { skillId: sk.id } })}
                   />

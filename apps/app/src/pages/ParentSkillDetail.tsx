@@ -136,7 +136,7 @@ export function ParentSkillDetail() {
                 Estimativa baseada nas atividades registradas. Não é uma avaliação clínica ou nota escolar.
               </Text>
               <div style={{ marginTop: 16 }}>
-                {state && (state.evaluationVersion !== 2 || state.hasUnscoredEvidence) ? (
+                {state && (state.evaluationVersion !== 3 || state.hasUnscoredEvidence) ? (
                   <Text size="sm" c="dimmed">
                     Há registros sem detalhes suficientes para avaliação.
                   </Text>

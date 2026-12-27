@@ -231,13 +231,117 @@ test('discarding a pending write cannot change the next attempt or satisfy maste
   const history = [event(1, 'a'), event(2, 'b'), event(3, 'b'), event(4, 'a')];
   const committed = engine.prepare('sofia', skill, history);
   assert.equal(committed.state.state, 'comfortable');
-  const discarded = committed.appendUnique(event(5, 'c'));
+  const sameDay = committed.appendUnique(event(5, 'c'));
+  assert.equal(sameDay?.state.state, 'comfortable');
+  const tomorrow = (id: number, game: string) => ({
+    ...event(id, game),
+    occurredAt: new Date(86400000 + id).toISOString(),
+  });
+  const discarded = committed.appendUnique(tomorrow(5, 'c'));
   assert.equal(discarded?.state.state, 'consolidated');
-  const retried = committed.appendUnique(event(6, 'a'));
+  const retried = committed.appendUnique(tomorrow(6, 'a'));
   assert.equal(retried?.state.state, 'comfortable');
   assert.equal(retried?.state.contextCount, 2);
   assert.equal(retried?.state.evidenceCount, 5);
   assert.equal(retried?.state.independentSuccesses, 5);
   assert.equal(retried?.state.confidence, 1);
   assert.equal(committed.state.evidenceCount, 4);
+});
+
+test('same-day independent successes cannot establish consolidated progress', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, 1, i)).toISOString(),
+  }));
+  const state = engine.calculate('sofia', evidence[0]!.skillId, evidence);
+  assert.notEqual(state.state, 'consolidated');
+});
+
+test('legacy v2 aggregates do not establish progress without spaced evidence', () => {
+  const engine = new ProgressEngine();
+  const current = engine.calculate('sofia', 'math.counting.1-10', [ev('game-a', 'success')]);
+  const legacy = {
+    ...current,
+    evaluationVersion: 2 as const,
+    state: 'consolidated' as const,
+    confidence: 0.9,
+  };
+  assert.equal(visibleSkillState(legacy).state, 'exploring');
+  assert.equal(visibleSkillState(legacy).confidence, 0);
+});
+
+test('spaced independent practice can reach the provisional consolidated state', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, i === 4 ? 2 : 1, 0)).toISOString(),
+  }));
+  const state = engine.calculate('sofia', evidence[0]!.skillId, evidence);
+  assert.equal(state.state, 'consolidated');
+  assert.equal(state.evaluationVersion, 3);
+  assert.equal(visibleSkillState(state), state);
+});
+
+test('assisted practice at a later time does not establish independent spacing', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, 1, i)).toISOString(),
+  }));
+  evidence.push({ ...ev('game-c', 'success', false), occurredAt: '2026-01-03T00:00:00.000Z' });
+  assert.notEqual(engine.calculate('sofia', evidence[0]!.skillId, evidence).state, 'consolidated');
+});
+
+test('spacing requires different contexts and different sessions together', () => {
+  const engine = new ProgressEngine();
+  const evidence = [
+    { ...ev('game-a', 'success'), sessionId: 'a1', occurredAt: '2026-01-01T00:00:00Z' },
+    { ...ev('game-a', 'success'), sessionId: 'a2', occurredAt: '2026-01-01T01:00:00Z' },
+    { ...ev('game-b', 'success'), sessionId: 'late', occurredAt: '2026-01-03T00:00:00Z' },
+    { ...ev('game-c', 'success'), sessionId: 'late', occurredAt: '2026-01-03T01:00:00Z' },
+    { ...ev('game-b', 'success'), sessionId: 'late', occurredAt: '2026-01-03T02:00:00Z' },
+  ];
+  assert.equal(engine.calculate('sofia', evidence[0]!.skillId, evidence).state, 'consolidated');
+  const sameContextLater = evidence.map((e, i) =>
+    i < 2 ? { ...e, gameId: 'game-b', sessionId: 'early' + i } : e,
+  );
+  assert.notEqual(engine.calculate('sofia', evidence[0]!.skillId, sameContextLater).state, 'consolidated');
+});
+
+test('bounded chronological practice matches an exhaustive pair search at every prefix', () => {
+  const engine = new ProgressEngine();
+  let seed = 428;
+  const random = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor((seed / 4294967296) * n);
+  };
+  for (let round = 0; round < 500; round++) {
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      ...ev('game-' + random(3), 'success'),
+      sessionId: 's' + random(4),
+      id: String(i).padStart(2, '0'),
+      occurredAt: new Date(Date.UTC(2026, 0, 1, i < 6 ? i : 24 + random(2) + 2 * (i - 6))).toISOString(),
+    }));
+    const skill = rows[0]!.skillId;
+    let prepared = engine.prepare('sofia', skill, []);
+    for (let i = 0; i < rows.length; i++) {
+      prepared = prepared.appendUnique(rows[i]!)!;
+      const prefix = rows.slice(0, i + 1);
+      const eligible =
+        prefix.length >= 5 &&
+        new Set(prefix.map((r) => r.gameId)).size >= 3 &&
+        new Set(prefix.map((r) => r.sessionId)).size >= 3 &&
+        prefix.some((later) =>
+          prefix.some(
+            (earlier) =>
+              earlier.gameId !== later.gameId &&
+              earlier.sessionId !== later.sessionId &&
+              Date.parse(later.occurredAt) - Date.parse(earlier.occurredAt) >= 86400000,
+          ),
+        );
+      assert.equal(prepared.state.state === 'consolidated', eligible);
+      assert.deepEqual(prepared.state, engine.calculate('sofia', skill, prefix.reverse()));
+    }
+  }
 });

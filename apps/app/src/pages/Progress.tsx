@@ -86,7 +86,7 @@ export function Progress() {
         const skills = new Set([...world.skillIds, ...extra]);
         const relevant = states.filter((state) => skills.has(state.skillId));
         const hasLegacy = relevant.some(
-          (state) => state.evaluationVersion !== 2 || state.hasUnscoredEvidence,
+          (state) => state.evaluationVersion !== 3 || state.hasUnscoredEvidence,
         );
         const value = hasLegacy
           ? null
