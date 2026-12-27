@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { PROTOCOL_VERSION, isGameMessage, type HostResponse } from '../../extension-sdk/src/protocol.ts';
+import {
+  PROTOCOL_VERSION,
+  isGameMessage,
+  validateGameMessagePayload,
+  type HostResponse,
+} from '../../extension-sdk/src/protocol.ts';
 import type { ExtensionManifest, Permission } from '../../extension-contracts/src/types.ts';
 import { buildIframePermissionsPolicy, buildSandboxDocument } from './sandbox.ts';
+import { createMessageQueue } from './message-queue.ts';
 
 export interface GameHostServices {
   handle(
@@ -59,7 +65,7 @@ export function GameHost({
       connectedOnce = true;
       const channel = new MessageChannel();
       let active = true;
-      let queue = Promise.resolve();
+      const queue = createMessageQueue(32);
       portRef.current = channel.port1;
       channel.port1.onmessage = (event) => {
         const message = event.data;
@@ -70,7 +76,23 @@ export function GameHost({
           return;
         }
         if (!isGameMessage(message)) return;
-        queue = queue.then(async () => {
+        const validation = validateGameMessagePayload(message);
+        if (!validation.ok) {
+          if (
+            typeof message.requestId === 'string' &&
+            message.requestId.length > 0 &&
+            message.requestId.length <= 128
+          ) {
+            channel.port1.postMessage({
+              type: 'host.response',
+              requestId: message.requestId,
+              ok: false,
+              error: 'Invalid game message',
+            } satisfies HostResponse);
+          }
+          return;
+        }
+        const admitted = queue.enqueue(async () => {
           if (!active) return;
           try {
             const payload = await services.handle(message, manifest);
@@ -93,6 +115,14 @@ export function GameHost({
             }
           }
         });
+        if (!admitted && message.requestId) {
+          channel.port1.postMessage({
+            type: 'host.response',
+            requestId: message.requestId,
+            ok: false,
+            error: 'Game request queue is full',
+          } satisfies HostResponse);
+        }
       };
       channel.port1.start();
       frame.contentWindow?.postMessage(
@@ -106,7 +136,10 @@ export function GameHost({
         channel.port1.onmessage = null;
         channel.port1.close();
         if (portRef.current === channel.port1) portRef.current = null;
-        void queue.then(() => services.finish?.()).catch(() => undefined);
+        void queue
+          .drain()
+          .then(() => services.finish?.())
+          .catch(() => undefined);
       };
     };
     frame.addEventListener('load', onLoad);
