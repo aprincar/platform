@@ -87,3 +87,25 @@ test('an invalid player response cannot enable choices or leave playback pending
   assert.equal(session.state.pending, false);
   assert.equal(session.choose('ma'), 'unassessed');
 });
+
+test('only completed repetitions of the current attempt count as a replay', async () => {
+  const challenge = { audioId: 'ma', options: ['ma', 'mi'], answerId: 'ma' };
+  let status = 'played';
+  const session = createListeningSession(challenge, {
+    play: async () => ({ status, clipId: 'ma' }), stop() {},
+  });
+  await session.listen();
+  status = 'muted';
+  await session.listen();
+  assert.equal(session.state.audioReplayed, false);
+  assert.equal(session.choose('ma'), 'unassessed');
+  status = 'played';
+  await session.listen();
+  assert.equal(session.state.audioReplayed, true);
+  assert.equal(session.choose('mi'), 'failure');
+  assert.equal(session.state.audioReplayed, true);
+  await session.listen();
+  assert.equal(session.state.audioReplayed, false);
+  assert.equal(session.choose('ma'), 'success');
+  assert.equal(session.state.attempts, 2);
+});

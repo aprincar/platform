@@ -582,3 +582,15 @@ test('literacy metadata requires game context even for valid individual identifi
     {},
   );
 });
+
+test('only coherent listening references may retain the replay flag', () => {
+  const base = { catalogVersion: '1', mechanic: 'listen', targetId: 'ma' };
+  const listen = 'aprincar.syllable-listening';
+  for (const audioReplayed of [false, true]) {
+    const meta = { ...base, audioReplayed };
+    assert.deepEqual(protocol.evidenceMetadataForStorage(meta, listen), meta);
+    assert.deepEqual(protocol.evidenceMetadataForStorage(meta, 'aprincar.word-builder'), {});
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ audioReplayed }, listen), {});
+  }
+  assert.deepEqual(protocol.evidenceMetadataForStorage({ ...base, audioReplayed: 1 }, listen), base);
+});

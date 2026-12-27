@@ -21,7 +21,8 @@ export function createLiteracyEvidence(sdk, { enabled = false, mode, host, catal
     wasRecorded({ targetId, result, attempts = 1 }) {
       return confirmed.has(keyFor(targetId, result, attempts));
     },
-    async record({ targetId, result, playback, attempts = 1 }) {
+    async record({ targetId, result, playback, attempts = 1, audioReplayed = false }) {
+      if (typeof audioReplayed !== 'boolean' || (mode !== 'listen' && audioReplayed)) return false;
       if (!enabled || !Object.hasOwn(literacySkills, mode) ||
           !Number.isInteger(attempts) || attempts < 1 || attempts > 50) return false;
       const target = targets[mode].get(targetId);
@@ -51,7 +52,7 @@ export function createLiteracyEvidence(sdk, { enabled = false, mode, host, catal
         emitted.delete(outcomeKey);
         return false;
       }
-      const independent = mode === 'listen' && attempts === 1;
+      const independent = mode === 'listen' && attempts === 1 && !audioReplayed;
       const proposedPayload = {
         skillId: literacySkills[mode],
         result,
@@ -60,7 +61,10 @@ export function createLiteracyEvidence(sdk, { enabled = false, mode, host, catal
         difficulty: 0.5,
         confidence: 0.65,
         attempts,
-        metadata: { targetId, catalogVersion: String(catalog.version), mechanic: mode },
+        metadata: {
+          targetId, catalogVersion: String(catalog.version), mechanic: mode,
+          ...(mode === 'listen' ? { audioReplayed, visualCueShown: false } : {}),
+        },
       };
       let request = pendingRequests.get(outcomeKey);
       if (!request) {

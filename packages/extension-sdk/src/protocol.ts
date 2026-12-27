@@ -81,6 +81,7 @@ const EVIDENCE_NUMBERS = new Set([
 const EVIDENCE_BOOLEANS = new Set([
   'retry',
   'visualCueShown',
+  'audioReplayed',
   'runningTotalProvided',
   'scaffold',
   'accessibleTotalsProvided',
@@ -247,6 +248,8 @@ export function evidenceMetadataForStorage(
     metadata.mechanic === catalog.mechanic &&
     typeof metadata.targetId === 'string' &&
     catalog.targets.has(metadata.targetId);
+  if (!exactReference || catalog.mechanic !== 'listen' || typeof metadata.audioReplayed !== 'boolean')
+    delete metadata.audioReplayed;
   // Without a host game ID only the common vocabulary survives. Rejecting
   // unknown text at storage time keeps the original v1 request and ACK intact.
   for (const [key, item] of Object.entries(metadata)) {

@@ -139,6 +139,7 @@
         replay.disabled = true;
         listeningEvidencePending = true;
         const event = { targetId: target.id, result, attempts: listening.state.attempts,
+          audioReplayed: listening.state.audioReplayed,
           playback: { status: 'played', clipId: challenge.audioId } };
         void confirmEvidence(event, () => {
           listeningEvidencePending = false;
