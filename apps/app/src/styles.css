@@ -3746,16 +3746,16 @@ a {
 }
 .approved-game-shell-title strong {
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
   color: #14213f;
 }
 .approved-game-shell-title span {
   margin-top: 3px;
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--ap-muted);
 }
 .approved-game-shell-mark {
   display: grid;
@@ -4768,15 +4768,21 @@ a {
 }
 .approved-game-shell-controls {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 @media (max-width: 767px) {
   .approved-game-shell-header--controls {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: var(--ap-touch-target) minmax(0, 1fr) auto;
+    /* Leave room for a second title line without shrinking the game surface. */
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: 4px;
   }
-  .approved-game-shell-controls .approved-game-back {
-    width: 44px;
-    height: 44px;
+  .approved-game-shell-title {
+    line-height: 1.1;
+  }
+  .approved-game-shell-header--controls .approved-game-back {
+    width: var(--ap-touch-target);
+    height: var(--ap-touch-target);
   }
   .approved-game-shell-controls svg {
     width: 20px;
