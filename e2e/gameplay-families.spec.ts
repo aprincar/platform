@@ -134,7 +134,7 @@ test.describe('Semantic gameplay for every official game family', () => {
     await waitForGameInput(frame);
     const initial = await getGameState(frame);
     const cards = initial.challenge.cards ?? [];
-    expect(cards.length).toBeGreaterThanOrEqual(6);
+    expect(cards).toHaveLength(4);
 
     const first = cards[0]!;
     const mismatch = cards.find((card) => card.pairId !== first.pairId);

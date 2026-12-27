@@ -155,3 +155,12 @@ test('animal rounds preserve counting and introduce comparison with no size shor
     if (level === 9) assert.deepEqual([...seen], ['equal']);
   }
 });
+
+test('memory starts with two pairs and reaches ten without duplicate cards', () => {
+  const first = generateMemoryChallenge({ rng: createSeededRandom(1), seed: 1, level: 1 });
+  const high = generateMemoryChallenge({ rng: createSeededRandom(2), seed: 2, level: 25 });
+  assert.equal(first.pairs, 2);
+  assert.equal(first.cards.length, 4);
+  assert.equal(high.pairs, 10);
+  assert.equal(high.cards.length, 20);
+});

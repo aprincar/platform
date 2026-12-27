@@ -53,8 +53,10 @@ for (const viewport of sizes) {
     await page.keyboard.press('Shift+Tab');
     await expect(firstButton).toBeFocused();
     await page.screenshot({ path: info.outputPath('focused.png') });
+    await expect(frame.locator('[data-memory-announcement]')).toBeEmpty();
     await page.keyboard.press('Enter');
     await expect(frame.getByRole('button', { name: /^Carta 1, aberta, / })).toBeVisible();
+    await expect(frame.locator('[data-memory-announcement]')).toContainText('Carta 1:');
     expect((await getGameState(frame)).moves).toBe(0);
     await page.keyboard.press('Enter');
     expect((await getGameState(frame)).moves).toBe(0);

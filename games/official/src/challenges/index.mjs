@@ -163,7 +163,7 @@ export function generateLetterChallenge({ rng = Math.random, seed = Date.now(), 
 }
 
 export function generateMemoryChallenge({ rng = Math.random, seed = Date.now(), level = 1, theme = 'animals' } = {}) {
-  const pairs = Math.min(10, Math.max(3, 3 + Math.floor((level - 1) / 3)));
+  const pairs = Math.min(10, Math.max(2, 2 + Math.floor((level - 1) / 3)));
   const pool = theme === 'animals' ? MEMORY_POOLS[0] : pick(rng, MEMORY_POOLS);
   const values = shuffle(rng, pool).slice(0, pairs);
   const cards = shuffle(rng, values.flatMap((value, pairIndex) => [

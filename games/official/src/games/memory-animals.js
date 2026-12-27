@@ -18,6 +18,13 @@
       controls.setAttribute('role', 'group');
       controls.setAttribute('aria-label', 'Cartas da memória');
       controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      const announcement = document.createElement('span');
+      announcement.setAttribute('aria-live', 'polite');
+      announcement.setAttribute('aria-atomic', 'true');
+      announcement.setAttribute('data-memory-announcement', 'true');
+      announcement.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+      controls.append(announcement);
+      this.memoryAnnouncement = announcement;
       document.body.append(controls);
       this.memoryControls = controls;
       this.memoryControlTargets = [];
@@ -79,6 +86,62 @@
       if (state === 'par encontrado') button.setAttribute('aria-disabled', 'true');
     }
 
+    updateMemoryNavigation() {
+      if (!this.memoryPrevious || !this.memoryNext) return;
+      this.memoryPrevious.disabled = this.locked || this.memoryPage === 0;
+      this.memoryNext.disabled = this.locked || this.memoryPage === this.memoryPageCount - 1;
+      for (const button of [this.memoryPrevious, this.memoryNext]) {
+        button.style.opacity = button.disabled ? '0.45' : '1';
+        button.style.cursor = button.disabled ? 'default' : 'pointer';
+      }
+    }
+
+    showMemoryPage(page, announce = true) {
+      if (this.locked || page < 0 || page >= this.memoryPageCount) return;
+      this.memoryPage = page;
+      const start = page * this.memoryPageSize;
+      const end = Math.min(start + this.memoryPageSize, this.memoryCardViews.length);
+      for (const [index, view] of this.memoryCardViews.entries()) {
+        const visible = index >= start && index < end;
+        view.container.setVisible(visible);
+        view.hitZone.input.enabled = visible;
+        view.button.hidden = !visible;
+      }
+      this.updateMemoryNavigation();
+      this.updateState({ targets: this.memoryCardViews.slice(start, end).map(view => view.target), memoryPage: page + 1 });
+      if (announce) {
+        this.statusText.setText(`Cartas ${start + 1} a ${end} de ${this.memoryCardViews.length}`);
+        this.gameFeedback?.removeAttribute('data-result');
+        this.memoryCardViews[start]?.button.focus();
+      }
+    }
+
+    addMemoryNavigation(layout) {
+      if (this.memoryPageCount <= 1) return;
+      const navY = layout.prompt.y + 18;
+      const add = (label, symbol, x, delta) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.textContent = symbol;
+        button.style.cssText = 'position:absolute;box-sizing:border-box;pointer-events:auto;border:2px solid #dce8f7;border-radius:12px;background:#fff;color:#1d4ed8;font:700 28px system-ui;cursor:pointer;padding:0';
+        button.addEventListener('focus', () => {
+          button.style.outline = '3px solid #14213f';
+          button.style.boxShadow = '0 0 0 6px #fff';
+        });
+        button.addEventListener('blur', () => {
+          button.style.outline = '';
+          button.style.boxShadow = '';
+        });
+        button.addEventListener('click', () => this.showMemoryPage(this.memoryPage + delta));
+        this.memoryControls.append(button);
+        this.memoryControlTargets.push({ button, x, y: navY, width: 48, height: 48 });
+        return button;
+      };
+      this.memoryPrevious = add('Cartas anteriores', '‹', layout.padding + 24, -1);
+      this.memoryNext = add('Próximas cartas', '›', layout.width - layout.padding - 24, 1);
+    }
+
     nextRound() {
       const restoreFocus = this.createMemoryControls();
       this.clearRound();
@@ -109,19 +172,28 @@
       const shortLandscape = layout.landscape && layout.height < 300;
       const gridTop = stage.top + (shortLandscape ? -8 : 8);
       const gridBottom = stage.bottom + (shortLandscape ? 8 : -8);
-      const grid = window.AprincarLayout.grid(cards.length, {
+      const gridHeight = Math.max(layout.touchTarget, gridBottom - gridTop);
+      const gapY = layout.portrait ? 10 : 12;
+      const rowsThatFit = Math.max(1, Math.floor((gridHeight + gapY) / (layout.touchTarget + gapY)));
+      this.memoryPageSize = Math.min(cards.length, cols * rowsThatFit);
+      this.memoryPageCount = Math.ceil(cards.length / this.memoryPageSize);
+      this.memoryPage = 0;
+      this.memoryCardViews = [];
+      this.memoryPrevious = null;
+      this.memoryNext = null;
+      const grid = window.AprincarLayout.grid(this.memoryPageSize, {
         left: stage.left,
         top: gridTop,
         width: stage.width,
-        height: Math.max(layout.touchTarget, gridBottom - gridTop)
+        height: gridHeight
       }, {
         cols,
         gapX: layout.portrait ? 10 : 14,
-        gapY: layout.portrait ? 10 : 12
+        gapY
       });
 
       cards.forEach((card, index) => {
-        const cell = grid.points[index];
+        const cell = grid.points[index % this.memoryPageSize];
         const cardWidth = window.AprincarLayout.clamp(
           cell.width * 0.88,
           layout.touchTarget,
@@ -211,10 +283,11 @@
 
         hitZone.on('pointerup', () => this.flipCard(cardContainer));
         this.addMemoryControl(cardContainer, index, card, cell.x, cell.y, cardWidth, cardHeight);
+        this.memoryCardViews.push({ container: cardContainer, hitZone, button: cardContainer.getData('control'), target: this.testTargets[this.testTargets.length - 1] });
       });
 
+      this.addMemoryNavigation(layout);
       this.positionMemoryControls();
-      if (restoreFocus) this.memoryControls.querySelector('button')?.focus();
 
       window.__APRINCAR_GAME_STATE__ = {
         mode: 'memory',
@@ -234,6 +307,8 @@
         attempts: this.attempts,
         inputReady: true
       };
+      this.showMemoryPage(0, false);
+      if (restoreFocus) this.memoryCardViews[0]?.button.focus();
     }
 
     flipCard(cardContainer) {
@@ -265,7 +340,7 @@
           frontGfx.setVisible(true);
           valueText.setVisible(true);
           this.describeMemoryCard(cardContainer, 'aberta');
-          if (this.memoryOpen.length === 1) this.statusText.setText(`Carta ${cardContainer.getData('number')}: ${cardContainer.getData('accessibleValue')}. Procure o par!`);
+          this.memoryAnnouncement.textContent = `Carta ${cardContainer.getData('number')}: ${cardContainer.getData('accessibleValue')}.`;
 
           this.tweens.add({
             targets: cardContainer,
@@ -284,6 +359,7 @@
 
       this.memoryMoves += 1;
       this.locked = true;
+      this.updateMemoryNavigation();
       this.updateState({ inputReady: false, moves: this.memoryMoves });
 
       const [a, b] = this.memoryOpen;
@@ -355,6 +431,7 @@
 
         this.memoryOpen = [];
         this.locked = false;
+        this.updateMemoryNavigation();
         this.updateState({ inputReady: true });
       });
     }
