@@ -66,6 +66,40 @@ export class ProgressEngine {
         .filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community')
         .map((e) => e.gameId),
     );
+    // A single sitting cannot establish progress across time. This is a
+    // conservative technical floor, not a validated pedagogical threshold.
+    const trustedEvents = relevant.filter(
+      (e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community',
+    );
+    const games = new Map<string, number>();
+    const sessions = new Map<string, number>();
+    const pairs = new Map<string, Map<string, number>>();
+    let earlierCount = 0;
+    let spacedPractice = false;
+    for (const later of trustedEvents) {
+      while (
+        earlierCount < trustedEvents.length &&
+        Date.parse(later.occurredAt) - Date.parse(trustedEvents[earlierCount]!.occurredAt) >=
+          24 * 60 * 60 * 1000
+      ) {
+        const earlier = trustedEvents[earlierCount++]!;
+        games.set(earlier.gameId, (games.get(earlier.gameId) ?? 0) + 1);
+        sessions.set(earlier.sessionId, (sessions.get(earlier.sessionId) ?? 0) + 1);
+        const gamePairs = pairs.get(earlier.gameId) ?? new Map<string, number>();
+        gamePairs.set(earlier.sessionId, (gamePairs.get(earlier.sessionId) ?? 0) + 1);
+        pairs.set(earlier.gameId, gamePairs);
+      }
+      if (
+        earlierCount -
+          (games.get(later.gameId) ?? 0) -
+          (sessions.get(later.sessionId) ?? 0) +
+          (pairs.get(later.gameId)?.get(later.sessionId) ?? 0) >
+        0
+      ) {
+        spacedPractice = true;
+        break;
+      }
+    }
     const total = relevant.length;
     const scoredEvidence = relevant.filter(
       (e) => e.attemptsExplicit === true && e.independenceExplicit === true,
@@ -109,11 +143,12 @@ export class ProgressEngine {
       score >= 0.8 &&
       trustedIndependentSuccesses >= 3 &&
       trustedContexts.size >= 3 &&
-      trustedSessions.size >= 3
+      trustedSessions.size >= 3 &&
+      spacedPractice
     )
       state = 'consolidated';
     return {
-      evaluationVersion: 2,
+      evaluationVersion: 3,
       hasUnscoredEvidence: scoredEvidence.length !== total,
       profileId,
       skillId,
@@ -133,11 +168,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-// Historical aggregates may have counted an invented first attempt. Keep the
+// Historical aggregates may lack verified attempts or spaced practice. Keep the
 // persisted record untouched and expose only the presence of practice until
 // the current evaluator recalculates it from evidence with known provenance.
 export function visibleSkillState(state: SkillState): SkillState {
-  if (state.evaluationVersion === 2) return state;
+  if (state.evaluationVersion === 3) return state;
   return {
     ...state,
     state: state.evidenceCount > 0 ? 'exploring' : 'unknown',

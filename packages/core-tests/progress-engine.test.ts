@@ -180,3 +180,64 @@ test('legacy outcomes cannot inflate the score after a single new recorded succe
   assert.equal(state.independentSuccesses, 1);
   assert.equal(state.state, 'exploring');
 });
+
+test('same-day independent successes cannot establish consolidated progress', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, 1, i)).toISOString(),
+  }));
+  const state = engine.calculate('sofia', evidence[0]!.skillId, evidence);
+  assert.notEqual(state.state, 'consolidated');
+});
+
+test('legacy v2 aggregates do not establish progress without spaced evidence', () => {
+  const engine = new ProgressEngine();
+  const current = engine.calculate('sofia', 'math.counting.1-10', [ev('game-a', 'success')]);
+  const legacy = {
+    ...current,
+    evaluationVersion: 2 as const,
+    state: 'consolidated' as const,
+    confidence: 0.9,
+  };
+  assert.equal(visibleSkillState(legacy).state, 'exploring');
+  assert.equal(visibleSkillState(legacy).confidence, 0);
+});
+
+test('spaced independent practice can reach the provisional consolidated state', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, i === 4 ? 2 : 1, 0)).toISOString(),
+  }));
+  const state = engine.calculate('sofia', evidence[0]!.skillId, evidence);
+  assert.equal(state.state, 'consolidated');
+  assert.equal(state.evaluationVersion, 3);
+  assert.equal(visibleSkillState(state), state);
+});
+
+test('assisted practice at a later time does not establish independent spacing', () => {
+  const engine = new ProgressEngine();
+  const evidence = Array.from({ length: 5 }, (_, i) => ({
+    ...ev(`game-${i % 3}`, 'success'),
+    occurredAt: new Date(Date.UTC(2026, 0, 1, i)).toISOString(),
+  }));
+  evidence.push({ ...ev('game-c', 'success', false), occurredAt: '2026-01-03T00:00:00.000Z' });
+  assert.notEqual(engine.calculate('sofia', evidence[0]!.skillId, evidence).state, 'consolidated');
+});
+
+test('spacing requires different contexts and different sessions together', () => {
+  const engine = new ProgressEngine();
+  const evidence = [
+    { ...ev('game-a', 'success'), sessionId: 'a1', occurredAt: '2026-01-01T00:00:00Z' },
+    { ...ev('game-a', 'success'), sessionId: 'a2', occurredAt: '2026-01-01T01:00:00Z' },
+    { ...ev('game-b', 'success'), sessionId: 'late', occurredAt: '2026-01-03T00:00:00Z' },
+    { ...ev('game-c', 'success'), sessionId: 'late', occurredAt: '2026-01-03T01:00:00Z' },
+    { ...ev('game-b', 'success'), sessionId: 'late', occurredAt: '2026-01-03T02:00:00Z' },
+  ];
+  assert.equal(engine.calculate('sofia', evidence[0]!.skillId, evidence).state, 'consolidated');
+  const sameContextLater = evidence.map((e, i) =>
+    i < 2 ? { ...e, gameId: 'game-b', sessionId: 'early' + i } : e,
+  );
+  assert.notEqual(engine.calculate('sofia', evidence[0]!.skillId, sameContextLater).state, 'consolidated');
+});

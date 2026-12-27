@@ -104,7 +104,7 @@ export interface SkillDefinition {
 
 export interface SkillState {
   /** Evaluation version; absent on historical derived states. */
-  evaluationVersion?: 2;
+  evaluationVersion?: 2 | 3;
   /** Some events lack the fields needed by the current evaluation. */
   hasUnscoredEvidence?: boolean;
   profileId: string;
