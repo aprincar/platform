@@ -36,13 +36,20 @@ export class ProgressEngine {
     // attempt count cannot establish independent success, even if the game
     // claimed it was independent. Keep the event as practice evidence.
     const isIndependent = (item: EvidenceEvent) =>
-      item.independent && item.assistance === 'none' && item.attempts === 1;
+      item.independent &&
+      item.assistance === 'none' &&
+      item.attempts === 1 &&
+      item.attemptsExplicit === true &&
+      item.independenceExplicit === true;
     const independentSuccesses = relevant.filter((e) => e.result === 'success' && isIndependent(e)).length;
     const trustedIndependentSuccesses = relevant.filter(
       (e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community',
     ).length;
     const assistedSuccesses = relevant.filter(
-      (e) => e.result === 'success' && (!e.independent || e.assistance !== 'none'),
+      (e) =>
+        e.result === 'success' &&
+        e.independenceExplicit === true &&
+        (!e.independent || e.assistance !== 'none'),
     ).length;
     const failures = relevant.filter((e) => e.result === 'failure').length;
     const contexts = new Set(relevant.map((e) => e.gameId));
@@ -60,8 +67,11 @@ export class ProgressEngine {
         .map((e) => e.gameId),
     );
     const total = relevant.length;
-    const effectiveTotal = relevant.reduce((sum, e) => sum + trustWeight(e), 0);
-    const weightedPositive = relevant.reduce((sum, e) => {
+    const scoredEvidence = relevant.filter(
+      (e) => e.attemptsExplicit === true && e.independenceExplicit === true,
+    );
+    const effectiveTotal = scoredEvidence.reduce((sum, e) => sum + trustWeight(e), 0);
+    const weightedPositive = scoredEvidence.reduce((sum, e) => {
       if (e.result !== 'success') return sum;
       const independence = isIndependent(e) ? 1 : 0.65;
       return (
@@ -72,7 +82,7 @@ export class ProgressEngine {
           trustWeight(e)
       );
     }, 0);
-    const weightedNegative = relevant.reduce(
+    const weightedNegative = scoredEvidence.reduce(
       (sum, e) => sum + (e.result === 'failure' ? 0.55 * trustWeight(e) : 0),
       0,
     );
@@ -86,11 +96,16 @@ export class ProgressEngine {
           );
     let state: SkillStateName = 'unknown';
     if (total > 0) state = 'exploring';
-    if (total >= 2 && score >= 0.5) state = 'developing';
-    if (total >= 4 && score >= 0.68 && independentSuccesses >= 2 && independentSessions.size >= 2)
+    if (scoredEvidence.length >= 2 && score >= 0.5) state = 'developing';
+    if (
+      scoredEvidence.length >= 4 &&
+      score >= 0.68 &&
+      independentSuccesses >= 2 &&
+      independentSessions.size >= 2
+    )
       state = 'comfortable';
     if (
-      total >= 5 &&
+      scoredEvidence.length >= 5 &&
       score >= 0.8 &&
       trustedIndependentSuccesses >= 3 &&
       trustedContexts.size >= 3 &&
@@ -98,6 +113,8 @@ export class ProgressEngine {
     )
       state = 'consolidated';
     return {
+      evaluationVersion: 2,
+      hasUnscoredEvidence: scoredEvidence.length !== total,
       profileId,
       skillId,
       state,
@@ -114,4 +131,18 @@ export class ProgressEngine {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+// Historical aggregates may have counted an invented first attempt. Keep the
+// persisted record untouched and expose only the presence of practice until
+// the current evaluator recalculates it from evidence with known provenance.
+export function visibleSkillState(state: SkillState): SkillState {
+  if (state.evaluationVersion === 2) return state;
+  return {
+    ...state,
+    state: state.evidenceCount > 0 ? 'exploring' : 'unknown',
+    confidence: 0,
+    independentSuccesses: 0,
+    assistedSuccesses: 0,
+  };
 }

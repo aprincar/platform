@@ -15,6 +15,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   db,
   localDay,
@@ -104,7 +105,7 @@ export function Parent() {
         ]);
         return {
           profileId,
-          states: states.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+          states: states.map(visibleSkillState).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
           sessions: sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
           evidence,
           dailyLimit: Number(limit?.value ?? 0),
@@ -360,6 +361,7 @@ export function Parent() {
                           evidenceCount={s.evidenceCount}
                           contextCount={s.contextCount}
                           confidence={s.confidence}
+                          confidenceAvailable={s.evaluationVersion === 2 && !s.hasUnscoredEvidence}
                           description={skillDef?.description['pt-BR']}
                           onClick={() =>
                             navigate({ to: '/parent/skills/$skillId', params: { skillId: s.skillId } })
@@ -432,6 +434,7 @@ export function Parent() {
                     evidenceCount={st?.evidenceCount ?? 0}
                     contextCount={st?.contextCount ?? 0}
                     confidence={st?.confidence ?? 0}
+                    confidenceAvailable={!st || (st.evaluationVersion === 2 && !st.hasUnscoredEvidence)}
                     description={sk.description['pt-BR']}
                     onClick={() => navigate({ to: '/parent/skills/$skillId', params: { skillId: sk.id } })}
                   />

@@ -1,6 +1,7 @@
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
+import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   recommendNextExperience,
   isAgeEligible,
@@ -61,7 +62,7 @@ export function Home() {
           value: recommendNextExperience({
             profile,
             registry,
-            skillStates,
+            skillStates: skillStates.map(visibleSkillState),
             evidence,
             recentGameIds,
             offlineReadyIds,

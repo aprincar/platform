@@ -1,6 +1,7 @@
 import { Progress as MantineProgress } from '@mantine/core';
 import { Brain, Clock3, Sparkles, Trophy } from 'lucide-react';
 import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
+import { visibleSkillState } from '@aprincar/progress-engine';
 import { useEffect, useMemo, useState } from 'react';
 import type { SkillState } from '@aprincar/extension-contracts';
 import { useAppStore } from '../app-store';
@@ -40,7 +41,7 @@ export function Progress() {
         ]);
         return {
           profileId,
-          states,
+          states: states.map(visibleSkillState),
           rewardCount: rewards.length,
           sessionSeconds: sessions.reduce(
             (sum, row) => sum + (row.source === 'sdk' ? 0 : Math.max(0, row.durationSeconds ?? 0)),
@@ -70,13 +71,18 @@ export function Progress() {
             : [];
         const skills = new Set([...world.skillIds, ...extra]);
         const relevant = states.filter((state) => skills.has(state.skillId));
-        const value = relevant.length
-          ? Math.round(
-              (relevant.reduce((sum, state) => sum + Math.max(0, Math.min(1, state.confidence)), 0) /
-                relevant.length) *
-                100,
-            )
-          : 0;
+        const hasLegacy = relevant.some(
+          (state) => state.evaluationVersion !== 2 || state.hasUnscoredEvidence,
+        );
+        const value = hasLegacy
+          ? null
+          : relevant.length
+            ? Math.round(
+                (relevant.reduce((sum, state) => sum + Math.max(0, Math.min(1, state.confidence)), 0) /
+                  relevant.length) *
+                  100,
+              )
+            : 0;
         return { ...world, value, evidence: relevant.reduce((sum, state) => sum + state.evidenceCount, 0) };
       }),
     [states, registry],
@@ -145,9 +151,15 @@ export function Progress() {
                     {row.evidence ? `${row.evidence} evidências observadas` : 'Ainda não explorado'}
                   </span>
                 </div>
-                <MantineProgress value={row.value} color={row.color} radius="xl" size="md" />
+                {row.value === null ? (
+                  <span>Há registros sem detalhes suficientes para avaliação</span>
+                ) : (
+                  <MantineProgress value={row.value} color={row.color} radius="xl" size="md" />
+                )}
               </div>
-              <strong className="approved-progress-value">{row.value}%</strong>
+              <strong className="approved-progress-value">
+                {row.value === null ? '—' : `${row.value}%`}
+              </strong>
             </div>
           ))}
           <p className="approved-progress-note">

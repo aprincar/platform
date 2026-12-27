@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, CheckCircle, Clock, Sparkles, Star } from 'lucide-
 import { Link, useParams, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { db } from '@aprincar/storage';
+import { visibleSkillState } from '@aprincar/progress-engine';
 import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressState, SkillEvidenceList } from '@aprincar/ui';
@@ -28,7 +29,14 @@ export function ParentSkillDetail() {
     gameTitle: registry.find((game) => game.id === ev.gameId)?.name['pt-BR'] ?? ev.gameId,
     date: new Date(ev.occurredAt).toLocaleString('pt-BR'),
     result: ev.result,
-    independent: ev.independent,
+    independent:
+      ev.independenceExplicit !== true
+        ? null
+        : !ev.independent || ev.assistance !== 'none'
+          ? false
+          : ev.attemptsExplicit === true && ev.attempts === 1
+            ? true
+            : null,
   }));
 
   const skill = getSkill(skillId);
@@ -47,7 +55,7 @@ export function ParentSkillDetail() {
         return {
           profileId,
           skillId,
-          state: state ?? null,
+          state: state ? visibleSkillState(state) : null,
           evidence: evidence
             .filter((ev) => ev.trust !== 'experimental')
             .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
@@ -97,7 +105,7 @@ export function ParentSkillDetail() {
             onClick={() => navigate({ to: '/parent' })}
             mb="xs"
           >
-            Voltar para Visão Geral do Responsável
+            Voltar ao painel
           </Button>
           <div className="approved-kicker">Detalhe pedagógico</div>
           <h2 style={{ fontSize: 32 }}>{skillTitle}</h2>
@@ -113,7 +121,11 @@ export function ParentSkillDetail() {
       ) : (
         <>
           <div
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+              gap: 16,
+            }}
           >
             <div className="parent-card approved-parent-card">
               <h3>Indícios de aprendizagem</h3>
@@ -121,15 +133,23 @@ export function ParentSkillDetail() {
                 Estimativa baseada nas atividades registradas. Não é uma avaliação clínica ou nota escolar.
               </Text>
               <div style={{ marginTop: 16 }}>
-                <Progress value={confidence * 100} color="violet" radius="xl" size="lg" />
-                <Group justify="space-between" mt="xs">
-                  <Text size="xs" c="dimmed">
-                    Indicador interno de consistência: {Math.round(confidence * 100)}%
+                {state && (state.evaluationVersion !== 2 || state.hasUnscoredEvidence) ? (
+                  <Text size="sm" c="dimmed">
+                    Há registros sem detalhes suficientes para avaliação.
                   </Text>
-                  <Text size="xs" c="dimmed">
-                    {state?.contextCount ?? 0} contextos observados
-                  </Text>
-                </Group>
+                ) : (
+                  <>
+                    <Progress value={confidence * 100} color="violet" radius="xl" size="lg" />
+                    <Group justify="space-between" mt="xs">
+                      <Text size="xs" c="dimmed">
+                        Indicador interno de consistência: {Math.round(confidence * 100)}%
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {state?.contextCount ?? 0} contextos observados
+                      </Text>
+                    </Group>
+                  </>
+                )}
               </div>
             </div>
 

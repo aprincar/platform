@@ -587,6 +587,7 @@ export function SkillProgress({
   evidenceCount = 0,
   contextCount = 0,
   confidence = 0,
+  confidenceAvailable = true,
   description,
   offScreenActivity,
   onClick,
@@ -596,6 +597,7 @@ export function SkillProgress({
   evidenceCount?: number;
   contextCount?: number;
   confidence?: number;
+  confidenceAvailable?: boolean;
   description?: string;
   offScreenActivity?: string;
   onClick?: () => void;
@@ -613,7 +615,13 @@ export function SkillProgress({
           {description}
         </Text>
       )}
-      <Progress value={Math.round(confidence * 100)} color="violet" radius="xl" mt={8} />
+      {confidenceAvailable ? (
+        <Progress value={Math.round(confidence * 100)} color="violet" radius="xl" mt={8} />
+      ) : (
+        <Text size="xs" c="dimmed" mt={8}>
+          Há registros sem detalhes suficientes para avaliação.
+        </Text>
+      )}
       <div
         style={{
           display: 'flex',
@@ -646,7 +654,7 @@ export function SkillEvidenceList({
     gameTitle?: string;
     date: string;
     result: string;
-    independent: boolean;
+    independent: boolean | null;
   }>;
 }) {
   return (
@@ -663,9 +671,11 @@ export function SkillEvidenceList({
             variant="light"
           >
             {ev.result === 'success'
-              ? ev.independent
+              ? ev.independent === true
                 ? 'Acertou sem ajuda'
-                : 'Acertou com apoio'
+                : ev.independent === false
+                  ? 'Acertou com apoio'
+                  : 'Acertou'
               : ev.result === 'failure'
                 ? 'Tentativa incorreta'
                 : 'Explorou'}

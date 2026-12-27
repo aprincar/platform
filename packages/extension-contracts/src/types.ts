@@ -82,6 +82,10 @@ export interface EvidenceEvent {
   difficulty: number;
   confidence: number;
   attempts?: number;
+  /** Host recorded an explicitly supplied attempt count after this version. */
+  attemptsExplicit?: true;
+  /** Host recorded explicit independence and assistance declarations. */
+  independenceExplicit?: true;
   metadata?: Record<string, string | number | boolean>;
   trust?: TrustLevel;
   occurredAt: string;
@@ -99,6 +103,10 @@ export interface SkillDefinition {
 }
 
 export interface SkillState {
+  /** Evaluation version; absent on historical derived states. */
+  evaluationVersion?: 2;
+  /** Some events lack the fields needed by the current evaluation. */
+  hasUnscoredEvidence?: boolean;
   profileId: string;
   skillId: string;
   state: SkillStateName;

@@ -128,6 +128,9 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             difficulty: Number(p.difficulty ?? 0.5),
             confidence: Number(p.confidence ?? 0.85),
             attempts: p.attempts === undefined ? undefined : Number(p.attempts),
+            attemptsExplicit: p.attempts === undefined ? undefined : true,
+            independenceExplicit:
+              typeof p.independent === 'boolean' && p.assistance !== undefined ? true : undefined,
             metadata: p.metadata,
             trust,
             occurredAt: new Date().toISOString(),
