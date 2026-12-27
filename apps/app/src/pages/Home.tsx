@@ -171,7 +171,12 @@ export function Home() {
             <span>{ranked?.recommended ? ranked.reason : 'Para começar agora'}</span>
             <h2>Jogos educativos</h2>
           </div>
-          <Button component={Link} to="/discover" variant="subtle" className="approved-text-action">
+          <Button
+            component={Link}
+            to="/discover"
+            variant="subtle"
+            className="approved-text-action approved-home-catalog-action"
+          >
             Ver catálogo <Gamepad2 size={16} />
           </Button>
         </div>

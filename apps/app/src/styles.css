@@ -2912,6 +2912,10 @@ a {
   color: var(--ap-primary) !important;
   font-weight: 700 !important;
 }
+.approved-home-catalog-action {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
 .approved-category-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
