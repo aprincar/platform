@@ -468,3 +468,9 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - Na revisão `1fcc6dc`, as sete provas v2 de recompensa passaram em Chromium com exit 0, inclusive contrato da versão 1.1.25 e concorrência entre abas (`/projetos/kiver/aprincar-audit/integrado-125/reward.log`). Não é validação da suíte completa.
 
 - `730c175` corrige alerta obsoleto ao trocar de uma proposta incompleta para outra válida na prévia de jornadas 4–7; 7/7 testes integrados passaram em Chromium e unidade (`/projetos/kiver/aprincar-audit/integrado-125/journeys.log`). Capturas em cinco tamanhos em `/projetos/kiver/aprincar-audit/journeys-error-recovery/`. O cenário de erro usa referência sinteticamente ausente; conteúdo e acessibilidade seguem em revisão. Etapa 40 IN_PROGRESS.
+
+- A partição balanceada `18/32` em `12eb782` passou 12/12 em Chromium, incluindo controles de dados e acessibilidade por teclado da Memória em seis tamanhos (`/projetos/kiver/aprincar-audit/integrado-125/shard18.log`). Outras partições e validação integral continuam pendentes.
+
+- `1d86ac8` permite repetir atualização offline após falha temporária, mantendo deduplicação das tentativas simultâneas. Na integração `32f8387`, o ensaio Chromium passou 1/1 e typecheck passou (`/projetos/kiver/aprincar-audit/integrado-125/offline-retry.log` e `typecheck-retry.log`). As respostas foram simuladas e o Service Worker desabilitado no ensaio; rede física e matriz PWA completa continuam pendentes.
+
+- `32f8387` varia a posição das alternativas da prévia interna Leitura e Espaço 8–10 sem alterar os textos ou gabarito; 8/8 testes integrados passaram, incluindo Chromium (`/projetos/kiver/aprincar-audit/integrado-125/reading-space.log`). Capturas em cinco tamanhos estão em `/projetos/kiver/aprincar-audit/reading-space-order/`. A ordem pode coincidir por acaso; o conteúdo continua sem aprovação. Etapa 42 IN_PROGRESS.
