@@ -30,7 +30,7 @@ test('event metadata rejects raw paths and names, and omits legacy source coordi
       assistance: 'none',
       difficulty: 0.5,
       confidence: 0.5,
-      metadata: { sourceX: 123 },
+      metadata: { sourceX: 123, assessment: 'histórico preservado' },
       occurredAt: new Date().toISOString(),
     };
     await db.evidence.add(historic);
@@ -43,13 +43,33 @@ test('event metadata rejects raw paths and names, and omits legacy source coordi
       independent: true,
       assistance: 'none',
       attempts: 1,
-      metadata: { level: 1, target: 3, selected: 3, sourceX: 270 },
+      metadata: {
+        level: 1,
+        target: 3,
+        selected: 3,
+        sourceX: 270,
+        assessment: 'Pessoa Exemplo',
+        interaction: 'tap',
+      },
     };
     const ack = await service.handle({ type: 'evidence.submit', requestId: 'metadata-1', payload }, manifest);
     const replay = await service.handle(
       { type: 'evidence.submit', requestId: 'metadata-1', payload },
       manifest,
     );
+    let changedReplayRejected = false;
+    try {
+      await service.handle(
+        {
+          type: 'evidence.submit',
+          requestId: 'metadata-1',
+          payload: { ...payload, metadata: { ...payload.metadata, assessment: 'Outra Pessoa' } },
+        },
+        manifest,
+      );
+    } catch {
+      changedReplayRejected = true;
+    }
     const invalid = [
       { strokes: [[{ x: 1, y: 2 }]] },
       { childName: 'Pessoa' },
@@ -67,15 +87,20 @@ test('event metadata rejects raw paths and names, and omits legacy source coordi
       }
     }
     const events = await db.evidence.where('[profileId+skillId]').equals([profileId, skillId]).toArray();
-    return { rejected, sameAck: ack.evidenceId === replay.evidenceId, events };
+    return { rejected, changedReplayRejected, sameAck: ack.evidenceId === replay.evidenceId, events };
   }, process.cwd());
   expect(result.rejected).toBe(3);
+  expect(result.changedReplayRejected).toBe(true);
   expect(result.sameAck).toBe(true);
   expect(result.events).toHaveLength(2);
-  expect(result.events.find((entry: any) => entry.id === 'old').metadata).toEqual({ sourceX: 123 });
+  expect(result.events.find((entry: any) => entry.id === 'old').metadata).toEqual({
+    sourceX: 123,
+    assessment: 'histórico preservado',
+  });
   expect(result.events.find((entry: any) => entry.id !== 'old').metadata).toEqual({
     level: 1,
     target: 3,
     selected: 3,
+    interaction: 'tap',
   });
 });
