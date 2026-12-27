@@ -1,5 +1,5 @@
-import type { EvidenceEvent, RegistryEntry, SkillState } from '@aprincar/extension-contracts';
-import { LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
+import type { RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import { type TrailEvidence, LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
 
 export interface LearningRecommendationInput {
   profile?: {
@@ -11,7 +11,7 @@ export interface LearningRecommendationInput {
   } | null;
   registry: RegistryEntry[];
   skillStates?: SkillState[];
-  evidence?: readonly EvidenceEvent[];
+  evidence?: TrailEvidence;
   nowMs?: number;
   recentGameIds?: string[];
   offlineReadyIds?: Set<string>;
@@ -85,7 +85,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const eligible = registry.filter((entry) => isAgeEligible(entry, profile?.age));
   const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
   const reviewIds = new Set<string>();
-  if (profile && evidence.length) {
+  if (profile && ('byStep' in evidence ? evidence.byStep.size : evidence.length)) {
     for (const base of LEARNING_TRAILS) {
       const trail = resolveLearningTrail(base.worldId, eligible);
       if (!trail) continue;

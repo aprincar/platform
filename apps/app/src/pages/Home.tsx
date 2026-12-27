@@ -1,3 +1,4 @@
+import { loadTrailEvidence } from '../trail-evidence';
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
@@ -47,7 +48,7 @@ export function Home() {
     let active = true;
     void Promise.all([
       db.skillStates.where('profileId').equals(profile.id).toArray(),
-      db.evidence.where('profileId').equals(profile.id).toArray(),
+      loadTrailEvidence(profile.id),
       db.sessions.where('profileId').equals(profile.id).toArray(),
       Promise.all(registry.map(async (entry) => [entry.id, await isOfflineReady(entry)] as const)),
     ])

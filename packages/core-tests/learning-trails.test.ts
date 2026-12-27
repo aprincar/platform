@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import type { EvidenceEvent } from '../extension-contracts/src/types.ts';
 import {
   LEARNING_TRAILS,
+  createTrailEvidenceCollector,
   getTrailProgress,
   nextTrailStep,
   officialLiteracyGameIds,
@@ -200,4 +201,48 @@ test('parent summaries show only official available steps for the selected profi
     ),
     [],
   );
+});
+
+test('paged practice preserves prior successes and conservative ties without exposing another profile', () => {
+  const rows: EvidenceEvent[] = [
+    success,
+    { ...success, id: 'e2', result: 'failure' },
+    { ...success, id: 'e3', sessionId: 's2', result: 'observed' },
+    { ...success, id: 'e4', sessionId: 's3', occurredAt: 'not a date' },
+    { ...success, id: 'e5', sessionId: 's4', occurredAt: new Date(now + 1).toISOString() },
+    { ...success, id: 'e6', sessionId: 's5', trust: 'experimental' },
+    { ...success, id: 'e7', sessionId: 's6', profileId: 'p2' },
+    { ...success, id: 'e8', sessionId: 's7', trust: undefined },
+  ];
+  const raw = getTrailProgress(trail, 'p1', rows, available, now);
+  assert.equal(raw[0]?.reviewReason, 'recent-failure');
+  assert.equal(raw[0]?.completed, true);
+  for (const input of [rows, [...rows].reverse()]) {
+    const collector = createTrailEvidenceCollector('p1', now);
+    for (const event of input) collector.add([event]);
+    const summary = collector.finish();
+    assert.equal(summary.byStep.size, 1);
+    assert.deepEqual(getTrailProgress(trail, 'p1', summary, available, now), raw);
+    assert.deepEqual(
+      getTrailProgress(trail, 'p2', summary, available, now),
+      getTrailProgress(trail, 'p2', [], available, now),
+    );
+  }
+});
+
+test('review intervals use distinct practice days across page boundaries', () => {
+  for (const days of [1, 2, 3, 10]) {
+    const rows = Array.from({ length: days * 12 }, (_, index) => ({
+      ...success,
+      id: 'row-' + index,
+      sessionId: 'session-' + index,
+      occurredAt: new Date(now - Math.floor(index / 12) * 86400000).toISOString(),
+    }));
+    const collector = createTrailEvidenceCollector('p1', now);
+    for (let i = 0; i < rows.length; i += 7) collector.add(rows.slice(i, i + 7));
+    const summary = collector.finish();
+    const result = getTrailProgress(trail, 'p1', summary, available, now);
+    assert.deepEqual(result, getTrailProgress(trail, 'p1', rows, available, now));
+    assert.equal(result[0]?.reviewDueAt, now + Math.min(days, 3) * 7 * 86400000);
+  }
 });

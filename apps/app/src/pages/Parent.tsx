@@ -1,3 +1,4 @@
+import { loadTrailEvidence } from '../trail-evidence';
 import {
   Avatar,
   Badge,
@@ -24,7 +25,7 @@ import {
   type UsageClockState,
 } from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
-import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
+import type { SkillState } from '@aprincar/extension-contracts';
 import { hasValidChildAge, isAgeEligible, summarizeLearningTrails } from '@aprincar/learning-engine';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
 import {
@@ -59,7 +60,7 @@ export function Parent() {
     profileId: string;
     states: SkillState[];
     sessions: GameSessionRow[];
-    evidence: EvidenceEvent[];
+    evidence: Awaited<ReturnType<typeof loadTrailEvidence>>;
     dailyLimit: number;
     clockIssue: boolean;
   } | null>(null);
@@ -113,7 +114,7 @@ export function Parent() {
           db.skillStates.where('profileId').equals(profileId).toArray(),
           db.settings.get(`dailyLimit:${profileId}`),
           db.sessions.where('profileId').equals(profileId).toArray(),
-          db.evidence.where('profileId').equals(profileId).toArray(),
+          loadTrailEvidence(profileId),
           db.settings.get(`usageClock:${profileId}`),
         ]);
         return {

@@ -1,6 +1,6 @@
+import { loadTrailEvidence } from '../trail-evidence';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { db } from '@aprincar/storage';
 import {
   getTrailProgress,
   isAgeEligible,
@@ -39,7 +39,7 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
     setError(false);
     setSnapshot(null);
     void Promise.all([
-      db.evidence.where('profileId').equals(profile.id).toArray(),
+      loadTrailEvidence(profile.id),
       Promise.all(
         registry
           .filter((entry) => {
