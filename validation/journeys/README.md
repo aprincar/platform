@@ -44,3 +44,18 @@ O arquivo de revisão oferece cinco temas de leitura por ano proposto, do 6º ao
 5. **Rever a escolha** retorna à alternativa e descarta os pontos marcados. A troca de ano ou a saída descarta o trabalho daquela tela. As explicações não são digitadas, gravadas ou transmitidas. O protótipo não abre links, pesquisa pública ou chat.
 
 A distribuição por ano, os contextos fictícios, as rubricas e os gabaritos são hipóteses para revisão docente e jurídica. Uma futura aplicação com estudantes requer autorização e protocolo próprios. Esta ficha não registra autoria ou pareceres e não integra o catálogo. O teste unitário `investigations.test.mjs` usa respostas de referência separadas do renderizador. Os testes de navegador cobrem todas as escolhas e o caminho de discussão com mais de uma fonte. Em ambientes com pouca memória, use `node --test --test-concurrency=1 validation/journeys/*.test.mjs` para executar os arquivos em série.
+
+### Apoio e transferência em matemática e lógica
+
+Em cada um dos seis temas, a pessoa revisora pode abrir **Apoio e atividade no papel** sem precisar acertar ou enviar uma resposta. Para cada tema há quatro propostas de complexidade, uma por ano sugerido. Os três conjuntos de dados de cada combinação usam a mesma proposta com valores ajustados. São 24 objetivos de transferência e 72 enunciados parametrizados. Mudar o conjunto atualiza os valores e fecha o apoio anterior.
+
+| Tema             | 6º ano                       | 7º ano                     | 8º ano                          | 9º ano                                     |
+| ---------------- | ---------------------------- | -------------------------- | ------------------------------- | ------------------------------------------ |
+| Percentuais      | Grade de cem partes          | Partilha em quartos        | Reconstrução do todo            | Mudança da base de cálculo                 |
+| Proporção        | Quantidade por grupo         | Tabela de razões           | Comparação de razões            | Parcela fixa e quebra de proporcionalidade |
+| Igualdade        | Caixas e fichas              | Enunciado para a igualdade | Transformações equivalentes     | Variação do total e da incógnita           |
+| Fração e decimal | Grade em centésimos          | Posição e distância        | Representações na mesma unidade | Frações sobre bases diferentes             |
+| Programação      | Registro de estados          | Deslocamento equivalente   | Depuração de um comando         | Destinos iguais com percursos diferentes   |
+| Malha            | Divisões internas e externas | Invariância por rotação    | Crescimento por coluna          | Regra geral de crescimento                 |
+
+A discussão é oral ou em papel. O verificador considera somente as respostas estruturadas da atividade principal. Não infere desempenho a partir da abertura do apoio. A sequência proposta exige avaliação docente e observação de transferência em contexto autorizado.

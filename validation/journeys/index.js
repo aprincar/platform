@@ -12,6 +12,7 @@ import {
 import { mediaLab } from './investigation-view.js';
 import { route, net } from './space.js';
 import { extraWorkshop } from './workshop.js';
+import { transferFor } from './transfer.mjs';
 import { numbers } from './numbers.js';
 
 const main = document.querySelector('main');
@@ -239,6 +240,7 @@ function labView() {
       const picker = add('select', '', add('label', 'Versão do desafio'));
       for (const label of ['Primeiro conjunto', 'Segundo conjunto', 'Terceiro conjunto'])
         add('option', label, picker);
+      const guide = add('details', '', undefined, 'prior transfer');
       const diagram = add('div');
       const body = add('div');
       function show() {
@@ -247,6 +249,20 @@ function labView() {
             t.tipo === task.tipo &&
             t.anoProposto === task.anoProposto &&
             t.variante === picker.selectedIndex + 1,
+        );
+        guide.open = false;
+        guide.replaceChildren();
+        const transfer = transferFor(choice);
+        add('summary', 'Apoio e atividade no papel', guide);
+        add('h3', 'O que ajuda', guide);
+        add('p', transfer.support, guide);
+        add('h3', 'Experimente fora da tela', guide);
+        add('p', transfer.prompt, guide);
+        add(
+          'p',
+          transfer.discuss + ' Converse sobre sua solução. A proposta no papel fica sem nota.',
+          guide,
+          'hint',
         );
         body.replaceChildren();
         lab.desenharMalha(choice, diagram);
