@@ -117,7 +117,7 @@ test('new writing progression shares path-based tracing and remains touch-first'
     assert.match(source, /TRACE\.assessTrace\(this\.strokes, paths, tolerance, threshold\)/);
     assert.match(source, /submitResult\(score >= threshold/);
     assert.match(source, /\{ retryMessage \}\)/);
-    assert.match(source, /inputReady:\s*true/);
+    assert.match(source, source === prewriting ? /inputReady:\s*!this\.locked/ : /inputReady:\s*true/);
   }
 });
 

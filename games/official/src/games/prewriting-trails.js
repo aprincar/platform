@@ -18,13 +18,55 @@
       this.levelText.setText(`Fase ${this.level}`);
       const entries = Object.keys(PATHS);
       const key = entries[(this.level - 1) % entries.length];
+      this.challenge = { answer: key, difficulty: Math.min(0.9, 0.28 + this.level * 0.08) };
+      this.strokes = [];
+      this.activeStroke = null;
+      this.strokePointerId = null;
+      this.renderRound();
+      this.observeTrailViewport();
+    }
+
+    observeTrailViewport() {
+      if (this.trailViewportObserver) return;
+      const parent = this.game.canvas.parentElement;
+      if (!parent) return;
+      this.trailViewportObserver = new ResizeObserver(() => {
+        const { width, height } = parent.getBoundingClientRect();
+        if (width <= 0 || height <= 0 ||
+            (Math.abs(width - this.scale.width) < 1 && Math.abs(height - this.scale.height) < 1)) return;
+        this.scale.getParentBounds();
+        this.scale.refresh();
+      });
+      this.trailViewportObserver.observe(parent);
+      this.events.once('shutdown', () => {
+        this.trailViewportObserver?.disconnect();
+        this.trailViewportObserver = null;
+      });
+    }
+
+    onViewportResize() {
+      if (!this.challenge || !this.roundGroup) return;
+      const previous = window.__APRINCAR_GAME_STATE__;
+      if (previous?.viewport?.width === this.layout.width && previous?.viewport?.height === this.layout.height) return;
+      if (this.activeStroke) {
+        this.strokes = this.strokes.filter(stroke => stroke !== this.activeStroke);
+        this.activeStroke = null;
+        this.strokePointerId = null;
+        this.input.resetPointers();
+        this.statusText.setText('Continue o desenho.');
+      }
+      this.detachTrailListeners();
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.renderRound(previous);
+    }
+
+    renderRound(previousState = {}) {
+      const key = this.challenge.answer;
       const paths = PATHS[key];
       const layout = this.layout;
       const { drawingBounds, actions } = TRACE.writingLayout(layout, false, true);
-      this.challenge = {
-        answer: key,
-        difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
-      };
       this.promptText.setText(`Siga o caminho: ${key.replaceAll('-', ' ')}`);
 
       const background = this.add.graphics();
@@ -90,7 +132,6 @@
         'draw-zone'
       );
 
-      this.strokes = [];
       let current = null;
       let previous = null;
       let pointerId = null;
@@ -111,10 +152,13 @@
         }
       };
 
+      redrawInk();
       zone.on('pointerdown', (pointer) => {
-        if (this.locked || current) return;
+        if (this.locked || this.activeStroke) return;
         pointerId = pointer.id;
+        this.strokePointerId = pointer.id;
         current = [];
+        this.activeStroke = current;
         previous = { x: pointer.x, y: pointer.y };
         this.strokes.push(current);
         TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
@@ -122,7 +166,7 @@
       });
 
       zone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
+        if (this.locked || !pointer.isDown || pointer.id !== pointerId || this.activeStroke !== current || !current || !previous) return;
         TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
         ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
         ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
@@ -145,6 +189,8 @@
         current = null;
         previous = null;
         pointerId = null;
+        this.activeStroke = null;
+        this.strokePointerId = null;
         this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked });
       };
       this.trailPointerUp = pointer => finishStroke(pointer, false);
@@ -179,7 +225,7 @@
         if (!releaseAction(pointer, clear)) return;
         ink.clear();
         this.strokes = [];
-        current = null; previous = null; pointerId = null;
+        current = null; previous = null; pointerId = null; this.activeStroke = null; this.strokePointerId = null;
         this.statusText.setText('');
         this.gameFeedback?.removeAttribute('data-result');
         this.updateState({ strokeCount: 0, lastGesture: 'clear' });
@@ -201,6 +247,7 @@
       });
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...previousState,
         mode: CFG.mode,
         variant: 'trails',
         familyId: 'literacy',
@@ -215,8 +262,8 @@
           height: layout.height,
           portrait: layout.portrait
         },
-        strokeCount: 0,
-        inputReady: true
+        strokeCount: this.strokes.length,
+        inputReady: !this.locked
       };
     }
 
