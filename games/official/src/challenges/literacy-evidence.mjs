@@ -1,5 +1,6 @@
 // Evidence is scoped to the mechanics actually exercised. Draft builds
-// remain silent, and a target contributes at most once per host session.
+// remain silent. Each target contributes at most once per outcome per session,
+// so an unsuccessful attempt cannot hide a later success.
 export const literacySkills = Object.freeze({
   explore: 'literacy.letter.sound',
   listen: 'literacy.syllable.sound-match',
@@ -15,7 +16,7 @@ export function createLiteracyEvidence(sdk, { enabled = false, mode, host, catal
   };
   return {
     async record({ targetId, result, playback, attempts = 1 }) {
-      if (!enabled || !Object.hasOwn(literacySkills, mode) || emitted.has(targetId) ||
+      if (!enabled || !Object.hasOwn(literacySkills, mode) ||
           !Number.isInteger(attempts) || attempts < 1 || attempts > 50) return false;
       const target = targets[mode].get(targetId);
       if (!target) return false;
@@ -23,10 +24,13 @@ export function createLiteracyEvidence(sdk, { enabled = false, mode, host, catal
       if (mode !== 'word' && (clip?.status !== 'approved' ||
           playback?.status !== 'played' || playback.clipId !== target.audioId)) return false;
       if (mode === 'explore' ? result !== 'observed' : !['success', 'failure'].includes(result)) return false;
-      // Reserve before awaiting the session to suppress simultaneous clicks.
-      emitted.add(targetId);
+      // Distinct outcomes are useful practice history; retries of the same
+      // outcome remain suppressed while its acknowledgement is unresolved.
+      const outcomeKey = JSON.stringify([targetId, result]);
+      if (emitted.has(outcomeKey)) return false;
+      emitted.add(outcomeKey);
       if (!(await host.start(mode)) || host.state !== 'started') {
-        emitted.delete(targetId);
+        emitted.delete(outcomeKey);
         return false;
       }
       const independent = mode === 'listen' && attempts === 1;
