@@ -241,3 +241,5 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 - No código de `6b724c8`, a regressão integrada de recompensas passou 6/7: o teste 3D com ACK perdido falhou ao esperar estado não confirmado. O cenário está em investigação para distinguir o retry idempotente de defeito real; log `/projetos/kiver/aprincar-audit/integrado-6b724c8/reward-e2e.log`. Não declarar a regressão completa aprovada.
 
 - `845127e` separa o teste 3D de ACK perdido em dois casos: perda de todas as respostas mantém o jogo bloqueado, enquanto perda da primeira permite retry com uma evidência e recompensa únicas. Passou 2/2 em preview isolado com Chrome sandbox; log `/projetos/kiver/aprincar-audit/ack-reward/spatial-retry.log`. Regressão integrada completa ainda deve ser repetida.
+
+- A divisão 6/8 iniciada em `8fb4f22` foi interrompida por SIGTERM (exit 143) após 27/31 casos aprovados e nenhum erro até então; não é PASS. Log `/projetos/kiver/aprincar-audit/integrado-8fb4f22/e2e-shard-6-of-8.log`. Os servidores dessa execução foram encerrados para evitar reutilização de bundle antigo.
