@@ -4,7 +4,69 @@
   const BLOCK_COLORS = [C.purple, C.coral, C.sun, C.leaf, C.sky];
 
   class BlockTowerScene extends window.AprincarBaseScene {
+    createTowerControls() {
+      const focused = this.towerControls?.contains(document.activeElement);
+      this.towerObserver?.disconnect();
+      this.towerControls?.remove();
+      const layer = document.createElement('div');
+      layer.setAttribute('role', 'group');
+      layer.setAttribute('aria-label', 'Controles da torre');
+      layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      const status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+      layer.append(status);
+      document.body.append(layer);
+      this.towerControls = layer;
+      this.towerStatus = status;
+      this.towerControlsList = [];
+      this.towerObserver = new ResizeObserver(() => this.positionTowerControls());
+      this.towerObserver.observe(this.game.canvas);
+      if (!this.towerCleanupRegistered) {
+        this.towerCleanupRegistered = true;
+        this.events.once('shutdown', () => {
+          this.towerObserver?.disconnect();
+          this.towerControls?.remove();
+          this.towerCleanupRegistered = false;
+        });
+      }
+      return focused;
+    }
+
+    positionTowerControls() {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, width, height } of this.towerControlsList) {
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`,
+          top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      }
+    }
+
+    addTowerControl(label, x, y, width, height, action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        button.style.boxShadow = '0 0 0 6px #fff';
+      });
+      button.addEventListener('blur', () => {
+        button.style.outline = '';
+        button.style.boxShadow = '';
+      });
+      button.addEventListener('click', () => { if (!this.locked) action(); });
+      this.towerControls.append(button);
+      this.towerControlsList.push({ button, x, y, width, height });
+      return button;
+    }
+
     nextRound() {
+      const restoreFocus = this.createTowerControls();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
@@ -25,29 +87,32 @@
       this.blocks = [];
       this.promptText.setText(`Toque ou arraste ${this.challenge.answer} ${this.challenge.answer === 1 ? 'bloco' : 'blocos'} para a torre`);
 
-      const buttonHeight = Math.max(layout.touchTarget, 58);
+      const landscapeShort = !layout.portrait && stage.height < 200;
+      const regionHeight = landscapeShort ? layout.height - stage.top - 4 : stage.height;
+      const buttonHeight = landscapeShort ? layout.touchTarget : Math.max(layout.touchTarget, 58);
       const compact = this.embeddedHud && layout.portrait && layout.width <= 430;
-      this.compactTower = compact;
+      this.compactTower = compact || landscapeShort;
       const sourceArea = {
         left: stage.left,
-        top: stage.top + 6,
-        width: stage.width,
-        height: compact ? Math.max(116, layout.touchTarget * 2 + 8) : Math.max(170, stage.height * 0.40)
+        top: stage.top + (landscapeShort ? 0 : 6),
+        width: landscapeShort ? stage.width * 0.53 : stage.width,
+        height: landscapeShort ? regionHeight : compact ? Math.max(116, layout.touchTarget * 2 + 8) : Math.max(170, stage.height * 0.40)
       };
       const towerWidth = window.AprincarLayout.clamp(
-        stage.width * 0.56,
-        190,
+        landscapeShort ? stage.width * 0.23 : stage.width * 0.56,
+        landscapeShort ? 100 : 190,
         layout.portrait ? 250 : 310
       );
       const towerTop = sourceArea.top + sourceArea.height + 10;
       const towerBottom = stage.bottom - buttonHeight - 14;
-      const towerHeight = compact
+      const towerHeight = landscapeShort ? regionHeight : compact
         ? Math.max(72, towerBottom - towerTop)
         : window.AprincarLayout.clamp(stage.height * 0.36, 180, layout.portrait ? 260 : 300);
-      const towerY = compact ? towerTop + towerHeight / 2 : stage.top + stage.height * 0.67;
+      const towerY = landscapeShort ? stage.top + regionHeight / 2 : compact ? towerTop + towerHeight / 2 : stage.top + stage.height * 0.67;
+      const towerX = landscapeShort ? stage.left + sourceArea.width + 8 + towerWidth / 2 : stage.centerX;
 
       this.towerBounds = {
-        left: stage.centerX - towerWidth / 2,
+        left: towerX - towerWidth / 2,
         top: towerY - towerHeight / 2,
         width: towerWidth,
         height: towerHeight
@@ -86,8 +151,8 @@
       );
       const sourceGrid = window.AprincarLayout.grid(sourceCount, sourceArea, {
         cols,
-        gapX: compact ? 6 : layout.portrait ? 8 : 14,
-        gapY: layout.portrait ? 8 : 12
+        gapX: landscapeShort ? 6 : compact ? 6 : layout.portrait ? 8 : 14,
+        gapY: landscapeShort ? 4 : layout.portrait ? 8 : 12
       });
 
       for (let index = 0; index < sourceCount; index += 1) {
@@ -95,7 +160,7 @@
         const blockColor = BLOCK_COLORS[index % BLOCK_COLORS.length];
         const visualWidth = window.AprincarLayout.clamp(
           cell.width * 0.72,
-          46,
+          landscapeShort ? 40 : 46,
           layout.portrait ? 66 : 78
         );
         const visualHeight = visualWidth * 0.82;
@@ -135,6 +200,12 @@
           visualHeight
         };
         this.blocks.push(block);
+        block.control = this.addTowerControl(`Adicionar bloco ${index + 1} à torre`, cell.x, cell.y, hitWidth, hitHeight, () => {
+          if (blockContainer.getData('picked') === true) this.removeBlock(block);
+          else this.placeBlock(block);
+          this.publishBlocks('keyboard');
+        });
+        block.control.setAttribute('aria-pressed', 'false');
 
         this.target(
           block.id,
@@ -206,22 +277,27 @@
         });
       }
 
-      const actionY = stage.bottom - buttonHeight / 2 - 4;
-      const actionWidth = compact ? (stage.width - 10) / 2 : Math.min(stage.width * 0.68, 230);
-      if (compact) {
-        const remove = this.addCardButton(stage.left + actionWidth / 2, actionY, actionWidth, buttonHeight, 'Remover', '__remove__', C.white, 'action');
-        remove.removeAllListeners('pointerup');
-        remove.on('pointerup', () => {
+      const actionY = landscapeShort ? stage.top + regionHeight - buttonHeight / 2 : stage.bottom - buttonHeight / 2 - 4;
+      const actionWidth = landscapeShort ? stage.right - (this.towerBounds.left + towerWidth) - 8 : Math.min((stage.width - 10) / 2, 230);
+      const removeX = landscapeShort ? stage.right - actionWidth / 2 : stage.centerX - actionWidth / 2 - 5;
+      const checkX = landscapeShort ? removeX : stage.centerX + actionWidth / 2 + 5;
+      const removeY = landscapeShort ? stage.top + buttonHeight / 2 : actionY;
+      {
+        const remove = this.addCardButton(removeX, removeY, actionWidth, buttonHeight, 'Remover', '__remove__', C.white, 'action');
+        const undo = () => {
           if (this.locked) return;
           const last = this.stack.at(-1);
           if (!last) return;
           this.removeBlock(last);
           if (window.AprincarAudio) window.AprincarAudio.pop();
           this.publishBlocks('undo');
-        });
+        };
+        remove.removeAllListeners('pointerup');
+        remove.on('pointerup', undo);
+        this.addTowerControl('Remover último bloco', removeX, removeY, actionWidth, buttonHeight, undo);
       }
       const check = this.addCardButton(
-        compact ? stage.right - actionWidth / 2 : stage.centerX,
+        checkX,
         actionY,
         actionWidth,
         buttonHeight,
@@ -233,22 +309,26 @@
 
       this.target(
         'tower',
-        stage.centerX,
+        towerX,
         towerY,
         towerWidth,
         towerHeight,
         'stack-zone'
       );
 
-      check.removeAllListeners('pointerup');
-      check.on('pointerup', () => {
+      const checkAnswer = () => {
         if (this.locked) return;
         const ok = this.selected === this.challenge.answer;
         this.submitResult(ok, {
           selected: this.selected,
           target: this.challenge.answer
         });
-      });
+      };
+      check.removeAllListeners('pointerup');
+      check.on('pointerup', checkAnswer);
+      this.addTowerControl('Conferir torre', checkX, actionY, actionWidth, buttonHeight, checkAnswer);
+      this.positionTowerControls();
+      if (restoreFocus) this.blocks[0].control.focus();
 
       window.__APRINCAR_GAME_STATE__ = {
         mode: 'counting',
@@ -328,6 +408,12 @@
       });
 
       this.selected = this.stack.length;
+      for (const [index, block] of this.blocks.entries()) {
+        const picked = block.container.getData('picked') === true;
+        block.control.setAttribute('aria-pressed', String(picked));
+        block.control.setAttribute('aria-label', `${picked ? 'Remover' : 'Adicionar'} bloco ${index + 1} ${picked ? 'da' : 'à'} torre`);
+      }
+      this.towerStatus.textContent = `${this.selected} ${this.selected === 1 ? 'bloco' : 'blocos'} na torre`;
       if (this.towerCounter) this.towerCounter.setText(`${this.selected} ${this.selected === 1 ? 'bloco' : 'blocos'}`);
     }
 
