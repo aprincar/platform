@@ -173,7 +173,7 @@ test('legacy bundles retain their contract, while unrecognized versions and unpr
     const base = { id: gameId, contributes: { skills: ['math.counting.1-10'] }, permissions: [] };
     const legacy = { ...base, version: '1.1.4' },
       modern = { ...base, version: '1.1.5' },
-      current = { ...base, version: '1.1.27' },
+      current = { ...base, version: '1.1.28' },
       unknown = { ...base, version: '2.0.0' };
     await service.handle({ type: 'session.start' }, legacy);
     const legacyReward = await service.handle(
