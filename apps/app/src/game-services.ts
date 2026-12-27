@@ -127,8 +127,10 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           const started = () => (canCopy ? { sessionId, copyPractice: true } : { sessionId });
           if (sessionId) return started();
           const id = crypto.randomUUID();
-          await db.transaction('rw', [db.profiles, db.sessions], async () => {
+          await db.transaction('rw', [db.profiles, db.settings, db.sessions], async () => {
             if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+            const selected = (await db.settings.get('selectedProfile'))?.value;
+            if (selected != null && selected !== profileId) throw new Error('Active profile changed');
             await db.sessions.put({
               id,
               profileId,

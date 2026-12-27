@@ -87,9 +87,7 @@ for (const viewport of [
     if (viewport.width === 390) {
       await page.setViewportSize({ width: 844, height: 390 });
       await expect(copy).toBeVisible();
-      await expect(frame.locator('.aprincar-game-feedback')).toContainText(
-        'Desenho mudou em outro acesso.',
-      );
+      await expect(frame.locator('.aprincar-game-feedback')).toContainText('Desenho mudou em outro acesso.');
       await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(2);
       await page.setViewportSize(viewport);
       await expect(copy).toBeVisible();

@@ -155,3 +155,71 @@ test('library follows the selected child after another tab adds and then removes
   await expect(menu(other)).toContainText('Ana');
   await expect(colors).toBeVisible();
 });
+
+test('changing profiles closes abandoned segments before another tab can resume', async ({ page }) => {
+  await completeOnboarding(page, 'Ana', 5);
+  // A discarded tab can no longer run the React cleanup that closes these rows.
+  const seed = async (name: string) =>
+    page.evaluate(
+      async ({ root, name }) => {
+        const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+        const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+        const profileId = (await db.settings.get('selectedProfile')).value;
+        for (const source of ['host', 'sdk']) {
+          await db.sessions.add({
+            id: name + source,
+            profileId,
+            extensionId: 'aprincar.counting-animals',
+            source,
+            startedAt: new Date(Date.now() - 60000).toISOString(),
+            durationSeconds: 3,
+          });
+        }
+        return profileId;
+      },
+      { root: process.cwd(), name },
+    );
+  const first = await seed('first');
+  await addProfile(page, 'Bia');
+  const second = await seed('second');
+  await menu(page).click();
+  await page.getByRole('menuitem', { name: 'Ana' }).click();
+  await confirmAdult(page);
+  await page.getByRole('button', { name: 'Confirmar troca' }).click();
+  await expect(menu(page)).toContainText('Ana');
+  const result = await page.evaluate(
+    async ({ root, second }) => {
+      const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+      const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+      const { createGameServices } = await load('/src/game-services.ts');
+      let rejected = false;
+      try {
+        await createGameServices(second, 'aprincar.counting-animals', 'official').handle(
+          { type: 'session.start' },
+          { id: 'aprincar.counting-animals' },
+        );
+      } catch {
+        rejected = true;
+      }
+      return { sessions: await db.sessions.toArray(), rejected };
+    },
+    { root: process.cwd(), second },
+  );
+  expect.soft(result.sessions).toHaveLength(4);
+  expect.soft(result.rejected).toBe(true);
+  for (const [key, id] of [
+    ['first', first],
+    ['second', second],
+  ]) {
+    for (const source of ['host', 'sdk']) {
+      expect.soft(result.sessions).toContainEqual(
+        expect.objectContaining({
+          id: key + source,
+          profileId: id,
+          durationSeconds: 3,
+          endedAt: expect.any(String),
+        }),
+      );
+    }
+  }
+});
