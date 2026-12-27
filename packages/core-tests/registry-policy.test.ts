@@ -30,11 +30,11 @@ test('higher trust wins deterministically for the same id and version', () => {
   assert.equal(merged[0]?.trust, 'curated');
 });
 
-test('experimental entries never appear in child registry', () => {
+test('only official entries appear in child registry even with a saved community preference', () => {
   const entries = [entry('official'), entry('curated'), entry('community'), entry('experimental')];
   assert.deepEqual(
     visibleForChild(entries, true).map((item) => item.trust),
-    ['official', 'curated', 'community'],
+    ['official'],
   );
 });
 

@@ -65,7 +65,7 @@ function isBundledCatalog(value: unknown): value is RegistryEntry[] {
   });
 }
 
-async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
+async function loadRegistry(signal: AbortSignal) {
   const localUrl = `${import.meta.env.BASE_URL}registry.json`;
   const request = async (url: string) => {
     const controller = new AbortController();
@@ -99,26 +99,8 @@ async function loadRegistry(allowCommunity: boolean, signal: AbortSignal) {
     const saved = (await db.settings.get(CATALOG_KEY))?.value;
     if (isBundledCatalog(saved)) bundled = saved;
   }
-  const external: RegistryEntry[][] = [];
-  // Do not contact external catalog providers before parental opt-in.
-  if (allowCommunity && !signal.aborted) {
-    const urls = String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
-      .split(',')
-      .map((url) => url.trim())
-      .filter(Boolean);
-    const results = await Promise.all(
-      urls.map(async (url) => {
-        try {
-          const entries = await request(url);
-          return Array.isArray(entries) ? entries : [];
-        } catch {
-          return [];
-        }
-      }),
-    );
-    external.push(...results);
-  }
-  return mergeChildCatalog(bundled, external);
+  // External catalogs remain disabled until a separate curation gate exists.
+  return mergeChildCatalog(bundled, []);
 }
 
 // Updating official game artwork or rules changes bundle integrity. Refresh
@@ -218,7 +200,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      void loadRegistry(allowCommunity, request.signal)
+      void loadRegistry(request.signal)
         .then((entries) => {
           if (active && !request.signal.aborted) setCatalog(entries);
         })
@@ -234,7 +216,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       controller?.abort();
       window.removeEventListener('online', reload);
     };
-  }, [localLoading, allowCommunity]);
+  }, [localLoading]);
 
   useEffect(() => observeThemePreference(themePreference), [themePreference]);
 

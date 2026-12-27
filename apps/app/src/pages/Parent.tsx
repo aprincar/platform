@@ -9,7 +9,6 @@ import {
   Progress,
   Select,
   Stack,
-  Switch,
   Table,
   Tabs,
   Text,
@@ -42,8 +41,7 @@ import { LocalDataControls } from '../components/LocalDataControls';
 import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
 
 export function Parent() {
-  const { profile, profiles, registry, selectProfile, createProfile, allowCommunity, setAllowCommunity } =
-    useAppStore();
+  const { profile, profiles, registry, selectProfile, createProfile } = useAppStore();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<string | null>('overview');
@@ -558,13 +556,9 @@ export function Parent() {
 
               <div className="parent-card approved-parent-card">
                 <h3>Extensões da Comunidade</h3>
-                <Switch
-                  checked={allowCommunity}
-                  onChange={(e) => setAllowCommunity(e.currentTarget.checked)}
-                  label="Permitir jogos da Comunidade"
-                  description="Oficial e Curado aparecem por padrão."
-                  mt="md"
-                />
+                <Text size="sm" c="dimmed" mt="md">
+                  Jogos da comunidade estão indisponíveis enquanto aguardam curadoria.
+                </Text>
               </div>
 
               <div className="parent-card approved-parent-card">

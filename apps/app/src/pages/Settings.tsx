@@ -1,4 +1,4 @@
-import { Button, Group, PasswordInput, Select, Switch, Text } from '@mantine/core';
+import { Button, Group, PasswordInput, Select, Text } from '@mantine/core';
 import { db } from '@aprincar/storage';
 import { useEffect, useState } from 'react';
 import { Contrast, Download, LockKeyhole, Moon, ShieldCheck, Smartphone, Sun } from 'lucide-react';
@@ -14,7 +14,7 @@ const themeCards = [
 ] as const;
 
 export function Settings() {
-  const { allowCommunity, setAllowCommunity, themePreference, setThemePreference } = useAppStore();
+  const { themePreference, setThemePreference } = useAppStore();
   const [pin, setPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
   const [hasPin, setHasPin] = useState(false);
@@ -71,14 +71,9 @@ export function Settings() {
             <ShieldCheck size={22} />
             <div>
               <strong>Conteúdo da comunidade</strong>
-              <span>Oficiais e curados continuam prioritários.</span>
+              <span>Jogos da comunidade estão indisponíveis enquanto aguardam curadoria.</span>
             </div>
           </div>
-          <Switch
-            checked={allowCommunity}
-            onChange={(e) => setAllowCommunity(e.currentTarget.checked)}
-            label="Mostrar jogos da comunidade"
-          />
         </div>
 
         <div className="approved-settings-card">

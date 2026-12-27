@@ -4643,6 +4643,48 @@ a {
   --aprincar-brand-width: 176px;
 }
 
+@media (min-width: 768px) and (max-width: 980px) {
+  .approved-topbar .aprincar-brand {
+    --aprincar-brand-width: 140px;
+  }
+  .approved-topbar .brand-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .approved-topbar .aprincar-topbar-inner {
+    gap: 6px;
+  }
+  .approved-topbar .aprincar-nav {
+    gap: 0;
+  }
+  .approved-topbar .aprincar-nav-link {
+    gap: 5px;
+    padding-inline: 5px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .approved-topbar .approved-search-link {
+    flex: 0 0 44px;
+  }
+  .approved-topbar .profile-button {
+    flex: 0 0 auto;
+    padding: 4px;
+  }
+  .approved-topbar .profile-copy {
+    display: none;
+  }
+  .approved-topbar .approved-profile-avatar {
+    width: 42px;
+    height: 42px;
+  }
+  .approved-topbar .approved-profile-avatar-image {
+    width: 52px;
+    height: 64px;
+    transform: translate(-13px, -5px);
+  }
+}
+
 /* approved-v3 uses board-derived transparent assets; no blend/mask workaround is allowed */
 .approved-hero-visual .approved-mascot,
 .approved-onboarding-mobile-mascot,

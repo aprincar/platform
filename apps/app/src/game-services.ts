@@ -102,6 +102,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           return { sessionId: id };
         }
         case 'evidence.submit': {
+          if (trust !== 'official') throw new Error('Only official games can submit evidence');
           if (!sessionId) throw new Error('Start a session before submitting evidence');
           budget.consume('evidence');
           const skillId = String(p.skillId ?? '');
@@ -112,10 +113,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             throw new Error('Game cannot emit evidence for undeclared skill');
           const skill = getSkill(skillId);
           if (!skill) throw new Error('Unknown skill');
-          const outcome = normalizeEvidenceOutcome(
-            p,
-            trust === 'experimental' || skill.evidenceMode === 'observational',
-          );
+          const outcome = normalizeEvidenceOutcome(p, skill.evidenceMode === 'observational');
           const ev: EvidenceEvent = {
             id: crypto.randomUUID(),
             profileId,
@@ -143,7 +141,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             }
             await db.evidence.add(ev);
 
-            if (trust !== 'experimental' && ev.result !== 'observed') {
+            if (ev.result !== 'observed') {
               const evidence = await db.evidence
                 .where('[profileId+skillId]')
                 .equals([profileId, skillId])
@@ -153,11 +151,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           });
           return complete({
             accepted: true,
-            affectsProgress: trust !== 'experimental' && ev.result !== 'observed',
+            affectsProgress: ev.result !== 'observed',
           });
         }
         case 'reward.request': {
-          if (trust === 'experimental') throw new Error('Experimental games cannot grant rewards');
+          if (trust !== 'official') throw new Error('Only official games can grant rewards');
           budget.consume('reward');
           const event = rewards.grant({
             profileId,

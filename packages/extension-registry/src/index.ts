@@ -9,10 +9,9 @@ export function mergeRegistries(...registries: RegistryEntry[][]): RegistryEntry
     }
   return [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
-export function visibleForChild(entries: RegistryEntry[], allowCommunity = false) {
-  return entries.filter(
-    (e) => e.trust === 'official' || e.trust === 'curated' || (allowCommunity && e.trust === 'community'),
-  );
+export function visibleForChild(entries: RegistryEntry[], _allowCommunity = false) {
+  // A legacy opt-in cannot enable unreviewed external games for a child.
+  return entries.filter((entry) => entry.trust === 'official');
 }
 function rank(t: TrustLevel) {
   return ({ experimental: 0, community: 1, curated: 2, official: 3 } as const)[t];
