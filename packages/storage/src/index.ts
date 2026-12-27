@@ -105,7 +105,13 @@ export const extensionCacheAdapter = {
       : null;
   },
   async put(key: string, value: ResolvedExtension) {
-    await db.extensionCache.put({ ...value, key });
+    // A removed download must not reappear when an already-running game
+    // finishes fetching in another tab. It can still play the verified bytes
+    // for this session, but no longer persists them until explicitly requested.
+    await db.transaction('rw', [db.settings, db.extensionCache], async () => {
+      if ((await db.settings.get(`offlineDownloadIntentV1:${value.manifest.id}`))?.value === false) return;
+      await db.extensionCache.put({ ...value, key });
+    });
   },
   async remove(key: string) {
     await db.extensionCache.delete(key);

@@ -4,6 +4,12 @@ import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { normalizeThemePreference, observeThemePreference, type AprincarThemePreference } from './theme';
 import { mergeChildCatalog, visibleForChild } from '@aprincar/extension-registry';
+import {
+  hasDownloadIntent,
+  isDownloadRemoved,
+  refreshRequestedDownload,
+  requestOfflineDownload,
+} from './offline-download';
 
 export interface CreateProfileInput {
   name: string;
@@ -104,26 +110,28 @@ async function loadRegistry(signal: AbortSignal) {
 }
 
 // Updating official game artwork or rules changes bundle integrity. Refresh
-// only games already present on this device, one at a time, while online.
+// only games explicitly requested on this device, one at a time, while online.
 // Never automatically contact community providers or claim stale bytes work.
+// Legacy cache entries without explicit intent remain usable at their exact version.
 const refreshAttempts = new Map<string, Promise<boolean>>();
 let refreshQueue: Promise<unknown> = Promise.resolve();
 if (typeof window !== 'undefined') window.addEventListener('online', () => refreshAttempts.clear());
 
 const isOfflineReady = async (entry: RegistryEntry) => {
+  if (await isDownloadRemoved(entry)) return false;
   if (await manager.cached(entry)) return true;
   if (entry.trust !== 'official' || !navigator.onLine) return false;
   const key = manager.key(entry);
-  if (!(await extensionCacheAdapter.get(key))) return false;
+  if (!(await hasDownloadIntent(entry))) return false;
   const identity = key + ':' + entry.integrity + ':' + (entry.manifestIntegrity ?? 'legacy');
   const pending = refreshAttempts.get(identity);
-  if (pending) return pending;
+  if (pending) return (await pending) && Boolean(await manager.cached(entry));
   const update = refreshQueue
     .catch(() => undefined)
     .then(async () => {
       if (!navigator.onLine) return false;
       try {
-        return Boolean(await manager.refreshPreviouslyCached(entry));
+        return await refreshRequestedDownload(entry);
       } catch {
         // The old bytes remain in storage on failure; do not report them as
         // current or ready. The explicit download action remains retryable.
@@ -135,7 +143,7 @@ const isOfflineReady = async (entry: RegistryEntry) => {
   return update;
 };
 const prepareOffline = async (entry: RegistryEntry) => {
-  await manager.resolve(entry);
+  await requestOfflineDownload(entry);
 };
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {

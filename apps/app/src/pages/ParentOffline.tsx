@@ -3,7 +3,8 @@ import { ArrowLeft, CloudDownload, RefreshCw, Trash2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, useEffect, useRef } from 'react';
 import { db } from '@aprincar/storage';
-import { useAppStore, extensionManager } from '../app-store';
+import { useAppStore } from '../app-store';
+import { hasDownloadIntent, removeOfflineDownload } from '../offline-download';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { OfflineStorageQuotaError } from '@aprincar/extension-manager';
 import { TrustBadge, OfflineBadge } from '@aprincar/ui';
@@ -15,6 +16,7 @@ export function ParentOffline() {
   const statusSequence = useRef(0);
   const [error, setError] = useState('');
   const [offlineMap, setOfflineMap] = useState<Record<string, boolean>>({});
+  const [intentMap, setIntentMap] = useState<Record<string, boolean>>({});
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
   const [storageStats, setStorageStats] = useState({
     profileCount: 0,
@@ -28,7 +30,11 @@ export function ParentOffline() {
     const sequence = ++statusSequence.current;
     try {
       const map: Record<string, boolean> = {};
-      for (const entry of registry) map[entry.id] = await isOfflineReady(entry);
+      const intents: Record<string, boolean> = {};
+      for (const entry of registry) {
+        map[entry.id] = await isOfflineReady(entry);
+        intents[entry.id] = await hasDownloadIntent(entry);
+      }
       const [profiles, sessions, evidence, cached] = await Promise.all([
         db.profiles.count(),
         db.sessions.count(),
@@ -43,6 +49,7 @@ export function ParentOffline() {
       );
       if (sequence !== statusSequence.current) return;
       setOfflineMap(map);
+      setIntentMap(intents);
       setStorageStats({
         profileCount: profiles,
         sessionCount: sessions,
@@ -67,7 +74,7 @@ export function ParentOffline() {
     setLoadingMap((prev) => ({ ...prev, [entry.id]: true }));
     setError('');
     try {
-      if (remove) await extensionManager.unpin(entry);
+      if (remove) await removeOfflineDownload(entry);
       else await prepareOffline(entry);
       await refreshStatus();
     } catch (cause) {
@@ -191,7 +198,7 @@ export function ParentOffline() {
                       <OfflineBadge ready={isReady} />
                     </Table.Td>
                     <Table.Td style={{ textAlign: 'right' }}>
-                      {isReady ? (
+                      {isReady || intentMap[entry.id] ? (
                         <Button
                           variant="subtle"
                           color="red"
@@ -202,7 +209,8 @@ export function ParentOffline() {
                         >
                           Remover download
                         </Button>
-                      ) : (
+                      ) : null}
+                      {!isReady && (
                         <Button
                           className="ap-primary"
                           size="xs"
