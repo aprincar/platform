@@ -18,12 +18,14 @@ const traceToolsSource = fs.readFileSync(new URL('../src/common/trace-tools.js',
 const baseSceneSource = fs.readFileSync(new URL('../src/common/base-scene.js', import.meta.url), 'utf8');
 const sdkBridgeSource = fs.readFileSync(new URL('../src/runtime/sdk-bridge.js', import.meta.url), 'utf8');
 
-test('reward persistence is non-blocking and SDK host requests have bounded lifetimes', () => {
+test('reward persistence requires acknowledgement and SDK host requests have bounded lifetimes', () => {
   assert.match(baseSceneSource, /rewardStatus: 'pending'/);
-  assert.match(baseSceneSource, /void Promise\.resolve\(\)/);
+  assert.match(baseSceneSource, /await aprincar\.rewards\.request/);
+  assert.match(baseSceneSource, /Reward acknowledgement missing/);
+  assert.match(baseSceneSource, /Evidence acknowledgement missing/);
+  assert.match(baseSceneSource, /evidenceStatus: 'unconfirmed'/);
   assert.match(baseSceneSource, /window\.setTimeout\(\(\) =>/);
   assert.doesNotMatch(baseSceneSource, /this\.time\.delayedCall\(800/);
-  assert.doesNotMatch(baseSceneSource, /await aprincar\.rewards\.request/);
   assert.match(sdkBridgeSource, /REQUEST_TIMEOUT_MS=15000/);
   assert.match(sdkBridgeSource, /Game host request timed out/);
 });
