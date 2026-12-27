@@ -253,3 +253,40 @@ test('shape scoring rejects missing essential strokes, tiny marks and scribbles'
   ];
   for (const sample of examples) assert.equal(evaluateHandwriting(sample).recognized, false, sample.symbol);
 });
+
+test('rejects zigzag A and repeatedly retraced V', () => {
+  const a = [
+    [
+      { x: 0.12, y: 0.9 },
+      { x: 0.5, y: 0.08 },
+    ],
+    [
+      { x: 0.5, y: 0.08 },
+      { x: 0.88, y: 0.9 },
+    ],
+    [
+      { x: 0.28, y: 0.56 },
+      { x: 0.72, y: 0.56 },
+    ],
+  ];
+  const zigzag = a.map(([p, q]) => {
+    const dx = q!.x - p!.x,
+      dy = q!.y - p!.y,
+      length = Math.hypot(dx, dy);
+    return Array.from({ length: 60 }, (_, i) => {
+      const offset = (i % 2 ? 1 : -1) * 0.075;
+      return {
+        x: p!.x + (dx * i) / 59 - (offset * dy) / length,
+        y: p!.y + (dy * i) / 59 + (offset * dx) / length,
+      };
+    });
+  });
+  const v = [
+    { x: 0.12, y: 0.12 },
+    { x: 0.5, y: 0.9 },
+    { x: 0.88, y: 0.12 },
+  ];
+  const repeated = Array.from({ length: 3 }, () => [...v, ...[...v].reverse()]).flat();
+  assert.equal(evaluateHandwriting({ symbol: 'A', strokes: zigzag }).recognized, false);
+  assert.equal(evaluateHandwriting({ symbol: 'V', strokes: [repeated] }).recognized, false);
+});

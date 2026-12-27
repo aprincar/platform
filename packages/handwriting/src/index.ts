@@ -184,7 +184,10 @@ function scoreSymbol(
   );
   // Do not reward an unfinished letter just because another component is neat,
   // or a dense scribble just because it crosses the guide.
-  return Math.min(precision, componentRecall);
+  const drawnLength = drawn.reduce((sum, segment) => sum + segment.length, 0);
+  const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
+  const efficiency = Math.min(1, (1.8 * guideLength) / drawnLength);
+  return Math.min(precision, componentRecall, efficiency);
 }
 
 function validPoint(point: Point) {

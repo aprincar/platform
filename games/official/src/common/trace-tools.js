@@ -135,7 +135,13 @@
       return { score: 0, precision: 0, hasInk: drawn.length > 0 };
     }
     const near = (point, lines) => lines.some(({a,b}) => distanceToSegment(point,a,b) <= tolerance);
-    const recall = targets.filter(point => near(point, drawn)).length / targets.length;
+    // Each separate guide component matters, including small marks such as the dot on i.
+    const points = (strokes || []).flat().filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+    const componentRecall = paths.map(path => {
+      const samples = samplePaths([path]);
+      return samples.filter(point => near(point, drawn) || points.some(p => Math.hypot(p.x-point.x, p.y-point.y) <= Math.min(tolerance, 0.08))).length / samples.length;
+    });
+    const recall = Math.min(...componentRecall);
     let tracedLength = 0;
     let closeLength = 0;
     for (const {a,b,length} of drawn) {
@@ -149,7 +155,10 @@
       }
     }
     const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
-    return { score: Math.min(recall, precision), precision, hasInk: true };
+    const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
+    // Excessive backtracking or oscillation is not equivalent to following a guide.
+    const efficiency = Math.min(1, 1.8 * guideLength / tracedLength);
+    return { score: Math.min(recall, precision, efficiency), precision, hasInk: true };
   }
 
   function coverage(strokes, paths, tolerance = 0.13) {

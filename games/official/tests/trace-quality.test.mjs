@@ -45,3 +45,13 @@ test('guided trace feedback distinguishes missing ink, incomplete coverage and f
     assert.equal(result.retryMessage,message);
   }
 });
+
+test('rejects oscillation inside the I guide and requires the dot in cursive i', () => {
+  const I = [[[.50,.18],[.50,.82]]];
+  const zigzag = Array.from({ length: 80 }, (_, i) => ({ x: i % 2 ? .63 : .37, y: .18 + .64 * i / 79 }));
+  assert.ok(coverage([zigzag], I, .165) < .68);
+  const cursive = [[[.28,.62],[.34,.46],[.38,.72],[.48,.78],[.62,.68]], [[.36,.30],[.36,.28]]];
+  const body = cursive[0].map(([x,y]) => ({x,y}));
+  assert.ok(coverage([body], cursive, .155) < .705);
+  assert.ok(coverage([body, [{x:.36,y:.29}]], cursive, .155) >= .705);
+});
