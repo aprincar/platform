@@ -232,7 +232,13 @@
         .setPosition(layout.footer.x, layout.height - 34)
         .setWordWrapWidth(Math.max(160, layout.footer.width - 110));
 
-      this.starText.setPosition(layout.padding, layout.height - 42);
+      // Keep progress visible without covering controls in short landscape.
+      // The phase and stars share the right side of the standalone header.
+      if (layout.landscape && layout.height <= 400) {
+        this.starText.setOrigin(1, 0).setPosition(layout.width - layout.padding, 38);
+      } else {
+        this.starText.setOrigin(0, 0).setPosition(layout.padding, layout.height - 42);
+      }
     }
 
     updateState(values = {}) {
