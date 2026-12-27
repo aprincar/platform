@@ -3971,9 +3971,66 @@ a {
   accent-color: var(--ap-primary-strong);
   cursor: inherit;
 }
-.profile-age-dialog .mantine-Modal-body {
+/* Mantine portals render outside the app shell. Keep text and surface in
+   the same theme, including the sticky header and keyboard controls. */
+.mantine-Modal-content:not(.profile-removal) {
+  --mantine-color-body: var(--ap-surface);
+  --mantine-color-text: var(--ap-text);
+  border: 1px solid var(--ap-border);
   overflow-wrap: anywhere;
 }
+.mantine-Modal-content:not(.profile-removal),
+.mantine-Modal-content:not(.profile-removal) .mantine-Modal-header {
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.mantine-Modal-content:not(.profile-removal) .mantine-Modal-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-Modal-close, .mantine-PasswordInput-visibilityToggle) {
+  color: var(--ap-text);
+  min-height: var(--ap-touch-target);
+  min-width: var(--ap-touch-target);
+}
+.mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-Modal-close, .mantine-PasswordInput-visibilityToggle):hover {
+  background: var(--ap-surface-muted);
+}
+.mantine-Modal-content:not(.profile-removal) .mantine-Input-input {
+  min-height: var(--ap-touch-target);
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  border-color: var(--ap-muted);
+}
+.mantine-Modal-content:not(.profile-removal) input::placeholder {
+  color: var(--ap-text);
+}
+.mantine-Modal-content:not(.profile-removal)
+  .mantine-Button-root:is([data-variant='subtle'], [data-variant='light']) {
+  background: var(--ap-primary-soft);
+  color: var(--ap-primary-strong);
+}
+.mantine-Modal-content:not(.profile-removal) .ap-primary {
+  background: var(--ap-action-bg) !important;
+  color: var(--ap-action-text) !important;
+}
+.mantine-Modal-content:not(.profile-removal) :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--mantine-color-red-9) !important;
+}
+:root[data-aprincar-theme='dark']
+  .mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--mantine-color-red-3) !important;
+}
+:root[data-aprincar-theme='contrast']
+  .mantine-Modal-content:not(.profile-removal)
+  :is(.mantine-InputWrapper-error, [role='alert']) {
+  color: var(--ap-text) !important;
+}
+
 .parent-skills-preview-head {
   flex-wrap: wrap;
 }

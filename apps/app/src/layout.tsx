@@ -1,3 +1,4 @@
+import { hasValidChildAge } from '@aprincar/learning-engine';
 import {
   Avatar,
   Button,
@@ -74,7 +75,7 @@ export function RootLayout() {
   }, [pendingProfile, profile?.id, profiles]);
 
   const handleCreateProfile = async () => {
-    if (!newName.trim()) return;
+    if (!newName.trim() || !hasValidChildAge(Number(newAge))) return;
     await createProfile({ name: newName.trim(), age: Number(newAge), avatar: '⭐' });
     setNewName('');
     closeModal();
@@ -211,6 +212,7 @@ export function RootLayout() {
         opened={modalOpened}
         onClose={closeModal}
         title="Criar novo perfil infantil"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >
@@ -224,8 +226,23 @@ export function RootLayout() {
               required
               autoFocus
             />
-            <NumberInput label="Idade aproximada" min={2} max={14} value={newAge} onChange={setNewAge} />
-            <Button className="ap-primary" fullWidth onClick={handleCreateProfile} disabled={!newName.trim()}>
+            <NumberInput
+              label="Idade aproximada"
+              min={2}
+              max={14}
+              hideControls
+              inputMode="numeric"
+              allowDecimal={false}
+              clampBehavior="none"
+              value={newAge}
+              onChange={setNewAge}
+            />
+            <Button
+              className="ap-primary"
+              fullWidth
+              onClick={handleCreateProfile}
+              disabled={!newName.trim() || !hasValidChildAge(Number(newAge))}
+            >
               Criar perfil
             </Button>
           </Stack>
@@ -235,6 +252,7 @@ export function RootLayout() {
         opened={pendingProfile !== null}
         onClose={() => setPendingProfile(null)}
         title="Trocar perfil"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >

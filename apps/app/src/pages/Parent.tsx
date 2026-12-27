@@ -163,7 +163,7 @@ export function Parent() {
   };
 
   const handleCreateNewProfile = async () => {
-    if (!newChildName.trim()) return;
+    if (!newChildName.trim() || !hasValidChildAge(Number(newChildAge))) return;
     await createProfile({
       name: newChildName.trim(),
       age: Number(newChildAge),
@@ -790,6 +790,7 @@ export function Parent() {
           if (!clockSaving) setClockConfirmOpened(false);
         }}
         title="Confirmar horário do aparelho"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >
@@ -850,6 +851,7 @@ export function Parent() {
         opened={addProfileModalOpened}
         onClose={closeAddProfileModal}
         title="Cadastrar Nova Criança"
+        closeButtonProps={{ 'aria-label': 'Fechar janela' }}
         centered
         radius="xl"
       >
@@ -862,12 +864,22 @@ export function Parent() {
             required
             autoFocus
           />
-          <NumberInput label="Idade" min={2} max={14} value={newChildAge} onChange={setNewChildAge} />
+          <NumberInput
+            label="Idade"
+            min={2}
+            max={14}
+            hideControls
+            inputMode="numeric"
+            allowDecimal={false}
+            clampBehavior="none"
+            value={newChildAge}
+            onChange={setNewChildAge}
+          />
           <Button
             className="ap-primary"
             fullWidth
             onClick={handleCreateNewProfile}
-            disabled={!newChildName.trim()}
+            disabled={!newChildName.trim() || !hasValidChildAge(Number(newChildAge))}
           >
             Salvar Perfil
           </Button>
