@@ -138,6 +138,19 @@ function starters(i) {
     tracks(track.title, () => {
       let cursor = 0;
       add('p', track.objective);
+      const support = add('select', '', add('label', 'Como acompanhar a criança agora?'));
+      for (const [mode, label] of [
+        ['modelar', 'Mostrar como começar'],
+        ['experimentar', 'Deixar experimentar'],
+        ['transferir', 'Mudar o contexto'],
+      ]) {
+        add('option', label, support).value = mode;
+      }
+      const suggestion = add('p', track.support.modelar);
+      suggestion.setAttribute('role', 'status');
+      support.onchange = () => {
+        suggestion.textContent = track.support[support.value];
+      };
       const content = add('div');
       content.setAttribute('aria-live', 'polite');
       function show() {

@@ -52,3 +52,11 @@ test('toda trilha aponta para transferência física apropriada e 4–5 tem doze
     assert.ok(text(mission.steps) && text(mission.observation) && text(mission.safety));
   }
 });
+
+test('each objective offers distinct ways of supporting the same action without scoring readiness', () => {
+  for (const mode of ['modelar', 'experimentar', 'transferir']) {
+    const activities = data.tracks.map((t) => t.support?.[mode]);
+    assert(activities.every(text), mode);
+    assert.equal(new Set(activities).size, data.tracks.length);
+  }
+});
