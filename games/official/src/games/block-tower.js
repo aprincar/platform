@@ -92,7 +92,7 @@
       const landscapeShort = !layout.portrait && stage.height < 200;
       const regionHeight = landscapeShort ? layout.height - stage.top - 4 : stage.height;
       const buttonHeight = landscapeShort ? layout.touchTarget : Math.max(layout.touchTarget, 58);
-      const compact = this.embeddedHud && layout.portrait && layout.width <= 430;
+      const compact = layout.portrait && layout.width <= 430;
       this.compactTower = compact || landscapeShort;
       const sourceArea = {
         left: stage.left,
@@ -139,9 +139,9 @@
       );
       this.roundGroup.add(towerGuide);
       if (compact) {
-        this.towerCounter = this.add.text(stage.centerX, this.towerBounds.top + 6, '0 blocos', {
+        this.towerCounter = this.add.text(this.towerBounds.left + 8, this.towerBounds.top + 6, '0 blocos', {
           fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: '#254184'
-        }).setOrigin(0.5, 0);
+        }).setOrigin(0, 0);
         this.roundGroup.add(this.towerCounter);
       } else this.towerCounter = null;
 
