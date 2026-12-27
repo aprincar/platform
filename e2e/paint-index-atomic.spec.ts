@@ -452,11 +452,14 @@ for (const mode of ['missing-sdk-method', 'host-rejects-operation'])
         const start = source.indexOf(marker);
         const end = source.indexOf('\n        }\n      };', start);
         if (start < 0 || end < 0) throw new Error('save action missing');
+        const constantsStart = source.indexOf('  const CONFLICT_MESSAGE =');
+        const constantsEnd = source.indexOf('  class PaintFreeScene', constantsStart);
+        if (constantsStart < 0 || constantsEnd < 0) throw new Error('painting constants missing');
         const save = new Function(
           'aprincar',
           'crypto',
           'console',
-          `return async function () {${source.slice(start + marker.length, end)}\n}`,
+          `${source.slice(constantsStart, constantsEnd)}\nreturn async function () {${source.slice(start + marker.length, end)}\n}`,
         )(sdk, crypto, { warn() {} });
         const scene = new Scene();
         const messages: string[] = [];
