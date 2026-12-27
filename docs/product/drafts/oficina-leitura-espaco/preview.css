@@ -1,25 +1,63 @@
+section {
+  overflow-wrap: anywhere;
+}
+fieldset {
+  min-width: 0;
+}
+h3 {
+  margin-bottom: 8px;
+}
+h3 + p {
+  margin-top: 0;
+}
+select {
+  width: min(100%, 20rem);
+}
+select,
+.choice {
+  border-color: #64748b;
+}
+.trecho:not(:empty) {
+  padding: 12px 16px;
+  border-left: 4px solid #2563eb;
+  background: #eff6ff;
+  border-radius: 0 12px 12px 0;
+  font-size: 1.125rem;
+}
+.trecho h3 {
+  margin-top: 0;
+}
+.trecho p {
+  margin-bottom: 0;
+}
+.trecho ol {
+  padding-left: 28px;
+}
 .grade-mapa,
 .grade-cubo {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  max-width: 420px;
-  margin: 20px 0;
+  max-width: 304px;
 }
-.grade-mapa span,
+.grade-cubo {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 352px;
+}
+.grade-mapa button,
 .grade-cubo button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 52px;
-  padding: 6px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  border: 1px solid #8fa7cc;
-  border-radius: 10px;
-  background: #eff6ff;
-  font-size: clamp(0.75rem, 3vw, 0.9rem);
+  min-height: 48px;
+  aspect-ratio: 1;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  font-size: clamp(1rem, 5vw, 1.25rem);
 }
 .grade-mapa .bloqueio {
   background: #e7e7eb;
@@ -28,24 +66,64 @@
 .grade-mapa .especial {
   background: #fff3d9;
   color: #573500;
-  font-weight: 700;
 }
-.grade-cubo button {
-  background: #fff;
-  color: #1745a5;
-  font-size: 1rem;
+.grade-mapa .visitada {
+  background: #eff6ff;
+  border: 2px solid #1745a5;
+  border-bottom-width: 5px;
 }
+.grade-mapa button[aria-current],
 .grade-cubo button[aria-pressed='true'] {
   background: #1745a5;
   color: #fff;
   border: 3px solid #0f172a;
 }
-.direcoes {
+.grade-mapa span,
+.grade-cubo button[aria-pressed='true']::before {
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  font-size: 12px;
+  line-height: 1;
+}
+.grade-cubo button[aria-pressed='true']::before {
+  content: '✓';
+}
+.grade-mapa button:focus-visible,
+.grade-cubo button:focus-visible {
+  z-index: 1;
+  box-shadow: 0 0 0 3px #fff;
+}
+.direcoes,
+.percurso,
+.faces {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  max-width: 420px;
+  align-items: center;
 }
+.percurso {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+#posicao {
+  margin: 0 0 8px;
+  color: #163b80;
+  font-weight: 700;
+}
+#passos {
+  margin-bottom: 0;
+}
+.faces {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.faces select {
+  width: 100%;
+  margin-bottom: 0;
+}
+.faces button,
 .direcoes button {
   min-width: 0;
   padding: 8px;
@@ -54,15 +132,63 @@ button.principal {
   background: #1d4ed8;
   color: #fff;
 }
+button:disabled {
+  background: #eff6ff;
+  color: #425572;
+  cursor: default;
+  border-color: #64748b;
+}
 .resultado {
-  min-height: 1.5em;
   color: #163b80;
-  font-weight: 650;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
-@media (max-width: 360px) {
+.resultado:empty,
+#orientacao:empty {
+  margin: 0;
+}
+@media (max-width: 359px) {
+  body {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  section {
+    padding: 12px;
+  }
   .grade-mapa,
   .grade-cubo {
     gap: 4px;
+  }
+  .actions button {
+    flex: 1 1 100%;
+  }
+}
+@media (min-width: 560px) {
+  .percurso {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .grade-cubo button[aria-pressed='true'],
+  .grade-mapa button[aria-current] {
+    border-color: Highlight;
+  }
+}
+#rascunho {
+  margin-bottom: 16px;
+}
+#posicao {
+  min-height: 3em;
+}
+#conto .faces {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+#usar-rota {
+  margin-bottom: 12px;
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .grade-cubo {
+    max-width: 280px;
   }
 }
