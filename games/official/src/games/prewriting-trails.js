@@ -54,19 +54,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
-      // Paint the opaque background and guide first, so the nonverbal start cue is visible.
       this.roundGroup.add([background, guide]);
-      const start = guidePixels[0]?.[0];
-      if (start) {
-        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
-        const markerText = this.add.text(start.x + 16, start.y - 11, 'comece', {
-          fontFamily: window.AprincarConstants.FONT,
-          fontSize: layout.portrait ? '12px' : '13px',
-          fontStyle: 'bold',
-          color: '#166534'
-        });
-        this.roundGroup.add([marker, markerText]);
-      }
+      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'comece');
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -94,6 +83,7 @@
 
       zone.on('pointerdown', (pointer) => {
         if (this.locked) return;
+        caption?.setVisible(false);
         current = [];
         previous = { x: pointer.x, y: pointer.y };
         this.strokes.push(current);
@@ -129,6 +119,7 @@
       clear.on('pointerup', () => {
         if (this.locked) return;
         ink.clear();
+        caption?.setVisible(true);
         this.strokes = [];
         current = null; previous = null;
         this.statusText.setText('');

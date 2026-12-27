@@ -188,3 +188,78 @@ test('an old all-zero handwriting reply is also neutral', async () => {
   assert.equal(events[0].result, 'observed');
   assert.equal(events[0].metadata.assessment, 'inconclusive');
 });
+
+for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
+  test(slug + ' places the dot and caption above and clear of all guide segments', () => {
+    const { scene, window } = fixture(slug);
+    const ink = scene.add;
+    const layers = [];
+    const marker = {};
+    const caption = {
+      width: slug === 'prewriting-trails' ? 64 : 48,
+      height: 20,
+      setPosition(x, y) {
+        this.x = x;
+        this.y = y;
+        return this;
+      },
+      setVisible(visible) {
+        this.visible = visible;
+        return this;
+      },
+    };
+    scene.add = {
+      container: () => ({ add: (items) => layers.push(...items), destroy() {} }),
+      graphics: () => ink,
+      rectangle: () => ink,
+      circle: () => marker,
+      text: (x, y) => caption.setPosition(x, y).setVisible(true),
+    };
+    // Stage sizes after the host, HUD and feedback area reserve their space.
+    const levels = window.APRINCAR_GAME_CONFIG.answers?.length ?? 6;
+    for (const [width, height] of [
+      [268, 310],
+      [338, 570],
+      [784, 146],
+      [660, 686],
+      [1200, 476],
+    ]) {
+      scene.layout = {
+        portrait: width < height,
+        touchTarget: 52,
+        stage: { left: 0, top: 0, right: width, bottom: height, width, centerX: width / 2 },
+      };
+      for (let level = 1; level <= levels; level++) {
+        scene.level = level;
+        layers.length = 0;
+        scene.nextRound();
+        const { guidePoints, drawingBounds: box } = window.__APRINCAR_GAME_STATE__;
+        const { x, y, width: w, height: h } = caption;
+        const label = slug + ' ' + level + ' at ' + width + 'x' + height;
+        assert.ok(layers.indexOf(marker) >= 2 && layers.indexOf(caption) >= 2, label + ' paint order');
+        assert.ok(
+          caption.visible &&
+            x >= box.left + 4 &&
+            y >= box.top + 4 &&
+            x + w <= box.left + box.width - 4 &&
+            y + h <= box.top + box.height - 4,
+          label + ' clipping',
+        );
+        for (const stroke of guidePoints) {
+          for (let i = 1; i < stroke.length; i++) {
+            const a = stroke[i - 1],
+              b = stroke[i];
+            const count = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+            for (let j = 0; j <= count; j++) {
+              const px = a.x + ((b.x - a.x) * j) / count,
+                py = a.y + ((b.y - a.y) * j) / count;
+              const dx = Math.max(0, x - px, px - x - w),
+                dy = Math.max(0, y - py, py - y - h);
+              assert.ok(Math.hypot(dx, dy) > 8, label + ' guide hits caption');
+            }
+          }
+        }
+      }
+    }
+  });
+}

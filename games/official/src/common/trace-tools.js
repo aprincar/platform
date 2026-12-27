@@ -26,6 +26,54 @@
     return pixels;
   }
 
+  // The dot marks the true starting point. Place the optional caption in
+  // nearby white space, outside both the marker and every guide component.
+  function drawStartCue(scene, paths, bounds, label) {
+    const start = paths[0]?.[0];
+    if (!start) return null;
+    const { C, FONT } = window.AprincarConstants;
+    const marker = scene.add.circle(start.x, start.y, 10, C.leaf, 0.95);
+    const text = scene.add.text(0, 0, label, {
+      fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: '#166534'
+    });
+    scene.roundGroup.add([marker, text]);
+    const { width, height } = text;
+    const lines = segments(paths);
+    const gap = 16;
+    const centerX = start.x - width / 2, centerY = start.y - height / 2;
+    const positions = [gap, gap * 2, gap * 3, gap * 4, gap * 5].flatMap((offset) => {
+      const left = start.x - offset - width, right = start.x + offset;
+      const above = start.y - offset - height, below = start.y + offset;
+      return [
+        [centerX, above], [centerX, below], [right, centerY], [left, centerY],
+        [right, above], [right, below], [left, above], [left, below]
+      ];
+    });
+    for (const [desiredX, desiredY] of positions) {
+      const x = clamp(desiredX, bounds.left + 6, bounds.left + bounds.width - width - 6);
+      const y = clamp(desiredY, bounds.top + 6, bounds.top + bounds.height - height - 6);
+      if (x < bounds.left + 6 || y < bounds.top + 6) continue;
+      const gapX = Math.max(0, x - start.x, start.x - x - width);
+      const gapY = Math.max(0, y - start.y, start.y - y - height);
+      if (Math.hypot(gapX, gapY) < gap) continue;
+      // Sample every 2px, leaving clearance for the 14px guide and its edges.
+      const overlaps = lines.some(({ a, b, length }) => {
+        const steps = Math.ceil(length / 2);
+        for (let i = 0; i <= steps; i++) {
+          const px = a.x + (b.x - a.x) * i / steps;
+          const py = a.y + (b.y - a.y) * i / steps;
+          if (px > x - 10 && px < x + width + 10 &&
+              py > y - 10 && py < y + height + 10) return true;
+        }
+        return false;
+      });
+      if (!overlaps) return text.setPosition(x, y);
+    }
+    // Keep the nonverbal marker even if a very small surface has no free space.
+    text.setVisible(false);
+    return null;
+  }
+
   // Fit the actual visible stage (which excludes the HTML header and footer),
   // not a minimum height that may extend under the action buttons.
   function writingLayout(layout, withReference = false) {
@@ -214,6 +262,7 @@
     clamp,
     toPixels,
     drawGuide,
+    drawStartCue,
     normalizePoint,
     writingLayout,
     appendPoint,

@@ -54,17 +54,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
-      const start = guidePixels[0]?.[0];
-      if (start) {
-        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
-        const markerText = this.add.text(start.x + 16, start.y - 11, 'início', {
-          fontFamily: window.AprincarConstants.FONT,
-          fontSize: layout.portrait ? '12px' : '13px',
-          fontStyle: 'bold',
-          color: '#166534'
-        });
-        this.roundGroup.add([marker, markerText]);
-      }
+      this.roundGroup.add([background, guide]);
+      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'início');
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -76,7 +67,7 @@
       ).setInteractive();
 
       const ink = this.add.graphics();
-      this.roundGroup.add([background, guide, zone, ink]);
+      this.roundGroup.add([zone, ink]);
       this.target(
         'print-letter-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -92,6 +83,7 @@
 
       zone.on('pointerdown', (pointer) => {
         if (this.locked) return;
+        caption?.setVisible(false);
         current = [];
         previous = { x: pointer.x, y: pointer.y };
         this.strokes.push(current);
@@ -127,6 +119,7 @@
       clear.on('pointerup', () => {
         if (this.locked) return;
         ink.clear();
+        caption?.setVisible(true);
         this.strokes = [];
         current = null; previous = null;
         this.statusText.setText('');
