@@ -86,19 +86,21 @@ function observe() {
   mark.setAttribute('aria-pressed', 'false');
 }
 function together() {
-  add(
-    'aside',
-    'O adulto conduz a brincadeira e pode desligar a tela. Escolha materiais grandes e seguros, fique junto o tempo todo e pare quando a criança quiser.',
-  );
+  const guidance =
+    'O adulto conduz a brincadeira e pode desligar a tela. Escolha materiais grandes e seguros, fique junto o tempo todo e pare quando a criança quiser.';
+  const showGuidance = () => add('aside', guidance);
+  showGuidance();
   const list = group('Convites fora da tela');
   for (const [, title, steps, observeText] of cards)
     list(title, () => {
+      showGuidance();
       add('p', steps);
       add('aside', observeText);
       observe();
     });
   const explore = group('Explorações opcionais com um adulto');
   explore('Cores compartilhadas', () => {
+    showGuidance();
     add('p', 'Escolham uma cor juntos e procurem algo parecido perto de vocês.');
     const row = add('div', '', root, 'row');
     for (const [name, color] of [
@@ -111,6 +113,7 @@ function together() {
     }
   });
   explore('Sons da casa', () => {
+    showGuidance();
     add('p', 'Conte o que vocês ouviram perto de casa. Se quiserem, imitem um som com a boca ou com gestos.');
     const actions = add('div', '', root, 'row');
     for (const [name, action] of [
@@ -122,6 +125,7 @@ function together() {
     add('aside', 'Versão desplugada. Os clipes ainda aguardam revisão.');
   });
   explore('A viagem da gotinha', () => {
+    showGuidance();
     add('p', 'Uma gotinha caiu de uma nuvem. Para onde ela vai agora?');
     const row = add('div', '', root, 'row');
     for (const [name, end] of [
