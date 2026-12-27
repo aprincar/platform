@@ -132,3 +132,26 @@ test('concurrent reports with the same destination never overwrite one another',
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a generated local report explicitly identifies the untested WebKit and external gates', async () => {
+  const { createLocalReleaseReport, writeLocalReleaseEvidence } = await import('./release-evidence.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-report-scope-'));
+  try {
+    const report = createLocalReleaseReport({
+      sha: 'c'.repeat(40),
+      verifiedAt: '2026-12-27T00:00:00.000Z',
+      node: 'v22.17.0',
+      registrySha256: 'd'.repeat(64),
+      steps: [{ name: 'chromium' }],
+    });
+    const saved = JSON.parse(fs.readFileSync(writeLocalReleaseEvidence(dir, report), 'utf8'));
+    assert.equal(saved.verification, 'local');
+    assert.equal(saved.steps[0].name, 'chromium');
+    assert.ok(saved.exclusions.includes('WebKit browser validation'));
+    assert.ok(saved.exclusions.includes('CodeQL'));
+    assert.ok(saved.exclusions.includes('manual device and pedagogical approval'));
+    assert.ok(saved.exclusions.includes('remote deployment'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

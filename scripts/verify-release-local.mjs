@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { writeLocalReleaseEvidence } from './release-evidence.mjs';
+import { createLocalReleaseReport, writeLocalReleaseEvidence } from './release-evidence.mjs';
 
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error('Run npm run release:verify-local');
@@ -49,14 +49,12 @@ if (git('rev-parse', 'HEAD') !== sha || git('status', '--porcelain', '--untracke
   throw new Error('Checkout changed during verification');
 }
 const registry = fs.readFileSync('dist/cloudflare/registry.json');
-const report = {
+const report = createLocalReleaseReport({
   sha,
-  verification: 'local',
   verifiedAt: new Date().toISOString(),
   node: process.version,
   registrySha256: createHash('sha256').update(registry).digest('hex'),
   steps: results,
-  exclusions: ['CodeQL', 'manual device and pedagogical approval', 'remote deployment'],
-};
+});
 const output = writeLocalReleaseEvidence('dist/local-release-verification', report);
 console.log('Local verification evidence: ' + output);

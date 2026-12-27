@@ -2,6 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+// A local result is deliberately narrower than a release approval. Keep the
+// missing browser and human/remote gates visible in every generated report.
+export function createLocalReleaseReport({ sha, verifiedAt, node, registrySha256, steps }) {
+  return {
+    sha,
+    verification: 'local',
+    verifiedAt,
+    node,
+    registrySha256,
+    steps,
+    exclusions: [
+      'CodeQL',
+      'WebKit browser validation',
+      'manual device and pedagogical approval',
+      'remote deployment',
+    ],
+  };
+}
+
 // Publish a new report without overwriting an earlier run. The temporary file
 // is private to this invocation and is linked only after its contents are
 // complete. A failed verification must never remove another run's evidence.
