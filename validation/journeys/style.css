@@ -386,6 +386,11 @@ article > .row {
   outline: 3px solid var(--ap-focus);
   outline-offset: 3px;
 }
+.workshop-feedback:focus {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+  scroll-margin-block-start: 8px;
+}
 .investigation .source {
   background: var(--ap-soft);
   padding: clamp(12px, 2vw, 20px);

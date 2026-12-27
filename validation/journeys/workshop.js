@@ -14,6 +14,7 @@ function ruler({ inicio, fim, intervalos, marca }, parent, add) {
 }
 
 function activity(variants, { add, button, report, feedback }) {
+  feedback.classList.add('workshop-feedback');
   const picker = add('select', '', add('label', 'Variação dos números'));
   for (const task of variants) add('option', 'Conjunto ' + task.variante, picker);
   const body = add('div');
@@ -33,6 +34,19 @@ function activity(variants, { add, button, report, feedback }) {
     function clearDiscussion() {
       report('');
       discussion.replaceChildren();
+    }
+
+    function reportFormError(text, form) {
+      report(text);
+      const active = document.activeElement;
+      if (!form.contains(active)) return;
+      const bounds = active.getBoundingClientRect();
+      if (bounds.top >= 0 && bounds.bottom <= window.innerHeight) return;
+      // Keep the error and keyboard focus reachable when magnification makes
+      // the form and feedback too tall to fit in the viewport together.
+      feedback.tabIndex = -1;
+      feedback.focus({ preventScroll: true });
+      feedback.scrollIntoView({ block: 'start' });
     }
 
     function field(spec, parent) {
@@ -59,7 +73,7 @@ function activity(variants, { add, button, report, feedback }) {
         const passos = Object.fromEntries(fields.map(([key, input]) => [key, read(input)]));
         const attempt = { estrategia: strategy.id, passos };
         const result = avaliarPercurso(task.id, attempt);
-        if (result.etapa !== 'planejada') return report(result.dica);
+        if (result.etapa !== 'planejada') return reportFormError(result.dica, form);
         answer(strategy, attempt);
       };
       return form;
@@ -107,8 +121,8 @@ function activity(variants, { add, button, report, feedback }) {
         event.preventDefault();
         const result = avaliarPercurso(task.id, { ...attempt, resposta: read(input) });
         discussion.replaceChildren();
+        if (!result.comparacao) return reportFormError(result.dica, form);
         report(result.dica);
-        if (!result.comparacao) return;
         const title = add('h2', 'Compare os caminhos', discussion);
         title.tabIndex = -1;
         add('p', result.comparacao, discussion);
