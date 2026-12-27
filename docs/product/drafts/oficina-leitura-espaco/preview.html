@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Oficina de leitura e espaço — prévia interna</title>
+    <link rel="stylesheet" href="../oficina-matematica/preview.css" />
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão. Conteúdo não aprovado; respostas não são salvas nem medem aprendizagem.
+      </p>
+      <header>
+        <p class="eyebrow">Oficina de leitura e espaço</p>
+        <h1>Leia, imagine e explore</h1>
+        <p>Escolha uma atividade. Você pode usar papel ou objetos para pensar e conversar com alguém.</p>
+      </header>
+      <label for="atividade">Escolha uma atividade</label>
+      <select id="atividade">
+        <option value="historia">Ler e localizar</option>
+        <option value="mapa">Criar um trajeto</option>
+        <option value="cubo">Investigar o cubo</option>
+        <option value="bilhete">Criar instruções</option>
+      </select>
+      <section id="historia" aria-labelledby="historia-titulo">
+        <h2 id="historia-titulo"></h2>
+        <p id="historia-texto"></p>
+        <form id="leitura-form">
+          <div id="perguntas"></div>
+          <button type="submit">Conferir escolhas</button>
+        </form>
+        <p class="resultado" id="leitura-status" role="status"></p>
+      </section>
+      <section id="mapa" aria-labelledby="mapa-titulo" hidden>
+        <h2 id="mapa-titulo">Crie um trajeto</h2>
+        <p>
+          Saia do início, passe pelo jardim e termine na biblioteca. Os locais bloqueados não podem ser
+          atravessados. Cada movimento avança uma casa.
+        </p>
+        <div
+          id="mapa-grade"
+          class="grade-mapa"
+          role="img"
+          aria-label="Mapa com quatro linhas e quatro colunas. Início na primeira coluna da quarta linha; jardim na segunda coluna da terceira linha; biblioteca na quarta coluna da primeira linha. Bloqueios na primeira e terceira colunas da segunda linha."
+        ></div>
+        <p class="mapa-legenda">Bloq. = local bloqueado.</p>
+        <p id="passos" aria-live="polite">Nenhum movimento escolhido.</p>
+        <div class="direcoes" role="group" aria-label="Adicionar movimento">
+          <button type="button" data-direcao="norte">Norte ↑</button
+          ><button type="button" data-direcao="sul">Sul ↓</button
+          ><button type="button" data-direcao="leste">Leste →</button
+          ><button type="button" data-direcao="oeste">Oeste ←</button>
+        </div>
+        <div class="actions">
+          <button type="button" id="desfazer">Desfazer último</button
+          ><button type="button" id="limpar-mapa">Limpar trajeto</button
+          ><button type="button" class="principal" id="conferir-mapa">Conferir trajeto</button>
+        </div>
+        <p class="resultado" id="mapa-status" role="status"></p>
+      </section>
+      <section id="cubo" aria-labelledby="cubo-titulo" hidden>
+        <h2 id="cubo-titulo">Investigue uma planificação</h2>
+        <p>
+          Escolha seis quadrados ligados pelas bordas. Imagine se eles podem formar as faces de um cubo ao
+          dobrar. Escolha de novo para remover um quadrado.
+        </p>
+        <div
+          id="cubo-grade"
+          class="grade-cubo"
+          role="group"
+          aria-label="Malha de quatro linhas e quatro colunas"
+        ></div>
+        <p id="cubo-contagem" aria-live="polite">0 de 6 quadrados escolhidos.</p>
+        <div class="actions">
+          <button type="button" id="limpar-cubo">Limpar malha</button
+          ><button type="button" class="principal" id="conferir-cubo">Conferir malha</button>
+        </div>
+        <p class="resultado" id="cubo-status" role="status"></p>
+        <p>
+          A verificação considera somente a malha; experimente também com papel e converse sobre suas ideias.
+        </p>
+      </section>
+      <section id="bilhete" aria-labelledby="bilhete-titulo" hidden>
+        <h2 id="bilhete-titulo">Crie instruções</h2>
+        <p id="bilhete-texto"></p>
+        <p>
+          Faça seu bilhete fora desta tela e peça a uma pessoa para experimentá-lo. O texto não é recolhido
+          nem avaliado automaticamente.
+        </p>
+        <button type="button" id="dica-bilhete">Como conferir?</button>
+        <p class="resultado" id="bilhete-status" role="status"></p>
+      </section>
+      <p class="footnote">
+        Uma resposta isolada não demonstra domínio. Atividades, acessibilidade e faixa etária aguardam
+        revisão.
+      </p>
+    </main>
+  </body>
+</html>

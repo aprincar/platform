@@ -30,3 +30,7 @@ As três ideias abaixo ainda não são atividades disponíveis. Sua inclusão ex
 ## Parecer pendente
 
 O revisor de educação infantil deverá conferir faixa e materiais, segurança concreta, mediação, linguagem, acessibilidade e eventuais relações BNCC em cada cartão. Registrar identidade profissional adulta, data, versão ou hash do material, decisões e condições. Alterações invalidam a revisão da versão anterior. Somente integrar ao catálogo após aprovação e homologação conforme o plano diretor.
+
+## Prévia interna dos cartões
+
+A prévia `brincar-juntos/preview.html` permite que um adulto revisor abra os 12 cartões sem incluir as propostas no App ou catálogo. Sirva a raiz do repositório localmente para utilizar a fonte Poppins local. A marcação opcional é somente visual, não é enviada nem armazenada e é limpa ao recarregar; não substitui observação ou parecer. A prévia não é um fluxo liberado para crianças, não implementa as três explorações digitais e não valida faixa, materiais ou BNCC. A revisão independente permanece obrigatória.
