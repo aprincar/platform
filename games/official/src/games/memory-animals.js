@@ -475,5 +475,5 @@
     }
   }
 
-  new Phaser.Game(window.createAprincarPhaserConfig(MemoryAnimalsScene));
+  new Phaser.Game(window.createAprincarPhaserConfig(MemoryAnimalsScene, { type: Phaser.CANVAS }));
 })();
