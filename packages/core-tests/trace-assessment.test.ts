@@ -88,3 +88,45 @@ test('official inconclusive handwriting is recorded once without progress or a c
   );
   assert.equal(rewards.mock.callCount(), 0);
 });
+
+test('trace verdict and permanent guidance must agree with the reported outcome', () => {
+  const validate = (assessment: string, result: string, changes = {}) =>
+    validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { ...payload, metadata: { assessment }, result, ...changes },
+    }).ok;
+  for (const [verdict, expected] of [
+    ['matched', 'success'],
+    ['retry', 'failure'],
+    ['inconclusive', 'observed'],
+  ] as const) {
+    for (const outcome of ['success', 'failure', 'observed']) {
+      assert.equal(validate(verdict, outcome), expected === outcome, verdict + ' / ' + outcome);
+    }
+    assert.equal(validate(verdict, expected, { independent: true }), false);
+    assert.equal(validate(verdict, expected, { assistance: 'none' }), false);
+    assert.equal(
+      validate(verdict, expected, {
+        assistance: 'visual-cue',
+        metadata: { assessment: verdict, visualCueShown: true },
+      }),
+      true,
+    );
+    assert.equal(
+      validate(verdict, expected, { metadata: { assessment: verdict, visualCueShown: true } }),
+      false,
+    );
+  }
+  assert.equal(validate('other', 'success'), false);
+  assert.equal(
+    validate('matched', 'success', {
+      metadata: { assessment: 'matched', handwriting: { recognized: false } },
+    }),
+    false,
+  );
+  assert.equal(
+    validate('retry', 'failure', { metadata: { assessment: 'retry', handwriting: { recognized: true } } }),
+    false,
+  );
+  assert.equal(validate('matched', 'success', { metadata: undefined }), true);
+});

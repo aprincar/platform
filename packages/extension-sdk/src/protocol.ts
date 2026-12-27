@@ -194,10 +194,32 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         (encodedBytes(payload.metadata) > MAX_METADATA_BYTES || !validEvidenceMetadata(payload.metadata))
       )
         return { ok: false, error: 'invalid evidence metadata' };
+      // Old bundles omitted the trace verdict. If present, it must agree
+      // with the event and the permanently guided drawing surface.
+      const metadata = record(payload.metadata);
+      const verdict = metadata?.assessment;
+      if (verdict !== undefined && /^(writing\.|motor\.prewriting\.)/.test(payload.skillId)) {
+        const expected =
+          verdict === 'matched'
+            ? 'success'
+            : verdict === 'retry'
+              ? 'failure'
+              : verdict === 'inconclusive'
+                ? 'observed'
+                : undefined;
+        const recognized = record(metadata?.handwriting)?.recognized;
+        if (
+          expected !== payload.result ||
+          payload.independent !== false ||
+          payload.assistance !== (metadata?.visualCueShown === true ? 'visual-cue' : 'guided') ||
+          (recognized !== undefined && recognized !== (verdict === 'matched'))
+        )
+          return { ok: false, error: 'inconsistent guided trace assessment' };
+      }
       // V1 keeps its three outcomes. An inconclusive attempt is explicitly
       // observational and cannot carry a positive score or independent success.
       if (
-        record(payload.metadata)?.assessment === 'inconclusive' &&
+        verdict === 'inconclusive' &&
         (payload.result !== 'observed' || payload.independent !== false || payload.confidence !== 0)
       )
         return { ok: false, error: 'invalid inconclusive assessment' };
