@@ -22,6 +22,14 @@
       "note": "Discriminar letras de outros sinais apoia apenas parte do objetivo; não demonstra leitura ou som."
     },
     {
+      "id": "logic.classification.one-attribute",
+      "references": [
+        "EI02ET05",
+        "EI03ET05"
+      ],
+      "note": "Parear símbolos apoia parcialmente a classificação por atributo; não avalia percepção de cores nem comprova generalização."
+    },
+    {
       "id": "logic.patterns.ab",
       "references": [
         "EF01MA10",
