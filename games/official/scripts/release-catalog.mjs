@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { games } from '../src/config/games.mjs';
 import { literacyGames } from '../src/config/literacy-games.mjs';
+import { isReviewDate } from './literacy-recordings.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const approvalFile = path.join(root, 'content', 'literacy-release.json');
@@ -14,8 +15,7 @@ const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 export function validateReleaseApproval(approval) {
   if (!approval || approval.version !== 1 || approval.status !== 'approved' ||
       !nonempty(approval.reviewedBy) || !nonempty(approval.technicalReviewer) ||
-      typeof approval.reviewedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(approval.reviewedAt) ||
-      !Number.isFinite(Date.parse(approval.reviewedAt)) ||
+      !isReviewDate(approval.reviewedAt) ||
       !Array.isArray(approval.games) || approval.games.length !== literacyGames.length) {
     throw new Error('Literacy release requires explicit pedagogical and technical approval');
   }
