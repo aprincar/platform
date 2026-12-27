@@ -91,7 +91,7 @@ export function ParentOffline() {
   };
 
   return (
-    <div className="aprincar-page approved-parent-page">
+    <div className="aprincar-page approved-parent-page offline-manager-page">
       <section className="section-head approved-parent-header">
         <div>
           <Button
@@ -152,7 +152,7 @@ export function ParentOffline() {
 
       {/* Games management table */}
       <div className="parent-card approved-parent-card">
-        <div className="section-head" style={{ marginBottom: 16 }}>
+        <div className="section-head offline-manager-heading" style={{ marginBottom: 16 }}>
           <div>
             <h3>Gerenciamento de Jogos</h3>
             <p>Baixe para jogar em viagens ou em locais sem internet.</p>
@@ -167,37 +167,39 @@ export function ParentOffline() {
             {error}
           </Text>
         )}
-        <div style={{ overflowX: 'auto' }}>
-          <Table verticalSpacing="md">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Jogo</Table.Th>
-                <Table.Th>Confiança</Table.Th>
-                <Table.Th>Status Offline</Table.Th>
-                <Table.Th style={{ textAlign: 'right' }}>Ação</Table.Th>
+        <div className="offline-manager-table-wrap">
+          <Table className="offline-manager-table" verticalSpacing="md" role="table">
+            <Table.Thead role="rowgroup">
+              <Table.Tr role="row">
+                <Table.Th role="columnheader">Jogo</Table.Th>
+                <Table.Th role="columnheader">Confiança</Table.Th>
+                <Table.Th role="columnheader">Status Offline</Table.Th>
+                <Table.Th role="columnheader" style={{ textAlign: 'right' }}>
+                  Ação
+                </Table.Th>
               </Table.Tr>
             </Table.Thead>
-            <Table.Tbody>
+            <Table.Tbody role="rowgroup">
               {registry.map((entry) => {
                 const isReady = Boolean(offlineMap[entry.id]);
                 const isLoading = Boolean(loadingMap[entry.id]);
                 const title = entry.name?.['pt-BR'] ?? entry.id;
 
                 return (
-                  <Table.Tr key={entry.id}>
-                    <Table.Td>
+                  <Table.Tr key={entry.id} role="row">
+                    <Table.Td role="cell">
                       <strong>{title}</strong>
                       <Text size="xs" c="dimmed">
                         {entry.id} · v{entry.version}
                       </Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td role="cell">
                       <TrustBadge trust={entry.trust} />
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td role="cell">
                       <OfflineBadge ready={isReady} />
                     </Table.Td>
-                    <Table.Td style={{ textAlign: 'right' }}>
+                    <Table.Td role="cell" className="offline-manager-actions" style={{ textAlign: 'right' }}>
                       {isReady || intentMap[entry.id] ? (
                         <Button
                           variant="subtle"
