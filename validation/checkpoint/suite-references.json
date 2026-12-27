@@ -25,5 +25,23 @@
     "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
     "browserVersion": "Google Chrome 159.0.8154.112",
     "inventory": "7b2d79c9ef72b1b9c83d7e5f444fb5184d45a43936b3ef3253e04ad95912a790"
+  },
+  {
+    "sha": "12049b7e8a17e0154b613f3fa4e616ba3c677aca",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "a6ae9ff23188301a74f2ffe3f0d9529a76057ffa54ef4f225574444fdc08844b"
+  },
+  {
+    "sha": "a3d3230562105bee32e4a957d95f0311a22d771b",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "6060c06e6edc8e1039ff9fd43ad07cbdf738502340725840334554e848b28771"
   }
 ]
