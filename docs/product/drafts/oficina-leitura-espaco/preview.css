@@ -1,0 +1,68 @@
+.grade-mapa,
+.grade-cubo {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 420px;
+  margin: 20px 0;
+}
+.grade-mapa span,
+.grade-cubo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border: 1px solid #8fa7cc;
+  border-radius: 10px;
+  background: #eff6ff;
+  font-size: clamp(0.75rem, 3vw, 0.9rem);
+}
+.grade-mapa .bloqueio {
+  background: #e7e7eb;
+  color: #303642;
+}
+.grade-mapa .especial {
+  background: #fff3d9;
+  color: #573500;
+  font-weight: 700;
+}
+.grade-cubo button {
+  background: #fff;
+  color: #1745a5;
+  font-size: 1rem;
+}
+.grade-cubo button[aria-pressed='true'] {
+  background: #1745a5;
+  color: #fff;
+  border: 3px solid #0f172a;
+}
+.direcoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 420px;
+}
+.direcoes button {
+  min-width: 0;
+  padding: 8px;
+}
+button.principal {
+  background: #1d4ed8;
+  color: #fff;
+}
+.resultado {
+  min-height: 1.5em;
+  color: #163b80;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  .grade-mapa,
+  .grade-cubo {
+    gap: 4px;
+  }
+}

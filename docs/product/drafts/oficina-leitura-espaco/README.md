@@ -13,3 +13,9 @@ node --test docs/product/drafts/oficina-leitura-espaco/atividades.test.mjs
 ```
 
 Antes de uso, um docente independente deve conferir texto, ambiguidades, instruções, adequação à faixa e aos diferentes anos, soluções, materiais concretos e relação com a BNCC. Documentar autor, revisor distinto, data, versão/hash e decisões; alterações posteriores exigem nova revisão. Ainda faltam exploração de histórias e instruções mais amplas, variantes, mapa manipulável, outros sólidos e justificativas, interface, teclado, toque, leitor de tela, áudio, integração offline ao App, transferência e validação pedagógica e inclusiva. Este rascunho não conclui a etapa 42.
+
+## Prévia interna
+
+`preview.html` oferece leitura com duas perguntas, composição de uma sequência de até 32 movimentos no mapa e seleção de seis quadrados para investigar uma planificação. Há também um convite a criar um bilhete fora da tela: a prévia não recebe ou armazena texto livre. O mapa é uma representação fixa; os movimentos escolhidos aparecem em texto e podem ser desfeitos. A malha do cubo é de 4 × 4, portanto não representa todas as planificações possíveis em todas as orientações. As respostas são apenas exercícios sobre este material fictício e não indicam domínio.
+
+Para examinar, sirva localmente a raiz do repositório por HTTP e abra `docs/product/drafts/oficina-leitura-espaco/preview.html`. Ela não integra o App, catálogo, service worker ou build de produção. Para testar o navegador, use `PLAYWRIGHT_EXECUTABLE_PATH=/caminho/do/chrome node --test docs/product/drafts/oficina-leitura-espaco/preview.browser.test.mjs`. A fonte e os arquivos são locais, mas instalação e funcionamento offline integrado não foram testados. Os testes não substituem revisão docente, avaliação com leitor de tela ou em aparelhos físicos.
