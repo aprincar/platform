@@ -552,3 +552,33 @@ test('pattern task metadata distinguishes a gap from construction without storin
   const legacy = { selected: '●', target: '▲', patternLength: 2, interaction: 'tap' };
   assert.deepEqual(protocol.evidenceMetadataForStorage(legacy, 'aprincar.pattern-play'), legacy);
 });
+test('literacy metadata requires game context even for valid individual identifiers', async () => {
+  const metadata = {
+    targetId: 'Pessoa Exemplo',
+    catalogVersion: 'pessoa@example.test',
+    mechanic: 'texto livre',
+  };
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 's', result: 'observed', metadata },
+    }).ok,
+    true,
+  );
+  assert.deepEqual(protocol.evidenceMetadataForStorage(metadata), {});
+  const { literacyDraft } = await import('../../games/official/src/challenges/literacy.mjs');
+  for (const item of [
+    ...literacyDraft.letters,
+    ...literacyDraft.phonemes,
+    ...literacyDraft.syllables,
+    ...literacyDraft.words,
+  ]) {
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ targetId: item.id }), {});
+  }
+  for (const mechanic of ['explore', 'listen', 'word'])
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ mechanic }), {});
+  assert.deepEqual(
+    protocol.evidenceMetadataForStorage({ catalogVersion: String(literacyDraft.version) }),
+    {},
+  );
+});
