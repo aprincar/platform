@@ -55,6 +55,7 @@ test('canceling an unfinished path preserves completed ink without recording an 
 
 for (const [width, height] of [
   [320, 720],
+  [390, 844],
   [568, 320],
   [820, 1180],
   [1280, 800],
@@ -66,6 +67,19 @@ for (const [width, height] of [
     await waitForGameInput(frame);
     const state = await getGameState(frame);
     const zone = state.targets.find((target) => target.kind === 'draw-zone')!;
+    if (width === 568) {
+      expect(zone.h).toBeGreaterThanOrEqual(85);
+      const actions = state.targets.filter((target) => target.kind === 'action');
+      expect(actions).toHaveLength(2);
+      for (const action of actions) {
+        expect(action.w).toBeGreaterThanOrEqual(48);
+        expect(action.h).toBeGreaterThanOrEqual(48);
+        expect(
+          Math.abs(zone.x! - action.x!) >= (zone.w! + action.w!) / 2 ||
+            Math.abs(zone.y! - action.y!) >= (zone.h! + action.h!) / 2,
+        ).toBe(true);
+      }
+    }
     const canvas = (await frame.locator('canvas').boundingBox())!;
     const point = (x: number) => ({
       x: canvas.x + ((zone.x! + x * zone.w!) * canvas.width) / state.viewport!.width,
@@ -81,3 +95,37 @@ for (const [width, height] of [
     await page.screenshot({ path: `/projetos/kiver/aprincar-audit/prewriting-cancel/after-${width}.png` });
   });
 }
+
+test('landscape path accepts touch across the guide and keeps actions reachable', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The gesture uses Chromium CDP.');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await completeOnboarding(page, 'Paisagem');
+  const { frame } = await openGame(page, 'aprincar.prewriting-trails', 'Caminhos da Escrita');
+  await waitForGameInput(frame);
+  const state = await getGameState(frame);
+  const guide = await frame.evaluate(
+    () =>
+      (window.__APRINCAR_GAME_STATE__ as unknown as { guidePoints: { x: number; y: number }[][] })
+        .guidePoints,
+  );
+  const box = (await frame.locator('canvas').boundingBox())!;
+  const xy = (point: { x: number; y: number }) => ({
+    x: box.x + (point.x * box.width) / state.viewport!.width,
+    y: box.y + (point.y * box.height) / state.viewport!.height,
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [xy(guide[0]![0]!)] });
+  for (const point of guide[0]!.slice(1)) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [xy(point)] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  const check = state.targets.find((target) => target.kind === 'action' && target.value === 'Conferir')!;
+  const point = xy({ x: check.x!, y: check.y! });
+  await page.touchscreen.tap(point.x, point.y);
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
+});

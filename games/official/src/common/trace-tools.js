@@ -28,21 +28,23 @@
 
   // Fit the actual visible stage (which excludes the HTML header and footer),
   // not a minimum height that may extend under the action buttons.
-  function writingLayout(layout, withReference = false) {
+  function writingLayout(layout, withReference = false, compactLandscape = false) {
     const stage = layout.stage;
     const actualHeight = stage.bottom - stage.top;
-    const buttonHeight = Math.max(layout.touchTarget, 58);
-    const gap = 8;
-    const side = !layout.portrait && actualHeight >= buttonHeight * 2 + gap + 8;
+    const compactSide = compactLandscape && !layout.portrait && actualHeight >= 100 && actualHeight < 140;
+    const buttonHeight = compactSide ? 48 : Math.max(layout.touchTarget, 58);
+    const gap = compactSide ? 4 : 8;
+    const side = !layout.portrait && (compactSide || actualHeight >= buttonHeight * 2 + gap + 8);
     let drawingBounds, referenceBounds, actions;
     if (side) {
       const actionWidth = Math.min(148, stage.width * .22);
       const referenceWidth = withReference ? Math.min(130, stage.width * .18) : 0;
       const availableLeft = stage.left + (referenceWidth ? referenceWidth + gap : 0);
       const availableWidth = stage.width - (availableLeft - stage.left) - actionWidth - gap;
-      const height = actualHeight - 12;
-      const width = Math.min(availableWidth, height * (withReference ? 1.75 : 2.4));
-      drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + 6, width, height };
+      const inset = compactSide ? 2 : 6;
+      const height = actualHeight - inset * 2;
+      const width = Math.min(availableWidth, height * (withReference ? 1.75 : compactSide ? 4 : 2.4));
+      drawingBounds = { left: availableLeft + (availableWidth - width) / 2, top: stage.top + inset, width, height };
       if (withReference) referenceBounds = { left: stage.left, top: stage.top + 6, width: referenceWidth, height };
       const x = stage.right - actionWidth / 2;
       const y = (stage.top + stage.bottom) / 2;

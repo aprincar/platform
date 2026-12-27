@@ -20,7 +20,7 @@
       const key = entries[(this.level - 1) % entries.length];
       const paths = PATHS[key];
       const layout = this.layout;
-      const { drawingBounds, actions } = TRACE.writingLayout(layout);
+      const { drawingBounds, actions } = TRACE.writingLayout(layout, false, true);
       this.challenge = {
         answer: key,
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
@@ -57,17 +57,6 @@
       );
       // Paint the opaque background and guide first, so the nonverbal start cue is visible.
       this.roundGroup.add([background, guide]);
-      const start = guidePixels[0]?.[0];
-      if (start) {
-        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
-        const markerText = this.add.text(start.x + 16, start.y - 11, 'comece', {
-          fontFamily: window.AprincarConstants.FONT,
-          fontSize: layout.portrait ? '12px' : '13px',
-          fontStyle: 'bold',
-          color: '#166534'
-        });
-        this.roundGroup.add([marker, markerText]);
-      }
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -80,6 +69,18 @@
 
       const ink = this.add.graphics();
       this.roundGroup.add([zone, ink]);
+      const start = guidePixels[0]?.[0];
+      if (start) {
+        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
+        const markerText = this.add.text(start.x + 16, Math.max(drawingBounds.top + 2, start.y - 24), 'comece', {
+          fontFamily: window.AprincarConstants.FONT,
+          fontSize: layout.portrait ? '12px' : '13px',
+          fontStyle: 'bold',
+          color: '#166534'
+        });
+        this.roundGroup.add([marker, markerText]);
+      }
+
       this.target(
         'prewriting-zone',
         drawingBounds.left + drawingBounds.width / 2,
