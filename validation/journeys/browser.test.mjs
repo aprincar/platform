@@ -165,6 +165,13 @@ for (const engine of [chromium, webkit]) {
         await verify('pendente de revisão');
         await capture(width + '-leitura');
         await click('Voltar à jornada');
+        await click('Interpretar dados');
+        const loans = page.getByRole('table', { name: 'Empréstimos por semana' });
+        assert.deepEqual(await loans.locator('tbody td').allTextContents(), ['12', '15', '9', '15']);
+        await click('As semanas 2 e 4 tiveram a mesma quantidade de empréstimos.');
+        await verify('pendente de revisão');
+        await capture(width + '-grafico');
+        await click('Voltar à jornada');
         await click('Projeto de mural');
         await fill('6', '10');
         await click('Conferir');

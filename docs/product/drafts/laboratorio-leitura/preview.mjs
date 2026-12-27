@@ -1,4 +1,4 @@
-import { atividades, conferirEscolha } from './atividades.mjs';
+import { atividades, conferirEscolha, mostrarEmprestimos } from './atividades.mjs';
 
 const $ = (id) => document.getElementById(id);
 const seletor = $('atividade');
@@ -36,6 +36,7 @@ function render() {
     const texto = document.createElement('p');
     texto.textContent = fonte.texto;
     card.append(titulo, texto);
+    mostrarEmprestimos(fonte, card);
     $('fontes').append(card);
   }
   $('opcoes').replaceChildren();

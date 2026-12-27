@@ -8,7 +8,11 @@ import {
   localizar,
   producaoAberta,
 } from '../../docs/product/drafts/oficina-leitura-espaco/atividades.mjs';
-import { atividades, conferirEscolha } from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
+import {
+  atividades,
+  conferirEscolha,
+  mostrarEmprestimos,
+} from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
 import { route, net } from './space.js';
 import { numbers } from './numbers.js';
 
@@ -199,6 +203,7 @@ function labView() {
       for (const source of task.fontes) {
         add('h3', source.origem);
         add('p', source.texto);
+        mostrarEmprestimos(source, root);
       }
       add('h2', task.pergunta);
       const choices = add('div', '', root, 'choices');
