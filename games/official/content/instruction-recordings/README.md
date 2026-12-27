@@ -6,7 +6,7 @@ O build oficial usa somente arquivos versionados nesta pasta e respeita a identi
 
 ## Preparar uma ficha
 
-Exporte uma ficha **pendente** de todos os desafios atuais (130 frases) com o comando abaixo; a ferramenta se recusa a sobrescrever uma ficha existente. O inventário é conferido pelos testes de interface.
+Exporte uma ficha **pendente** de todos os desafios atuais (131 frases) com o comando abaixo; a ferramenta se recusa a sobrescrever uma ficha existente. O inventário é conferido pelos testes de interface.
 
 ```sh
 node games/official/scripts/export-instruction-review-kit.mjs
@@ -44,8 +44,10 @@ Total do banco candidato: 1.760.250 bytes antes do base64, maior jogo (Cesta de 
 
 ## Revisão privada de 27/12
 
-Há um novo pacote local com 130 candidatos em português do Brasil, todos pendentes e fora do catálogo. O lote conserva as duas comparações do pacote parcial de `9872eea`. As outras 128 amostras foram sintetizadas novamente no ambiente isolado com Piper 1.9.2 e o modelo Cadu Medium identificado acima. Os arquivos antigos de 25/12 não foram usados para inferir parecer nem identidade dos novos. A ficha registra o texto original e a leitura proposta, incluindo números por extenso e nomes de letras. Não use esta locução como avaliação de fonema.
+O primeiro pacote completo em 95fcd66 contém 130 candidatos em português do Brasil, todos pendentes e fora do catálogo. O lote conserva as duas comparações do pacote parcial de `9872eea`. As outras 128 amostras foram sintetizadas novamente no ambiente isolado com Piper 1.9.2 e o modelo Cadu Medium identificado acima. Os arquivos antigos de 25/12 não foram usados para inferir parecer nem identidade dos novos. A ficha registra o texto original e a leitura proposta, incluindo números por extenso e nomes de letras. Não use esta locução como avaliação de fonema.
 
 O revisor adulto deve conferir a pergunta exata, a leitura de quantidades e de cada letra, a pronúncia regional, a inteligibilidade, o ritmo e os direitos dos arquivos individuais. Use `OUVIR.html` offline e registre observações em cópia privada de `instrucoes.json`. O arquivo `alfabetizacao.json` contém uma lista separada de 60 necessidades de gravação. O pacote de instruções não satisfaz essa lista.
 
 Para conferir novamente o lote, execute `node validation/review/audio.mjs ORIGEM NOVA_PASTA` na raiz. A origem contém `recordings.json`, os MP3 e `origem.json` com identificador, modelo, versão, texto, leitura, status pendente e SHA-256. O programa recusa alterações de texto, bytes divergentes, duplicatas e diretório de destino preexistente. Verifique `SHA256SUMS` na pasta criada e rode `node validation/review/check-audio.mjs NOVA_PASTA PASTA_NOVA_DE_TESTE`. A verificação automática cobre decodificação, duração, sinal e reprodução silenciada por amostragem em Chrome e WebKit. É necessário ouvir os arquivos antes de qualquer decisão.
+
+A atualização de 27/12 acrescentou “Qual peça falta no padrão?” ao kit de adultos, mantendo as duas instruções de comparação de quantidades. São 131 candidatas pendentes de validação, sem incorporação à experiência infantil. O novo clipe foi gerado localmente com a mesma voz sintética. A gravação anterior continua disponível para a pergunta de continuação. Confira as duas instruções em suas respectivas fases.

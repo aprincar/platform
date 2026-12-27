@@ -22,7 +22,9 @@
       layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
       const description = document.createElement('p');
       description.setAttribute('aria-label', 'Peças do trem');
-      description.textContent = `Peças do trem: ${sequence.map(token => TOKEN_NAMES[token] || token).join(', ')}. Falta uma peça.`;
+      const spoken = sequence.map(token => TOKEN_NAMES[token] || token);
+      spoken.splice(this.challenge.missingIndex, 0, 'espaço vazio');
+      description.textContent = `Peças do trem: ${spoken.join(', ')}. Falta uma peça.`;
       description.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
       const choices = document.createElement('div');
       choices.setAttribute('role', 'group');
@@ -93,23 +95,31 @@
 
     showRoundAssistance() {
       if (this.patternHintLayer) return;
-      const { startX, carWidth, carHeight, gap, railY, sequenceLength } = this.patternGeometry;
+      const { carWidth, carHeight, railY, positions, missingIndex } = this.patternGeometry;
       const motifLength = this.challenge.motif.length;
       const layer = document.createElement('div');
       layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
       layer.setAttribute('aria-hidden', 'true');
       const units = [];
-      // Outline each visible repetition, never the empty answer slot.
-      for (let start = 0; start < sequenceLength; start += motifLength) {
-        const count = Math.min(motifLength, sequenceLength - start);
-        const bar = document.createElement('span');
-        bar.dataset.patternUnit = String(units.length + 1);
-        bar.dataset.complete = String(count === motifLength);
-        bar.style.cssText = 'position:absolute;pointer-events:none;box-sizing:border-box;border:3px ' +
-          (count === motifLength ? 'solid' : 'dashed') + ' #166534;border-bottom:0;border-radius:5px 5px 0 0';
-        layer.append(bar);
-        units.push({bar, left: startX + start * (carWidth + gap) - carWidth / 2,
-          top: railY - carHeight / 2 - 14, width: count * carWidth + (count - 1) * gap});
+      // Outline each contiguous part of a repetition; never cover the gap.
+      for (let start = 0; start < positions.length; start += motifLength) {
+        const end = Math.min(start + motifLength, positions.length);
+        let first = start;
+        while (first < end) {
+          if (first === missingIndex) { first++; continue; }
+          let last = first;
+          while (last + 1 < end && last + 1 !== missingIndex) last++;
+          const count = last - first + 1;
+          const bar = document.createElement('span');
+          bar.dataset.patternUnit = String(units.length + 1);
+          bar.dataset.complete = String(count === motifLength);
+          bar.style.cssText = 'position:absolute;pointer-events:none;box-sizing:border-box;border:3px ' +
+            (count === motifLength ? 'solid' : 'dashed') + ' #166534;border-bottom:0;border-radius:5px 5px 0 0';
+          layer.append(bar);
+          units.push({bar, left: positions[first] - carWidth / 2,
+            top: railY - carHeight / 2 - 14, width: positions[last] - positions[first] + carWidth});
+          first = last + 1;
+        }
       }
       if (units.length === 0) return;
       document.body.append(layer);
@@ -143,7 +153,8 @@
       const seed = (Date.now() % 100000) + this.level * 97;
       const rng = createSeededRandom(seed);
       this.challenge = generatePatternChallenge({ rng, seed, level: this.level });
-      this.promptText.setText('Qual peça continua o padrão?');
+      this.promptText.setText(this.challenge.missingIndex === this.challenge.sequence.length
+        ? 'Qual peça continua o padrão?' : 'Qual peça falta no padrão?');
       this.renderRound();
       this.observePatternViewport();
     }
@@ -231,7 +242,10 @@
       const gap = Math.max(minGap, (availableWidth - carWidth * visibleCars - targetSize) / visibleCars);
       const totalWidth = carWidth * visibleCars + targetSize + gap * visibleCars;
       const startX = stage.left + trainWidth / 2 - totalWidth / 2 + carWidth / 2;
-      this.patternGeometry = {startX, carWidth, carHeight, gap, railY, sequenceLength: visibleCars};
+      const missingIndex = this.challenge.missingIndex ?? sequence.length;
+      const positions = Array.from({ length: visibleCars + 1 }, (_, index) =>
+        startX + index * (carWidth + gap) + (index > missingIndex ? targetSize - carWidth : 0));
+      this.patternGeometry = {startX, carWidth, carHeight, gap, railY, sequenceLength: visibleCars, positions, missingIndex};
 
       const track = this.add.graphics();
       track.lineStyle(layout.portrait ? 3 : 4, 0x94a3b8, 0.8);
@@ -244,7 +258,8 @@
       this.roundGroup.add(track);
 
       sequence.forEach((token, index) => {
-        const x = startX + index * (carWidth + gap);
+        const positionIndex = index < missingIndex ? index : index + 1;
+        const x = positions[positionIndex];
         const colorIndex = TOKEN_COLORS[token] ?? index % PALETTE.length;
         const color = PALETTE[colorIndex];
 
@@ -267,7 +282,7 @@
         this.roundGroup.add([wagon, symbol]);
       });
 
-      const targetX = startX + sequence.length * (carWidth + gap) + (targetSize - carWidth) / 2;
+      const targetX = positions[missingIndex] + (targetSize - carWidth) / 2;
       const targetY = railY;
 
       const targetGfx = this.add.graphics();
