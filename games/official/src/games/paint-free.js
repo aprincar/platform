@@ -210,17 +210,18 @@
       // before presenting the gallery, without inventing evidence on reload.
       if (index?.pendingDelete != null) {
         if (!index.ids.includes(index.pendingDelete)) throw new Error('Invalid pending deletion');
-        await aprincar.storage.remove(`paint:${index.pendingDelete}`);
-        index = { version: 1, ids: index.ids.filter(id => id !== index.pendingDelete) };
-        await aprincar.storage.set('paint:index', index);
+        const recovered = await aprincar.storage.paintCommit('recover', index.pendingDelete);
+        if (recovered?.saved !== true || !Array.isArray(recovered.ids)) throw new Error('Deletion recovery not confirmed');
+        index = { version: 1, ids: recovered.ids };
       }
       if (index?.pendingSave != null) {
         const id = index.pendingSave;
         if (!validId(id) || index.ids.includes(id)) throw new Error('Invalid pending save');
         const recovered = await aprincar.storage.get(`paint:${id}`);
         if (recovered != null) this.loadPainting(recovered);
-        index = { version: 1, ids: recovered == null ? index.ids : [...index.ids, id] };
-        await aprincar.storage.set('paint:index', index);
+        const result = await aprincar.storage.paintCommit('recover', id);
+        if (result?.saved !== true || !Array.isArray(result.ids)) throw new Error('Save recovery not confirmed');
+        index = { version: 1, ids: result.ids };
       }
       const legacy = !index || index.ids.at(-1) === 'last' ? await aprincar.storage.get('paint:last') : null;
       this.legacyWithoutIndex = Boolean(legacy && !index);
@@ -235,29 +236,23 @@
       const epoch = this.sceneEpoch;
       const id = this.paintId || crypto.randomUUID();
       const creating = !this.paintIds.includes(id);
-      if (creating) {
-        await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds, pendingSave: id });
-      } else if (this.legacyWithoutIndex) {
-        await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds });
-      }
-      if (epoch !== this.sceneEpoch) return;
-      await aprincar.storage.set(`paint:${id}`, {
+      const result = await aprincar.storage.paintCommit('save', id, {
         version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
-      });
+      }, !creating, this.paintRevision ?? null);
       if (epoch !== this.sceneEpoch) return;
-      if (creating) {
-        const ids = [...this.paintIds, id];
-        await aprincar.storage.set('paint:index', { version: 1, ids });
-        if (epoch !== this.sceneEpoch) return;
-        this.paintIds = ids;
-      }
+      if (result?.saved !== true || !Array.isArray(result.ids) || !result.ids.includes(id) ||
+          typeof result.revision !== 'string' || !/^[0-9a-f-]{36}$/i.test(result.revision)) throw new Error('Painting save not confirmed');
+      this.paintIds = result.ids;
       this.paintId = id;
+      this.paintRevision = result.revision;
       this.legacyWithoutIndex = false;
       this.paintDirty = false;
       this.confirmDelete = false;
     }
 
     loadPainting(saved) {
+      if (saved?.revision !== undefined && (typeof saved.revision !== 'string' || !/^[0-9a-f-]{36}$/i.test(saved.revision)))
+        throw new Error('Invalid painting revision');
       if (saved && (!Array.isArray(saved.strokes) || saved.strokes.some(stroke => {
         const points = Array.isArray(stroke) ? stroke : stroke?.points;
         return !Array.isArray(points) || points.some(point => !Number.isFinite(point?.x) || !Number.isFinite(point?.y));
@@ -271,6 +266,7 @@
         return { ...stroke, color, width };
       });
       this.paintAspect = Number.isFinite(saved?.aspect) && saved.aspect > 0 ? saved.aspect : null;
+      this.paintRevision = saved?.revision ?? null;
       this.paintDirty = false;
       this.confirmDelete = false;
       this.confirmNew = false;
@@ -673,23 +669,23 @@
           if (!this.paintId) { this.statusText.setText('Este desenho ainda não foi guardado.'); return; }
           if (!this.confirmDelete) { this.confirmDelete = true; this.statusText.setText('Toque em Excluir novamente para confirmar.'); return; }
           this.locked = true;
+          const epoch = this.sceneEpoch;
           try {
             const id = this.paintId;
-            const ids = this.paintIds.filter(item => item !== id);
-            // Journal the intent so reopening after interruption completes deletion.
-            await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds, pendingDelete: id });
-            await aprincar.storage.remove(`paint:${id}`);
-            await aprincar.storage.set('paint:index', { version: 1, ids });
-            this.paintIds = ids;
+            const result = await aprincar.storage.paintCommit('delete', id, undefined, undefined, this.paintRevision ?? null);
+            if (epoch !== this.sceneEpoch) return;
+            if (result?.saved !== true || !Array.isArray(result.ids) || result.ids.includes(id)) throw new Error('Deletion not confirmed');
+            this.paintIds = result.ids;
             this.paintId = null;
             this.selectedColor = C.blue;
             this.loadPainting(null);
             this.onViewportResize();
             this.statusText.setText('Desenho excluído.');
           } catch (error) {
+            if (epoch !== this.sceneEpoch) return;
             this.statusText.setText('Não foi possível excluir o desenho.');
             console.warn('Could not delete drawing', error);
-          } finally { this.locked = false; this.updateState({ inputReady: true }); }
+          } finally { if (epoch === this.sceneEpoch) { this.locked = false; this.updateState({ inputReady: true }); } }
         },
         Anterior: () => this.browsePainting(-1),
         Próximo: () => this.browsePainting(1),

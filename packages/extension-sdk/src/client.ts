@@ -86,6 +86,22 @@ export class AprincarGameClient {
       this.request('storage.set', { key, value, scope }),
     advanceLevel: (nextLevel: number) =>
       this.request('storage.advanceLevel', { key: 'round-progress:v1', nextLevel }),
+    paintCommit: (
+      action: 'save' | 'delete' | 'recover',
+      id: string,
+      value?: unknown,
+      existing?: boolean,
+      expectedRevision?: string | null,
+    ) =>
+      this.request('storage.paintCommit', {
+        action,
+        id,
+        ...(action === 'save'
+          ? { value, existing, expectedRevision }
+          : action === 'delete'
+            ? { expectedRevision }
+            : {}),
+      }),
     remove: (key: string, scope: 'device' | 'profile' = 'profile') =>
       this.request('storage.remove', { key, scope }),
   };

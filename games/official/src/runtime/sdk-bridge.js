@@ -40,7 +40,7 @@
     return new Promise((resolve,reject)=>{
       const fail=error=>{const item=pending.get(requestId);if(!item)return;pending.delete(requestId);clearTimeout(item.timer);clearTimeout(item.retryTimer);reject(error);};
       const timer=setTimeout(()=>fail(new Error('Game host request timed out')),REQUEST_TIMEOUT_MS);
-      const retryTimer=(type==='evidence.submit'||type==='reward.request')?setTimeout(()=>{
+      const retryTimer=(type==='evidence.submit'||type==='reward.request'||type==='storage.paintCommit')?setTimeout(()=>{
         if(!pending.has(requestId))return;
         try{port.postMessage(message);}catch(error){fail(error);}
       },REQUEST_TIMEOUT_MS/2):undefined;
@@ -55,7 +55,7 @@
     session:{start:(p={})=>request('session.start',p),complete:(p={})=>request('session.complete',p),abandon:(p={})=>request('session.abandon',p)},
     evidence:{submit:(p,id)=>request('evidence.submit',p,id)},
     rewards:{request:(p,id)=>request('reward.request',p,id)},
-    storage:{get:key=>request('storage.get',{key}),set:(key,value)=>request('storage.set',{key,value}),advanceLevel:(nextLevel,key='round-progress:v1')=>request('storage.advanceLevel',{key,nextLevel}),remove:key=>request('storage.remove',{key})},
+    storage:{get:key=>request('storage.get',{key}),set:(key,value)=>request('storage.set',{key,value}),advanceLevel:(nextLevel,key='round-progress:v1')=>request('storage.advanceLevel',{key,nextLevel}),paintCommit:(action,id,value,existing,expectedRevision)=>request('storage.paintCommit',{action,id,...(action==='save'?{value,existing,expectedRevision}:action==='delete'?{expectedRevision}:{})}),remove:key=>request('storage.remove',{key})},
     capability:{request:(name,payload)=>request('capability.request',{name,payload})},
     demoEvents
   };

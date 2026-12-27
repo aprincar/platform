@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 // Use the real scene with only the Phaser bootstrap and SDK storage replaced.
-// One successful SDK write is atomic. A series of writes can stop at any step.
+// Historical pending journals are still recoverable through the atomic SDK operation.
 const source = readFileSync(new URL('../src/games/paint-free.js', import.meta.url), 'utf8');
 const old = {
   version: 3,
@@ -38,6 +38,20 @@ function fixture() {
     async remove(key) {
       data.delete(key);
     },
+    async paintCommit(action, id, value) {
+      if (++writes === failWrite) throw new Error('quota');
+      const index = data.get('paint:index');
+      let ids = index?.ids ? [...index.ids] : data.has('paint:last') ? ['last'] : [];
+      if (action === 'recover') {
+        if (index?.pendingDelete === id) { data.delete(`paint:${id}`); ids = ids.filter(item => item !== id); }
+        else if (index?.pendingSave === id && data.has(`paint:${id}`)) ids.push(id);
+      } else if (action === 'save') {
+        data.set(`paint:${id}`, { ...structuredClone(value), revision: '00000000-0000-4000-8000-000000000000' });
+        if (!ids.includes(id)) ids.push(id);
+      } else if (action === 'delete') { data.delete(`paint:${id}`); ids = ids.filter(item => item !== id); }
+      data.set('paint:index', { version: 1, ids });
+      return { saved: true, ids, revision: '00000000-0000-4000-8000-000000000000' };
+    },
   };
   let Scene;
   vm.runInNewContext(source, {
@@ -55,6 +69,7 @@ function fixture() {
   });
   return {
     data,
+    storage,
     scene: () => new Scene(),
     failAt: (n) => {
       failWrite = n;
@@ -62,19 +77,24 @@ function fixture() {
   };
 }
 
-for (const [failure, completed] of [
-  [1, false],
-  [2, false],
-  [3, true],
-]) {
-  test(`paint gallery recovery after interrupted write ${failure} preserves all complete drawings`, async () => {
-    const { data, scene, failAt } = fixture();
-    const editor = scene();
-    await editor.restorePaintGallery();
-    editor.paintId = null;
-    editor.loadPainting({ aspect: 2, strokes: [] });
-    failAt(failure);
-    await assert.rejects(editor.storePainting(), /quota/);
+test('older hosts do not claim a successful save or modify the gallery', async () => {
+  const { data, storage, scene } = fixture();
+  const editor = scene();
+  await editor.restorePaintGallery();
+  editor.paintId = null;
+  editor.paintDirty = true;
+  delete storage.paintCommit;
+  await assert.rejects(editor.storePainting(), /paintCommit/);
+  assert.equal(editor.paintDirty, true);
+  assert.deepEqual(data.get('paint:index'), { version: 1, ids: ['one'] });
+  assert.deepEqual(data.get('paint:one'), old);
+});
+
+for (const completed of [false, true]) {
+  test(`legacy interrupted save recovers with drawing present: ${completed}`, async () => {
+    const { data, scene } = fixture();
+    data.set('paint:index', { version: 1, ids: ['one'], pendingSave: 'two' });
+    if (completed) data.set('paint:two', { version: 3, aspect: 2, strokes: [] });
     for (let visit = 0; visit < 2; visit++) {
       const restored = scene();
       await restored.restorePaintGallery();
@@ -87,6 +107,17 @@ for (const [failure, completed] of [
     }
   });
 }
+
+test('failed atomic journal recovery preserves prior drawings and journal', async () => {
+  const { data, scene, failAt } = fixture();
+  data.set('paint:index', { version: 1, ids: ['one'], pendingSave: 'two' });
+  data.set('paint:two', { version: 3, aspect: 2, strokes: [] });
+  failAt(1);
+  await assert.rejects(scene().restorePaintGallery(), /quota/);
+  assert.deepEqual(data.get('paint:index'), { version: 1, ids: ['one'], pendingSave: 'two' });
+  assert.deepEqual(data.get('paint:one'), old);
+  assert.equal(data.has('paint:two'), true);
+});
 
 test('paint gallery edits retain the same id and do not rewrite the index', async () => {
   const { data, scene, failAt } = fixture();

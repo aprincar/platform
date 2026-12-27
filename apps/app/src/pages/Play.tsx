@@ -161,9 +161,13 @@ function PlayRuntime() {
           // A critical write rejected by the browser must not leave a locked game
           // on screen or pretend that progress was recorded.
           if (
-            ['session.start', 'evidence.submit', 'storage.set', 'storage.advanceLevel'].includes(
-              args[0].type,
-            ) &&
+            [
+              'session.start',
+              'evidence.submit',
+              'storage.set',
+              'storage.advanceLevel',
+              'storage.paintCommit',
+            ].includes(args[0].type) &&
             cause instanceof Error &&
             cause.name === 'QuotaExceededError'
           ) {

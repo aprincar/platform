@@ -52,7 +52,7 @@ test('painting observation ACK after shutdown does not update a restarted scene'
   const body = paintSource.slice(start + marker.length, end);
   let resolve;
   const evidence = new Promise((done) => { resolve = done; });
-  const context = { aprincar: { storage: { set: async () => ({}) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
+  const context = { aprincar: { storage: { paintCommit: async (_action, id) => ({ saved: true, ids: [id], revision: '00000000-0000-4000-8000-000000000000' }) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${body}\n})`, context);
   const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
     locked: false, updates: [], updateState(value) { this.updates.push(value); }, statusText: { setText() {} }, recordOutcome: () => evidence };
@@ -73,17 +73,17 @@ test('painting does not write a stale index when shutdown occurs during the draw
   let resolve;
   const write = new Promise((done) => { resolve = done; });
   const writes = [];
-  const context = { aprincar: { storage: { set: (key) => { writes.push(key); return key === 'paint:index' ? Promise.resolve() : write; } } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
+  const context = { aprincar: { storage: { paintCommit: (_action, id) => { writes.push(id); return write; } } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${paintSource.slice(start + marker.length, end)}\n})`, context);
   const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [], locked: false,
     updateState() {}, statusText: { setText() {} }, recordOutcome() { throw new Error('unexpected evidence'); } };
   const completion = save.call(scene);
   await new Promise((done) => setImmediate(done));
-  assert.deepEqual(writes, ['paint:index', 'paint:synthetic-id']);
+  assert.deepEqual(writes, ['synthetic-id']);
   scene.sceneEpoch++;
   resolve({ saved: true });
   await completion;
-  assert.deepEqual(writes, ['paint:index', 'paint:synthetic-id']);
+  assert.deepEqual(writes, ['synthetic-id']);
 });
 
 test('memory rejection after shutdown does not publish a stale error', async () => {
@@ -105,7 +105,7 @@ test('painting rejection after shutdown does not publish a stale error', async (
   const end = paintSource.indexOf('\n        }\n      };', start);
   let reject;
   const evidence = new Promise((_resolve, fail) => { reject = fail; });
-  const context = { aprincar: { storage: { set: async () => ({}) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
+  const context = { aprincar: { storage: { paintCommit: async (_action, id) => ({ saved: true, ids: [id], revision: '00000000-0000-4000-8000-000000000000' }) } }, crypto: { randomUUID: () => 'synthetic-id' }, console };
   const save = vm.runInNewContext(`(async function () {${paintSource.slice(start + marker.length, end)}\n})`, context);
   const scene = { sceneEpoch: 1, storePainting: paintStore(context), paintId: null, paintIds: [], paintAspect: 1, paintStrokes: [{ color: 1, points: [{}, {}] }],
     locked: false, updates: [], updateState(value) { this.updates.push(value); }, statusText: { setText() {} }, recordOutcome: () => evidence };

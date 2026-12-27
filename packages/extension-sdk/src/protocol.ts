@@ -9,6 +9,7 @@ export const GAME_MESSAGE_TYPES = [
   'storage.get',
   'storage.set',
   'storage.advanceLevel',
+  'storage.paintCommit',
   'storage.remove',
   'capability.request',
   'host.navigateBack',
@@ -432,6 +433,27 @@ export function validateGameMessagePayload(
         !finiteInRange(payload.nextLevel, 1, Number.MAX_SAFE_INTEGER)
       )
         return { ok: false, error: 'round progress is invalid' };
+      return { ok: true };
+    case 'storage.paintCommit':
+      if (
+        (payload.action !== 'save' && payload.action !== 'delete' && payload.action !== 'recover') ||
+        typeof payload.id !== 'string' ||
+        payload.id.length === 0 ||
+        payload.id.length > 122 ||
+        payload.id === 'index' ||
+        (payload.action === 'save' &&
+          (typeof payload.existing !== 'boolean' ||
+            !record(payload.value) ||
+            encodedBytes(payload.value) > MAX_STORAGE_VALUE_BYTES)) ||
+        (payload.action !== 'save' && (payload.value !== undefined || payload.existing !== undefined)) ||
+        ((payload.action === 'save' || payload.action === 'delete') &&
+          payload.expectedRevision !== null &&
+          (typeof payload.expectedRevision !== 'string' ||
+            !/^[0-9a-f-]{36}$/i.test(payload.expectedRevision))) ||
+        (payload.action === 'save' && !payload.existing && payload.expectedRevision !== null) ||
+        (payload.action === 'recover' && payload.expectedRevision !== undefined)
+      )
+        return { ok: false, error: 'painting mutation is invalid' };
       return { ok: true };
     case 'capability.request':
       if (typeof payload.name !== 'string' || payload.name.length === 0 || payload.name.length > 128)

@@ -91,3 +91,16 @@ test('a missing embedded host fails closed and does not invent a session', async
   await assert.rejects(game.api.session.start(), /connection timed out/);
   assert.equal(game.api.demoEvents.length, 0);
 });
+
+test('painting mutation retries with the same request id and immutable content', async () => {
+  const { api, sent } = fixture((message, port, count) => {
+    if (count === 2) port.onmessage({ data: { type: 'host.response', requestId: message.requestId, ok: true, payload: { saved: true } } });
+  });
+  const drawing = { version: 3, strokes: [] };
+  const pending = api.storage.paintCommit('save', 'synthetic', drawing, false, null);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  drawing.strokes.push({ color: 1 });
+  assert.equal((await pending).saved, true);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0], sent[1]);
+});

@@ -230,6 +230,7 @@ test('restaura desenho legado e mantém acesso após primeiro salvamento', async
   await page.reload();
   await expect.poll(async () => page.frameLocator('iframe').locator('canvas').count()).toBeGreaterThan(0);
   const restored = page.frames().find((item) => item !== page.mainFrame())!;
+  await restored.waitForFunction(() => window.__APRINCAR_GAME_STATE__?.inputReady === true);
   await expect.poll(async () => (await getPaintState(restored)).paintStrokeCount).toBe(1);
 });
 

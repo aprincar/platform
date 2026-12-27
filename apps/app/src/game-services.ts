@@ -84,26 +84,30 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         profile.age <= 7;
       const p = message.payload ?? {};
       const requestId =
-        message.type === 'evidence.submit' || message.type === 'reward.request'
+        message.type === 'evidence.submit' ||
+        message.type === 'reward.request' ||
+        message.type === 'storage.paintCommit'
           ? message.requestId
           : undefined;
       const signature = requestId
         ? await mutationSignature(
-            message.type === 'evidence.submit'
-              ? [
-                  message.type,
-                  p.skillId,
-                  p.result,
-                  p.independent,
-                  p.assistance,
-                  p.difficulty,
-                  p.confidence,
-                  p.attempts,
-                  p.metadata,
-                ]
-              : p.proofVersion === 2
-                ? [message.type, p.reason, p.amount, p.proofVersion, p.evidenceId]
-                : [message.type, p.reason, p.amount],
+            message.type === 'storage.paintCommit'
+              ? [message.type, p.action, p.id, p.existing, p.expectedRevision, p.value]
+              : message.type === 'evidence.submit'
+                ? [
+                    message.type,
+                    p.skillId,
+                    p.result,
+                    p.independent,
+                    p.assistance,
+                    p.difficulty,
+                    p.confidence,
+                    p.attempts,
+                    p.metadata,
+                  ]
+                : p.proofVersion === 2
+                  ? [message.type, p.reason, p.amount, p.proofVersion, p.evidenceId]
+                  : [message.type, p.reason, p.amount],
           )
         : '';
       const getReceipt = async () => {
@@ -380,6 +384,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           await db
             .transaction('rw', [db.profiles, db.gameState], async () => {
               if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              if (
+                gameId === 'aprincar.paint-free' &&
+                String(p.key).startsWith('paint:') &&
+                (await db.gameState.get(`${profileId}:${gameId}:system:paint-atomic-v1`))
+              )
+                throw new Error('Painting storage requires an atomic host operation');
               await db.gameState.put({
                 id: key,
                 profileId,
@@ -394,6 +404,132 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
               throw error;
             });
           return { saved: true };
+        }
+        case 'storage.paintCommit': {
+          if (
+            trust !== 'official' ||
+            gameId !== 'aprincar.paint-free' ||
+            !manifest.permissions.includes('storage')
+          )
+            throw new Error('Atomic painting storage is unavailable');
+          const currentSession = sessionId;
+          if (!currentSession) throw new Error('Start a session before saving a painting');
+          const prefix = `${profileId}:${gameId}:`;
+          let budgetReserved = false;
+          return db
+            .transaction('rw', [db.profiles, db.sessions, db.gameState, db.mutationReceipts], async () => {
+              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              const session = await db.sessions.get(currentSession);
+              if (
+                !session ||
+                session.endedAt ||
+                session.profileId !== profileId ||
+                session.extensionId !== gameId
+              )
+                throw new Error('Painting requires an active session for this profile and game');
+              const prior = await getReceipt();
+              if (prior) return prior.response;
+              const indexRow = await db.gameState.get(`${prefix}paint:index`);
+              const index = indexRow?.value as
+                | { version?: unknown; ids?: unknown; pendingDelete?: unknown; pendingSave?: unknown }
+                | undefined;
+              if (
+                indexRow &&
+                (!index ||
+                  (index.version !== undefined && index.version !== 1) ||
+                  !Array.isArray(index.ids) ||
+                  index.ids.some((id: unknown) => typeof id !== 'string') ||
+                  new Set(index.ids).size !== index.ids.length ||
+                  (index.pendingDelete != null && index.pendingSave != null) ||
+                  (index.pendingDelete != null &&
+                    (typeof index.pendingDelete !== 'string' || !index.ids.includes(index.pendingDelete))) ||
+                  (index.pendingSave != null &&
+                    (typeof index.pendingSave !== 'string' || index.ids.includes(index.pendingSave))))
+              )
+                throw new Error('Stored painting index is invalid');
+              let ids: string[] = index ? [...(index.ids as string[])] : [];
+              if (!index && (await db.gameState.get(`${prefix}paint:last`))) ids.push('last');
+              const pending = index?.pendingDelete ?? index?.pendingSave;
+              if (
+                (pending != null && (p.action !== 'recover' || p.id !== pending)) ||
+                (p.action === 'recover' && pending !== p.id)
+              )
+                throw new Error('Interrupted painting operation requires recovery');
+              if (p.action === 'recover' && index?.pendingDelete != null) {
+                const pending = index.pendingDelete as string;
+                await db.gameState.delete(`${prefix}paint:${pending}`);
+                ids = ids.filter((id) => id !== pending);
+              }
+              if (p.action === 'recover' && index?.pendingSave != null) {
+                const pending = index.pendingSave as string;
+                const saved = await db.gameState.get(`${prefix}paint:${pending}`);
+                if (saved) {
+                  const value = saved.value as { strokes?: unknown };
+                  if (
+                    !value ||
+                    !Array.isArray(value.strokes) ||
+                    value.strokes.some((stroke: any) => {
+                      const points = Array.isArray(stroke) ? stroke : stroke?.points;
+                      return (
+                        !Array.isArray(points) ||
+                        points.some(
+                          (point: any) => !Number.isFinite(point?.x) || !Number.isFinite(point?.y),
+                        ) ||
+                        (!Array.isArray(stroke) &&
+                          stroke.width !== undefined &&
+                          (!Number.isFinite(stroke.width) || stroke.width <= 0)) ||
+                        (!Array.isArray(stroke) &&
+                          stroke.color !== undefined &&
+                          !(typeof stroke.color === 'number' && Number.isFinite(stroke.color)) &&
+                          !(typeof stroke.color === 'string' && /^#[0-9a-f]{6}$/i.test(stroke.color)))
+                      );
+                    })
+                  )
+                    throw new Error('Interrupted painting is invalid');
+                  ids.push(pending);
+                }
+              }
+              budget.consume('storageWrite');
+              budgetReserved = true;
+              const updatedAt = new Date().toISOString();
+              const row = (key: string, value: unknown) => ({
+                id: `${prefix}${key}`,
+                profileId,
+                extensionId: gameId,
+                key,
+                value,
+                updatedAt,
+              });
+              let revision: string | undefined;
+              if (p.action === 'save') {
+                const exists = ids.includes(p.id);
+                const drawing = await db.gameState.get(`${prefix}paint:${p.id}`);
+                if ((p.existing && (!exists || !drawing)) || (!p.existing && (exists || drawing)))
+                  throw new Error('Painting changed in another session');
+                const previous = drawing?.value as { revision?: unknown } | undefined;
+                if (p.existing && (previous?.revision ?? null) !== p.expectedRevision)
+                  throw new Error('Painting changed in another session');
+                revision = crypto.randomUUID();
+                await db.gameState.put(row(`paint:${p.id}`, { ...p.value, revision }));
+                if (!ids.includes(p.id)) ids.push(p.id);
+              } else if (p.action === 'delete') {
+                const drawing = await db.gameState.get(`${prefix}paint:${p.id}`);
+                const previous = drawing?.value as { revision?: unknown } | undefined;
+                if (drawing && (previous?.revision ?? null) !== p.expectedRevision)
+                  throw new Error('Painting changed in another session');
+                await db.gameState.delete(`${prefix}paint:${p.id}`);
+                ids = ids.filter((id) => id !== p.id);
+              }
+              await db.gameState.put(row('paint:index', { version: 1, ids }));
+              await db.gameState.put(row('system:paint-atomic-v1', { version: 1 }));
+              const response = { saved: true, ids, ...(revision ? { revision } : {}) };
+              await saveReceipt(response);
+              return response;
+            })
+            .catch((error: unknown) => {
+              if (budgetReserved) budget.release('storageWrite');
+              throw error;
+            });
         }
         case 'storage.advanceLevel': {
           if (trust !== 'official' || !manifest.permissions.includes('storage'))
@@ -451,6 +587,12 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           await db
             .transaction('rw', [db.profiles, db.gameState], async () => {
               if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              if (
+                gameId === 'aprincar.paint-free' &&
+                String(p.key).startsWith('paint:') &&
+                (await db.gameState.get(`${profileId}:${gameId}:system:paint-atomic-v1`))
+              )
+                throw new Error('Painting storage requires an atomic host operation');
               await db.gameState.delete(`${profileId}:${gameId}:${p.key}`);
             })
             .catch((error: unknown) => {

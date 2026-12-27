@@ -594,3 +594,27 @@ test('only coherent listening references may retain the replay flag', () => {
   }
   assert.deepEqual(protocol.evidenceMetadataForStorage({ ...base, audioReplayed: 1 }, listen), base);
 });
+
+test('atomic painting mutations restrict actions, reserved keys and payload sizes', () => {
+  const validate = (payload: unknown) =>
+    protocol.validateGameMessagePayload({ type: 'storage.paintCommit', payload }).ok;
+  assert.equal(
+    validate({
+      action: 'save',
+      id: '00000000-0000-4000-8000-000000000001',
+      existing: false,
+      expectedRevision: null,
+      value: { version: 3, strokes: [] },
+    }),
+    true,
+  );
+  assert.equal(validate({ action: 'delete', id: 'last', expectedRevision: null }), true);
+  assert.equal(validate({ action: 'recover', id: 'removed' }), true);
+  for (const payload of [
+    { action: 'save', id: 'index', value: {} },
+    { action: 'delete', id: 'last', value: {} },
+    { action: 'save', id: 'last' },
+    { action: 'save', id: 'last', value: { data: 'x'.repeat(33_000) } },
+  ])
+    assert.equal(validate(payload), false);
+});

@@ -20,4 +20,6 @@ O catálogo oficial possui uma cópia local validada de contingência, separada 
 
 Downloads simultâneos da mesma inscrição de catálogo são coalescidos pelo ExtensionManager. A resolução e a remoção de um mesmo cache key são serializadas; inscrições com integridade/URL diferentes não compartilham a promessa. A falha de download não é memorizada permanentemente. O timeout de catálogo usa AbortController e remove listeners/temporizadores, sem exigir AbortSignal.any de navegadores mais novos.
 
+Na Pintura Livre, cada gravação ou exclusão de desenho e a atualização do índice ocorrem em uma transação local. Journals de gravação e exclusão de versões anteriores são recuperados antes de novas alterações. Após a primeira operação atômica, versões antigas não podem alterar os dados de pintura por gravações separadas; hosts antigos não confirmam a operação nova. Uma revisão por desenho recusa edição ou exclusão baseada em versão antiga. A resolução assistida de conflitos ainda precisa ser projetada.
+
 Para o inventário preliminar de dados, lacunas e decisões jurídicas pendentes, consulte [INVENTARIO_TRATAMENTO.md](./INVENTARIO_TRATAMENTO.md).

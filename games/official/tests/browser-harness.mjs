@@ -181,6 +181,7 @@ function hostPrelude(options = {}) {
     '      const payload = message.payload || {};',
     '      if (message.type === "storage.set") { host.storage[payload.key] = payload.value; respond(channel.port1, message, { saved: true }); return; }',
     '      if (message.type === "storage.advanceLevel") { const nextLevel = Math.max(host.storage[payload.key]?.nextLevel || 1, payload.nextLevel); host.storage[payload.key] = { nextLevel }; respond(channel.port1, message, { saved: true, nextLevel }); return; }',
+    '      if (message.type === "storage.paintCommit") { const ids = [...(host.storage["paint:index"]?.ids || [])]; let revision; if (payload.action === "save") { revision = crypto.randomUUID(); host.storage["paint:" + payload.id] = {...payload.value, revision}; if (!ids.includes(payload.id)) ids.push(payload.id); } else { delete host.storage["paint:" + payload.id]; const i = ids.indexOf(payload.id); if (i >= 0) ids.splice(i, 1); } host.storage["paint:index"] = { version: 1, ids }; respond(channel.port1, message, { saved: true, ids, ...(revision ? { revision } : {}) }); return; }',
     '      if (message.type === "storage.get") { respond(channel.port1, message, host.storage[payload.key] ?? null); return; }',
     '      if (message.type === "storage.remove") { delete host.storage[payload.key]; respond(channel.port1, message, { removed: true }); return; }',
     '      if (message.type === "capability.request") {',

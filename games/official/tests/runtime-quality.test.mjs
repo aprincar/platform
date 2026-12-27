@@ -47,8 +47,8 @@ test('painting draws real strokes, persists them through SDK storage and records
 });
 
 test('modular painting saves individual creations in the SDK index', () => {
-  assert.match(paintSource, /aprincar\.storage\.set\(`paint:\$\{id\}`/);
-  assert.match(paintSource, /aprincar\.storage\.set\(['"]paint:index['"]/);
+  assert.match(paintSource, /aprincar\.storage\.paintCommit\('save'/);
+  assert.match(paintSource, /aprincar\.storage\.paintCommit\('delete'/);
 });
 
 test('handwriting rotates across the official starter letters and reduces guide assistance by level', () => {
