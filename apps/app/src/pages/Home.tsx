@@ -130,7 +130,9 @@ export function Home() {
       <section className="approved-home-hero">
         <div className="approved-hero-copy">
           <div className="approved-hero-kicker">Brincar hoje. Descobrir sempre.</div>
-          <h1>Descobrir é uma grande aventura!</h1>
+          <h1 data-game-return tabIndex={-1}>
+            Descobrir é uma grande aventura!
+          </h1>
           <p>Jogos educativos para um futuro com mais possibilidades.</p>
           <Button
             component={Link}

@@ -33,6 +33,7 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await page.getByRole('button', { name: 'Sair do jogo' }).click();
   await page.getByRole('button', { name: 'Sair e voltar' }).click();
   await expect(page).toHaveURL(/\/world\/quantities$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
   await trail.getByRole('link', { name: 'Continuar' }).click();
   await expect(iframe).toBeVisible();

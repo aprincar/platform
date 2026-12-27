@@ -78,4 +78,7 @@ test('the first tap on confirm returns home with no additional timed segment', a
   expect(reads.some((key) => key.startsWith('aprincar.guided-painting@'))).toBeTruthy();
   expect(reads.filter((key) => !key.includes('aprincar.guided-painting'))).toEqual([]);
   expect(await records()).toEqual(resumed);
+  await expect(page.getByRole('heading', { name: 'Descobrir é uma grande aventura!' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Explorar jogos' })).toBeFocused();
 });

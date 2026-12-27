@@ -33,7 +33,9 @@ export function WorldDetail() {
         <div className="approved-world-icon">{world.icon}</div>
         <div>
           <span className="approved-kicker">Mundo · {world.suggestedAges}</span>
-          <h1>{world.title}</h1>
+          <h1 data-game-return tabIndex={-1}>
+            {world.title}
+          </h1>
           <p>{world.childSummary}</p>
         </div>
       </section>

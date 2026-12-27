@@ -46,11 +46,16 @@ function PlayRuntime() {
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
   const { registry, profile } = useAppStore();
-  const leaveGame = () => {
+  const leaveGame = async () => {
     const trail = resolveLearningTrail(trailWorld, registry);
     if (trail?.steps.some((step) => step.gameId === gameId)) {
-      void navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
-    } else void navigate({ to: '/' });
+      await navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
+    } else await navigate({ to: '/' });
+    // The dialog's trigger disappears with the game. Restore a keyboard
+    // starting point on the destination without displacing a new user focus.
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('[data-game-return]')?.focus({ preventScroll: true });
+    }
   };
 
   const [resolved, setResolved] = useState<ResolvedExtension | null>(null);
