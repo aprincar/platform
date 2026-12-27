@@ -4,6 +4,22 @@
   const FRUIT_TYPES = ['apple', 'banana', 'grape', 'orange', 'pear', 'strawberry', 'watermelon', 'pineapple', 'mango', 'kiwi'];
   const { isCancelled } = window.AprincarInputGestures;
 
+  // Phaser sends pointerup to the object under the release. A fruit dragged
+  // over a control must never activate it. Native buttons have no pointer.
+  function bindBasketAction(control, activate) {
+    const presses = new WeakMap();
+    control.removeAllListeners('pointerup');
+    control.on('pointerdown', pointer => {
+      if (pointer.primaryDown) presses.set(pointer, pointer.downTime);
+    });
+    control.on('pointerup', pointer => {
+      if (!pointer) return activate();
+      const pressedHere = presses.has(pointer) && presses.get(pointer) === pointer.downTime;
+      presses.delete(pointer);
+      if (pressedHere && !isCancelled(pointer) && (pointer.wasTouch || pointer.button === 0)) activate();
+    });
+  }
+
   class FruitBasketScene extends window.AprincarBaseScene {
     layoutChrome() {
       super.layoutChrome();
@@ -37,6 +53,7 @@
 
       this.selected = 0;
       this.basket = [];
+      this.moves = null;
       this.fruits = [];
       const { operation, startCount, change, answer } = this.challenge;
       const fruitLabel = count => count === 1 ? 'fruta' : 'frutas';
@@ -229,11 +246,13 @@
             if (inBasket) {
               this.placeFruit(fruit);
               if (window.AprincarAudio) window.AprincarAudio.drop();
-            } else if (fruitContainer.getData('picked') === true) {
+            } else if (fruitContainer.getData('picked') === true &&
+              pointer.x >= fruitArea.left && pointer.x <= fruitArea.left + fruitArea.width &&
+              pointer.y >= fruitArea.top && pointer.y <= fruitArea.top + fruitArea.height) {
               this.removeFruit(fruit);
               if (window.AprincarAudio) window.AprincarAudio.pop();
             } else {
-              this.restoreFruit(fruit);
+              this.syncFruit(fruit);
             }
 
             this.publishFruits('drag');
@@ -248,6 +267,7 @@
       // The initial collection is genuine: the same fruit pieces can be moved
       // or taken back, not merely a number painted onto an empty basket.
       for (const fruit of this.fruits.slice(0, this.challenge.startCount)) this.placeFruit(fruit);
+      this.moves = { added: 0, removed: 0 };
       for (const fruit of this.fruits) {
         for (const target of this.testTargets) {
           if (target.value === fruit.id) {
@@ -274,9 +294,8 @@
       const remove = this.addCardButton(side ? actionX : stage.centerX - actionWidth / 2 - 6,
         side ? (stage.top + stage.bottom - actionHeight - gap) / 2 : actionY, actionWidth,
         actionHeight, 'Retirar', '__remove__', C.white, 'action');
-      remove.removeAllListeners('pointerup');
-      remove.on('pointerup', pointer => {
-        if (isCancelled(pointer) || this.locked || !this.basket.length) return;
+      bindBasketAction(remove, () => {
+        if (this.locked || !this.basket.length) return;
         this.removeFruit(this.basket.at(-1));
         if (window.AprincarAudio) window.AprincarAudio.pop();
         this.publishFruits('tap-remove');
@@ -291,10 +310,12 @@
         C.sun,
         'action'
       );
-      check.removeAllListeners('pointerup');
-      check.on('pointerup', pointer => {
-        if (isCancelled(pointer) || this.locked) return;
-        const ok = this.selected === this.challenge.answer;
+      bindBasketAction(check, () => {
+        if (this.locked) return;
+        const { startCount, operation, change, answer } = this.challenge;
+        const delta = this.moves.added - this.moves.removed;
+        const ok = this.selected === answer && this.selected === startCount + delta &&
+          delta === (operation === 'subtract' ? -change : change);
         this.submitResult(ok, {
           selected: this.selected,
           target: this.challenge.answer
@@ -492,18 +513,27 @@
       return this.recordOutcome(ok ? 'success' : 'failure', {
         ...metadata, operation: this.challenge.operation,
         startCount: this.challenge.startCount, change: this.challenge.change
-      }, { skillId: basketSkillFor(this.challenge) });
+      }, {
+        skillId: basketSkillFor(this.challenge),
+        // Reaching the target after reversing direction is valid practice,
+        // but does not demonstrate independent execution of the operation.
+        independent: (this.challenge.operation === 'add' && this.moves.removed > 0) ||
+          (this.challenge.operation === 'subtract' && this.moves.added > 0) ? false : undefined
+      });
     }
 
     placeFruit(fruit) {
       if (fruit.container.getData('picked') !== true) {
         fruit.container.setData('picked', true);
         this.basket.push(fruit);
+        if (this.moves) this.moves.added++;
       }
       this.syncBasket();
     }
 
     removeFruit(fruit) {
+      if (fruit.container.getData('picked') !== true) return;
+      this.moves.removed++;
       fruit.container.setData('picked', false);
       this.basket = this.basket.filter((item) => item !== fruit);
       this.restoreFruit(fruit);
