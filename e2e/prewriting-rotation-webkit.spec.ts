@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
-test('a completed path survives viewport rotation in WebKit', async ({ page, browserName }, info) => {
-  test.skip(browserName !== 'webkit', 'WebKit-specific rotation regression.');
+test('a completed mouse path and keyboard focus survive viewport rotation', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
