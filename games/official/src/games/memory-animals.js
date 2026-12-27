@@ -1,9 +1,86 @@
 // Memória dos Bichos — Reserva dos Pares
 (() => {
   const { FONT } = window.AprincarConstants;
+  const ANIMAL_NAMES = { '🦕': 'dinossauro', '🐼': 'panda', '🦊': 'raposa', '🐯': 'tigre', '🐸': 'sapo',
+    '🐙': 'polvo', '🐶': 'cachorro', '🐱': 'gato', '🦁': 'leão', '🐵': 'macaco' };
 
   class MemoryAnimalsScene extends window.AprincarBaseScene {
+    removeMemoryControls() {
+      this.memoryControlObserver?.disconnect();
+      this.memoryControls?.remove();
+      this.memoryControls = null;
+    }
+
+    createMemoryControls() {
+      const focused = this.memoryControls?.contains(document.activeElement);
+      this.removeMemoryControls();
+      const controls = document.createElement('div');
+      controls.setAttribute('role', 'group');
+      controls.setAttribute('aria-label', 'Cartas da memória');
+      controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      document.body.append(controls);
+      this.memoryControls = controls;
+      this.memoryControlTargets = [];
+      this.memoryControlObserver = new ResizeObserver(() => this.positionMemoryControls());
+      this.memoryControlObserver.observe(this.game.canvas);
+      if (!this.memoryCleanupRegistered) {
+        this.memoryCleanupRegistered = true;
+        this.events.once('shutdown', () => {
+          this.removeMemoryControls();
+          this.memoryCleanupRegistered = false;
+        });
+        this.events.once('destroy', () => this.removeMemoryControls());
+      }
+      return focused;
+    }
+
+    positionMemoryControls() {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, width, height } of this.memoryControlTargets) {
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`,
+          top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      }
+    }
+
+    addMemoryControl(cardContainer, index, card, x, y, width, height) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Carta ${index + 1}, fechada`);
+      button.setAttribute('aria-pressed', 'false');
+      button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:auto';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        button.style.boxShadow = '0 0 0 6px #fff';
+      });
+      button.addEventListener('blur', () => {
+        button.style.outline = '';
+        button.style.boxShadow = '';
+      });
+      button.addEventListener('click', () => this.flipCard(cardContainer));
+      this.memoryControls.append(button);
+      this.memoryControlTargets.push({ button, x, y, width, height });
+      cardContainer.setData('control', button);
+      cardContainer.setData('number', index + 1);
+      cardContainer.setData('accessibleValue', ANIMAL_NAMES[card.value] || card.value);
+    }
+
+    describeMemoryCard(cardContainer, state) {
+      const button = cardContainer.getData('control');
+      if (!button) return;
+      const number = cardContainer.getData('number');
+      const value = cardContainer.getData('accessibleValue');
+      button.setAttribute('aria-label', state === 'fechada' ? `Carta ${number}, fechada` : `Carta ${number}, ${state}, ${value}`);
+      button.setAttribute('aria-pressed', String(state !== 'fechada'));
+      if (state === 'par encontrado') button.setAttribute('aria-disabled', 'true');
+    }
+
     nextRound() {
+      const restoreFocus = this.createMemoryControls();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
 
@@ -27,11 +104,16 @@
         cols = Math.min(5, Math.ceil(cards.length / 2));
       }
 
+      // In short landscape, use a little of the otherwise reserved margin so
+      // two rows of child-sized targets remain separate and on screen.
+      const shortLandscape = layout.landscape && layout.height < 300;
+      const gridTop = stage.top + (shortLandscape ? -8 : 8);
+      const gridBottom = stage.bottom + (shortLandscape ? 8 : -8);
       const grid = window.AprincarLayout.grid(cards.length, {
         left: stage.left,
-        top: stage.top + 8,
+        top: gridTop,
         width: stage.width,
-        height: Math.max(240, stage.height - 16)
+        height: Math.max(layout.touchTarget, gridBottom - gridTop)
       }, {
         cols,
         gapX: layout.portrait ? 10 : 14,
@@ -128,7 +210,11 @@
         );
 
         hitZone.on('pointerup', () => this.flipCard(cardContainer));
+        this.addMemoryControl(cardContainer, index, card, cell.x, cell.y, cardWidth, cardHeight);
       });
+
+      this.positionMemoryControls();
+      if (restoreFocus) this.memoryControls.querySelector('button')?.focus();
 
       window.__APRINCAR_GAME_STATE__ = {
         mode: 'memory',
@@ -178,6 +264,8 @@
           starIcon.setVisible(false);
           frontGfx.setVisible(true);
           valueText.setVisible(true);
+          this.describeMemoryCard(cardContainer, 'aberta');
+          if (this.memoryOpen.length === 1) this.statusText.setText(`Carta ${cardContainer.getData('number')}: ${cardContainer.getData('accessibleValue')}. Procure o par!`);
 
           this.tweens.add({
             targets: cardContainer,
@@ -206,6 +294,8 @@
           if (window.AprincarAudio) window.AprincarAudio.chime();
           a.setData('matched', true);
           b.setData('matched', true);
+          this.describeMemoryCard(a, 'par encontrado');
+          this.describeMemoryCard(b, 'par encontrado');
           this.memoryMatched += 1;
           if (this.memoryMatched < this.challenge.pairs) {
             this.statusText.setText('Par encontrado!');
@@ -234,6 +324,7 @@
               duration: 120,
               onComplete: () => {
                 card.setData('open', false);
+                this.describeMemoryCard(card, 'fechada');
                 card.getData('frontGfx').setVisible(false);
                 card.getData('valueText').setVisible(false);
                 card.getData('backGfx').setVisible(true);
