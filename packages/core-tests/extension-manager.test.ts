@@ -593,3 +593,22 @@ test('preserves the exact prepared official package across a failed and successf
   assert.equal(await cache.get(manager.key(b)), null);
   assert.equal((await manager.resolve(a)).html, originalHtml);
 });
+
+test('concurrent registrations with different trust must not share a network policy', async () => {
+  const html = '<h1>Concurrent trust</h1>';
+  const registration = await entry(html);
+  const { manifestIntegrity: _digest, ...legacy } = registration;
+  const community = { ...legacy, trust: 'community' as const };
+  const official = { ...legacy, trust: 'official' as const };
+  // An unpinned session may use fetched bytes without retaining them.
+  const cache = { get: async () => null, put: async () => {}, remove: async () => {} };
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => ({ ok: true, text: async () => html, json: async () => manifest }),
+  });
+  const communityResult = manager.resolve(community);
+  const officialResult = manager.resolve(official);
+  assert.notEqual(communityResult, officialResult);
+  const officialFailure = assert.rejects(officialResult, /manifest integrity/);
+  assert.equal((await communityResult).html, html);
+  await officialFailure;
+});
