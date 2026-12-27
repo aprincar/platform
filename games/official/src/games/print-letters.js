@@ -169,8 +169,9 @@
       TRACE.bindTraceInput(this, { zone, ink, caption, drawingBounds, clear, check }, async () => {
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
-        const strokes = this.challenge.copy ? centerCopy(this.strokes, paths) : this.strokes;
-        const verdict = TRACE.assessTrace(strokes, paths, tolerance, threshold);
+        const verdict = this.challenge.copy
+          ? TRACE.assessTrace(centerCopy(this.strokes, paths), paths, tolerance, threshold)
+          : TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
         const { score, outcome } = verdict;
         const retryMessage = this.challenge.copy ? 'Olhe o modelo e complete a letra.' : verdict.retryMessage;
         await this.submitResult(score >= threshold, {
