@@ -4,12 +4,13 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
+import { isAgeEligible } from '@aprincar/learning-engine';
 import { EmptyState } from '@aprincar/ui';
 
 export function Library() {
-  const { registry, libraryIds, isOfflineReady } = useAppStore();
+  const { registry, profile, libraryIds, isOfflineReady } = useAppStore();
   const [offlineStatus, setOfflineStatus] = useState<Record<string, boolean>>({});
-  const list = registry.filter((entry) => libraryIds.has(entry.id));
+  const list = registry.filter((entry) => libraryIds.has(entry.id) && isAgeEligible(entry, profile?.age));
 
   useEffect(() => {
     let mounted = true;
@@ -21,7 +22,7 @@ export function Library() {
     return () => {
       mounted = false;
     };
-  }, [list.length, registry]);
+  }, [list.length, registry, profile?.id, profile?.age, libraryIds, isOfflineReady]);
 
   const offlineReadyCount = list.filter((entry) => offlineStatus[entry.id]).length;
 

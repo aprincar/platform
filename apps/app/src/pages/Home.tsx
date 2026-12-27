@@ -1,7 +1,11 @@
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
-import { recommendNextExperience, type LearningRecommendation } from '@aprincar/learning-engine';
+import {
+  recommendNextExperience,
+  isAgeEligible,
+  type LearningRecommendation,
+} from '@aprincar/learning-engine';
 import { ArrowRight, BarChart3, Gamepad2 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { AprincarMascot } from '@aprincar/ui';
@@ -73,10 +77,7 @@ export function Home() {
       active = false;
     };
   }, [profile, registry, libraryIds, offline, isOfflineReady]);
-  const age = profile?.age ?? 5;
-  const fitting = registry.filter(
-    (entry) => age >= (entry.ageGuidance?.min ?? 2) - 1 && age <= (entry.ageGuidance?.max ?? 10) + 1,
-  );
+  const fitting = registry.filter((entry) => isAgeEligible(entry, profile?.age));
   const ranked =
     recommendation?.profileId === profile?.id &&
     recommendation?.offline === offline &&
@@ -87,7 +88,7 @@ export function Home() {
     ? ranked.ranked.slice(0, 4).map(({ entry }) => entry)
     : offline
       ? []
-      : (fitting.length ? fitting : registry).slice(0, 4);
+      : fitting.slice(0, 4);
 
   return (
     <div className="aprincar-page approved-home">
@@ -149,7 +150,14 @@ export function Home() {
             Ver catálogo <Gamepad2 size={16} />
           </Button>
         </div>
-        {offline && featured.length === 0 && <p>Nenhum jogo preparado para uso offline.</p>}
+        {featured.length === 0 && (
+          <p>
+            {offline
+              ? 'Nenhum jogo preparado para uso offline. '
+              : 'Ainda não há jogos disponíveis para este perfil. '}
+            <Link to="/missions">Explore as missões fora da tela</Link>.
+          </p>
+        )}
         <div className="approved-featured-grid">
           {featured.map((entry) => (
             <GameCard key={entry.id} entry={entry} compact />

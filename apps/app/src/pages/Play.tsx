@@ -3,7 +3,7 @@ import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
-import { resolveLearningTrail } from '@aprincar/learning-engine';
+import { resolveLearningTrail, isAgeEligible } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { extensionManager, useAppStore } from '../app-store';
@@ -15,7 +15,14 @@ export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
   const { profile, registry } = useAppStore();
   const entry = registry.find((item) => item.id === gameId);
-  const identity = JSON.stringify([profile?.id, gameId, entry?.version, entry?.integrity, entry?.trust]);
+  const identity = JSON.stringify([
+    profile?.id,
+    profile?.age,
+    gameId,
+    entry?.version,
+    entry?.integrity,
+    entry?.trust,
+  ]);
   return <PlayRuntime key={identity} />;
 }
 
@@ -84,7 +91,7 @@ function PlayRuntime() {
     setResolved(null);
     setError('');
     setLimitReached(false);
-    if (!entry || !profile) return;
+    if (!entry || !profile || !isAgeEligible(entry, profile.age)) return;
     let active = true;
 
     void (async () => {
@@ -109,10 +116,10 @@ function PlayRuntime() {
     return () => {
       active = false;
     };
-  }, [entry?.id, entry?.version, entry?.integrity, profile?.id, retry]);
+  }, [entry?.id, entry?.version, entry?.integrity, profile?.id, profile?.age, retry]);
 
   const services = useMemo(() => {
-    if (!profile || !entry) return null;
+    if (!profile || !entry || !isAgeEligible(entry, profile.age)) return null;
     const runtime = createGameServices(profile.id, gameId, entry.trust);
     return {
       ...runtime,
@@ -138,7 +145,7 @@ function PlayRuntime() {
         }
       },
     };
-  }, [profile?.id, gameId, entry?.trust, retry]);
+  }, [profile?.id, profile?.age, gameId, entry?.trust, retry]);
 
   // Checkpoint even without a configured limit so a browser crash loses at most
   // one interval of recorded usage. The limit is a local parental control.
@@ -270,6 +277,13 @@ function PlayRuntime() {
           <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
         ) : !entry ? (
           <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
+        ) : profile && !isAgeEligible(entry, profile.age) ? (
+          <div style={{ padding: '0 16px', textAlign: 'center' }}>
+            <GameError
+              message="Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?"
+              onExit={leaveGame}
+            />
+          </div>
         ) : !resolved || !services ? (
           <GameLoading title={`Preparando ${gameName}…`} />
         ) : (

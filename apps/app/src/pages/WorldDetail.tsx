@@ -1,22 +1,22 @@
 import { Button } from '@mantine/core';
 import { ArrowLeft, Sparkles } from 'lucide-react';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { WORLDS, type WorldInfo } from '../worlds';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { officialLiteracyGameIds } from '@aprincar/learning-engine';
+import { officialLiteracyGameIds, isAgeEligible } from '@aprincar/learning-engine';
 import { LearningTrailCard } from '../components/LearningTrailCard';
 
 export function WorldDetail() {
   const { worldId } = useParams({ from: '/world/$worldId' });
   const navigate = useNavigate();
-  const { registry } = useAppStore();
+  const { registry, profile } = useAppStore();
   const world: WorldInfo = WORLDS.find((item) => item.id === worldId) ?? WORLDS[0]!;
   const gameIds =
     world.id === 'literacy' ? [...world.gameIds, ...officialLiteracyGameIds(registry)] : world.gameIds;
   const games = gameIds
     .map((id) => registry.find((game) => game.id === id))
-    .filter((game): game is NonNullable<typeof game> => Boolean(game));
+    .filter((game): game is NonNullable<typeof game> => Boolean(game) && isAgeEligible(game!, profile?.age));
 
   return (
     <div className="aprincar-page approved-world-detail">
@@ -65,6 +65,12 @@ export function WorldDetail() {
             <h2>Comece por aqui</h2>
           </div>
         </div>
+        {games.length === 0 && (
+          <p>
+            Ainda não há atividades disponíveis para este perfil neste mundo.{' '}
+            <Link to="/missions">Explore as missões fora da tela</Link>.
+          </p>
+        )}
         <div className="approved-game-list">
           {games.map((game) => (
             <GameCard key={game.id} entry={game} compact />

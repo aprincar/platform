@@ -36,6 +36,18 @@ export interface LearningRecommendation {
   ranked: RecommendationScore[];
 }
 
+/** Age guidance gates discovery before preferences influence ranking. */
+export function isAgeEligible(entry: RegistryEntry, age?: number): boolean {
+  return (
+    entry.trust !== 'experimental' &&
+    (age === undefined ||
+      (Number.isFinite(age) &&
+        entry.ageGuidance !== undefined &&
+        age >= entry.ageGuidance.min &&
+        age <= entry.ageGuidance.max))
+  );
+}
+
 export function recommendNextExperience(input: LearningRecommendationInput): LearningRecommendation {
   const {
     profile,
@@ -64,17 +76,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  // An age range is an eligibility constraint before interests or focus can
-  // affect ranking. Preserve the legacy behavior when age is not supplied.
-  const eligible = registry.filter(
-    (entry) =>
-      entry.trust !== 'experimental' &&
-      (profile?.age === undefined ||
-        (Number.isFinite(profile.age) &&
-          entry.ageGuidance !== undefined &&
-          profile.age >= entry.ageGuidance.min &&
-          profile.age <= entry.ageGuidance.max)),
-  );
+  const eligible = registry.filter((entry) => isAgeEligible(entry, profile?.age));
   const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
   const reviewIds = new Set<string>();
   if (profile && evidence.length) {

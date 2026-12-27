@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
+import { isAgeEligible } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
 
 const DISCOVERY_FILTERS = [
@@ -26,7 +27,7 @@ const DISCOVERY_FILTERS = [
 ] as const;
 
 export function Discover() {
-  const { registry } = useAppStore();
+  const { registry, profile } = useAppStore();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('all');
 
@@ -46,9 +47,9 @@ export function Discover() {
         const queryOk = !q || hay.includes(q.toLowerCase());
         const activeFilter =
           DISCOVERY_FILTERS.find((filter) => filter.id === category) ?? DISCOVERY_FILTERS[0];
-        return queryOk && activeFilter.matches(entry.id);
+        return isAgeEligible(entry, profile?.age) && queryOk && activeFilter.matches(entry.id);
       }),
-    [registry, q, category],
+    [registry, profile?.age, q, category],
   );
 
   const reset = () => {

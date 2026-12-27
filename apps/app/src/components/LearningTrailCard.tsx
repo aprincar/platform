@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { db } from '@aprincar/storage';
 import {
   getTrailProgress,
+  isAgeEligible,
   resolveLearningTrail,
   nextTrailStep,
   type TrailStepProgress,
@@ -42,7 +43,11 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
       Promise.all(
         registry
           .filter((entry) => {
-            return entry.trust === 'official' && trail.steps.some((step) => step.gameId === entry.id);
+            return (
+              entry.trust === 'official' &&
+              isAgeEligible(entry, profile.age) &&
+              trail.steps.some((step) => step.gameId === entry.id)
+            );
           })
           .map(async (entry) => [entry.id, !offline || (await isOfflineReady(entry))] as const),
       ),
