@@ -4313,6 +4313,7 @@ a {
   scroll-padding-inline: 6px;
 }
 .approved-catalog-tools .approved-chip-row button {
+  flex: none;
   min-height: calc(var(--ap-touch-target) + 4px);
   min-width: calc(var(--ap-touch-target) + 4px);
 }

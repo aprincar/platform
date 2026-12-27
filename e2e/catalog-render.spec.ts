@@ -53,6 +53,7 @@ test('all eligible games and actions remain reachable after catalog navigation a
     expect(state.ids).toEqual(expected.slice(0, state.ids.length));
     expect(state.busy).toBe(state.ids.length < expected.length ? 'true' : 'false');
   }
+  await page.setViewportSize({ width: 320, height: 720 });
   const search = page.getByRole('textbox', { name: 'Buscar jogos' });
   const filters = page.getByRole('group', { name: 'Filtrar jogos por categoria' }).getByRole('button');
   await expect(filters.first()).toHaveAttribute('aria-pressed', 'true');
@@ -60,10 +61,13 @@ test('all eligible games and actions remain reachable after catalog navigation a
   const sizes = await filters.evaluateAll((buttons) =>
     buttons.map((el) => {
       const { width, height } = el.getBoundingClientRect();
-      return Math.min(width, height);
+      return { target: Math.min(width, height), overflow: el.scrollWidth - el.clientWidth };
     }),
   );
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(48);
+  for (const { target, overflow } of sizes) {
+    expect(target).toBeGreaterThanOrEqual(48);
+    expect(overflow).toBe(0);
+  }
   await search.focus();
   await page.keyboard.press('Tab');
   await expect(filters.first()).toBeFocused();
