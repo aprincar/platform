@@ -454,10 +454,7 @@ function PlayRuntime() {
 
       <GameExitDialog
         opened={exitDialogOpen}
-        onConfirm={() => {
-          setExitDialogOpen(false);
-          leaveGame();
-        }}
+        onConfirm={leaveGame}
         onCancel={() => setExitDialogOpen(false)}
       />
     </div>

@@ -1,4 +1,5 @@
 import { loadTrailEvidence } from '../trail-evidence';
+import { offlineCandidates } from '../offline-download';
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { db } from '@aprincar/storage';
@@ -51,10 +52,12 @@ export function Home() {
       db.skillStates.where('profileId').equals(profile.id).toArray(),
       loadTrailEvidence(profile.id),
       db.sessions.where('profileId').equals(profile.id).toArray(),
-      Promise.all(
-        registry
-          .filter((entry) => isAgeEligible(entry, profile.age))
-          .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
+      offlineCandidates().then((ids) =>
+        Promise.all(
+          registry
+            .filter((entry) => ids.has(entry.id) && isAgeEligible(entry, profile.age))
+            .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
+        ),
       ),
     ])
       .then(([skillStates, evidence, sessions, cached]) => {

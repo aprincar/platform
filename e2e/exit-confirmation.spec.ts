@@ -55,8 +55,27 @@ test('the first tap on confirm returns home with no additional timed segment', a
   await expect.poll(async () => (await records()).length).toBe(before.length + 1);
   const resumed = await records();
   await exit.click();
+  // The visit has cached one game. Returning to Home must not request
+  // individual bundles or intent records for games never visited or requested.
+  await page.evaluate(() => {
+    const read = IDBObjectStore.prototype.get;
+    const keys: string[] = [];
+    (window as any).__homeReads = keys;
+    IDBObjectStore.prototype.get = function (key) {
+      if (
+        this.name === 'extensionCache' ||
+        (this.name === 'settings' && String(key).startsWith('offlineDownloadIntentV1:'))
+      )
+        keys.push(String(key));
+      return read.call(this, key);
+    };
+  });
   await confirm.tap();
   await expect(iframe).toHaveCount(0);
   await expect(page.locator('.approved-home')).toBeVisible();
+  await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
+  const reads = await page.evaluate(() => (window as any).__homeReads as string[]);
+  expect(reads.some((key) => key.startsWith('aprincar.guided-painting@'))).toBeTruthy();
+  expect(reads.filter((key) => !key.includes('aprincar.guided-painting'))).toEqual([]);
   expect(await records()).toEqual(resumed);
 });
