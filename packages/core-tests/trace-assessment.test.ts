@@ -42,6 +42,7 @@ test('official inconclusive handwriting is recorded once without progress or a c
   const receipts = new Map();
   t.mock.method(db, 'transaction', async (_mode: unknown, _tables: unknown, fn: () => unknown) => fn());
   t.mock.method(db.profiles, 'get', async () => ({ id: 'profile' }));
+  t.mock.method(db.settings, 'get', async () => ({ key: 'selectedProfile', value: 'profile' }));
   t.mock.method(db.sessions, 'put', async (s: { id: string }) => sessions.set(s.id, s));
   t.mock.method(db.sessions, 'get', async (id: string) => sessions.get(id));
   t.mock.method(db.mutationReceipts, 'add', async (row: { requestId: string }) =>
