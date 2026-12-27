@@ -81,9 +81,7 @@
   let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
-  let downPoint;
-  let lastPoint;
-  let dragging = false;
+  let gesture;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const defs = [
@@ -192,6 +190,7 @@
         if (angle) {
           event.preventDefault();
           if (!locked && !contextLost) {
+            cancelGesture();
             objects.forEach(mesh => {
               mesh.rotation.x += angle[0];
               mesh.rotation.y += angle[1];
@@ -247,6 +246,7 @@
   }
 
   function resize() {
+    cancelGesture();
     const view = viewport();
     playArea = stageFor(view);
     const layout = positions(objects.length, playArea);
@@ -324,6 +324,7 @@
 
   function round() {
     const restoreFocus = controls.contains(document.activeElement);
+    cancelGesture();
     window.AprincarInstructions.stop();
     objects.forEach((object) => {
       scene.remove(object);
@@ -412,6 +413,7 @@
     const independent = failuresBeforeAttempt === 0;
     const ok = mesh.userData.id === answer;
 
+    cancelGesture();
     window.AprincarInstructions.stop();
     locked = true;
     shapeButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
@@ -507,39 +509,41 @@
     });
   }
 
-  canvas.addEventListener('pointerdown', (event) => {
-    if (locked || contextLost) return;
-    dragging = false;
-    downPoint = { x: event.clientX, y: event.clientY };
-    lastPoint = { ...downPoint };
-    canvas.setPointerCapture?.(event.pointerId);
+  function cancelGesture() {
+    const active = gesture;
+    gesture = undefined;
+    if (active && canvas.hasPointerCapture(active.id)) canvas.releasePointerCapture(active.id);
+  }
+
+  function moved(event) {
+    return Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 8;
+  }
+
+  // Discard the entire gesture on interruption, including a second contact.
+  // The OS can coalesce every move between a press and a distant release.
+  root.addEventListener('pointerdown', (event) => {
+    if (gesture) return cancelGesture();
+    if (event.target !== canvas || !event.isPrimary || event.button !== 0 || locked || contextLost) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    canvas.setPointerCapture(event.pointerId);
+    gesture = { id: event.pointerId, x, y, lastX: x, lastY: y, start: objectAt(x, y), dragging: false };
   });
 
-  canvas.addEventListener('pointermove', (event) => {
-    if (locked || contextLost || !downPoint || !lastPoint) return;
-
-    const dx = (event.clientX - lastPoint.x) * 0.012;
-    const dy = (event.clientY - lastPoint.y) * 0.008;
-
-    if (
-      Math.hypot(
-        event.clientX - downPoint.x,
-        event.clientY - downPoint.y
-      ) > 8
-    ) {
-      dragging = true;
-      publish({ lastGesture: 'drag' });
-    }
-
+  root.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== gesture?.id || locked || contextLost) return;
+    if (!(event.buttons & 1)) return cancelGesture();
+    if (!gesture.dragging && !moved(event)) return;
+    gesture.dragging = true;
+    const dx = (event.clientX - gesture.lastX) * 0.012;
+    const dy = (event.clientY - gesture.lastY) * 0.008;
     objects.forEach((object) => {
       object.rotation.y += dx;
       object.rotation.x += dy;
     });
-
-    lastPoint = {
-      x: event.clientX,
-      y: event.clientY
-    };
+    gesture.lastX = event.clientX;
+    gesture.lastY = event.clientY;
+    publish({ lastGesture: 'drag' });
   });
 
   function objectAt(clientX, clientY) {
@@ -575,27 +579,25 @@
     return nearest;
   }
 
-  canvas.addEventListener('pointerup', (event) => {
-    const hadPointerDown = Boolean(downPoint);
-    const wasDragging = dragging;
-    downPoint = undefined;
-    lastPoint = undefined;
-    dragging = false;
-    canvas.releasePointerCapture?.(event.pointerId);
-
-    if (!hadPointerDown || wasDragging || locked || contextLost) return;
-
+  root.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== gesture?.id) return;
+    const { start, dragging } = gesture;
+    const tapped = !dragging && !moved(event) && event.button === 0 && event.isPrimary;
+    cancelGesture();
+    if (!tapped || locked || contextLost || !start || event.target !== canvas) return;
+    if (start !== objectAt(event.clientX, event.clientY)) return;
     publish({ lastGesture: 'tap' });
-
-    const object = objectAt(event.clientX, event.clientY);
-    if (object) choose(object);
+    choose(start);
   });
 
-  canvas.addEventListener('pointercancel', () => {
-    downPoint = undefined;
-    lastPoint = undefined;
-    dragging = false;
-  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    root.addEventListener(type, event => {
+      if (event.pointerId === gesture?.id) cancelGesture();
+    });
+  }
+  addEventListener('blur', cancelGesture);
+  addEventListener('aprincar-mouse-cancel', cancelGesture);
+  document.addEventListener('visibilitychange', cancelGesture);
 
   canvas.addEventListener('webglcontextlost', (event) => {
     // Tell the browser that this context may be restored, and keep the round
@@ -603,9 +605,7 @@
     event.preventDefault();
     contextLost = true;
     controls.inert = true;
-    downPoint = undefined;
-    lastPoint = undefined;
-    dragging = false;
+    cancelGesture();
     contextNotice = document.createElement('div');
     contextNotice.setAttribute('role', 'alert');
     contextNotice.style.cssText = 'position:fixed;inset:0;z-index:5;display:grid;place-content:center;padding:24px;text-align:center;background:#f7f6f2;color:#14213f;font-size:18px;font-weight:600;line-height:1.5;font-family:inherit';

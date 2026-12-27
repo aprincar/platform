@@ -129,6 +129,7 @@ test('four 3D solids remain visible and apart after rotation and hint', async ({
       s.targets.find((t) => t.value === s.challenge.answer)!,
     );
     await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level === 3) await frame.getByRole('button', { name: 'Continuar', exact: true }).click();
   }
   await waitForGameInput(frame);
   await page.screenshot({ path: test.info().outputPath('phase5.png'), scale: 'css' });
