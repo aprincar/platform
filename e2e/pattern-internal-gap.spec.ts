@@ -56,7 +56,9 @@ for (const [width, height] of [
           x - geometry.carWidth / 2 >= slot.x! + slot.w! / 2 - 0.01,
       ).toBe(true);
     }
-    await iframe.screenshot({ path: testInfo.outputPath(`internal-${width}x${height}.png`) });
+    // Keep the iframe origin intact for the next touch in Chromium.
+    await expect(iframe).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath(`internal-${width}x${height}.png`) });
     if (width === 568) {
       const target = state.targets.find((item) => item.kind === 'choice' && item.value === c.answer)!;
       const canvas = (await frame.locator('canvas').boundingBox())!;
@@ -155,7 +157,9 @@ test('ABC internal gap retains its rule and hint after a retry', async ({ page }
     await waitForGameInput(frame);
   }
   await expect(frame.locator('[data-pattern-unit]')).not.toHaveCount(0);
-  await iframe.screenshot({ path: testInfo.outputPath('internal-abc.png') });
+  // A clipped capture can shift the next drag by the height of the host header.
+  await expect(iframe).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('internal-abc.png') });
   const answer = state.targets.find((t) => t.kind === 'choice' && t.value === challenge.answer)!;
   await dragCanvasTarget(
     page,
