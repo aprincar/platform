@@ -1,0 +1,621 @@
+{
+  "schemaVersion": 1,
+  "status": "draft",
+  "approved": false,
+  "publication": "blocked_until_review",
+  "tracks": [
+    {
+      "id": "rimas",
+      "ageBand": "4-5",
+      "title": "Rimas e sons de palavras",
+      "objective": "Explorar semelhanças sonoras com mediação, sem testar audição.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "rimas-1",
+          "setting": "brinquedos",
+          "invitation": "O adulto diz bola, mola e gato e pergunta qual palavra brinca com bola pelo som final.",
+          "observableAction": "Indica ou diz uma escolha; pode pedir repetição."
+        },
+        {
+          "id": "rimas-2",
+          "setting": "roupas",
+          "invitation": "O adulto apresenta mão, pão e meia numa conversa sobre um passeio.",
+          "observableAction": "Escolhe ou propõe uma palavra para brincar com mão."
+        },
+        {
+          "id": "rimas-3",
+          "setting": "personagens",
+          "invitation": "O adulto inventa um sapo e propõe sapato, papo e casa, convidando a comparar sons.",
+          "observableAction": "Escolhe uma palavra e pode explicar com suas palavras."
+        }
+      ],
+      "transferMissionId": "J45-01",
+      "accessibility": "Pode explorar ritmo visual, sinais ou brincadeira de palavras adequada à língua de sinais; não pontuar como equivalente a rima oral.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "historias",
+      "ageBand": "4-5",
+      "title": "Histórias compartilhadas",
+      "objective": "Participar de sequência narrativa e fazer escolhas, sem exigir leitura convencional.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "historias-1",
+          "setting": "horta",
+          "invitation": "O adulto conta: uma semente foi plantada e recebeu água; o que pode acontecer depois?",
+          "observableAction": "Escolhe ou propõe uma continuação."
+        },
+        {
+          "id": "historias-2",
+          "setting": "passeio",
+          "invitation": "Na história, um personagem esqueceu o chapéu; é oferecida uma pausa para decidir o próximo passo.",
+          "observableAction": "Indica, conta ou dramatiza uma continuação."
+        },
+        {
+          "id": "historias-3",
+          "setting": "chuva",
+          "invitation": "Dois personagens querem brincar e começa a chover; o adulto convida a imaginar outra brincadeira.",
+          "observableAction": "Propõe alternativa por fala, gesto, desenho ou comunicação assistiva."
+        }
+      ],
+      "transferMissionId": "J45-04",
+      "accessibility": "Aceitar respostas abertas e comunicação alternativa; não rotular uma continuação plausível como errada.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "movimento",
+      "ageBand": "4-5",
+      "title": "Movimento e espaço",
+      "objective": "Explorar relações espaciais com movimentos ou representações escolhidas.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "movimento-1",
+          "setting": "almofadas",
+          "invitation": "O adulto convida a colocar uma almofada grande ao lado de uma caixa.",
+          "observableAction": "Posiciona, aponta ou orienta o adulto."
+        },
+        {
+          "id": "movimento-2",
+          "setting": "teatro",
+          "invitation": "Um personagem pode ficar atrás de uma caixa ou ao lado dela.",
+          "observableAction": "Indica ou representa uma posição."
+        },
+        {
+          "id": "movimento-3",
+          "setting": "caminhos",
+          "invitation": "Num espaço livre, o adulto combina passar ao redor de uma almofada.",
+          "observableAction": "Escolhe um trajeto ou orienta o movimento de um objeto."
+        }
+      ],
+      "transferMissionId": "J45-06",
+      "accessibility": "Permitir apontar, dirigir outra pessoa ou mover objeto; nenhuma velocidade ou marcha é exigida.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "classificacao",
+      "ageBand": "4-5",
+      "title": "Comparar e classificar",
+      "objective": "Separar objetos por atributo escolhido e explicar uma escolha se desejar.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "classificacao-1",
+          "setting": "panos",
+          "invitation": "Agrupar panos grandes por textura, mantendo mais de um critério possível.",
+          "observableAction": "Forma grupos ou descreve seu critério."
+        },
+        {
+          "id": "classificacao-2",
+          "setting": "tampas-grandes",
+          "invitation": "Agrupar discos grandes seguros por tamanho.",
+          "observableAction": "Indica ou organiza grupos de tamanhos."
+        },
+        {
+          "id": "classificacao-3",
+          "setting": "brinquedos",
+          "invitation": "Separar brinquedos grandes que rolam daqueles que não rolam.",
+          "observableAction": "Experimenta ou indica agrupamentos."
+        }
+      ],
+      "transferMissionId": "J45-09",
+      "accessibility": "Não depender só de cor; oferecer descrição tátil e alternativas de manipulação.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "quantidades",
+      "ageBand": "4-5",
+      "title": "Quantidades concretas",
+      "objective": "Comparar pequenas coleções com correspondência um a um.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "quantidades-1",
+          "setting": "camas",
+          "invitation": "Preparar um lugar de descanso para cada um de três brinquedos grandes.",
+          "observableAction": "Associa um lugar a cada brinquedo."
+        },
+        {
+          "id": "quantidades-2",
+          "setting": "cartoes",
+          "invitation": "Associar até quatro cartões grandes a quatro caixas.",
+          "observableAction": "Distribui ou orienta a distribuição."
+        },
+        {
+          "id": "quantidades-3",
+          "setting": "desenhos",
+          "invitation": "O adulto mostra duas coleções desenhadas pequenas e convida a comparar.",
+          "observableAction": "Aponta, pareia ou explica qual tem mais ou se são iguais."
+        }
+      ],
+      "transferMissionId": "J45-11",
+      "accessibility": "Oferecer peças grandes ou descrição oral/tátil e tempo livre; não presumir contagem verbal.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "decodificacao",
+      "ageBand": "6-7",
+      "title": "Palavras em contexto",
+      "objective": "Relacionar escrita e sons em palavras familiares, com apoio do adulto e prontidão.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "decodificacao-1",
+          "setting": "placa",
+          "invitation": "Numa história de visita à biblioteca fictícia, reconhecer a palavra LER em uma placa com texto.",
+          "observableAction": "Seleciona LER entre palavras impressas após ouvir o contexto."
+        },
+        {
+          "id": "decodificacao-2",
+          "setting": "bilhete",
+          "invitation": "Um bilhete fictício diz VEM; comparar VEM e VAI na situação narrada.",
+          "observableAction": "Escolhe a palavra que corresponde ao bilhete lido junto."
+        },
+        {
+          "id": "decodificacao-3",
+          "setting": "lista",
+          "invitation": "Numa lista curta para uma brincadeira fictícia, localizar PATO entre PATO e MATO.",
+          "observableAction": "Aponta a palavra e pode explicar a letra inicial."
+        }
+      ],
+      "transferMissionId": "J67-01",
+      "accessibility": "Não inferir leitura apenas de imagem; oferecer letra ampliada, áudio revisado e recursos de comunicação.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "operacoes",
+      "ageBand": "6-7",
+      "title": "Juntar e retirar",
+      "objective": "Modelar pequenas adições e subtrações com objetos e registrar a ação.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "operacoes-1",
+          "setting": "caixas",
+          "invitation": "Havia 3 blocos; chegam mais 2. Construir a coleção e indicar o total.",
+          "observableAction": "Junta objetos e comunica o total ou como contou."
+        },
+        {
+          "id": "operacoes-2",
+          "setting": "jardim",
+          "invitation": "Havia 5 folhas de papel; 2 são retiradas. Representar as que restam.",
+          "observableAction": "Retira ou orienta a retirada e indica o restante."
+        },
+        {
+          "id": "operacoes-3",
+          "setting": "biblioteca",
+          "invitation": "Numa cesta havia 4 cartões; são colocados mais 3. Comparar com outra coleção.",
+          "observableAction": "Representa a junção e compara quantidades."
+        }
+      ],
+      "transferMissionId": "J67-02",
+      "accessibility": "Aceitar contar, parear, desenhar ou ditar; não cronometrar nem limitar a uma estratégia.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "padroes",
+      "ageBand": "6-7",
+      "title": "Sequências e regras",
+      "objective": "Identificar e criar regras simples sem presumir uma única explicação quando houver ambiguidade.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "padroes-1",
+          "setting": "tecidos",
+          "invitation": "Organizar sequência quadrado-círculo-quadrado-círculo com formas táteis.",
+          "observableAction": "Completa ou explica uma continuação possível."
+        },
+        {
+          "id": "padroes-2",
+          "setting": "movimentos",
+          "invitation": "Alternar gesto de mãos e gesto de cabeça em sequência apresentada visualmente.",
+          "observableAction": "Continua com gestos, símbolos ou orientação ao adulto."
+        },
+        {
+          "id": "padroes-3",
+          "setting": "formas",
+          "invitation": "Comparar duas sequências de formas e propor como continuar uma delas.",
+          "observableAction": "Produz uma continuação e descreve a regra."
+        }
+      ],
+      "transferMissionId": "J67-03",
+      "accessibility": "Oferecer padrões visuais, táteis ou gestuais; não exigir audição nem movimento específico.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "espaco",
+      "ageBand": "6-7",
+      "title": "Caminhos e formas",
+      "objective": "Descrever posições e trajetos e comparar formas concretas.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "espaco-1",
+          "setting": "quarto",
+          "invitation": "Numa planta fictícia simples, encontrar um caminho entre porta e janela.",
+          "observableAction": "Traça, aponta ou descreve um caminho válido."
+        },
+        {
+          "id": "espaco-2",
+          "setting": "jardim",
+          "invitation": "Orientar um brinquedo de uma árvore de papel até um banco, sem obstáculos reais.",
+          "observableAction": "Descreve o trajeto ou move o brinquedo."
+        },
+        {
+          "id": "espaco-3",
+          "setting": "construcoes",
+          "invitation": "Comparar contornos de um triângulo e de um quadrado feitos de papel.",
+          "observableAction": "Escolhe e descreve uma diferença observável."
+        }
+      ],
+      "transferMissionId": "J67-04",
+      "accessibility": "Aceitar descrição verbal, tátil, gestual e representação ampliada; não exigir rotação mental.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    },
+    {
+      "id": "criacao",
+      "ageBand": "6-7",
+      "title": "Criação e expressão",
+      "objective": "Criar e compartilhar uma ideia voluntariamente, sem pontuação por estética.",
+      "readiness": "Ajustar com adulto conforme interesse e prontidão; faixa não é diagnóstico nem série obrigatória.",
+      "contexts": [
+        {
+          "id": "criacao-1",
+          "setting": "personagem",
+          "invitation": "Inventar um personagem para uma história compartilhada.",
+          "observableAction": "Cria por desenho, relato, gesto ou escolha de materiais."
+        },
+        {
+          "id": "criacao-2",
+          "setting": "cenario",
+          "invitation": "Construir um cenário com papel grande e caixas seguras.",
+          "observableAction": "Combina materiais ou orienta outra pessoa."
+        },
+        {
+          "id": "criacao-3",
+          "setting": "final",
+          "invitation": "Propor um final diferente para uma narrativa curta.",
+          "observableAction": "Conta, dramatiza, aponta ou registra uma ideia."
+        }
+      ],
+      "transferMissionId": "J67-05",
+      "accessibility": "Participar sem mostrar ou salvar a criação; alternativas para cor, visão e motricidade.",
+      "audio": {
+        "status": "pending",
+        "approved": false
+      },
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      },
+      "curriculumLinks": []
+    }
+  ],
+  "physicalMissions": [
+    {
+      "id": "J45-01",
+      "ageBand": "4-5",
+      "title": "Palavras que brincam",
+      "steps": "O adulto diz gato e pato e convida a brincar com o final das palavras; aceite outra palavra e a escolha de parar.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-02",
+      "ageBand": "4-5",
+      "title": "Rimas em conversa",
+      "steps": "Durante uma história inventada, brincar com mão e pão, sem exigir repetição ou gravação.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-03",
+      "ageBand": "4-5",
+      "title": "Ritmos escolhidos",
+      "steps": "Criar uma sequência de gestos visíveis e permitir que a criança proponha outra, sem medir ritmo.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-04",
+      "ageBand": "4-5",
+      "title": "História com caixas",
+      "steps": "Usar duas caixas grandes como cenário e perguntar o que um personagem poderia fazer em seguida.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-05",
+      "ageBand": "4-5",
+      "title": "História compartilhada",
+      "steps": "Revezar uma frase ou gesto numa narrativa, aceitando qualquer continuação segura e plausível.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-06",
+      "ageBand": "4-5",
+      "title": "Perto e ao lado",
+      "steps": "Com objetos grandes, escolher um lugar ao lado de uma caixa; é possível orientar o adulto.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-07",
+      "ageBand": "4-5",
+      "title": "Caminho acessível",
+      "steps": "Contornar uma almofada em área livre, deslocando-se, apontando ou conduzindo um objeto.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-08",
+      "ageBand": "4-5",
+      "title": "Em cima e dentro",
+      "steps": "Explorar posições usando uma caixa estável e um brinquedo grande, sem exigir locomoção.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-09",
+      "ageBand": "4-5",
+      "title": "Separar panos",
+      "steps": "Agrupar panos grandes por textura ou outro critério explicado pela criança.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-10",
+      "ageBand": "4-5",
+      "title": "Rola ou não rola",
+      "steps": "Experimentar objetos grandes seguros e agrupá-los por uma propriedade escolhida.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-11",
+      "ageBand": "4-5",
+      "title": "Um para cada",
+      "steps": "Organizar até quatro brinquedos grandes e um cartão para cada um; possibilitar orientar o adulto.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J45-12",
+      "ageBand": "4-5",
+      "title": "Mais, menos ou igual",
+      "steps": "Parear duas pequenas coleções de cartões grandes e conversar sobre o que foi observado.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J67-01",
+      "ageBand": "6-7",
+      "title": "Bilhetes de brincadeira",
+      "steps": "Escrever VEM e VAI em cartões grandes e lê-los junto no contexto de uma brincadeira escolhida.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J67-02",
+      "ageBand": "6-7",
+      "title": "Juntar e retirar no papel",
+      "steps": "Usar até sete cartões grandes para representar uma junção e uma retirada, aceitando contagem ou desenho.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J67-03",
+      "ageBand": "6-7",
+      "title": "Criar uma sequência",
+      "steps": "Montar uma sequência de formas de papel e convidar outra pessoa a explicar uma continuação possível.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J67-04",
+      "ageBand": "6-7",
+      "title": "Mapa de mesa",
+      "steps": "Criar um mapa fictício simples com cartões grandes e descrever caminhos alternativos acessíveis.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    },
+    {
+      "id": "J67-05",
+      "ageBand": "6-7",
+      "title": "História que muda",
+      "steps": "Inventar um personagem e propor um final por fala, gesto, desenho ou comunicação alternativa.",
+      "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
+      "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "date": null
+      }
+    }
+  ]
+}
