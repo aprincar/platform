@@ -48,3 +48,15 @@ test('validator rejects duplicate crosswalk relations', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /duplicate/i);
 });
+
+test('published crosswalk avoids unreviewed direct equivalence and numeric confidence', () => {
+  const mappings = JSON.parse(fs.readFileSync(new URL('../mappings.json', import.meta.url), 'utf8'));
+  for (const mapping of mappings) {
+    if (mapping.relation === 'direct') {
+      assert.equal(mapping.review?.status, 'approved', mapping.skillId);
+      assert.ok(mapping.review?.reviewer && mapping.review?.date, mapping.skillId);
+    }
+    assert.equal('confidence' in mapping, false, mapping.skillId);
+    assert.ok(typeof mapping.notes === 'string' && mapping.notes.length > 0, mapping.skillId);
+  }
+});

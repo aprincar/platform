@@ -42,3 +42,10 @@ test('official game ages stay within the declared skill age envelope', () => {
     );
   }
 });
+
+test('curriculum skill catalog stays aligned with the published skill graph', () => {
+  const ids = JSON.parse(
+    fs.readFileSync(new URL('../../content/curriculum-bncc/schemas/skill-ids.json', import.meta.url), 'utf8'),
+  ) as string[];
+  assert.deepEqual([...ids].sort(), SKILLS.map((skill) => skill.id).sort());
+});

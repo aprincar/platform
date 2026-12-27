@@ -36,6 +36,8 @@
   "literacy.letter.sound",
   "literacy.letter.case",
   "literacy.word.image",
+  "writing.cursive.trace",
+  "writing.cursive.join",
   "writing.trace-letter",
   "writing.copy-letter",
   "writing.free-letter",

@@ -8,7 +8,6 @@
       "stage": "educacao-infantil"
     },
     "relation": "partial",
-    "confidence": 0.7,
     "notes": "Contribui para relações entre números, quantidades e sequência; não cobre o objetivo inteiro."
   },
   {
@@ -19,8 +18,8 @@
       "code": "EI03ET07",
       "stage": "educacao-infantil"
     },
-    "relation": "direct",
-    "confidence": 0.9
+    "relation": "partial",
+    "notes": "A associação entre numeral e quantidade é apenas uma parte do objetivo, sem comprovar sequência ou uso em contextos reais."
   },
   {
     "skillId": "math.counting.1-10",
@@ -31,8 +30,8 @@
       "stage": "ensino-fundamental",
       "grade": "1"
     },
-    "relation": "direct",
-    "confidence": 0.9
+    "relation": "partial",
+    "notes": "A prática de contagem em pequenas coleções apoia apenas parte do objetivo, sem demonstrar todas as estratégias."
   },
   {
     "skillId": "logic.classification.one-attribute",
@@ -42,8 +41,8 @@
       "code": "EI03ET05",
       "stage": "educacao-infantil"
     },
-    "relation": "direct",
-    "confidence": 0.9
+    "relation": "partial",
+    "notes": "Classificar por um atributo apoia apenas parte do objetivo e depende dos objetos e situações efetivamente apresentados."
   },
   {
     "skillId": "logic.classification.one-attribute",
@@ -55,7 +54,7 @@
       "grade": "1"
     },
     "relation": "supports",
-    "confidence": 0.75
+    "notes": "A prática de classificação por atributo apoia parcialmente a organização e ordenação de objetos familiares."
   },
   {
     "skillId": "math.geometry.plane-shapes",
@@ -67,6 +66,6 @@
       "grade": "1"
     },
     "relation": "supports",
-    "confidence": 0.7
+    "notes": "A relação com formas planas é de apoio e depende de tarefas apropriadas de identificação e comparação."
   }
 ]

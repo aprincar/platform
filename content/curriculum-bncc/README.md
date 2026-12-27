@@ -11,3 +11,5 @@ Validation and the Skill → mapping → BNCC boundary are described in `docs/RE
 `mappings.json` is validated against two versioned local catalogs: `schemas/skill-ids.json` (the Aprincar V1 Skill Graph snapshot) and `references/bncc-v1.json` (only the BNCC references used by this conservative V1 crosswalk). A syntactically valid but unknown Skill ID or BNCC code is rejected, as are duplicate relations and invalid confidence values.
 
 The BNCC catalog stores identifiers and structural metadata only; it does not reproduce BNCC text and does not imply that an Aprincar skill, game or progress state is equivalent to school assessment or complete mastery of a BNCC objective.
+
+The local Skill ID snapshot is checked against the platform Skill Graph by `packages/core-tests/skill-graph.test.ts`. Including an ID in the snapshot does not create or approve a curriculum mapping. The current six relations are partial or supporting proposals and omit numerical confidence; each remains subject to independent pedagogical review. A future direct relation must carry explicit review metadata before the repository test accepts it.
