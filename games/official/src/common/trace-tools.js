@@ -268,8 +268,8 @@
     };
     clear.removeAllListeners('pointerup');
     clear.on('pointerdown', pointer => armAction(pointer, clear));
-    clear.on('pointerup', pointer => {
-      if (!releaseAction(pointer, clear)) return;
+    const clearDrawing = () => {
+      if (scene.locked || scene.roundPauseOpen || current || actionPointer) return;
       ink.clear();
       caption?.setVisible(true);
       scene.strokes = [];
@@ -277,14 +277,17 @@
       scene.statusText.setText('');
       scene.gameFeedback?.removeAttribute('data-result');
       scene.updateState({ strokeCount: 0, lastGesture: 'clear' });
-    });
+    };
+    clear.on('pointerup', pointer => { if (releaseAction(pointer, clear)) clearDrawing(); });
 
     check.removeAllListeners('pointerup');
     check.on('pointerdown', pointer => armAction(pointer, check));
-    check.on('pointerup', async pointer => {
-      if (!releaseAction(pointer, check)) return;
+    const checkDrawing = async () => {
+      if (scene.locked || scene.roundPauseOpen || current || actionPointer) return;
       await onCheck();
-    });
+    };
+    check.on('pointerup', pointer => { if (releaseAction(pointer, check)) return checkDrawing(); });
+    scene.configureTraceActions?.({ clearDrawing, checkDrawing, isDrawing: () => Boolean(current) });
   }
 
   function normalizePoint(pointer, bounds) {

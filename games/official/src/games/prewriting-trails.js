@@ -12,6 +12,72 @@
   };
 
   class PrewritingTrailsScene extends window.AprincarBaseScene {
+    updateState(values) {
+      super.updateState(values);
+      const unavailable = this.locked || this.roundPauseOpen || this.traceActionIsDrawing?.();
+      for (const button of this.traceActionButtons ?? []) {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
+
+    positionTraceActions() {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      this.traceActionButtons?.forEach((button, index) => {
+        const { x, y, width, height } = this.traceActionGeometry[index];
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`,
+          top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      });
+    }
+
+    configureTraceActions({ clearDrawing, checkDrawing, isDrawing }) {
+      if (!this.gameHud) return;
+      this.traceActionIsDrawing = isDrawing;
+      if (!this.traceActionLayer) {
+        const layer = document.createElement('div');
+        layer.setAttribute('role', 'group');
+        layer.setAttribute('aria-label', 'Ações do desenho');
+        layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+        this.traceActionButtons = ['Limpar', 'Conferir'].map(label => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.setAttribute('aria-label', label);
+          button.style.cssText = 'position:fixed;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+          button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.boxShadow = '0 0 0 3px #fff'; });
+          button.addEventListener('blur', () => { button.style.outline = ''; button.style.boxShadow = ''; });
+          button.addEventListener('click', () => button.activate?.());
+          layer.append(button);
+          return button;
+        });
+        document.body.append(layer);
+        this.traceActionLayer = layer;
+        this.traceActionObserver = new ResizeObserver(() => this.positionTraceActions());
+        this.traceActionObserver.observe(this.game.canvas);
+        if (this.game.canvas.parentElement) this.traceActionObserver.observe(this.game.canvas.parentElement);
+        const cleanup = () => {
+          this.traceActionObserver?.disconnect();
+          this.traceActionLayer?.remove();
+          this.traceActionLayer = null;
+          this.traceActionButtons = [];
+        };
+        this.events.once('shutdown', cleanup);
+        this.events.once('destroy', cleanup);
+      }
+      this.traceActionButtons[0].activate = clearDrawing;
+      this.traceActionButtons[1].activate = checkDrawing;
+      this.positionTraceActions();
+      const unavailable = this.locked || this.roundPauseOpen || isDrawing();
+      this.traceActionButtons.forEach(button => {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      });
+    }
+
     // Include inconclusive checks, which bypass recordEvidence.
     recordOutcome(result, metadata, options) {
       const skillId = ['onda', 'curva', 'espiral'].includes(this.challenge.answer)
@@ -101,6 +167,7 @@
         'draw-zone'
       );
 
+      this.traceActionGeometry = actions;
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
         'Limpar', '__clear__', C.white, 'action');
