@@ -184,11 +184,21 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             amount: Number(p.amount ?? 1),
           });
           let budgetReserved = false;
+          const currentSession = sessionId;
           return db
-            .transaction('rw', [db.profiles, db.rewards, db.mutationReceipts], async () => {
+            .transaction('rw', [db.profiles, db.sessions, db.rewards, db.mutationReceipts], async () => {
               if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
               const prior = await getReceipt();
               if (prior) return prior.response;
+              if (!currentSession) throw new Error('Start a session before requesting a reward');
+              const session = await db.sessions.get(currentSession);
+              if (
+                !session ||
+                session.endedAt ||
+                session.profileId !== profileId ||
+                session.extensionId !== gameId
+              )
+                throw new Error('Reward requires an active session for this profile and game');
               budget.consume('reward');
               budgetReserved = true;
               await db.rewards.add(event);

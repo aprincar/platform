@@ -92,6 +92,7 @@ test('retries survive service recreation and concurrent delivery without duplica
       tx.onerror = () => reject(tx.error);
     });
     const other = createGameServices('other-profile', gameId, 'official');
+    await other.handle({ type: 'session.start' }, manifest);
     const otherReward = await other.handle({ ...reward, payload: { reason: 'round', amount: 3 } }, manifest);
     database.close();
     return {
