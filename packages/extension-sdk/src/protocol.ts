@@ -149,8 +149,12 @@ export class RuntimeBudget {
   }
 
   consume(kind: RuntimeBudgetKind) {
+    if (this.used[kind] >= this.limits[kind]) throw new Error(`${kind} quota exceeded for this session`);
     this.used[kind] += 1;
-    if (this.used[kind] > this.limits[kind]) throw new Error(`${kind} quota exceeded for this session`);
+  }
+
+  release(kind: RuntimeBudgetKind) {
+    if (this.used[kind] > 0) this.used[kind] -= 1;
   }
 
   reset() {

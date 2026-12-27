@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+export { liveQuery } from 'dexie';
 import type {
   EvidenceEvent,
   ResolvedExtension,
@@ -55,6 +56,13 @@ export interface MissionHistoryRow {
 export interface ExtensionCacheRow extends ResolvedExtension {
   key: string;
 }
+export interface MutationReceipt {
+  profileId: string;
+  gameId: string;
+  requestId: string;
+  signature: string;
+  response: unknown;
+}
 export class AprincarDatabase extends Dexie {
   profiles!: EntityTable<ChildProfile, 'id'>;
   library!: EntityTable<LibraryItem, 'id'>;
@@ -66,6 +74,7 @@ export class AprincarDatabase extends Dexie {
   settings!: EntityTable<SettingRow, 'key'>;
   sessions!: EntityTable<GameSessionRow, 'id'>;
   missionHistory!: EntityTable<MissionHistoryRow, 'id'>;
+  mutationReceipts!: EntityTable<MutationReceipt, 'requestId'>;
   constructor() {
     super('aprincar');
     this.version(1).stores({
@@ -81,6 +90,9 @@ export class AprincarDatabase extends Dexie {
     });
     this.version(2).stores({
       missionHistory: 'id,profileId,missionId,completedAt',
+    });
+    this.version(3).stores({
+      mutationReceipts: '[profileId+gameId+requestId],profileId',
     });
   }
 }
@@ -118,6 +130,7 @@ export async function deleteChildProfile(profileId: string) {
       db.gameState,
       db.sessions,
       db.missionHistory,
+      db.mutationReceipts,
       db.settings,
     ],
     async () => {
@@ -128,6 +141,7 @@ export async function deleteChildProfile(profileId: string) {
       await db.gameState.filter((row) => row.profileId === profileId).delete();
       await db.sessions.where('profileId').equals(profileId).delete();
       await db.missionHistory.where('profileId').equals(profileId).delete();
+      await db.mutationReceipts.where('profileId').equals(profileId).delete();
       await db.settings.delete(`dailyLimit:${profileId}`);
       await db.profiles.delete(profileId);
       if ((await db.settings.get('selectedProfile'))?.value === profileId) {

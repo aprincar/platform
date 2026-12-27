@@ -9,13 +9,15 @@ import { evaluateHandwriting } from '@aprincar/handwriting';
 const progress = new ProgressEngine();
 const rewards = new RewardEngine();
 
+async function mutationSignature(value: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
   let sessionId: string | null = null;
   const budget = new RuntimeBudget();
-  // GameHost serializes messages. Remember only successful mutations for this
-  // runtime: the existing evidence/reward budgets bound the number of entries.
-  const completed = new Map<string, { signature: string; response: unknown }>();
-
   const recordUsage = async (id: string, finish: boolean) => {
     await db.transaction('rw', [db.profiles, db.sessions], async () => {
       if (!(await db.profiles.get(profileId))) return;
@@ -54,28 +56,31 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           ? message.requestId
           : undefined;
       const signature = requestId
-        ? message.type === 'evidence.submit'
-          ? JSON.stringify([
-              message.type,
-              p.skillId,
-              p.result,
-              p.independent,
-              p.assistance,
-              p.difficulty,
-              p.confidence,
-              p.attempts,
-              p.metadata,
-            ])
-          : JSON.stringify([message.type, p.reason, p.amount])
+        ? await mutationSignature(
+            message.type === 'evidence.submit'
+              ? [
+                  message.type,
+                  p.skillId,
+                  p.result,
+                  p.independent,
+                  p.assistance,
+                  p.difficulty,
+                  p.confidence,
+                  p.attempts,
+                  p.metadata,
+                ]
+              : [message.type, p.reason, p.amount],
+          )
         : '';
-      const prior = requestId ? completed.get(requestId) : undefined;
-      if (prior) {
-        if (prior.signature !== signature) throw new Error('Request ID reused for a different mutation');
-        return prior.response;
-      }
-      const complete = (response: unknown) => {
-        if (requestId) completed.set(requestId, { signature, response });
-        return response;
+      const getReceipt = async () => {
+        if (!requestId) return undefined;
+        const prior = await db.mutationReceipts.get([profileId, gameId, requestId]);
+        if (prior && prior.signature !== signature)
+          throw new Error('Request ID reused for a different mutation');
+        return prior;
+      };
+      const saveReceipt = async (response: unknown) => {
+        if (requestId) await db.mutationReceipts.add({ profileId, gameId, requestId, signature, response });
       };
       switch (message.type) {
         case 'game.ready':
@@ -104,8 +109,6 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         }
         case 'evidence.submit': {
           if (trust !== 'official') throw new Error('Only official games can submit evidence');
-          if (!sessionId) throw new Error('Start a session before submitting evidence');
-          budget.consume('evidence');
           const skillId = String(p.skillId ?? '');
           if (
             !manifest.contributes.skills.includes(skillId) &&
@@ -119,7 +122,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             id: crypto.randomUUID(),
             profileId,
             gameId,
-            sessionId,
+            sessionId: sessionId ?? '',
             skillId,
             ...outcome,
             difficulty: Number(p.difficulty ?? 0.5),
@@ -129,46 +132,70 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             trust,
             occurredAt: new Date().toISOString(),
           };
-          await db.transaction('rw', [db.profiles, db.sessions, db.evidence, db.skillStates], async () => {
-            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-            const session = await db.sessions.get(ev.sessionId);
-            if (
-              !session ||
-              session.endedAt ||
-              session.profileId !== profileId ||
-              session.extensionId !== gameId
-            ) {
-              throw new Error('Evidence requires an active session for this profile and game');
-            }
-            await db.evidence.add(ev);
+          let budgetReserved = false;
+          return db
+            .transaction(
+              'rw',
+              [db.profiles, db.sessions, db.evidence, db.skillStates, db.mutationReceipts],
+              async () => {
+                if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+                const prior = await getReceipt();
+                if (prior) return prior.response;
+                if (!sessionId) throw new Error('Start a session before submitting evidence');
+                budget.consume('evidence');
+                budgetReserved = true;
+                const session = await db.sessions.get(ev.sessionId);
+                if (
+                  !session ||
+                  session.endedAt ||
+                  session.profileId !== profileId ||
+                  session.extensionId !== gameId
+                ) {
+                  throw new Error('Evidence requires an active session for this profile and game');
+                }
+                await db.evidence.add(ev);
 
-            if (ev.result !== 'observed') {
-              const evidence = await db.evidence
-                .where('[profileId+skillId]')
-                .equals([profileId, skillId])
-                .toArray();
-              await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
-            }
-          });
-          return complete({
-            accepted: true,
-            affectsProgress: ev.result !== 'observed',
-          });
+                if (ev.result !== 'observed') {
+                  const evidence = await db.evidence
+                    .where('[profileId+skillId]')
+                    .equals([profileId, skillId])
+                    .toArray();
+                  await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
+                }
+                const response = { accepted: true, affectsProgress: ev.result !== 'observed' };
+                await saveReceipt(response);
+                return response;
+              },
+            )
+            .catch((error: unknown) => {
+              if (budgetReserved) budget.release('evidence');
+              throw error;
+            });
         }
         case 'reward.request': {
           if (trust !== 'official') throw new Error('Only official games can grant rewards');
-          budget.consume('reward');
           const event = rewards.grant({
             profileId,
             gameId,
             reason: String(p.reason ?? 'play'),
             amount: Number(p.amount ?? 1),
           });
-          await db.transaction('rw', [db.profiles, db.rewards], async () => {
-            if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
-            await db.rewards.add(event);
-          });
-          return complete(event);
+          let budgetReserved = false;
+          return db
+            .transaction('rw', [db.profiles, db.rewards, db.mutationReceipts], async () => {
+              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              const prior = await getReceipt();
+              if (prior) return prior.response;
+              budget.consume('reward');
+              budgetReserved = true;
+              await db.rewards.add(event);
+              await saveReceipt(event);
+              return event;
+            })
+            .catch((error: unknown) => {
+              if (budgetReserved) budget.release('reward');
+              throw error;
+            });
         }
         case 'storage.get': {
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');

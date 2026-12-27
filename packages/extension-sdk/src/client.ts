@@ -44,9 +44,11 @@ export class AprincarGameClient {
   async ready(): Promise<void> {
     return this.connectedPromise;
   }
-  async request(type: GameMessage['type'], payload: unknown = {}): Promise<any> {
+  async request(type: GameMessage['type'], payload: unknown = {}, stableRequestId?: string): Promise<any> {
     await this.ready();
-    const requestId = crypto.randomUUID();
+    const requestId = stableRequestId ?? crypto.randomUUID();
+    if (!requestId || requestId.length > 128) throw new Error('Invalid request ID');
+    if (this.pending.has(requestId)) throw new Error('Request ID already pending');
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
@@ -71,8 +73,12 @@ export class AprincarGameClient {
     complete: (payload: unknown = {}) => this.request('session.complete', payload),
     abandon: (payload: unknown = {}) => this.request('session.abandon', payload),
   };
-  readonly evidence = { submit: (payload: unknown) => this.request('evidence.submit', payload) };
-  readonly rewards = { request: (payload: unknown) => this.request('reward.request', payload) };
+  readonly evidence = {
+    submit: (payload: unknown, requestId?: string) => this.request('evidence.submit', payload, requestId),
+  };
+  readonly rewards = {
+    request: (payload: unknown, requestId?: string) => this.request('reward.request', payload, requestId),
+  };
   readonly storage = {
     get: (key: string, scope: 'device' | 'profile' = 'profile') =>
       this.request('storage.get', { key, scope }),
