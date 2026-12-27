@@ -228,7 +228,17 @@
       // A sandboxed frame may resize after Phaser's window resize event.
       // Observe its actual container and let the scale manager emit the resize.
       const parent = scene.game?.canvas?.parentElement;
+      // Phaser suspends its game loop at the break. Reflow the retained
+      // drawing behind the dialog without resuming input or starting a round.
+      const syncPause = () => {
+        if (!scene.roundPauseOpen || !scene.mobileFirst || window.innerWidth <= 0 || window.innerHeight <= 0) return;
+        scene.scale.resize(window.innerWidth, window.innerHeight);
+        scene.layoutChrome();
+        resizeTraceBoard(scene);
+      };
+      window.addEventListener('resize', syncPause);
       const observer = parent && new ResizeObserver(() => {
+        if (scene.roundPauseOpen) return syncPause();
         const { width, height } = parent.getBoundingClientRect();
         if (width <= 0 || height <= 0 ||
             (Math.abs(width - scene.scale.width) < 1 && Math.abs(height - scene.scale.height) < 1)) return;
@@ -237,6 +247,7 @@
       });
       observer?.observe(parent);
       const cleanup = () => {
+        window.removeEventListener('resize', syncPause);
         observer?.disconnect();
         scene.detachTraceInput?.();
         scene.traceCleanupRegistered = false;

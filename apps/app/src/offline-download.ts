@@ -1,12 +1,11 @@
-import { db, extensionCacheAdapter } from '@aprincar/storage';
+import { db, extensionCacheAdapter, offlineDownloadRevision } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
 
 const intentPrefix = 'offlineDownloadIntentV1:';
 const intentKey = (id: string) => intentPrefix + id;
 const revisionKey = (id: string) => `offlineDownloadRevisionV1:${id}`;
-const revisionOf = (entry: RegistryEntry) =>
-  JSON.stringify([entry.version, entry.integrity, entry.manifestIntegrity ?? null]);
+const revisionOf = offlineDownloadRevision;
 const network = { fetch: (url: string, options?: { signal?: AbortSignal }) => fetch(url, options) };
 
 // Read two key ranges in the same snapshot before checking an entire catalog.

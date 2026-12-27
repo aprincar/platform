@@ -31,11 +31,16 @@
       this.roundPauseOpen = false;
       this.roundSaveAllowed = true;
       this.roundDemo = false;
+      this.sceneEpoch = 0;
       this.mobileFirst = CFG.mobileFirst === true;
       this.embeddedHud = this.mobileFirst && window.parent !== window;
     }
 
     async create() {
+      const epoch = ++this.sceneEpoch;
+      const invalidate = () => { if (this.sceneEpoch === epoch) this.sceneEpoch++; };
+      this.events.once('shutdown', invalidate);
+      this.events.once('destroy', invalidate);
       this.cameras.main.setBackgroundColor(C.bg);
       this.createChrome();
 
@@ -47,12 +52,15 @@
       }
 
       await aprincar.session.start({ mode: CFG.mode });
+      if (epoch !== this.sceneEpoch) return;
       if (CFG.roundSession) {
         try {
           const previous = await window.AprincarRoundSession.restore();
+          if (epoch !== this.sceneEpoch) return;
           this.level = previous.level;
           this.roundDemo = previous.demo;
         } catch (error) {
+          if (epoch !== this.sceneEpoch) return;
           this.roundSaveAllowed = false;
           console.warn('Could not restore round progress', error);
         }
@@ -321,6 +329,7 @@
     }
 
     async recordOutcome(result, metadata = {}, options = {}) {
+      const epoch = this.sceneEpoch;
       const failuresBeforeAttempt = this.consecutiveFailures;
       // A visible writing model is permanent guidance, distinct from a
       // correction hint. An inconclusive check neither adds nor clears failures.
@@ -345,6 +354,7 @@
 
       const response = await aprincar.evidence.submit(payload);
       if (response?.accepted !== true) throw new Error('Evidence acknowledgement missing');
+      if (epoch !== this.sceneEpoch) return response;
 
       if (result === 'failure') this.consecutiveFailures += 1;
       else if (result === 'success') this.consecutiveFailures = 0;
@@ -376,6 +386,7 @@
 
     async submitResult(ok, metadata = {}, { retryMessage } = {}) {
       if (this.locked) return false;
+      const epoch = this.sceneEpoch;
       const inconclusive = metadata.assessment === 'inconclusive';
       if (inconclusive) ok = false;
       this.locked = true;
@@ -388,13 +399,16 @@
         const evidence = inconclusive
           ? await this.recordOutcome('observed', metadata, { confidence: 0, independent: false })
           : await this.recordEvidence(ok, metadata);
+        if (epoch !== this.sceneEpoch) return false;
         if (ok) {
           if (typeof evidence?.evidenceId !== 'string' || !evidence.evidenceId) throw new Error('Evidence proof missing');
           this.updateState({ rewardStatus: 'pending' });
           const reward = await aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2, proofVersion: 2, evidenceId: evidence.evidenceId });
+          if (epoch !== this.sceneEpoch) return false;
           if (!reward?.id && reward?.granted !== true) throw new Error('Reward acknowledgement missing');
         }
       } catch (error) {
+        if (epoch !== this.sceneEpoch) return false;
         // A lost reply may follow a successful write. Never send it again here.
         this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
         this.updateState({ evidenceStatus: 'unconfirmed', lastResult: 'error', inputReady: false });
@@ -417,8 +431,10 @@
         if (CFG.roundSession && this.roundSaveAllowed) {
           try {
             const saved = await this.saveRoundProgress(this.level + 1);
+            if (epoch !== this.sceneEpoch) return false;
             this.roundDemo = saved.demo;
           } catch (error) {
+            if (epoch !== this.sceneEpoch) return false;
             this.roundSaveAllowed = false;
             progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
             console.warn('Could not save round progress', error);
@@ -427,7 +443,7 @@
           progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
         }
         window.setTimeout(() => {
-          if (!this.scene.isActive()) return;
+          if (epoch !== this.sceneEpoch || !this.scene.isActive()) return;
           this.level++;
           this.completedInVisit++;
           if (CFG.roundSession && (this.completedInVisit >= window.AprincarRoundSession.batchSize || progressWarning)) {

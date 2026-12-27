@@ -101,3 +101,88 @@ test('rejected evidence or an acknowledgement without proof never reports succes
     assert.equal(messages.includes('Muito bem!'), false);
   }
 });
+
+test('scene shutdown while evidence is pending never requests a reward or advances', async () => {
+  let acceptEvidence;
+  let rewards = 0;
+  const evidence = new Promise((resolve) => { acceptEvidence = resolve; });
+  const callbacks = new Map();
+  const window = { APRINCAR_GAME_CONFIG: {}, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} }, setTimeout() {} };
+  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: {
+    session: { start: async () => ({}) },
+    evidence: { submit: () => evidence }, rewards: { request: () => { rewards++; return { granted: true }; } },
+  }, console });
+  const scene = new window.AprincarBaseScene();
+  scene.events = { once: (name, callback) => callbacks.set(name, callback) };
+  scene.cameras = { main: { setBackgroundColor() {} } };
+  scene.createChrome = () => {};
+  scene.nextRound = () => {};
+  scene.statusText = { setText() {} };
+  scene.starText = { setText() {} };
+  scene.challenge = {};
+  await scene.create();
+  const pending = scene.submitResult(true);
+  callbacks.get('shutdown')?.();
+  acceptEvidence({ accepted: true, evidenceId: 'receipt' });
+  assert.equal(await pending, false);
+  assert.equal(rewards, 0);
+  assert.equal(scene.stars, 0);
+});
+
+test('shutdown during reward acknowledgement cannot update the next scene or advance', async () => {
+  let acceptReward;
+  const reward = new Promise((resolve) => { acceptReward = resolve; });
+  const callbacks = new Map();
+  let advances = 0;
+  const window = { APRINCAR_GAME_CONFIG: {}, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} }, setTimeout() { advances++; } };
+  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: {
+    session: { start: async () => ({}) },
+    evidence: { submit: async () => ({ accepted: true, evidenceId: 'receipt' }) },
+    rewards: { request: () => reward },
+  }, console });
+  const scene = new window.AprincarBaseScene();
+  scene.events = { once: (name, callback) => callbacks.set(name, callback) };
+  scene.cameras = { main: { setBackgroundColor() {} } };
+  scene.createChrome = () => {};
+  scene.nextRound = () => {};
+  scene.statusText = { setText() {} };
+  scene.starText = { setText() {} };
+  scene.challenge = {};
+  await scene.create();
+  const pending = scene.submitResult(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  callbacks.get('shutdown')();
+  await scene.create();
+  acceptReward({ granted: true });
+  assert.equal(await pending, false);
+  assert.equal(scene.stars, 0);
+  assert.equal(advances, 0);
+});
+
+test('a pause without shutdown does not discard a confirmed response', async () => {
+  let acceptEvidence;
+  const evidence = new Promise((resolve) => { acceptEvidence = resolve; });
+  const callbacks = new Map();
+  let rewards = 0;
+  let scheduled = 0;
+  const window = { APRINCAR_GAME_CONFIG: {}, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} }, setTimeout() { scheduled++; } };
+  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: {
+    session: { start: async () => ({}) },
+    evidence: { submit: () => evidence }, rewards: { request: () => { rewards++; return { granted: true }; } },
+  }, console });
+  const scene = new window.AprincarBaseScene();
+  scene.events = { once: (name, callback) => callbacks.set(name, callback) };
+  scene.cameras = { main: { setBackgroundColor() {} } };
+  scene.createChrome = () => {};
+  scene.nextRound = () => {};
+  scene.statusText = { setText() {} };
+  scene.starText = { setText() {} };
+  scene.challenge = {};
+  await scene.create();
+  const pending = scene.submitResult(true);
+  callbacks.get('pause')?.();
+  acceptEvidence({ accepted: true, evidenceId: 'receipt' });
+  assert.equal(await pending, true);
+  assert.equal(rewards, 1);
+  assert.equal(scheduled, 1);
+});

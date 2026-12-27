@@ -115,7 +115,7 @@
         variant: 'cursive',
         familyId: 'literacy',
         objective: CFG.objective,
-        level: this.level,
+        level: this.roundPauseOpen ? previousState.level : this.level,
         challenge: this.challenge,
         targets: this.testTargets,
         drawingBounds,
