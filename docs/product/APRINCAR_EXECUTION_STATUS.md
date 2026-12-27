@@ -624,6 +624,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - `08eae7d` exige início e fim no destino para toque em Mundo das Cores, sem interferir no arraste da peça; `abeb2b9` identifica bundles `1.1.51-color.1`. Na cópia isolada passaram 7/7 Chromium e 7/7 WebKit, além de 2/2 gestos touch CDP em Chromium (`/projetos/kiver/aprincar-audit/bda-gesture/`). Na integração passaram build, 222/222 testes principais, typecheck e lint (`/projetos/kiver/aprincar-audit/color-intent-integrado/`); cenários de navegador seguem em execução. WebKit não cobriu arraste touch físico e não há parecer pedagógico. Etapas 20 e 24 IN_PROGRESS.
 
+- Em `abeb2b9`, passaram 24/24 testes integrados Chromium de intenção do destino, arraste, rotação, modo de formas e provas de recompensa (`/projetos/kiver/aprincar-audit/color-intent-integrado/e2e.log`). A matriz PWA do candidato segue em execução; aparelhos físicos, WebKit touch físico e parecer pedagógico permanecem pendentes.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
