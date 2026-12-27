@@ -222,3 +222,49 @@ test('dense paint keeps every sample and draws each segment once until an explic
   reopened.redrawPaint();
   assert.deepEqual(drawn.slice(1), calls);
 });
+
+test('saving a conflicted edit as a copy preserves the saved original', async () => {
+  const { data, scene } = fixture();
+  const editor = scene();
+  await editor.restorePaintGallery();
+  editor.paintStrokes[0].color = 456;
+  editor.paintDirty = true;
+  editor.paintConflict = true;
+  await editor.storePainting(true);
+  assert.deepEqual(data.get('paint:one'), old);
+  assert.equal(data.get('paint:two').strokes[0].color, 456);
+  assert.deepEqual(data.get('paint:index'), { version: 1, ids: ['one', 'two'] });
+  assert.equal(editor.paintId, 'two');
+  assert.equal(editor.paintConflict, false);
+});
+
+test('an unconfirmed copy preserves the original and does not claim a saved copy', async () => {
+  const { data, scene, failAt } = fixture();
+  const editor = scene();
+  await editor.restorePaintGallery();
+  editor.paintStrokes[0].color = 456;
+  editor.paintDirty = true;
+  editor.paintConflict = true;
+  failAt(1);
+  await assert.rejects(editor.storePainting(true), /quota/);
+  assert.deepEqual(data.get('paint:one'), old);
+  assert.deepEqual(data.get('paint:index'), { version: 1, ids: ['one'] });
+  assert.equal(editor.paintId, 'one');
+  assert.equal(editor.paintDirty, true);
+  assert.equal(editor.paintConflict, true);
+});
+
+test('copy acknowledgement without its revision does not replace the edit or claim confirmation', async () => {
+  const { data, storage, scene } = fixture();
+  const editor = scene();
+  await editor.restorePaintGallery();
+  editor.paintStrokes[0].color = 456;
+  editor.paintDirty = true;
+  editor.paintConflict = true;
+  storage.paintCommit = async () => ({ saved: true, ids: ['one', 'two'] });
+  await assert.rejects(editor.storePainting(true), /not confirmed/);
+  assert.deepEqual(data.get('paint:one'), old);
+  assert.equal(editor.paintId, 'one');
+  assert.equal(editor.paintDirty, true);
+  assert.equal(editor.paintConflict, true);
+});

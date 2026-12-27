@@ -3,6 +3,9 @@
   const { C } = window.AprincarConstants;
   const PAINT_COLORS = [C.blue, C.coral, C.leaf, C.sun, C.purple, C.orange, 0x14213f];
   const COLOR_NAMES = ['azul', 'coral', 'verde', 'amarela', 'roxa', 'laranja', 'escura'];
+  const CONFLICT_MESSAGE = 'Desenho mudou em outro acesso.';
+  // Only this explicit host rejection proves the write did not commit.
+  const CONFLICT_ERROR = 'Painting changed in another session';
 
   class PaintFreeScene extends window.AprincarBaseScene {
     removePaintControls() {
@@ -232,19 +235,20 @@
       this.loadPainting(saved);
     }
 
-    async storePainting() {
+    async storePainting(asCopy = false) {
       const epoch = this.sceneEpoch;
-      const id = this.paintId || crypto.randomUUID();
+      const id = asCopy ? crypto.randomUUID() : (this.paintId || crypto.randomUUID());
       const creating = !this.paintIds.includes(id);
       const result = await aprincar.storage.paintCommit('save', id, {
         version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
-      }, !creating, this.paintRevision ?? null);
+      }, !creating, asCopy ? null : (this.paintRevision ?? null));
       if (epoch !== this.sceneEpoch) return;
       if (result?.saved !== true || !Array.isArray(result.ids) || !result.ids.includes(id) ||
           typeof result.revision !== 'string' || !/^[0-9a-f-]{36}$/i.test(result.revision)) throw new Error('Painting save not confirmed');
       this.paintIds = result.ids;
       this.paintId = id;
       this.paintRevision = result.revision;
+      this.paintConflict = false;
       this.legacyWithoutIndex = false;
       this.paintDirty = false;
       this.confirmDelete = false;
@@ -267,6 +271,7 @@
       });
       this.paintAspect = Number.isFinite(saved?.aspect) && saved.aspect > 0 ? saved.aspect : null;
       this.paintRevision = saved?.revision ?? null;
+      this.paintConflict = false;
       this.paintDirty = false;
       this.confirmDelete = false;
       this.confirmNew = false;
@@ -691,12 +696,16 @@
         Próximo: () => this.browsePainting(1),
         Guardar: async () => {
           const epoch = this.sceneEpoch;
+          const asCopy = this.paintConflict === true;
           this.locked = true;
           this.updateState({ inputReady: false });
           let confirmed = false;
+          let needsCopy = false;
+          let writeConfirmed = false;
           try {
-            await this.storePainting();
+            await this.storePainting(asCopy);
             if (epoch !== this.sceneEpoch) return;
+            writeConfirmed = true;
             const hasInk = this.paintStrokes.some(stroke => stroke.color !== 0xffffff && stroke.points.length > 1);
             if (hasInk) await this.recordOutcome(
               'observed', { creative: true, strokeCount: this.paintStrokes.length },
@@ -704,33 +713,46 @@
             );
             if (epoch !== this.sceneEpoch) return;
             confirmed = true;
+            if (asCopy) this.onViewportResize();
             this.statusText.setText('Desenho guardado com carinho! ✨');
             this.updateState({ paintSaved: true, paintId: this.paintId, paintCount: this.paintIds.length, lastResult: hasInk ? 'observed' : 'saved' });
           } catch (error) {
             if (epoch !== this.sceneEpoch) return;
-            this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
-            this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
+            if (!writeConfirmed && error?.message === CONFLICT_ERROR) {
+              this.paintConflict = true;
+              needsCopy = true;
+            } else {
+              this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
+              this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
+            }
             console.warn('Aprincar result could not be confirmed', error);
           } finally {
             if (epoch === this.sceneEpoch) {
-              this.locked = !confirmed;
-              this.updateState({ inputReady: confirmed });
+              this.locked = !confirmed && !needsCopy;
+              if (needsCopy) {
+                this.onViewportResize();
+                this.statusText.setText(CONFLICT_MESSAGE);
+                this.paintControlTargets.find(item => item.button.getAttribute('aria-label') === 'Salvar cópia')?.button.focus({ preventScroll: true });
+              }
+              this.updateState({ inputReady: confirmed || needsCopy });
             }
           }
         }
       };
-      const labels = this.paintGallery ? ['Anterior', 'Próximo', 'Excluir', 'Voltar'] : ['Desfazer', 'Novo', 'Galeria', 'Guardar'];
+      commands['Salvar cópia'] = commands.Guardar;
+      const labels = this.paintGallery ? ['Anterior', 'Próximo', 'Excluir', 'Voltar'] : ['Desfazer', 'Novo', 'Galeria', this.paintConflict ? 'Salvar cópia' : 'Guardar'];
       const actionGrid = window.AprincarLayout.grid(labels.length, actionBounds,
         { cols: compactLandscape ? 2 : 4, gapX: 6, gapY: compactLandscape ? 0 : 2 });
       labels.forEach((label, index) => {
         const cell = actionGrid.points[index];
         const button = this.addCardButton(cell.x, cell.y, cell.width, cell.height, label, label,
-          label === 'Guardar' ? C.leaf : C.white, 'action');
+          label === 'Guardar' || label === 'Salvar cópia' ? C.leaf : C.white, 'action');
         const text = this.roundGroup.list.at(-1);
         text.setFontSize(Math.min(18, Math.max(12, cell.width / label.length * 1.35)));
-        if (label === 'Guardar') {
+        if (label === 'Guardar' || label === 'Salvar cópia') {
           text.setColor(C.ink);
-          this.testTargets.at(-1).value = 'Guardar desenho';
+          if (label === 'Guardar') this.testTargets.at(-1).value = 'Guardar desenho';
+          else text.setWordWrapWidth(Math.max(1, cell.width - 12));
         }
         button.removeAllListeners('pointerup');
         const activate = () => {
@@ -744,6 +766,7 @@
       });
 
       this.positionPaintControls();
+      if (this.paintConflict) this.statusText.setText(CONFLICT_MESSAGE);
       if (restoreFocus) {
         const matching = this.paintControlTargets.find(item => item.button.getAttribute('aria-label') === restoreFocus);
         (matching?.button ?? areaControl).focus({ preventScroll: true });
