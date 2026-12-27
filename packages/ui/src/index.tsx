@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useTransition, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
@@ -744,13 +744,27 @@ export function GameExitDialog({
   onCancel,
 }: {
   opened: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
+  const [leaving, startLeaving] = useTransition();
+  const confirm = (button: HTMLButtonElement) => {
+    if (leaving) return;
+    startLeaving(async () => {
+      // Publish the locked, live status before tearing down the iframe and
+      // mounting the next route. A navigation in the click handler replaces
+      // the dialog before a single status frame can reach the child.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => window.setTimeout(resolve, 0));
+      });
+      if (button.isConnected) await onConfirm();
+    });
+  };
   return (
     <Modal
       opened={opened}
       onClose={onCancel}
+      closeOnEscape={!leaving}
       centered
       title="Quer sair do jogo agora?"
       withCloseButton={false}
@@ -759,12 +773,22 @@ export function GameExitDialog({
       overlayProps={{ backgroundOpacity: 0.72 }}
       transitionProps={{ duration: 0 }}
     >
-      <Text>Você pode voltar a brincar quando quiser.</Text>
+      <Text role="status" style={{ display: 'grid' }}>
+        <span style={{ gridArea: '1 / 1', visibility: leaving ? 'hidden' : undefined }}>
+          Você pode voltar a brincar quando quiser.
+        </span>
+        {leaving && <span style={{ gridArea: '1 / 1' }}>Saindo do jogo…</span>}
+      </Text>
       <Group justify="flex-end" mt="lg">
-        <Button mih={44} variant="subtle" color="gray" onClick={onCancel} data-autofocus>
+        <Button mih={44} variant="subtle" color="gray" onClick={onCancel} disabled={leaving} data-autofocus>
           Continuar jogando
         </Button>
-        <Button mih={44} className="ap-primary" onClick={onConfirm}>
+        <Button
+          mih={44}
+          className="ap-primary"
+          aria-disabled={leaving}
+          onClick={(event) => confirm(event.currentTarget)}
+        >
           Sair e voltar
         </Button>
       </Group>

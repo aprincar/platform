@@ -70,10 +70,27 @@ test('the first tap on confirm returns home with no additional timed segment', a
       return read.call(this, key);
     };
   });
+  await dialog.evaluate((node) => {
+    const message = node.querySelector('[role="status"]')!;
+    const observer = new MutationObserver(() => {
+      if (!message.textContent?.includes('Saindo do jogo')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        const label = message.lastElementChild as HTMLElement;
+        (window as any).__exitAnnounced =
+          node.isConnected &&
+          label.innerText === 'Saindo do jogo…' &&
+          getComputedStyle(label).visibility === 'visible' &&
+          node.querySelectorAll('button:disabled, button[aria-disabled="true"]').length === 2;
+      });
+    });
+    observer.observe(message, { childList: true, subtree: true });
+  });
   await confirm.tap();
   await expect(iframe).toHaveCount(0);
   await expect(page.locator('.approved-home')).toBeVisible();
   await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
+  expect(await page.evaluate(() => (window as any).__exitAnnounced)).toBe(true);
   const reads = await page.evaluate(() => (window as any).__homeReads as string[]);
   expect(reads.some((key) => key.startsWith('aprincar.guided-painting@'))).toBeTruthy();
   expect(reads.filter((key) => !key.includes('aprincar.guided-painting'))).toEqual([]);
