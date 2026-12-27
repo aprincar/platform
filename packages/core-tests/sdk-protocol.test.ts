@@ -228,3 +228,36 @@ test('documented official game metadata families remain valid', () => {
     assert.equal(result.ok, true, `${family}: ${result.error}`);
   }
 });
+
+test('free text in closed-domain metadata does not enter new evidence storage', () => {
+  const input = {
+    assessment: 'Pessoa Exemplo',
+    interactionCoverage: 'complete',
+    relation: 'pessoa@example.test',
+    interaction: 'drag',
+    operation: 'add',
+    level: 2,
+  };
+  const validation = protocol.validateGameMessagePayload({
+    type: 'evidence.submit',
+    payload: { skillId: 'math.counting.1-10', result: 'success', metadata: input },
+  });
+  assert.equal(validation.ok, true, 'legacy payload remains accepted');
+  assert.deepEqual(protocol.evidenceMetadataForStorage(input), {
+    interactionCoverage: 'complete',
+    interaction: 'drag',
+    operation: 'add',
+    level: 2,
+  });
+  assert.equal(input.assessment, 'Pessoa Exemplo', 'sanitizing must not mutate the request');
+  for (const [key, values] of Object.entries({
+    assessment: ['numeral-selection', 'counting-with-running-total', 'quantity-comparison'],
+    interactionCoverage: ['none', 'partial', 'complete'],
+    relation: ['more', 'less'],
+    interaction: ['tap', 'drag', 'keyboard', 'accessible-control'],
+    operation: ['collect', 'add', 'subtract'],
+  })) {
+    for (const value of values)
+      assert.deepEqual(protocol.evidenceMetadataForStorage({ [key]: value }), { [key]: value });
+  }
+});

@@ -53,8 +53,8 @@ function encodedBytes(value: unknown) {
 }
 // The event ledger is not a drawing or free-form profile store. Keep only the
 // fields used by the currently shipped official bundles and the draft literacy
-// contract. Strings remain a residual privacy risk until their domains are
-// reviewed; this structural gate alone does not make them anonymous.
+// contract. The structural gate does not make arbitrary text anonymous;
+// persistence additionally narrows fields whose official values are known.
 const EVIDENCE_NUMBERS = new Set([
   'level',
   'selected',
@@ -103,6 +103,13 @@ const EVIDENCE_STRINGS = new Set([
   'mechanic',
 ]);
 const HANDWRITING_NUMBERS = new Set(['confidence', 'shape', 'coverage', 'structure']);
+const STORED_TEXT_DOMAINS: Readonly<Record<string, ReadonlySet<string>>> = {
+  assessment: new Set(['numeral-selection', 'counting-with-running-total', 'quantity-comparison']),
+  interactionCoverage: new Set(['none', 'partial', 'complete']),
+  relation: new Set(['more', 'less']),
+  interaction: new Set(['tap', 'drag', 'keyboard', 'accessible-control']),
+  operation: new Set(['collect', 'add', 'subtract']),
+};
 
 function validEvidenceMetadata(value: unknown): boolean {
   const fields = record(value);
@@ -139,6 +146,12 @@ export function evidenceMetadataForStorage(
 ): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
   if (value === undefined) return undefined;
   const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
+  // Unknown values from older or future bundles do not block evidence/ACK,
+  // but cannot be retained as free text in these closed-domain fields.
+  for (const [key, allowed] of Object.entries(STORED_TEXT_DOMAINS)) {
+    if (key in metadata && (typeof metadata[key] !== 'string' || !allowed.has(metadata[key] as string)))
+      delete metadata[key];
+  }
   return metadata as Record<string, string | number | boolean | Record<string, number | boolean>>;
 }
 
