@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 // Only these adult-facing drafts are eligible. Never discover activities automatically.
 export const drafts = Object.freeze([
   'brincar-juntos',
+  'exploracoes',
   'jornadas-iniciais',
   'oficina-matematica',
   'oficina-leitura-espaco',
@@ -17,7 +18,8 @@ function hash(value) {
 }
 export function renderPreview(id) {
   if (!drafts.includes(id)) throw Error('Unexpected draft');
-  const resolveDir = resolve('docs/product/drafts', id);
+  const exploration = id === 'exploracoes';
+  const resolveDir = resolve('docs/product/drafts', exploration ? 'brincar-juntos/exploracoes' : id);
   const read = (file) => readFileSync(resolve(resolveDir, file), 'utf8');
   const bundle = (contents, loader) => {
     const { outputFiles } = buildSync({
@@ -34,8 +36,8 @@ export function renderPreview(id) {
     if (outputFiles.length !== 1) throw Error('External asset in ' + id);
     return outputFiles[0].text;
   };
-  const template = read('preview.html');
-  let code = read('preview.mjs');
+  const template = read(exploration ? 'index.html' : 'preview.html');
+  let code = read(exploration ? 'exploracoes.mjs' : 'preview.mjs');
   if (id === 'jornadas-iniciais') {
     const request = "fetch('./jornadas.json')";
     if (!code.includes(request)) throw Error('Review changed data source');
@@ -46,7 +48,7 @@ export function renderPreview(id) {
   if (
     !links.length ||
     !links.every(([, url]) =>
-      ['preview.css', './preview.css', '../oficina-matematica/preview.css'].includes(url),
+      ['preview.css', 'exploracoes.css', './preview.css', '../oficina-matematica/preview.css'].includes(url),
     )
   )
     throw Error('Review changed draft styles');
@@ -60,7 +62,7 @@ export function renderPreview(id) {
     "; font-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'";
   let html = template
     .replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/g, '')
-    .replace(/<script type="module" src="(?:\.\/)?preview\.mjs"><\/script>/, '');
+    .replace(/<script type="module" src="(?:\.\/)?(?:preview|exploracoes)\.mjs"><\/script>/, '');
   for (const [tag] of links) html = html.replace(tag, '');
   if (/<(?:script|link)\b/i.test(html)) throw Error('Unexpected resource');
   return html

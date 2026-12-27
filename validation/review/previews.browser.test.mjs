@@ -23,7 +23,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           },
     );
     t.after(() => browser.close());
-    assert.equal(drafts.length, 6);
+    assert.equal(drafts.length, 7);
     // WebKit's Playwright screenshot sync inserts a temporary 'body {}'
     // rule. Always run the full interaction without instrumentation first.
     for (const capture of process.env.APRINCAR_REVIEW_CAPTURES ? [false, true] : [false])
@@ -61,6 +61,20 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             await page.keyboard.press('Space');
             assert.equal(await input.isChecked(), true);
             await input.uncheck();
+          } else if (id === 'exploracoes') {
+            for (const key of ['color', 'story']) {
+              const group = page.locator('[data-' + key + ']');
+              const option = group.first();
+              const output = page.locator('#' + key + '-result');
+              const start = await output.innerText();
+              await option.focus();
+              await page.keyboard.press('Enter');
+              assert.equal(await option.getAttribute('aria-pressed'), 'true');
+              assert.notEqual(await output.innerText(), start);
+              await page.locator('#' + key + '-clear').click();
+              assert.equal(await option.getAttribute('aria-pressed'), 'false');
+              assert.equal(await output.innerText(), start);
+            }
           } else {
             const field = page.locator('select').first();
             assert.ok(await field.isEnabled(), id);
