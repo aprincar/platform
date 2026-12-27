@@ -46,7 +46,7 @@ Extraia o pacote em uma pasta vazia. Confira os hashes em `SHA256SUMS` antes de 
 | Faixa     | Arquivo                            | O que revisar                                                      |
 | --------- | ---------------------------------- | ------------------------------------------------------------------ |
 | 2–3       | brincar-juntos.html                | Mediação e segurança do material de cada proposta                  |
-| 2–3       | exploracoes.html                   | Alternância de escolhas de cor e história com mediação adulta      |
+| 2–3       | exploracoes.html                   | Cores, história, sons e gestos com mediação adulta                 |
 | 4–5 e 6–7 | jornadas-iniciais.html             | Adequação da linguagem e passagem da ação concreta à representação |
 | 8–10      | oficina-matematica.html            | Estratégias alternativas e justificativa da resposta               |
 | 8–10      | oficina-leitura-espaco.html        | Inferência, percurso e planificação                                |

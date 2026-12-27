@@ -62,7 +62,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             assert.equal(await input.isChecked(), true);
             await input.uncheck();
           } else if (id === 'exploracoes') {
-            for (const key of ['color', 'story']) {
+            for (const key of ['color', 'story', 'sound']) {
               const group = page.locator('[data-' + key + ']');
               const option = group.first();
               const output = page.locator('#' + key + '-result');
