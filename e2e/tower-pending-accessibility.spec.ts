@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, getGameState, openGame, waitForGameInput } from './helpers';
 
-test('tower controls expose the pending save, preserve focus and re-enable after a retry', async ({ page }, info) => {
+test('tower controls expose the pending save, preserve focus and re-enable after a retry', async ({
+  page,
+}, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await completeOnboarding(page, 'Teste');
   const { frame } = await openGame(page, 'aprincar.block-tower', 'Torre de Blocos');
@@ -42,7 +44,6 @@ test('tower controls expose the pending save, preserve focus and re-enable after
   await expect.poll(async () => (await getGameState(frame)).selectedCount).toBe(1);
 });
 
-
 test('tower controls remain unavailable if the acknowledgement is lost', async ({ page }) => {
   await completeOnboarding(page, 'Teste');
   const { frame } = await openGame(page, 'aprincar.block-tower', 'Torre de Blocos');
@@ -60,7 +61,10 @@ test('tower controls remain unavailable if the acknowledgement is lost', async (
   await expect.poll(async () => (await getGameState(frame)).evidenceStatus).toBe('unconfirmed');
   await expect(check).toBeFocused();
   await expect(check).toHaveAttribute('aria-disabled', 'true');
-  await expect(frame.getByRole('button', { name: 'Adicionar bloco 1 à torre' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(frame.getByRole('button', { name: 'Adicionar bloco 1 à torre' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await page.keyboard.press('Enter');
   expect(await frame.evaluate(() => (window as any).__towerLostCalls)).toBe(1);
 });

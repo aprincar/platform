@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, openGame, waitForGameInput } from './helpers';
 
-test('writing actions announce pending assessment and retain focus through rotation', async ({ page }, info) => {
+test('writing actions announce pending assessment and retain focus through rotation', async ({
+  page,
+}, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await completeOnboarding(page, 'Teste', 5);
   const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
