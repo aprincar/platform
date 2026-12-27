@@ -83,6 +83,12 @@ for (const viewport of [
           s.targets.find((t) => t.kind === 'action' && t.value === 'Conferir')!,
           touch,
         );
+        if (level % 3 === 0) {
+          const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+          await expect(dialog).toBeVisible();
+          expect((await getGameState(frame)).level).toBe(level);
+          await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+        }
         await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
       }
     },

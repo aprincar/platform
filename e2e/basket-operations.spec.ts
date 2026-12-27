@@ -49,7 +49,13 @@ test('basket moves from collecting to joining and removing real fruit objects', 
       frame,
       state.targets.find((t) => t.kind === 'action' && t.value === 'Conferir')!,
     );
-    await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(level);
+    if (level % 3 === 0) {
+      const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+      await expect(dialog).toBeVisible();
+      expect((await getGameState(frame)).level).toBe(level);
+      await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+    }
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(level + 1);
   }
   // Real host records, not just a displayed score: each concrete operation
   // must go to its own declared learning skill.
