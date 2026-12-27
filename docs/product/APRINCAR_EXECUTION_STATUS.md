@@ -618,6 +618,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - `13d31cf` mantém rascunhos de cada estratégia matemática enquanto a mesma atividade interna estiver aberta, descartando-os ao trocar conjunto ou sair. Os testes integrados passaram em Chromium e WebKit (`/projetos/kiver/aprincar-audit/gesture-integrado/strategy.log`); a cópia isolada passou 11 testes de domínio e regressão offline das cinco jornadas em nove tamanhos por motor (`/projetos/kiver/aprincar-audit/strategy-draft/`). O conteúdo permanece não aprovado e fora do catálogo; etapas 41 e 43 IN_PROGRESS.
 
+- A partição `24/32` na revisão de produto `bda64d3` passou 16/16 em Chromium, incluindo cancelamento de pintura, PIN e opções de padrões por teclado (`/projetos/kiver/aprincar-audit/counting-integrado/shard24.log`). É apenas uma partição; a suíte integral e dispositivos físicos continuam pendentes.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
