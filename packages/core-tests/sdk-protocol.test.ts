@@ -146,3 +146,85 @@ test('validates explicit reward evidence proofs without changing the legacy payl
   ])
     assert.equal(protocol.validateGameMessagePayload({ type: 'reward.request', payload }).ok, false);
 });
+
+test('evidence metadata rejects raw touch paths and personal-name fields while preserving handwriting summaries', () => {
+  const validate = (metadata: unknown) =>
+    protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 'math.counting.1-10', result: 'success', metadata },
+    }).ok;
+  assert.equal(validate({ level: 1, retry: false, target: 'A' }), true);
+  assert.equal(
+    validate({
+      handwriting: { recognized: true, confidence: 0.8, shape: 0.7, coverage: 0.6, structure: 0.8 },
+    }),
+    true,
+  );
+  assert.equal(validate({ strokes: [[{ x: 1, y: 2 }]] }), false);
+  assert.equal(validate({ nested: { points: [{ x: 1, y: 2 }] } }), false);
+  assert.equal(validate({ childName: 'Pessoa' }), false);
+  assert.equal(validate({ name: 'Pessoa' }), false);
+  assert.equal(validate({ sourceX: 42, level: 1 }), true);
+  assert.deepEqual(protocol.evidenceMetadataForStorage({ sourceX: 42, level: 1 }), { level: 1 });
+  assert.equal(validate({ arbitrary: 'texto' }), false);
+  assert.equal(validate({ handwriting: { recognized: true, strokes: [[{ x: 1, y: 2 }]] } }), false);
+  assert.equal(validate({ level: Number.NaN }), false);
+  assert.equal(validate('texto arbitrário'), false);
+  assert.equal(validate([1, 2]), false);
+});
+
+test('documented official game metadata families remain valid', () => {
+  const entries: Record<string, unknown> = {
+    counting: {
+      level: 1,
+      selected: 3,
+      target: 3,
+      sourceX: 120,
+      retry: false,
+      visualCueShown: false,
+      assessment: 'numeral-selection',
+      interactionCoverage: 'none',
+      countedAnimals: 0,
+      totalAnimals: 3,
+      runningTotalProvided: false,
+    },
+    comparison: {
+      level: 7,
+      selected: 'left',
+      target: 'right',
+      relation: 'more',
+      firstCount: 3,
+      secondCount: 2,
+      scaffold: false,
+      assessment: 'quantity-comparison',
+      accessibleTotalsProvided: true,
+      matchingObserved: false,
+    },
+    basket: { level: 5, selected: 3, target: 3, operation: 'add', startCount: 2, change: 1 },
+    tower: { level: 1, selected: 2, target: 2 },
+    colors: { level: 1, selected: 'violet', target: 'sky', interaction: 'drag' },
+    pattern: { level: 1, selected: '●', target: '▲', interaction: 'tap', patternLength: 2, scaffold: false },
+    letters: { level: 1, selected: 'A', target: 'B', sourceX: undefined },
+    handwriting: {
+      level: 1,
+      symbol: 'A',
+      guideAlpha: 0.5,
+      handwriting: { recognized: true, confidence: 0.8, shape: 0.7, coverage: 0.6, structure: 0.8 },
+    },
+    paint: { level: 1, creative: true, strokeCount: 3 },
+    memory: { level: 1, moves: 4, pairs: 3, memoryMismatch: true },
+    painting: { level: 1, correctRegions: 2, totalRegions: 3, paintedRegions: 3 },
+    trace: { level: 1, traceKey: 'linha', coverage: 0.8, threshold: 0.7, tolerance: 0.1 },
+    print: { level: 1, traceKey: 'A', coverage: 0.8, threshold: 0.7, tolerance: 0.1 },
+    cursive: { level: 1, traceKey: 'li', coverage: 0.8, threshold: 0.7, tolerance: 0.1 },
+    spatial: { level: 1, selected: 'cube', target: 'cone' },
+    literacyDraft: { targetId: 'item-1', catalogVersion: '1.0.0', mechanic: 'listening' },
+  };
+  for (const [family, metadata] of Object.entries(entries)) {
+    const result = protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 's', result: 'success', metadata },
+    });
+    assert.equal(result.ok, true, `${family}: ${result.error}`);
+  }
+});

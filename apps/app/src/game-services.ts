@@ -1,5 +1,10 @@
 import type { ExtensionManifest, EvidenceEvent, TrustLevel } from '@aprincar/extension-contracts';
-import { RuntimeBudget, validateGameMessagePayload, normalizeEvidenceOutcome } from '@aprincar/game-sdk';
+import {
+  RuntimeBudget,
+  validateGameMessagePayload,
+  normalizeEvidenceOutcome,
+  evidenceMetadataForStorage,
+} from '@aprincar/game-sdk';
 import { db } from '@aprincar/storage';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressEngine } from '@aprincar/progress-engine';
@@ -133,7 +138,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             attemptsExplicit: p.attempts === undefined ? undefined : true,
             independenceExplicit:
               typeof p.independent === 'boolean' && p.assistance !== undefined ? true : undefined,
-            metadata: p.metadata,
+            metadata: evidenceMetadataForStorage(p.metadata),
             trust,
             occurredAt: new Date().toISOString(),
           };

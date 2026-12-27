@@ -51,6 +51,97 @@ function encodedBytes(value: unknown) {
     return Infinity;
   }
 }
+// The event ledger is not a drawing or free-form profile store. Keep only the
+// fields used by the currently shipped official bundles and the draft literacy
+// contract. Strings remain a residual privacy risk until their domains are
+// reviewed; this structural gate alone does not make them anonymous.
+const EVIDENCE_NUMBERS = new Set([
+  'level',
+  'selected',
+  'target',
+  'startCount',
+  'change',
+  'countedAnimals',
+  'totalAnimals',
+  'firstCount',
+  'secondCount',
+  'patternLength',
+  'moves',
+  'pairs',
+  'correctRegions',
+  'totalRegions',
+  'paintedRegions',
+  'coverage',
+  'threshold',
+  'tolerance',
+  'guideAlpha',
+  'strokeCount',
+  'sourceX',
+]);
+const EVIDENCE_BOOLEANS = new Set([
+  'retry',
+  'visualCueShown',
+  'runningTotalProvided',
+  'scaffold',
+  'accessibleTotalsProvided',
+  'matchingObserved',
+  'memoryMismatch',
+  'creative',
+]);
+const EVIDENCE_STRINGS = new Set([
+  'selected',
+  'target',
+  'assessment',
+  'interactionCoverage',
+  'relation',
+  'interaction',
+  'operation',
+  'traceKey',
+  'symbol',
+  'targetId',
+  'catalogVersion',
+  'mechanic',
+]);
+const HANDWRITING_NUMBERS = new Set(['confidence', 'shape', 'coverage', 'structure']);
+
+function validEvidenceMetadata(value: unknown): boolean {
+  const fields = record(value);
+  if (!fields || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  for (const [key, item] of Object.entries(fields)) {
+    // Old bundles send sourceX from the target graphic, and sometimes omit
+    // it. It is tolerated for compatibility but never stored in new events.
+    if (key === 'sourceX' && item === undefined) continue;
+    if (EVIDENCE_NUMBERS.has(key) && typeof item === 'number' && Number.isFinite(item)) continue;
+    if (EVIDENCE_BOOLEANS.has(key) && typeof item === 'boolean') continue;
+    if (EVIDENCE_STRINGS.has(key) && typeof item === 'string' && item.length > 0 && item.length <= 128)
+      continue;
+    if (key === 'handwriting') {
+      const summary = record(item);
+      if (!summary || Object.getPrototypeOf(item) !== Object.prototype) return false;
+      if (
+        !Object.entries(summary).every(
+          ([name, value]) =>
+            (name === 'recognized' && typeof value === 'boolean') ||
+            (HANDWRITING_NUMBERS.has(name) && finiteInRange(value, 0, 1)),
+        )
+      )
+        return false;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/** Call only after validateGameMessagePayload has accepted the event. */
+export function evidenceMetadataForStorage(
+  value: unknown,
+): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
+  if (value === undefined) return undefined;
+  const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
+  return metadata as Record<string, string | number | boolean | Record<string, number | boolean>>;
+}
+
 function validKey(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_STORAGE_KEY;
 }
@@ -98,8 +189,11 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         (!Number.isInteger(payload.attempts) || !finiteInRange(payload.attempts, 1, 120))
       )
         return { ok: false, error: 'attempts must be an integer between 1 and 120' };
-      if (payload.metadata !== undefined && encodedBytes(payload.metadata) > MAX_METADATA_BYTES)
-        return { ok: false, error: 'metadata exceeds size limit' };
+      if (
+        payload.metadata !== undefined &&
+        (encodedBytes(payload.metadata) > MAX_METADATA_BYTES || !validEvidenceMetadata(payload.metadata))
+      )
+        return { ok: false, error: 'invalid evidence metadata' };
       return { ok: true };
     }
     case 'reward.request':

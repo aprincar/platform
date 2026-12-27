@@ -86,7 +86,7 @@ export interface EvidenceEvent {
   attemptsExplicit?: true;
   /** Host recorded explicit independence and assistance declarations. */
   independenceExplicit?: true;
-  metadata?: Record<string, string | number | boolean>;
+  metadata?: Record<string, string | number | boolean | Record<string, number | boolean>>;
   trust?: TrustLevel;
   occurredAt: string;
 }
