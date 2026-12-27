@@ -62,3 +62,49 @@ export function inspectRun(receipts, candidate, proof, task) {
   const exit = Number(token);
   return { state: candidate !== proof ? 'NOT_VERIFIED' : exit === 0 ? 'PASS' : 'FAIL', exit, proof };
 }
+
+// The plan is the source of the acceptance criteria. Keep them separate
+// from a change reference or the result of one test suite.
+export function acceptance(plan, steps) {
+  const entries = plan.split('\n').filter((line) => /^\| \d\d P\d /.test(line));
+  assert.equal(entries.length, 56, 'Expected 56 plan entries');
+  return steps.map((step, index) => {
+    const columns = entries[index]
+      .split('|')
+      .slice(1, -1)
+      .map((part) => part.trim());
+    assert.equal(columns.length, 5);
+    const [number, priority] = columns[0].split(' ');
+    assert.equal(Number(number), step.id);
+    assert(/^P[012]$/.test(priority) && columns[3] && columns[4]);
+    return { ...step, priority, expected: columns[3], risks: columns[4] };
+  });
+}
+export function reconcile(steps, issues, prs = []) {
+  const links = new Map();
+  for (const step of steps) {
+    for (const [_, start, end] of step.issues.matchAll(/#(\d+)(?:[–-]#?(\d+))?/g)) {
+      const first = Number(start),
+        last = Number(end ?? start);
+      assert(last >= first && last - first <= 100, 'Invalid reference range');
+      for (let id = first; id <= last; id++) {
+        if (!links.has(id)) links.set(id, new Set());
+        links.get(id).add(step.id);
+      }
+    }
+  }
+  const references = [
+    ...issues.map((r) => ({ ...r, kind: 'issue' })),
+    ...prs.map((r) => ({ ...r, kind: 'pr' })),
+  ];
+  const mapped = references.map(({ kind, number, state, title, headRefOid, isDraft }) => {
+    assert(Number.isInteger(number) && number > 0);
+    const ids = [...(links.get(number) ?? [])];
+    return { kind, number, state, title, headRefOid, isDraft, steps: ids };
+  });
+  return {
+    mapped,
+    unmappedIssues: mapped.filter((r) => r.kind === 'issue' && !r.steps.length).map((r) => r.number),
+    missing: [...links.keys()].filter((n) => !mapped.some((r) => r.number === n)),
+  };
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ledger, inspectRun } from './ledger.mjs';
+import { ledger, inspectRun, acceptance, reconcile } from './ledger.mjs';
 const source = readFileSync('docs/product/APRINCAR_EXECUTION_STATUS.md', 'utf8');
 test('all 56 steps have earlier dependencies, evidence references and a next action', () => {
   const { steps, gates } = ledger(source);
@@ -22,4 +22,29 @@ test('unfinished work and stale evidence are not carried over to a new revision'
   assert.equal(inspectRun('unit 1\n', sha, sha, 'unit').state, 'FAIL');
   assert.throws(() => inspectRun('unit 1\nunit 0\n', sha, sha, 'unit'));
   assert.throws(() => inspectRun('unit 0\n', sha, '', 'unit'));
+});
+
+test('criteria remain tied to their planned numbers and review links never promote a step', () => {
+  const { steps } = ledger(source);
+  const plan = readFileSync('docs/product/APRINCAR_PLANO_DIRETOR_2_A_14.md', 'utf8');
+  const enriched = acceptance(plan, steps);
+  assert.match(enriched[20].expected, /30 seeds/);
+  assert.match(enriched[47].expected + '.' + enriched[47].objective, /INP/);
+  assert.throws(() => acceptance(plan.replace('| 01 P0', '| 02 P0'), steps));
+  const result = reconcile(
+    [{ id: 9, issues: '#102–109, #57' }],
+    [
+      { number: 57, state: 'CLOSED' },
+      { number: 150, state: 'OPEN' },
+    ],
+    [{ number: 109 }],
+  );
+  assert.deepEqual(result.mapped[0].steps, [9]);
+  assert.deepEqual(result.mapped[2].steps, [9]);
+  assert.deepEqual(result.unmappedIssues, [150]);
+  assert.deepEqual(result.missing, [102, 103, 104, 105, 106, 107, 108]);
+  assert.deepEqual(
+    steps.map((s) => s.state),
+    enriched.map((s) => s.state),
+  );
 });

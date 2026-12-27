@@ -2,11 +2,16 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { ledger, inspectRun } from './ledger.mjs';
+import { ledger, inspectRun, acceptance, reconcile } from './ledger.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const document = readFileSync('docs/product/APRINCAR_EXECUTION_STATUS.md', 'utf8');
 const progress = ledger(document);
+progress.steps = acceptance(
+  readFileSync('docs/product/APRINCAR_PLANO_DIRETOR_2_A_14.md', 'utf8'),
+  progress.steps,
+);
+let tracker;
 const head = git('rev-parse', 'HEAD');
 const requested = process.argv[3] ?? head;
 if (!/^[a-f0-9]{7,40}$/.test(requested)) throw Error('Use a commit SHA');
@@ -25,6 +30,13 @@ const checks = {};
 if (process.argv[2]) {
   const root = resolve(process.argv[2]);
   const read = (file) => readFileSync(join(root, file), 'utf8').trim();
+  if (existsSync(join(root, 'issues.json'))) {
+    const prs = existsSync(join(root, 'prs.json')) ? JSON.parse(read('prs.json')) : [];
+    tracker = reconcile(progress.steps, JSON.parse(read('issues.json')), prs);
+    tracker.issueListSha256 = createHash('sha256')
+      .update(readFileSync(join(root, 'issues.json')))
+      .digest('hex');
+  }
   for (const [receipt, source, names] of [
     [
       'exit',
@@ -63,6 +75,7 @@ const result = {
   go: 'NO-GO',
   ...progress,
   references: Object.fromEntries(proofs),
+  tracker,
   checks,
 };
 console.log(JSON.stringify(result, null, 2));
