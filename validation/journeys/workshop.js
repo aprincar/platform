@@ -120,7 +120,7 @@ function activity(variants, { add, button, report, feedback }) {
           'hint',
         );
         title.focus({ preventScroll: true });
-        feedback.scrollIntoView({ block: 'start' });
+        title.scrollIntoView({ block: 'center' });
       };
       input.focus();
     }
