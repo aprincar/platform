@@ -10,7 +10,8 @@ export default defineConfig({
   outputDir: 'test-results/cloudflare',
   webServer: [
     {
-      command: 'node scripts/serve-cloudflare-validation.mjs',
+      command:
+        'node games/official/scripts/build-literacy-preview.mjs && node scripts/serve-cloudflare-validation.mjs',
       url: 'http://127.0.0.1:4185',
       reuseExistingServer: false,
       timeout: 30_000,

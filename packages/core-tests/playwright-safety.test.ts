@@ -8,3 +8,15 @@ for (const file of ['playwright.config.ts', 'playwright.pwa.config.ts', 'playwri
     for (const server of [webServer].flat()) assert.equal(server.reuseExistingServer, false);
   });
 }
+
+test('Cloudflare validation generates the private literacy fixtures before serving', async () => {
+  const file = 'playwright.cloudflare.config.ts';
+  const { webServer } = (await import('../../' + file)).default;
+  const command = webServer.find((server: { command: string }) =>
+    server.command.includes('serve-cloudflare-validation.mjs'),
+  )?.command;
+  assert.match(
+    command,
+    /^node games\/official\/scripts\/build-literacy-preview\.mjs && node scripts\/serve-cloudflare-validation\.mjs$/,
+  );
+});
