@@ -413,3 +413,129 @@ test('two browser tabs concurrently retain both indexed drawings', async ({ cont
   expect(new Set(stored.index)).toEqual(new Set(ids));
   await Promise.all([first.close(), second.close()]);
 });
+
+for (const mode of ['missing-sdk-method', 'host-rejects-operation'])
+  test(`older host ${mode} never reports a save`, async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(
+      async ({ root, mode }) => {
+        const source = await fetch(`/@fs${root}/games/official/src/games/paint-free.js`).then((response) =>
+          response.text(),
+        );
+        let Scene: any;
+        const fakeWindow = {
+          AprincarConstants: { C: {} },
+          AprincarBaseScene: class {},
+          createAprincarPhaserConfig: (scene: any) => {
+            Scene = scene;
+            return {};
+          },
+        };
+        let writes = 0;
+        const sdk = {
+          storage: {
+            set: async () => {
+              writes++;
+            },
+            ...(mode === 'host-rejects-operation'
+              ? {
+                  paintCommit: async () => {
+                    throw new Error('unsupported operation');
+                  },
+                }
+              : {}),
+          },
+        };
+        const phaser = { Game: class {} };
+        new Function('window', 'Phaser', 'aprincar', 'crypto', source)(fakeWindow, phaser, sdk, crypto);
+        const marker = 'Guardar: async () => {';
+        const start = source.indexOf(marker);
+        const end = source.indexOf('\n        }\n      };', start);
+        if (start < 0 || end < 0) throw new Error('save action missing');
+        const save = new Function(
+          'aprincar',
+          'crypto',
+          'console',
+          `return async function () {${source.slice(start + marker.length, end)}\n}`,
+        )(sdk, crypto, { warn() {} });
+        const scene = new Scene();
+        const messages: string[] = [];
+        const updates: any[] = [];
+        Object.assign(scene, {
+          sceneEpoch: 1,
+          paintId: null,
+          paintIds: [],
+          paintAspect: 1,
+          paintStrokes: [],
+          paintDirty: true,
+          statusText: { setText: (message: string) => messages.push(message) },
+          updateState: (value: unknown) => updates.push(value),
+        });
+        await save.call(scene);
+        return {
+          writes,
+          message: messages.at(-1),
+          saved: updates.some((entry) => entry.paintSaved === true),
+          dirty: scene.paintDirty,
+          locked: scene.locked,
+        };
+      },
+      { root: process.cwd(), mode },
+    );
+    expect(result).toEqual({
+      writes: 0,
+      message: 'Registro não confirmado. Saia e tente de novo.',
+      saved: false,
+      dirty: true,
+      locked: true,
+    });
+  });
+
+test('a lost paint acknowledgement can be retried after session recreation', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { createGameServices } = await load('/src/game-services.ts');
+    const profileId = 'paint-retry-profile';
+    const gameId = 'aprincar.paint-free';
+    const manifest = { id: gameId, version: '1.1.44', permissions: ['storage'], contributes: { skills: [] } };
+    await db.profiles.add({
+      id: profileId,
+      name: 'Teste',
+      avatar: '⭐',
+      age: 5,
+      createdAt: new Date().toISOString(),
+    });
+    const first = createGameServices(profileId, gameId, 'official');
+    await first.handle({ type: 'session.start' }, manifest);
+    const request = {
+      type: 'storage.paintCommit',
+      requestId: 'synthetic-lost-ack',
+      payload: {
+        action: 'save',
+        id: '00000000-0000-4000-8000-000000000022',
+        existing: false,
+        expectedRevision: null,
+        value: { version: 3, strokes: [] },
+      },
+    };
+    const committed = await first.handle(request, manifest);
+    await first.finish();
+    const second = createGameServices(profileId, gameId, 'official');
+    await second.handle({ type: 'session.start' }, manifest);
+    const replay = await second.handle(request, manifest);
+    const prefix = `${profileId}:${gameId}:`;
+    const index = (await db.gameState.get(`${prefix}paint:index`)).value.ids;
+    const receipts = await db.mutationReceipts
+      .where('[profileId+gameId+requestId]')
+      .equals([profileId, gameId, request.requestId])
+      .count();
+    return { sameRevision: committed.revision === replay.revision, index, receipts };
+  }, process.cwd());
+  expect(result).toEqual({
+    sameRevision: true,
+    index: ['00000000-0000-4000-8000-000000000022'],
+    receipts: 1,
+  });
+});
