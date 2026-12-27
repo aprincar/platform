@@ -296,6 +296,7 @@ test('writing keeps the round locked when persisted evidence acknowledgement is 
   await writeA(frame);
   await expect(frame.locator('.aprincar-game-feedback')).toContainText('Guardando resposta...');
   const pending = await getGameState(frame);
+  await expect(frame.locator('.aprincar-writing-mode')).toBeDisabled();
   expect(pending.lastResult).not.toBe('success');
   expect(pending.inputReady).toBe(false);
   const portrait = page.viewportSize()!;
@@ -823,3 +824,91 @@ for (const game of [
     },
   );
 }
+
+test('Ateliê keeps free exploration separate from a guided retry through rotation', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(120000);
+  const touch = browserName === 'chromium';
+  await page.setViewportSize({ width: 320, height: 568 });
+  // Observe method names only. A free drawing must never reach assessment or storage.
+  await page.addInitScript(() => {
+    if (window === window.top) return;
+    const requests: string[] = [];
+    Object.assign(window, { writingRequests: requests });
+    const send = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...args: unknown[]) {
+      const type = (message as { type?: string })?.type;
+      if (type && /^(capability|evidence|reward|storage)\./.test(type)) requests.push(type);
+      return Reflect.apply(send, this, [message, ...args]);
+    } as typeof send;
+  });
+  await completeOnboarding(page, 'Teste', 6);
+  const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
+  const requests = () =>
+    frame.evaluate(() => (window as Window & { writingRequests?: string[] }).writingRequests);
+  const mode = frame.locator('.aprincar-writing-mode');
+  const feedback = frame.locator('.aprincar-game-feedback');
+  const stroke = async () => {
+    const zone = (await getGameState(frame)).targets.find((t) => t.kind === 'draw-zone')!;
+    expect(zone.h).toBeGreaterThanOrEqual(80);
+    const points = [-0.3, 0.3].map((n) => ({ x: zone.x! + zone.w! * n, y: zone.y! + zone.h! * n }));
+    await draw(page, frame, points, touch);
+  };
+
+  await waitForGameInput(frame);
+  await expect(mode).toHaveAccessibleName('Explorar');
+  await stroke();
+  await tap(page, frame, 'Conferir', touch);
+  await expect(feedback).toHaveAttribute('data-result', 'retry');
+  const guided = await getGameState(frame);
+  const guidance = await feedback.innerText();
+  expect(guidance).toBe('Veja os lados e a barra do A.');
+  await page.screenshot({ path: test.info().outputPath('guided-retry.png'), scale: 'css' });
+  const before = await requests();
+  expect(before).toContain('capability.request');
+  expect(before).toContain('evidence.submit');
+
+  await mode.focus();
+  await page.keyboard.press('Enter');
+  await expect(mode).toHaveAccessibleName('Com guia');
+  await expect(frame.locator('.aprincar-game-prompt')).toHaveText('Desenhe como quiser.');
+  await expect(feedback).toBeEmpty();
+  expect((await getGameState(frame)).strokeCount).toBe(0);
+  expect((await getGameState(frame)).targets.map((t) => t.value)).not.toContain('Conferir');
+  await stroke();
+  await expect(feedback).not.toContainText('Conferir');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect.poll(async () => (await getGameState(frame)).viewport?.portrait).toBe(false);
+  expect((await getGameState(frame)).strokeCount).toBe(1);
+  await stroke();
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
+  await page.screenshot({ path: test.info().outputPath('explore-rotated.png'), scale: 'css' });
+  await tap(page, frame, 'Desfazer', touch);
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  await tap(page, frame, 'Limpar', touch);
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(0);
+  await mode.tap();
+  await expect(mode).toHaveAccessibleName('Explorar');
+  await expect(feedback).toHaveText(guidance);
+  await expect(feedback).toHaveAttribute('data-result', 'retry');
+  const resumed = await getGameState(frame);
+  expect(resumed.challenge).toEqual(guided.challenge);
+  expect(resumed.attempts).toBe(1);
+  expect(resumed.strokeCount).toBe(1);
+  expect(resumed.targets.find((t) => t.kind === 'draw-zone')?.h).toBeGreaterThanOrEqual(80);
+  expect(await requests()).toEqual(before);
+
+  await tap(page, frame, 'Conferir', touch);
+  await expect.poll(async () => (await getGameState(frame)).attempts).toBe(2);
+  await waitForGameInput(frame);
+  expect((await getGameState(frame)).lastResult).toBe('failure');
+
+  await tap(page, frame, 'Limpar', touch);
+  await tap(page, frame, 'Conferir', touch);
+  await expect(feedback).toHaveAttribute('data-result', 'inconclusive');
+  await expect(feedback).toHaveText('Continue o traço e confira.');
+  await page.screenshot({ path: test.info().outputPath('inconclusive.png'), scale: 'css' });
+  expect(await requests()).not.toContain('reward.request');
+});
