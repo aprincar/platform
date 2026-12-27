@@ -1,3 +1,4 @@
+import { keepNumericErrorFocusVisible } from './numeric-focus.js';
 import { estrategiasExtras } from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
 // Only named numeric fields from the two review modules. No free text grading.
 const strategies = {
@@ -63,7 +64,7 @@ const strategies = {
     ],
   ],
 };
-export function numbers(task, evaluate, { add, button, report }) {
+export function numbers(task, evaluate, { add, report, feedback }) {
   add('p', task.enunciado);
   const options = strategies[task.tipo ?? task.id];
   const select = add('select', '', add('label', 'Estratégia'));
@@ -107,6 +108,7 @@ export function numbers(task, evaluate, { add, button, report }) {
       const passos = Object.fromEntries(steps.map(([key, read]) => [key, read()]));
       const checked = evaluate(task.id, { estrategia, passos, resposta: readResult() });
       report(checked.dica ?? checked.mensagem);
+      if (checked.resposta !== true) keepNumericErrorFocusVisible(content, feedback);
     };
   }
   select.onchange = refresh;

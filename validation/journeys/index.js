@@ -228,7 +228,9 @@ function workshopView() {
     'Saltos na sequência',
     'Complete a igualdade',
   ];
-  workshop.situacoes.forEach((task, i) => math(names[i], () => numbers(task, workshop.avaliar, ui)));
+  workshop.situacoes.forEach((task, i) =>
+    math(names[i], (context) => numbers(task, workshop.avaliar, context)),
+  );
   extraWorkshop(group);
 }
 function labView() {
@@ -236,7 +238,7 @@ function labView() {
   const math = group('Modelagem matemática');
   math('Projeto de mural', structures);
   for (const task of lab.situacoes) {
-    math(lab.titulos[task.tipo] + ' • ' + task.anoProposto + 'º ano', () => {
+    math(lab.titulos[task.tipo] + ' • ' + task.anoProposto + 'º ano', (context) => {
       const picker = add('select', '', add('label', 'Versão do desafio'));
       for (const label of ['Primeiro conjunto', 'Segundo conjunto', 'Terceiro conjunto'])
         add('option', label, picker);
@@ -269,7 +271,7 @@ function labView() {
         body.replaceChildren();
         lab.desenharMalha(choice, diagram);
         numbers(choice, lab.avaliar, {
-          ...ui,
+          ...context,
           add: (tag, text, parent = body, cls) => add(tag, text, parent, cls),
         });
       }

@@ -1,3 +1,4 @@
+import { keepNumericErrorFocusVisible } from './numeric-focus.js';
 // Proposed variations for teacher review. No curriculum credit or persisted responses.
 const fractions = [
   [1, 2],
@@ -63,7 +64,7 @@ export function verifyProgram(i, program) {
   return hint ? retry(hint) : yes;
 }
 
-export function structures({ add, button, report }) {
+export function structures({ add, button, report, feedback }) {
   add(
     'p',
     'Um coletivo vai montar um mural com peças quadradas de um metro de lado. Explore três decisões do projeto.',
@@ -198,6 +199,7 @@ export function structures({ add, button, report }) {
     const submit = () => {
       const result = check();
       report(result.ok ? 'A construção atende às condições. Explique como você conferiu.' : result.hint);
+      if (!result.ok) keepNumericErrorFocusVisible(answerForm, feedback);
     };
     if (answerForm) {
       add('button', 'Conferir', answerForm, 'primary');

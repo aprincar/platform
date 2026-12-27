@@ -386,7 +386,8 @@ article > .row {
   outline: 3px solid var(--ap-focus);
   outline-offset: 3px;
 }
-.workshop-feedback:focus {
+.workshop-feedback:focus,
+.numeric-feedback:focus {
   outline: 3px solid var(--ap-focus);
   outline-offset: 3px;
   scroll-margin-block-start: 8px;
