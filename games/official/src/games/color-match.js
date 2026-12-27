@@ -369,7 +369,19 @@
         this.roundGroup.add(slotContainer);
         slotContainer.setSize(slotWidth, slotHeight);
         slotContainer.setInteractive({ useHandCursor: true });
-        slotContainer.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) chooseDestination(color, 'tap'); });
+        // A release over a destination is a tap only when the press began
+        // there. Dragging the piece continues through its own gesture handler.
+        const presses = new WeakMap();
+        slotContainer.on('pointerdown', pointer => {
+          if (!this.locked && pointer.primaryDown) presses.set(pointer, pointer.downTime);
+        });
+        slotContainer.on('pointerout', pointer => presses.delete(pointer));
+        slotContainer.on('pointerup', pointer => {
+          const pressedHere = presses.has(pointer) && presses.get(pointer) === pointer.downTime;
+          presses.delete(pointer);
+          if (pressedHere && !this.locked && !window.AprincarInputGestures.isCancelled(pointer) &&
+              (pointer.wasTouch || pointer.button === 0)) chooseDestination(color, 'tap');
+        });
         this.addRoundControl(
           this.destinations, shapes ? `Destino ${this.challenge.optionLabels[index]}` : `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
