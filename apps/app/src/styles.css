@@ -2889,7 +2889,7 @@ a {
   justify-content: space-between;
   gap: 16px;
 }
-.approved-section-head span,
+.approved-section-head > div > span,
 .approved-kicker {
   display: block;
   color: var(--ap-primary);
@@ -2909,12 +2909,13 @@ a {
   font-size: 31px;
 }
 .approved-text-action {
-  color: var(--ap-primary) !important;
+  flex: 0 0 auto;
+  min-height: var(--ap-touch-target);
+  color: var(--ap-primary-strong) !important;
   font-weight: 700 !important;
 }
-.approved-home-catalog-action {
-  flex: 0 0 auto;
-  min-height: 44px;
+.approved-text-action .mantine-Button-label {
+  gap: 4px;
 }
 .approved-category-grid {
   display: grid;
