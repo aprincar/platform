@@ -2,8 +2,170 @@
 (() => {
   const { C } = window.AprincarConstants;
   const PAINT_COLORS = [C.blue, C.coral, C.leaf, C.sun, C.purple, C.orange, 0x14213f];
+  const COLOR_NAMES = ['azul', 'coral', 'verde', 'amarela', 'roxa', 'laranja', 'escura'];
 
   class PaintFreeScene extends window.AprincarBaseScene {
+    removePaintControls() {
+      this.paintControlObserver?.disconnect();
+      this.paintControls?.remove();
+      this.paintControls = null;
+    }
+
+    createPaintControls() {
+      const focusName = this.paintControls?.contains(document.activeElement)
+        ? document.activeElement.getAttribute('aria-label') : null;
+      this.removePaintControls();
+      const controls = document.createElement('div');
+      controls.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+      const help = document.createElement('span');
+      help.id = 'paint-keyboard-help';
+      help.textContent = 'Use as setas para mover. Pressione espaço para começar e terminar um traço.';
+      help.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+      const live = document.createElement('span');
+      if (!this.embeddedHud) {
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+      }
+      live.style.cssText = help.style.cssText;
+      controls.append(help, live);
+      document.body.append(controls);
+      this.paintControls = controls;
+      this.paintAnnouncements = live;
+      this.paintControlTargets = [];
+      this.paintControlObserver = new ResizeObserver(() => this.positionPaintControls());
+      this.paintControlObserver.observe(this.game.canvas);
+      if (!this.paintCleanupRegistered) {
+        this.paintCleanupRegistered = true;
+        this.events.once('shutdown', () => {
+          this.removePaintControls();
+          this.paintCleanupRegistered = false;
+        });
+        this.events.once('destroy', () => this.removePaintControls());
+      }
+      return focusName;
+    }
+
+    addPaintControl(label, x, y, width, height, activate) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
+      button.addEventListener('focus', () => {
+        button.style.outline = '3px solid #14213f';
+        button.style.boxShadow = '0 0 0 6px #fff';
+      });
+      button.addEventListener('blur', () => {
+        button.style.outline = '';
+        button.style.boxShadow = '';
+      });
+      if (activate) button.addEventListener('click', activate);
+      this.paintControls.append(button);
+      this.paintControlTargets.push({ button, x, y, width, height });
+      return button;
+    }
+
+    positionPaintControls() {
+      if (!this.paintControlTargets) return;
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sx = rect.width / this.scale.gameSize.width;
+      const sy = rect.height / this.scale.gameSize.height;
+      for (const { button, x, y, width, height } of this.paintControlTargets) {
+        Object.assign(button.style, {
+          left: `${rect.left + (x - width / 2) * sx}px`,
+          top: `${rect.top + (y - height / 2) * sy}px`,
+          width: `${width * sx}px`, height: `${height * sy}px`
+        });
+      }
+    }
+
+    announcePaint(message) {
+      this.statusText.setText(message);
+      if (!this.embeddedHud && this.paintAnnouncements) this.paintAnnouncements.textContent = message;
+    }
+
+    paintSizeExceeded() {
+      return new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000;
+    }
+
+    drawKeyboardCursor(visible) {
+      if (!this.paintKeyboardCursor || !this.paintBounds) return;
+      this.paintKeyboardCursor.clear();
+      if (!visible) return;
+      const x = this.paintBounds.left + this.paintKeyboardPoint.x * this.paintBounds.width;
+      const y = this.paintBounds.top + this.paintKeyboardPoint.y * this.paintBounds.height;
+      this.paintKeyboardCursor.lineStyle(5, 0xffffff, 1);
+      this.paintKeyboardCursor.strokeCircle(x, y, 11);
+      this.paintKeyboardCursor.lineStyle(2, 0x14213f, 1);
+      this.paintKeyboardCursor.strokeCircle(x, y, 11);
+      this.paintKeyboardCursor.lineBetween(x - 5, y, x + 5, y);
+      this.paintKeyboardCursor.lineBetween(x, y - 5, x, y + 5);
+    }
+
+    finishKeyboardStroke() {
+      if (!this.paintKeyboardStroke) return;
+      if (this.paintKeyboardStroke.points.length === 1) {
+        this.paintKeyboardStroke.points.push({ ...this.paintKeyboardStroke.points[0] });
+        if (this.paintSizeExceeded()) {
+          this.paintStrokes.pop();
+          this.updateState({ paintStrokeCount: this.paintStrokes.length });
+          this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+        }
+      }
+      this.paintKeyboardStroke = null;
+      this.paintAreaControl?.setAttribute('aria-pressed', 'false');
+      this.redrawPaint();
+    }
+
+    handlePaintKey(event) {
+      if (this.locked || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === 'Escape') {
+        this.finishKeyboardStroke();
+        this.announcePaint('Traço terminado.');
+        return;
+      }
+      if (event.key === ' ' || event.key === 'Enter') {
+        if (event.repeat) return;
+        if (this.paintKeyboardStroke) {
+          this.finishKeyboardStroke();
+          this.announcePaint('Traço terminado.');
+        } else {
+          const stroke = { color: this.selectedColor, width: this.brushSize / this.paintBounds.width,
+            normalizedWidth: true, points: [{ ...this.paintKeyboardPoint }] };
+          this.paintStrokes.push(stroke);
+          if (this.paintSizeExceeded()) {
+            this.paintStrokes.pop();
+            this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+            return;
+          }
+          this.paintKeyboardStroke = stroke;
+          this.paintAreaControl?.setAttribute('aria-pressed', 'true');
+          this.paintDirty = true;
+          this.confirmDelete = false;
+          this.confirmNew = false;
+          this.updateState({ paintStrokeCount: this.paintStrokes.length, paintSaved: false, lastGesture: 'keyboard-draw' });
+          this.announcePaint('Setas desenham. Espaço termina.');
+        }
+        return;
+      }
+      const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+      const previous = this.paintKeyboardPoint;
+      const point = { x: Math.max(0.02, Math.min(0.98, Math.round((previous.x + delta[0] * 0.04) * 10000) / 10000)),
+        y: Math.max(0.02, Math.min(0.98, Math.round((previous.y + delta[1] * 0.04) * 10000) / 10000)) };
+      if (point.x === previous.x && point.y === previous.y) return;
+      if (this.paintKeyboardStroke) {
+        this.paintKeyboardStroke.points.push(point);
+        if (this.paintSizeExceeded()) {
+          this.paintKeyboardStroke.points.pop();
+          this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+          this.finishKeyboardStroke();
+          return;
+        }
+        this.redrawPaint();
+      }
+      this.paintKeyboardPoint = point;
+      this.drawKeyboardCursor(true);
+    }
     async create() {
       this.locked = true;
       await super.create();
@@ -74,6 +236,12 @@
         const points = stroke.points;
         this.paintGraphics.lineStyle(stroke.normalizedWidth ? stroke.width * bounds.width : stroke.width, stroke.color, stroke.color === 0xffffff ? 1 : 0.95);
         for (let i = 1; i < points.length; i++) {
+          if (points[i - 1].x === points[i].x && points[i - 1].y === points[i].y) {
+            this.paintGraphics.fillStyle(stroke.color, stroke.color === 0xffffff ? 1 : 0.95);
+            this.paintGraphics.fillCircle(bounds.left + points[i].x * bounds.width, bounds.top + points[i].y * bounds.height,
+              (stroke.normalizedWidth ? stroke.width * bounds.width : stroke.width) / 2);
+            continue;
+          }
           this.paintGraphics.lineBetween(
             bounds.left + points[i - 1].x * bounds.width, bounds.top + points[i - 1].y * bounds.height,
             bounds.left + points[i].x * bounds.width, bounds.top + points[i].y * bounds.height
@@ -113,6 +281,8 @@
     }
 
     nextRound() {
+      this.finishKeyboardStroke();
+      const restoreFocus = this.createPaintControls();
       this.clearRound();
       this.levelText.setText('Estúdio Livre');
       this.promptText.setText('Crie do seu jeito — solte a imaginação!');
@@ -203,6 +373,16 @@
         }
       );
 
+      const paletteControls = [];
+      let eraserSelection;
+      const updatePaletteControls = () => {
+        for (const { button, color, swatch } of paletteControls) {
+          const selected = this.selectedColor === color;
+          button.setAttribute('aria-pressed', String(selected));
+          if (swatch) swatch.setStrokeStyle(selected ? 4 : color === 0x14213f ? 2 : 0, selected ? 0x14213f : 0xffffff);
+        }
+        eraserSelection?.setVisible(this.selectedColor === 0xffffff);
+      };
       PAINT_COLORS.forEach((color, index) => {
         const cell = paletteGrid.points[index];
         const size = Math.max(
@@ -221,9 +401,11 @@
         this.roundGroup.add([swatch, hit]);
         this.target(`color-${index}`, cell.x, cell.y, size, size, 'palette-choice');
 
-        hit.on('pointerup', () => {
+        const selectColor = () => {
           if (this.locked) return;
+          this.finishKeyboardStroke();
           this.selectedColor = color;
+          updatePaletteControls();
           if (window.AprincarAudio) window.AprincarAudio.click();
           this.tweens.add({
             targets: swatch,
@@ -232,7 +414,10 @@
             yoyo: true
           });
           this.updateState({ selectedColor: color, lastGesture: 'tap-color' });
-        });
+        };
+        hit.on('pointerup', selectColor);
+        const button = this.addPaintControl(`Tinta ${COLOR_NAMES[index]}`, cell.x, cell.y, size, size, selectColor);
+        paletteControls.push({ button, color, swatch });
       });
 
       const eraserCell = paletteGrid.points[PAINT_COLORS.length];
@@ -241,12 +426,25 @@
         'Borracha', 'Borracha', C.white, 'action');
       this.roundGroup.list.at(-1)?.setFontSize(12);
       eraser.removeAllListeners('pointerup');
-      eraser.on('pointerup', () => {
+      const selectEraser = () => {
         if (this.locked) return;
+        this.finishKeyboardStroke();
         this.selectedColor = 0xffffff;
-        this.statusText.setText('Borracha selecionada.');
+        updatePaletteControls();
+        this.announcePaint('Borracha selecionada.');
         this.updateState({ selectedColor: 0xffffff });
-      });
+      };
+      eraser.on('pointerup', selectEraser);
+      const eraserWidth = Math.max(layout.touchTarget, Math.min(eraserCell.width, 80));
+      eraserSelection = this.add.graphics();
+      eraserSelection.lineStyle(3, 0x14213f, 1);
+      eraserSelection.strokeRoundedRect(eraserCell.x - eraserWidth / 2, eraserCell.y - layout.touchTarget / 2,
+        eraserWidth, layout.touchTarget, 12);
+      this.roundGroup.add(eraserSelection);
+      const eraserControl = this.addPaintControl('Borracha', eraserCell.x, eraserCell.y,
+        eraserWidth, layout.touchTarget, selectEraser);
+      paletteControls.push({ button: eraserControl, color: 0xffffff });
+      updatePaletteControls();
 
       const canvasGfx = this.add.graphics();
       canvasGfx.fillStyle(0xffffff, 1);
@@ -289,11 +487,30 @@
         'draw-zone'
       );
 
+      this.paintKeyboardPoint = this.paintKeyboardPoint ?? { x: 0.5, y: 0.5 };
+      this.paintKeyboardCursor = this.add.graphics();
+      this.roundGroup.add(this.paintKeyboardCursor);
+      const areaControl = this.addPaintControl('Área de pintura', drawingBounds.left + drawingBounds.width / 2,
+        drawingBounds.top + drawingBounds.height / 2, drawingBounds.width, drawingBounds.height);
+      this.paintAreaControl = areaControl;
+      areaControl.setAttribute('aria-pressed', 'false');
+      areaControl.setAttribute('aria-describedby', 'paint-keyboard-help');
+      areaControl.addEventListener('keydown', event => this.handlePaintKey(event));
+      areaControl.addEventListener('focus', () => {
+        this.drawKeyboardCursor(true);
+        this.announcePaint('Setas movem. Espaço desenha.');
+      });
+      areaControl.addEventListener('blur', () => {
+        this.finishKeyboardStroke();
+        this.drawKeyboardCursor(false);
+      });
+
       let current = null;
       let previous = null;
 
       canvasZone.on('pointerdown', (pointer) => {
         if (this.locked) return;
+        this.finishKeyboardStroke();
         current = { color: this.selectedColor, width: this.brushSize / drawingBounds.width, normalizedWidth: true, points: [] };
         previous = {
           x: pointer.x,
@@ -348,14 +565,24 @@
         previous.y = pointer.y;
       });
 
-      this.input.on('pointerup', () => {
+      if (this.paintPointerUp) this.input.off('pointerup', this.paintPointerUp);
+      this.paintPointerUp = () => {
+        if (current?.points.length === 1) {
+          current.points.push({ ...current.points[0] });
+          if (this.paintSizeExceeded()) {
+            this.paintStrokes.pop();
+            this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+          }
+          this.redrawPaint();
+        }
         current = null;
         previous = null;
         this.updateState({
           paintStrokeCount: this.paintStrokes.length,
           inputReady: !this.locked
         });
-      });
+      };
+      this.input.on('pointerup', this.paintPointerUp);
 
       const commands = {
         Desfazer: () => {
@@ -455,12 +682,21 @@
         this.roundGroup.list.at(-1)?.setFontSize(Math.min(18, Math.max(12, cell.width / label.length * 1.35)));
         if (label === 'Guardar') this.testTargets.at(-1).value = 'Guardar desenho';
         button.removeAllListeners('pointerup');
-        button.on('pointerup', () => {
+        const activate = () => {
           if (this.locked) return;
+          this.finishKeyboardStroke();
           if (label !== 'Novo') this.confirmNew = false;
           void commands[label]();
-        });
+        };
+        button.on('pointerup', activate);
+        this.addPaintControl(label, cell.x, cell.y, cell.width, cell.height, activate);
       });
+
+      this.positionPaintControls();
+      if (restoreFocus) {
+        const matching = this.paintControlTargets.find(item => item.button.getAttribute('aria-label') === restoreFocus);
+        (matching?.button ?? areaControl).focus({ preventScroll: true });
+      }
 
       window.__APRINCAR_GAME_STATE__ = {
         mode: 'paint',
