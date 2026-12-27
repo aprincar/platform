@@ -349,3 +349,67 @@ test('atomic migration recovers both legacy journals without discarding complete
     pending: true,
   });
 });
+
+test('two browser tabs concurrently retain both indexed drawings', async ({ context }) => {
+  const [first, second] = await Promise.all([context.newPage(), context.newPage()]);
+  await Promise.all([first.goto('/'), second.goto('/')]);
+  const root = process.cwd();
+  await first.evaluate(async (path) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${path}/packages/storage/src/index.ts`);
+    await db.profiles.add({
+      id: 'paint-two-tabs',
+      name: 'Teste',
+      avatar: '⭐',
+      age: 5,
+      createdAt: new Date().toISOString(),
+    });
+  }, root);
+  const prepare = (page: typeof first) =>
+    page.evaluate(async () => {
+      const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+      const { createGameServices } = await load('/src/game-services.ts');
+      const gameId = 'aprincar.paint-free';
+      const manifest = {
+        id: gameId,
+        version: '1.1.44',
+        permissions: ['storage'],
+        contributes: { skills: [] },
+      };
+      const service = createGameServices('paint-two-tabs', gameId, 'official');
+      await service.handle({ type: 'session.start' }, manifest);
+      (window as any).__paintAtomicFixture = { service, manifest };
+    });
+  await Promise.all([prepare(first), prepare(second)]);
+  const save = (page: typeof first, id: string) =>
+    page.evaluate(async (drawingId) => {
+      const { service, manifest } = (window as any).__paintAtomicFixture;
+      return service.handle(
+        {
+          type: 'storage.paintCommit',
+          requestId: `request-${drawingId}`,
+          payload: {
+            action: 'save',
+            id: drawingId,
+            existing: false,
+            expectedRevision: null,
+            value: { version: 3, strokes: [] },
+          },
+        },
+        manifest,
+      );
+    }, id);
+  const ids = ['00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000012'];
+  await Promise.all([save(first, ids[0]!), save(second, ids[1]!)]);
+  const stored = await first.evaluate(async (path) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${path}/packages/storage/src/index.ts`);
+    const prefix = 'paint-two-tabs:aprincar.paint-free:';
+    const index = (await db.gameState.get(`${prefix}paint:index`)).value.ids;
+    const drawings = await Promise.all(index.map((id: string) => db.gameState.get(`${prefix}paint:${id}`)));
+    return { index, complete: drawings.every(Boolean) };
+  }, root);
+  expect(stored.complete).toBe(true);
+  expect(new Set(stored.index)).toEqual(new Set(ids));
+  await Promise.all([first.close(), second.close()]);
+});
