@@ -1,0 +1,22 @@
+# Laboratório de Matemática e Lógica — rascunho 11–14
+
+**Conteúdo interno, sem revisão pedagógica.** O protótipo não integra catálogo, App, build, progresso ou recompensas. Nenhuma habilidade da BNCC foi validada, e os anos indicados são propostas para debate, não afirmações sobre prontidão. Os dados e contextos são inteiramente fictícios; pontos não são dinheiro e não há compra, coleta de dados pessoais, ranking ou competição.
+
+O módulo contém 12 conjuntos fixos, três tipos para cada ano proposto do 6º ao 9º: reserva percentual de pontos fictícios, módulos proporcionais e igualdade algébrica. Cada situação aceita duas estratégias estruturadas e uma resposta construída. O avaliador separa erro verificável de processo, erro de resultado e entrada inconclusiva. Uma explicação aberta ou estratégia diferente das duas modeladas não é julgada automaticamente e deve permanecer disponível para revisão por pessoa.
+
+Execute localmente:
+
+```sh
+node --test docs/product/drafts/laboratorio-matematica-logica/desafios.test.mjs
+```
+
+A lista exportada por `situacoes` contém enunciado, dados sintéticos, tipo, ano **proposto** e estado `pendente`. `avaliar(id, tentativa)` recebe a estratégia e os passos estruturados usados nos testes e retorna `etapa`, `resposta` (`true`, `false` ou `null`) e mensagem. O valor `null` significa que o protótipo não pode avaliar a entrada; não é nota nem diagnóstico. A API não armazena nem transmite informação e não avalia código ou texto livre.
+
+O teste cobre as duas estratégias de cada conjunto, processos e resultados incorretos, valores inválidos, incompletos e desconhecidos. As situações usam inteiros controlados; isso não cobre todas as representações corretas, estratégias abertas ou a diversidade de raciocínio. Um teste automático não estabelece adequação por ano, habilidade curricular, acessibilidade ou validade pedagógica.
+
+## O que falta antes de oferecer às pessoas
+
+- Revisão independente por docente dos anos finais: texto, solução, alternativas, progressão, ambiguidade, linguagem, acessibilidade e relações curriculares; registrar autoria, revisor distinto, data, versão/hash e decisões. Nenhuma aprovação está registrada.
+- Múltiplas variantes de cada tipo e dificuldade por ano; frações/decimais, programação desplugada e geometria dinâmica estão ausentes. Este recorte não satisfaz a etapa 43 nem o escopo integral 11–14.
+- Interface DOM/2D adequada, teclado e tecnologias assistivas, execução offline no App, testes de dispositivos e feedback revisado; uma resposta não modelada deve poder ser explicada fora do avaliador.
+- Integração com trilhas, versionamento, privacidade e testes de regressão após revisão. Não ativar o catálogo infantil antes dos gates aplicáveis.
