@@ -3876,6 +3876,16 @@ a {
   color: var(--ap-navy);
   font-weight: 700;
 }
+.parent-skills-preview-head {
+  flex-wrap: wrap;
+}
+.parent-skills-preview-head > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.parent-skills-preview-head > button {
+  flex: 0 0 auto;
+}
 .approved-parent-page .mantine-Button-root {
   font-family: 'Poppins', Inter, system-ui, sans-serif;
   border-radius: 14px;

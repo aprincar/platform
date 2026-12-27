@@ -334,7 +334,7 @@ export function Parent() {
 
               {/* Observed skills list preview */}
               <div className="parent-card approved-parent-card">
-                <div className="section-head" style={{ marginBottom: 12 }}>
+                <div className="section-head parent-skills-preview-head" style={{ marginBottom: 12 }}>
                   <div>
                     <h3 style={{ margin: 0 }}>Habilidades Observadas Recentemente</h3>
                     <p>Evidências geradas organicamente através da manipulação e descoberta.</p>
