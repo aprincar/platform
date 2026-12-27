@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -59,6 +60,7 @@ function fixture(slug, reply) {
   scene.add = surface;
   scene.roundGroup = surface;
   scene.input = surface;
+  scene.events = new EventEmitter();
   scene.statusText = scene.promptText = scene.levelText = scene.starText = surface;
   scene.layout = {
     stage: { left: 0, top: 0, bottom: 600, width: 360, centerX: 180 },

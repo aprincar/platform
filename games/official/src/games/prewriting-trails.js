@@ -13,13 +13,14 @@
 
   class PrewritingTrailsScene extends window.AprincarBaseScene {
     nextRound() {
+      if (this.trailPointerUp) this.detachTrailListeners();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
       const entries = Object.keys(PATHS);
       const key = entries[(this.level - 1) % entries.length];
       const paths = PATHS[key];
       const layout = this.layout;
-      const { drawingBounds, actions } = TRACE.writingLayout(layout);
+      const { drawingBounds, actions } = TRACE.writingLayout(layout, false, true);
       this.challenge = {
         answer: key,
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
@@ -55,7 +56,6 @@
         layout.portrait ? 14 : 12
       );
       this.roundGroup.add([background, guide]);
-      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'comece');
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -68,6 +68,8 @@
 
       const ink = this.add.graphics();
       this.roundGroup.add([zone, ink]);
+      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'comece');
+
       this.target(
         'prewriting-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -80,9 +82,26 @@
       this.strokes = [];
       let current = null;
       let previous = null;
+      let pointerId = null;
+      const redrawInk = () => {
+        ink.clear();
+        ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
+        for (const stroke of this.strokes) {
+          for (let index = 1; index < stroke.length; index += 1) {
+            const a = stroke[index - 1], b = stroke[index];
+            ink.lineBetween(
+              drawingBounds.left + a.x * drawingBounds.width,
+              drawingBounds.top + a.y * drawingBounds.height,
+              drawingBounds.left + b.x * drawingBounds.width,
+              drawingBounds.top + b.y * drawingBounds.height
+            );
+          }
+        }
+      };
 
       zone.on('pointerdown', (pointer) => {
-        if (this.locked) return;
+        if (this.locked || current) return;
+        pointerId = pointer.id;
         caption?.setVisible(false);
         current = [];
         previous = { x: pointer.x, y: pointer.y };
@@ -92,22 +111,42 @@
       });
 
       zone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || !current || !previous) return;
+        if (this.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
         TRACE.appendPoint(current, TRACE.normalizePoint(pointer, drawingBounds));
         ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
         ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
         previous = { x: pointer.x, y: pointer.y };
       });
 
-      this.input.on('pointerup', () => {
-        if (!this.locked && current?.length >= 2) {
+      const finishStroke = (pointer, outside) => {
+        if (!current || pointer.id !== pointerId) return;
+        const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
+          pointer.x > layout.width || pointer.y > layout.height;
+        if (cancelled) {
+          this.strokes = this.strokes.filter(stroke => stroke !== current);
+          redrawInk();
+          if (!this.strokes.length) caption?.setVisible(true);
+          this.statusText.setText('Continue o desenho.');
+        } else if (!this.locked && current.length >= 2) {
           this.statusText.setText('Traço registrado. Toque em Conferir.');
           this.gameFeedback?.removeAttribute('data-result');
         }
         current = null;
         previous = null;
+        pointerId = null;
         this.updateState({ strokeCount: this.strokes.length, inputReady: !this.locked });
-      });
+      };
+      this.trailPointerUp = pointer => finishStroke(pointer, false);
+      this.trailPointerUpOutside = pointer => finishStroke(pointer, true);
+      this.input.on('pointerup', this.trailPointerUp);
+      this.input.on('pointerupoutside', this.trailPointerUpOutside);
+      if (!this.trailCleanupRegistered) {
+        this.trailCleanupRegistered = true;
+        this.events.once('shutdown', () => {
+          this.detachTrailListeners();
+          this.trailCleanupRegistered = false;
+        });
+      }
 
       const [clearAction, checkAction] = actions;
       const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
@@ -121,7 +160,7 @@
         ink.clear();
         caption?.setVisible(true);
         this.strokes = [];
-        current = null; previous = null;
+        current = null; previous = null; pointerId = null;
         this.statusText.setText('');
         this.gameFeedback?.removeAttribute('data-result');
         this.updateState({ strokeCount: 0, lastGesture: 'clear' });
@@ -160,6 +199,11 @@
         strokeCount: 0,
         inputReady: true
       };
+    }
+
+    detachTrailListeners() {
+      this.input.off('pointerup', this.trailPointerUp);
+      this.input.off('pointerupoutside', this.trailPointerUpOutside);
     }
   }
 

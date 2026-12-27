@@ -50,13 +50,12 @@ async function tap(page: Page, frame: Frame, value: string, touch: boolean) {
   );
 }
 
-async function expectNextLevel(frame: Frame, phase: number) {
-  if (phase % 3 === 0) {
-    const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
-  }
-  await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
+async function continueAfterNaturalPause(frame: Frame, phase: number) {
+  if (phase % 3 !== 0) return;
+  const dialog = frame.getByRole('dialog', { name: 'Vamos parar por aqui?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sair da brincadeira' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
 }
 
 test('a child can write A in three separate strokes and retry without carrying old ink', async ({
@@ -179,7 +178,8 @@ test('a child can write A in three separate strokes and retry without carrying o
         touch,
       );
     await tap(page, frame, 'Conferir', touch);
-    await expectNextLevel(frame, phase);
+    await continueAfterNaturalPause(frame, phase);
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
   }
 });
 
@@ -192,7 +192,7 @@ for (const game of [
     game[1] + ' follows the visible guide on the small and horizontal screen',
     async ({ page, browserName }) => {
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Teste', 6);
+      await completeOnboarding(page, 'Teste', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
       const { frame } = await openGame(page, game[0]!, game[1]!);
       test.setTimeout(180000);
       for (let phase = 1; phase <= Number(game[2]); phase++) {
@@ -219,7 +219,8 @@ for (const game of [
         if (phase === 1) await page.screenshot({ path: test.info().outputPath('trace.png'), scale: 'css' });
         await tap(page, frame, 'Conferir', touch);
         await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
-        await expectNextLevel(frame, phase);
+        await continueAfterNaturalPause(frame, phase);
+        await expect.poll(async () => (await getGameState(frame)).level).toBe(phase + 1);
       }
     },
   );
@@ -589,7 +590,7 @@ for (const game of [
     async ({ page, browserName }) => {
       test.setTimeout(120000);
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Traçado', 6);
+      await completeOnboarding(page, 'Traçado', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
       const { frame } = await openGame(page, game[0], game[1]);
       await waitForGameInput(frame);
       const status = frame.getByRole('status');
