@@ -74,5 +74,27 @@ Reconciliar HEAD, status e origin/develop antes de cada rodada. Retomar a primei
 - Ambiente Ubuntu 26.04.1, Node 22.17.0, npm 10.9.2. `npm ci` concluiu com 627 pacotes e zero vulnerabilidades relatadas.
 - Commits locais `cd40d34` (filtro etário no recomendador) e `331dafa` (regressões de traçado). O filtro ainda não cobre todas as rotas. O avaliador exige corpus e revisão pedagógica.
 - Testes focados após os commits: 20/20 passaram. Lint e typecheck passaram durante alterações concorrentes e devem ser repetidos no candidato final.
-- Infraestrutura de testes em edição não commitada. Instalação Playwright em andamento. A baseline completa ainda não foi executada.
+- Infraestrutura de testes commitada em `f6ce632`. Chromium e WebKit foram baixados. A baseline completa ainda não foi executada.
 - Próxima ação: concluir instalação e validar engines, revisar as alterações de infraestrutura, executar baseline e continuar as etapas 01–09.
+
+## Retomada do ambiente
+
+- `origin/develop` permanece em `d109e0d`; checkout limpo no início da rodada e quatro commits locais à frente.
+- Chromium 1255 falhou ao iniciar com sandbox. Chrome 159.0.8154.112 do sistema iniciou com sandbox.
+- WebKit 2388 iniciou com bibliotecas Ubuntu extraídas em `test-results/audit/browser-deps/root`. O wrapper exige `LD_PRELOAD` para libevent, libhidapi e libmanette além de `LD_LIBRARY_PATH`. A instalação global não foi realizada.
+- Os resultados da homologação isolada devem identificar o commit `f6ce632`, não o candidato posterior.
+
+## Rastreabilidade inicial
+
+| Etapas | Issues existentes                                     |
+| ------ | ----------------------------------------------------- |
+| 01–09  | #56, #59, #64, #70, #72, #78, #81, #83 e PRs #102–109 |
+| 10–20  | #60, #63, #72–74, #79–81, #83, #95–96                 |
+| 21–34  | #61–62, #74–77                                        |
+| 35–38  | #74, #96–100                                          |
+| 39–45  | #56, #63, #79–81, #95                                 |
+| 46–50  | #59–60, #62, #70, #73, #78, #81, #83                  |
+| 51–54  | #63–64, #70, #80, #82–85                              |
+| 55–56  | #56, #60–61, #84                                      |
+
+Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos. O canal de reporte privado de vulnerabilidades está desativado; sua ativação depende de gestão do repositório.
