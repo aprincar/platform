@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { silhouettes } from './spatial-framing';
 import { completeOnboarding, openGame, waitForGameInput } from './helpers';
 
 test('manual rotation leaves the inspected orientation still, with no idle rendering', async ({
@@ -44,6 +45,35 @@ test('manual rotation leaves the inspected orientation still, with no idle rende
     { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(size);
+    await expect(control).toBeFocused();
+    await expect
+      .poll(() =>
+        frame.evaluate(() => {
+          const view = (window as any).__APRINCAR_GAME_STATE__.viewport;
+          return Math.max(Math.abs(view.width - innerWidth), Math.abs(view.height - innerHeight));
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    // The HTML outline is a separate connected component over the canvas.
+    // Verify its placement and preserve it in the screenshot, then measure
+    // the three underlying solids without including the ring as a fourth.
+    const shape = await control.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2, ring: getComputedStyle(el).outlineWidth };
+    });
+    expect(parseFloat(shape.ring)).toBeGreaterThan(0);
+    await control.evaluate((el: HTMLElement) => el.blur());
+    const rendered = await silhouettes(page, frame);
+    expect(rendered.boxes).toHaveLength(3);
+    const target = await frame.evaluate(() => (window as any).__APRINCAR_GAME_STATE__.targets[0]);
+    expect(Math.abs(shape.x - target.x)).toBeLessThan(2);
+    expect(Math.abs(shape.y - target.y)).toBeLessThan(2);
+    expect(
+      rendered.boxes.some(
+        (b) => b.x <= target.x && target.x < b.right && b.y <= target.y && target.y < b.bottom,
+      ),
+    ).toBe(true);
+    await control.focus();
     await expect(control).toBeFocused();
     await page.screenshot({ path: info.outputPath('solids-' + size.width + '.png') });
   }
