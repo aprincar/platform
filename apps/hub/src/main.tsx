@@ -5,7 +5,7 @@ import './styles.css';
 import { Badge, Group, MantineProvider, Text, TextInput } from '@mantine/core';
 import { Search } from 'lucide-react';
 import { AprincarMascot, Brand, TrustBadge } from '@aprincar/ui';
-import { mergeRegistries } from '@aprincar/extension-registry';
+import { loadHubCatalog } from '@aprincar/extension-registry';
 function artwork(e: any) {
   if (e.id.includes('3d')) return '🪐';
   if (e.id.includes('memory')) return '🦕🦊';
@@ -29,24 +29,17 @@ function Hub() {
     [q, setQ] = useState(''),
     [filter, setFilter] = useState('all');
   useEffect(() => {
-    (async () => {
-      const urls = [
-        `${import.meta.env.BASE_URL}registry.json`,
-        ...String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
-          .split(',')
-          .map((x) => x.trim())
-          .filter(Boolean),
-      ];
-      const registries: any[][] = [];
-      for (const url of urls) {
-        try {
-          const r = await fetch(url);
-          if (!r.ok) continue;
-          registries.push(await r.json());
-        } catch {}
-      }
-      setRegistry(mergeRegistries(...registries));
-    })();
+    const controller = new AbortController();
+    const additionalUrls = String(import.meta.env.VITE_APRINCAR_REGISTRY_URLS ?? '')
+      .split(',')
+      .map((url) => url.trim())
+      .filter(Boolean);
+    void loadHubCatalog(import.meta.env.BASE_URL + 'registry.json', additionalUrls, controller.signal).then(
+      (entries) => {
+        if (!controller.signal.aborted) setRegistry(entries);
+      },
+    );
+    return () => controller.abort();
   }, []);
   const list = useMemo(
     () =>

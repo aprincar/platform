@@ -56,3 +56,9 @@ Os hashes conferem integridade local. O hash do navegador cobre o arquivo indica
 O campo `steps[].relatedChecks` aponta para as entradas correspondentes em `checks`. Cada entrada com comprovante traz revisão, código de saída, caminho do artefato e SHA-256. Verifique se o campo `proof` corresponde a `candidate`. O arquivo `manual-exit` pode registrar `journeys-build`, `journeys`, `scale-chrome`, `scale-webkit`, `voices` e `soak`, um par de nome e código de saída por linha. Guarde os logs originais, o SHA em `sha` e a revisão do ensaio de voz em `audio-sha`. A simulação de incidente usa `incident-exit` e `incident.json`.
 
 O vínculo serve para localizar os testes pertinentes. O aceite de cada etapa continua dependendo do critério no plano e das verificações externas aplicáveis. As listas vazias das etapas 52 e 56 reservam o piloto consentido e a revisão após o GO. Nenhum recibo local substitui essas atividades.
+
+### Matriz complementar de telas
+
+Após `npm run build`, use `npx playwright test -c validation/viewports/playwright.config.ts`. A matriz contém 135 casos por motor, com contexto novo por jogo e dimensão. Observe as capturas da entrada, progresso, contagem anunciada e saída e os anexos de origens de rede observadas. A inspeção visual é humana ou assistida e precisa ser registrada separadamente. O teste observa requisições expostas ao Playwright e não substitui auditoria de rede no dispositivo. A matriz tampouco substitui as provas de cada mecânica na suíte principal.
+
+Para registrar cada motor em uma árvore limpa do SHA indicado por `sha`, use `--project chromium` e `--project webkit`, com diretórios externos distintos em `--output`. Salve os logs em `view-chromium.log` e `view-webkit.log`, com uma linha por motor em `view-exit`, nome sem extensão e código de saída. Não misture campanhas ou revisões.

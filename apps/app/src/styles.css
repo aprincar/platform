@@ -4983,6 +4983,21 @@ a {
     margin-bottom: 0;
   }
 }
+/* Keep the first field and step indicator together before the keyboard opens. */
+@media (orientation: landscape) and (max-height: 430px) and (max-width: 900px) {
+  .onboarding-form[data-step='0'] .onboarding-step-panel {
+    justify-content: flex-start;
+  }
+  .onboarding-form[data-step='0'] .approved-onboarding-mobile-hero {
+    display: none;
+  }
+  .onboarding-form[data-step='0'] .approved-onboarding-logo {
+    margin-bottom: 0;
+  }
+  .onboarding-form[data-step='0'] .onboarding-mobile-brand {
+    margin-bottom: 8px;
+  }
+}
 @media (max-width: 430px) {
   .approved-onboarding-mobile-hero {
     min-height: 132px;

@@ -45,6 +45,7 @@ if (process.argv[2]) {
       'sha',
       'ci core unit types lint format audit sbom release boundaries snapshot official build pwa native dryrun rollback zip review cf-e2e rollback-chromium rollback-webkit restart performance contracts vitals',
     ],
+    ['view-exit', 'sha', 'view-chromium view-webkit'],
     ['incident-exit', 'sha', 'incident'],
     ['manual-exit', 'sha', 'journeys-build journeys soak scale-chrome scale-webkit'],
     ['manual-exit', 'audio-sha', 'voices'],

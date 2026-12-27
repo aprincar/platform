@@ -24,3 +24,12 @@ test('a check never replaces a review or a missing run', () => {
   assert.ok(!relatedChecks(35).includes('voices'));
   assert.ok(!relatedChecks(52).length);
 });
+
+test('viewport runs remain distinct from the main E2E suite', () => {
+  for (const stage of [4, 17, 20, 21, 34, 49, 50]) {
+    for (const browser of ['chromium', 'webkit']) {
+      assert.ok(relatedChecks(stage).includes('view-' + browser));
+    }
+  }
+  assert.ok(!relatedChecks(52).length);
+});
