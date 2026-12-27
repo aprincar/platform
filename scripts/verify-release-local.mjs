@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { writeLocalReleaseEvidence } from './release-evidence.mjs';
 
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error('Run npm run release:verify-local');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sha = git('rev-parse', 'HEAD');
-const output = 'dist/local-release-verification.json';
-fs.rmSync(output, { force: true });
 if (git('status', '--porcelain', '--untracked-files=all')) {
   throw new Error('Use a clean checkout of the release commit');
 }
@@ -19,7 +18,7 @@ const steps = [
   [npm, 'ci'],
   [npm, 'exec', '--', 'playwright', 'install', 'chromium'],
   [npm, 'run', 'test'],
-  ['--test', 'scripts/verify-published-site.test.mjs'],
+  ['--test', 'scripts/verify-published-site.test.mjs', 'scripts/verify-release-evidence.test.mjs'],
   [npm, 'run', 'typecheck'],
   [npm, 'run', 'verify:release-version'],
   [npm, 'run', 'lint'],
@@ -59,6 +58,5 @@ const report = {
   steps: results,
   exclusions: ['CodeQL', 'manual device and pedagogical approval', 'remote deployment'],
 };
-fs.mkdirSync('dist', { recursive: true });
-fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
+const output = writeLocalReleaseEvidence('dist/local-release-verification', report);
 console.log('Local verification evidence: ' + output);
