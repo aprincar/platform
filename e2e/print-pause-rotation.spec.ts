@@ -89,7 +89,7 @@ for (const [id, title, kind] of [
       test.setTimeout(180000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await completeOnboarding(page, 'Teste');
+      await completeOnboarding(page, 'Teste', kind === 'cursive' ? 6 : undefined);
       if (kind === 'cursive') await allowCursivePractice(page);
       const { frame, iframe } = await openGame(page, id, title);
       await completeThree(page, frame, browserName);
