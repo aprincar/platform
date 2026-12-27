@@ -19,16 +19,28 @@ test('pattern explains the repeating unit after errors', async ({ page }) => {
       () =>
         (
           window.__APRINCAR_GAME_STATE__ as unknown as {
-            patternGeometry: { startX: number; carWidth: number; gap: number; sequenceLength: number };
+            patternGeometry: {
+              startX: number;
+              carWidth: number;
+              gap: number;
+              sequenceLength: number;
+              positions: number[];
+              missingIndex: number;
+            };
           }
         ).patternGeometry,
     );
     const slot = s.targets.find((t) => t.kind === 'drop-zone')!;
-    const lastEdge =
-      geometry.startX +
-      (geometry.sequenceLength - 1) * (geometry.carWidth + geometry.gap) +
-      geometry.carWidth / 2;
-    expect(slot.x! - slot.w! / 2 - lastEdge).toBeGreaterThanOrEqual(3.99);
+    for (let index = 0; index < geometry.positions.length; index++) {
+      if (index === geometry.missingIndex) continue;
+      const center = geometry.positions[index]!;
+      const wagonLeft = center - geometry.carWidth / 2;
+      const wagonRight = center + geometry.carWidth / 2;
+      expect(wagonRight <= slot.x! - slot.w! / 2 + 0.01 || wagonLeft >= slot.x! + slot.w! / 2 - 0.01).toBe(
+        true,
+      );
+    }
+    expect(slot.x! - slot.w! / 2).toBeGreaterThanOrEqual(0);
     expect(slot.x! + slot.w! / 2).toBeLessThanOrEqual(s.viewport!.width + 1);
     const hud = await frame.evaluate(() => ({
       footer: document.querySelector('.aprincar-game-feedback-area')!.getBoundingClientRect().top,

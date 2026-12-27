@@ -17,7 +17,7 @@ const prompts = {
   'fruit-basket': basket,
   'block-tower': Array.from({length:10},(_,index)=>`Toque ou arraste ${index+1} ${index===0?'bloco':'blocos'} para a torre`),
   'color-match': ['Roxo','Vermelho','Amarelo','Verde','Azul'].map(color=>`Leve a peça até a cor ${color}`),
-  'pattern-play': ['Qual peça continua o padrão?'],
+  'pattern-play': ['Qual peça continua o padrão?', 'Qual peça falta no padrão?'],
   'letter-hunt': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`Encontre a letra ${letter}`),
   'write-a': lettersFor('write-a').map(letter=>`Desenhe a letra ${letter}`),
   'paint-free': ['Crie do seu jeito — solte a imaginação!'],

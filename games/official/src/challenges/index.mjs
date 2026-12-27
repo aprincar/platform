@@ -133,12 +133,16 @@ export function generatePatternChallenge({ rng = Math.random, seed = Date.now(),
   const patternLength = level < 5 ? 2 : 3;
   const motif = tokens.slice(0, patternLength);
   const visible = Math.min(8, Math.max(patternLength * 2, 5 + Math.floor(level / 3)));
-  const sequence = Array.from({ length: visible }, (_, i) => motif[i % motif.length]);
-  const answer = motif[visible % motif.length];
+  // Keep the opening repetition visible. Alternate an internal gap with a
+  // final gap, varying the internal position while keeping the task solvable.
+  const missingIndex = level % 2 === 0 ? int(rng, patternLength, visible - 1) : visible;
+  const answer = motif[missingIndex % motif.length];
+  const sequence = Array.from({ length: visible + 1 }, (_, i) => motif[i % motif.length]);
+  sequence.splice(missingIndex, 1);
   const optionCount = Math.min(4, Math.max(2, patternLength));
   const distractors = tokens.filter((x) => x !== answer).slice(0, optionCount - 1);
   return {
-    type: 'pattern', seed, level, motif, sequence, answer,
+    type: 'pattern', seed, level, motif, sequence, missingIndex, answer,
     options: shuffle(rng, [answer, ...distractors]),
     difficulty: Math.min(1, 0.2 + level * 0.04),
   };

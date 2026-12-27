@@ -174,3 +174,21 @@ test('memory starts with two pairs and reaches ten without duplicate cards', () 
   }
   assert.equal(generateMemoryChallenge({ rng: createSeededRandom(100), seed: 100, level: 100 }).pairs, 10);
 });
+
+test('pattern challenges alternate final and internal gaps without losing the repeating rule', () => {
+  const positions = new Set();
+  const internalPositions = new Set();
+  for (let level = 1; level <= 18; level++) {
+    fuzz(100, (rng, seed) => generatePatternChallenge({ rng, seed, level }), (c) => {
+      assert.ok(Number.isInteger(c.missingIndex));
+      assert.ok(c.missingIndex >= c.motif.length && c.missingIndex <= c.sequence.length);
+      const full = [...c.sequence];
+      full.splice(c.missingIndex, 0, c.answer);
+      full.forEach((token, index) => assert.equal(token, c.motif[index % c.motif.length]));
+      positions.add(c.missingIndex === c.sequence.length ? 'final' : 'internal');
+      if (c.missingIndex < c.sequence.length) internalPositions.add(c.missingIndex);
+    });
+  }
+  assert.deepEqual([...positions].sort(), ['final', 'internal']);
+  assert.ok(internalPositions.size >= 2);
+});
