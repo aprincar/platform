@@ -21,6 +21,7 @@ export function Play() {
     gameId,
     entry?.version,
     entry?.integrity,
+    entry?.manifestIntegrity,
     entry?.trust,
   ]);
   return <PlayRuntime key={identity} />;
@@ -116,7 +117,15 @@ function PlayRuntime() {
     return () => {
       active = false;
     };
-  }, [entry?.id, entry?.version, entry?.integrity, profile?.id, profile?.age, retry]);
+  }, [
+    entry?.id,
+    entry?.version,
+    entry?.integrity,
+    entry?.manifestIntegrity,
+    profile?.id,
+    profile?.age,
+    retry,
+  ]);
 
   const services = useMemo(() => {
     if (!profile || !entry || !isAgeEligible(entry, profile.age)) return null;

@@ -29,6 +29,9 @@ export function verifyCloudflarePackage(directory, sha) {
       throw new Error('Game hash mismatch: ' + entry.id);
     }
     const manifest = JSON.parse(read(entry.manifestUrl.slice(1)));
+    if (digest(JSON.stringify(manifest)) !== entry.manifestIntegrity) {
+      throw new Error('Manifest hash mismatch: ' + entry.id);
+    }
     const same = (a, b) =>
       Array.isArray(a) &&
       Array.isArray(b) &&

@@ -268,7 +268,7 @@ export function GameCard({ entry, compact = false }: { entry: RegistryEntry; com
     return () => {
       active = false;
     };
-  }, [entry.id, entry.version, entry.integrity]);
+  }, [entry.id, entry.version, entry.integrity, entry.manifestIntegrity]);
   const family = familyForGame(entry.id);
   const primarySkill = entry.skills[0] ? getSkill(entry.skills[0]) : undefined;
   const name = entry.name['pt-BR'] ?? entry.id.split('.').at(-1)?.replaceAll('-', ' ');

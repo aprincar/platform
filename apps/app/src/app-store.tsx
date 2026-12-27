@@ -115,7 +115,7 @@ const isOfflineReady = async (entry: RegistryEntry) => {
   if (entry.trust !== 'official' || !navigator.onLine) return false;
   const key = manager.key(entry);
   if (!(await extensionCacheAdapter.get(key))) return false;
-  const identity = key + ':' + entry.integrity;
+  const identity = key + ':' + entry.integrity + ':' + (entry.manifestIntegrity ?? 'legacy');
   const pending = refreshAttempts.get(identity);
   if (pending) return pending;
   const update = refreshQueue

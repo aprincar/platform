@@ -44,6 +44,12 @@ export class ExtensionManager {
     const validation = validateExtensionManifest(cached.manifest);
     if (!validation.ok || !validation.manifest || !matchesRegistry(validation.manifest, entry)) return null;
     if (typeof cached.html !== 'string' || hasRemoteCode(cached.html)) return null;
+    if (
+      entry.manifestIntegrity !== undefined &&
+      (!/^[a-f0-9]{64}$/.test(entry.manifestIntegrity) ||
+        (await sha256(JSON.stringify(cached.manifest))) !== entry.manifestIntegrity)
+    )
+      return null;
     if (!/^[a-f0-9]{64}$/.test(entry.integrity) || (await sha256(cached.html)) !== entry.integrity)
       return null;
     return { ...cached, source: 'cache' };
@@ -75,6 +81,7 @@ export class ExtensionManager {
     const identity = JSON.stringify([
       key,
       entry.integrity,
+      entry.manifestIntegrity,
       entry.publisher,
       entry.skills,
       entry.secondarySkills ?? [],
@@ -104,6 +111,12 @@ export class ExtensionManager {
     ]);
     if (!manifestResponse.ok || !htmlResponse.ok) throw new Error(`Unable to fetch extension ${key}`);
     const manifestRaw = await manifestResponse.json();
+    if (
+      entry.manifestIntegrity !== undefined &&
+      (!/^[a-f0-9]{64}$/.test(entry.manifestIntegrity) ||
+        (await sha256(JSON.stringify(manifestRaw))) !== entry.manifestIntegrity)
+    )
+      throw new Error('Manifest integrity mismatch');
     const validation = validateExtensionManifest(manifestRaw);
     if (!validation.ok || !validation.manifest)
       throw new Error(`Invalid extension manifest: ${validation.errors.join('; ')}`);

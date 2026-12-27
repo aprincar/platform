@@ -260,3 +260,56 @@ test('a failed update preserves the old downloaded bytes and rejects invalid int
   assert.equal((await cache.get(key))?.html, oldHtml);
   assert.equal(await manager.cached(registration), null);
 });
+
+test('manifest digest rejects metadata tampering even when HTML and skills match', async () => {
+  const html = '<h1>Verified</h1>';
+  const registration = { ...(await entry(html)), manifestIntegrity: await sha256(JSON.stringify(manifest)) };
+  const tampered = { ...manifest, optionalPermissions: ['network'] };
+  const cache = new MemoryCache();
+  await cache.put('aprincar.demo@1.0.0', { manifest: tampered, html, source: 'cache' });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => ({ ok: true, text: async () => html, json: async () => tampered }),
+  });
+  assert.equal(await manager.cached(registration), null);
+  await assert.rejects(manager.resolve(registration), /manifest integrity/i);
+  assert.deepEqual((await cache.get('aprincar.demo@1.0.0')).manifest, tampered);
+});
+
+test('manifest-only updates invalidate a prepared cache without discarding prior bytes on failure', async () => {
+  const html = '<h1>Same bytes</h1>';
+  const updated = { ...manifest, optionalPermissions: ['fullscreen'] };
+  const oldRegistration = {
+    ...(await entry(html)),
+    manifestIntegrity: await sha256(JSON.stringify(manifest)),
+  };
+  const newRegistration = { ...oldRegistration, manifestIntegrity: await sha256(JSON.stringify(updated)) };
+  const cache = new MemoryCache();
+  await cache.put('aprincar.demo@1.0.0', { manifest, html, source: 'cache' });
+  let online = false;
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      if (!online) throw new Error('offline');
+      return { ok: true, text: async () => html, json: async () => updated };
+    },
+  });
+  assert.ok(await manager.cached(oldRegistration));
+  assert.equal(await manager.cached(newRegistration), null);
+  await assert.rejects(manager.refreshPreviouslyCached(newRegistration), /offline/);
+  assert.ok(await manager.cached(oldRegistration));
+  online = true;
+  assert.deepEqual((await manager.refreshPreviouslyCached(newRegistration))?.manifest, updated);
+  assert.ok(await manager.cached(newRegistration));
+});
+
+test('verified new catalog can reuse an unchanged legacy offline cache without downloading', async () => {
+  const html = '<h1>Legacy</h1>';
+  const registration = { ...(await entry(html)), manifestIntegrity: await sha256(JSON.stringify(manifest)) };
+  const cache = new MemoryCache();
+  await cache.put('aprincar.demo@1.0.0', { manifest, html, source: 'cache' });
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      throw new Error('offline');
+    },
+  });
+  assert.equal((await manager.resolve(registration)).source, 'cache');
+});

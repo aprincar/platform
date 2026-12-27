@@ -59,6 +59,7 @@ export interface RegistryEntry {
   manifestUrl: string;
   entryUrl: string;
   integrity: string;
+  manifestIntegrity?: string;
   tags?: string[];
 }
 

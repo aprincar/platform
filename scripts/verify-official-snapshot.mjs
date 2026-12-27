@@ -53,6 +53,11 @@ for (let index = 0; index < surfaces.length; index += 1) {
     const actual = sha(path.join(dir, 'game.html'));
     const integrity = json(path.join(dir, 'integrity.json'));
     const manifest = json(path.join(dir, 'manifest.json'));
+    const manifestHash = crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
+    if (entry.manifestIntegrity !== manifestHash)
+      errors.push(`${entry.id}: registry manifest integrity mismatch`);
+    if (integrity.manifestSha256 !== manifestHash)
+      errors.push(`${entry.id}: integrity.json manifest mismatch`);
     if (entry.integrity !== actual) errors.push(`${entry.id}: registry integrity does not match game.html`);
     if (integrity.sha256 !== actual) errors.push(`${entry.id}: integrity.json does not match game.html`);
     if (manifest.id !== entry.id || manifest.version !== entry.version)

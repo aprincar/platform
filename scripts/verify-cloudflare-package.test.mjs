@@ -37,6 +37,7 @@ test('native package verifies matching catalog, manifests and bytes before any u
         manifestUrl: '/extensions/' + game.slug + '/manifest.json',
         entryUrl: '/extensions/' + game.slug + '/game.html',
         integrity: createHash('sha256').update(html).digest('hex'),
+        manifestIntegrity: createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),
       };
     });
     write('production-sha.txt', sha);
@@ -50,7 +51,7 @@ test('native package verifies matching catalog, manifests and bytes before any u
     assert.throws(() => verifyCloudflarePackage(directory, sha), /drift/);
     write('hub/registry.json', registry);
     write(entries[0].manifestUrl.slice(1), '{}');
-    assert.throws(() => verifyCloudflarePackage(directory, sha), /Manifest\/registry/);
+    assert.throws(() => verifyCloudflarePackage(directory, sha), /Manifest hash mismatch/);
     assert.doesNotThrow(() => verifyServedAsset(Buffer.from('same'), Buffer.from('same')));
     assert.throws(() => verifyServedAsset(Buffer.from('different'), Buffer.from('same')), /differs/);
   } finally {

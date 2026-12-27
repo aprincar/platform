@@ -25,6 +25,7 @@ for (const slug of fs.readdirSync(gamesDirectory)) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
   const html = fs.readFileSync(path.join(directory, 'game.html'), 'utf8');
   const integrity = crypto.createHash('sha256').update(html).digest('hex');
+  const manifestIntegrity = crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
   const target = path.join(outputDirectory, 'extensions', slug);
   const gameConfig = bySlug.get(slug);
   if (!gameConfig || gameConfig.id !== manifest.id) throw new Error('Unapproved official directory: ' + slug);
@@ -34,7 +35,7 @@ for (const slug of fs.readdirSync(gamesDirectory)) {
   fs.writeFileSync(path.join(target, 'game.html'), html);
   fs.writeFileSync(
     path.join(target, 'integrity.json'),
-    JSON.stringify({ algorithm: 'sha256', entry: 'game.html', sha256: integrity }, null, 2),
+    JSON.stringify({ algorithm: 'sha256', entry: 'game.html', sha256: integrity, manifestSha256: manifestIntegrity }, null, 2),
   );
 
   registry.push({
@@ -51,6 +52,7 @@ for (const slug of fs.readdirSync(gamesDirectory)) {
     manifestUrl: `${baseUrl}/extensions/${slug}/manifest.json`,
     entryUrl: `${baseUrl}/extensions/${slug}/game.html`,
     integrity,
+    manifestIntegrity,
     tags: manifest.contributes.interests ?? [],
     experience: manifest.experience,
   });

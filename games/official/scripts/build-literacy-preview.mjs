@@ -67,6 +67,7 @@ for (const config of literacyGames) {
     id: manifest.id, version: manifest.version, trust: 'experimental', publisher: manifest.publisher,
     name: manifest.name, description: manifest.description, objective: { 'pt-BR': config.objective },
     ageGuidance: manifest.contributes.ageGuidance, skills, integrity: createHash('sha256').update(game).digest('hex'),
+    manifestIntegrity: createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),
     entryUrl: slug + '/game.html', manifestUrl: slug + '/manifest.json',
   });
 }
