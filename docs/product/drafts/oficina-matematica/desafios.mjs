@@ -30,6 +30,15 @@ export const situacoes = Object.freeze([
 ]);
 
 const inteiro = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 10000;
+// Array.every ignora lacunas. Cada posição precisa ter uma quantidade informada.
+function listaCompleta(valores, quantidade) {
+  if (!Array.isArray(valores) || valores.length !== quantidade) return false;
+  for (let i = 0; i < quantidade; i++) {
+    if (!Object.hasOwn(valores, i) || !inteiro(valores[i])) return false;
+  }
+  return true;
+}
+
 const resultado = (etapa, resposta, dica) => ({ etapa, resposta, dica });
 const ok = () => resultado('concluida', true, 'A estratégia e o resultado combinam.');
 const malformado = () => resultado('entrada', null, 'Preencha os campos com números inteiros não negativos.');
@@ -58,8 +67,7 @@ export function avaliar(id, tentativa) {
         if (p.grupos !== 28)
           return processo('Confira quantos cartões há nas sete cestas antes de juntar os três separados.');
       } else if (s === 'somar-grupos') {
-        if (!Array.isArray(p.parcelas) || p.parcelas.length !== 7 || !p.parcelas.every(inteiro))
-          return malformado();
+        if (!listaCompleta(p.parcelas, 7)) return malformado();
         if (!p.parcelas.every((n) => n === 4))
           return processo('Cada uma das sete cestas tem quatro cartões.');
       } else return naoSuportado('Escolha uma das formas disponíveis para reunir os cartões das cestas.');
@@ -70,8 +78,7 @@ export function avaliar(id, tentativa) {
     case 'reparticao-equipes': {
       if (!inteiro(r)) return malformado();
       if (s === 'distribuir') {
-        if (!Array.isArray(p.equipes) || p.equipes.length !== 4 || !p.equipes.every(inteiro))
-          return malformado();
+        if (!listaCompleta(p.equipes, 4)) return malformado();
         if (!p.equipes.every((n) => n === 9))
           return processo(
             'Confira se as quatro equipes têm a mesma quantidade e se os 36 marcadores foram distribuídos.',
@@ -121,8 +128,7 @@ export function avaliar(id, tentativa) {
         if (p.diferenca !== 4)
           return processo('Compare números vizinhos para descobrir quanto foi acrescentado.');
       } else if (s === 'saltos') {
-        if (!Array.isArray(p.saltos) || p.saltos.length !== 3 || !p.saltos.every(inteiro))
-          return malformado();
+        if (!listaCompleta(p.saltos, 3)) return malformado();
         if (!p.saltos.every((n) => n === 4))
           return processo('Confira cada salto entre os números apresentados.');
       } else return naoSuportado('Escolha uma das formas disponíveis para explicar a sequência.');

@@ -136,3 +136,19 @@ test('frações positivas pequenas são aceitas exatamente quando equivalem a tr
     }
   }
 });
+
+test('listas sem etapas ou com uma posição ausente não aprovam o resultado isolado', () => {
+  for (const [id, estrategia, campo, tamanho, valor, resposta] of [
+    ['feira-colecoes', 'somar-grupos', 'parcelas', 7, 4, 31],
+    ['reparticao-equipes', 'distribuir', 'equipes', 4, 9, 9],
+    ['sequencia-constante', 'saltos', 'saltos', 3, 4, 21],
+  ]) {
+    const parcial = Array(tamanho).fill(valor);
+    delete parcial[1];
+    for (const lista of [new Array(tamanho), parcial]) {
+      const retorno = avaliar(id, { estrategia, passos: { [campo]: lista }, resposta });
+      assert.equal(retorno.etapa, 'entrada', id);
+      assert.equal(retorno.resposta, null, id);
+    }
+  }
+});
