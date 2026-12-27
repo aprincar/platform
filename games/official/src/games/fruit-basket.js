@@ -453,15 +453,16 @@
         let button = this.compactButtons.get(entry.key);
         if (!button) {
           button = document.createElement('button'); button.type = 'button';
-          button.style.cssText = 'position:fixed;z-index:5;opacity:0;pointer-events:none;';
-          button.addEventListener('focus', () => { button.style.opacity = '0.35'; });
+          button.style.cssText = 'position:fixed;z-index:5;opacity:0;pointer-events:none;background:transparent;border:0;outline:3px solid #14213f;outline-offset:-3px;';
+          button.addEventListener('focus', () => { button.style.opacity = '1'; });
           button.addEventListener('blur', () => { button.style.opacity = '0'; });
           button.addEventListener('click', () => button.activate());
           this.compactControls.append(button); this.compactButtons.set(entry.key, button);
         }
-        button.activate = entry.activate;
+        button.activate = () => { if (!entry.disabled) entry.activate(); };
         button.setAttribute('aria-label', entry.label);
-        button.disabled = !!entry.disabled;
+        if (entry.disabled) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
         button.style.left = `${canvas.left + (entry.x - entry.w / 2) * sx}px`;
         button.style.top = `${canvas.top + (entry.y - entry.h / 2) * sy}px`;
         button.style.width = `${entry.w * sx}px`; button.style.height = `${entry.h * sy}px`;
