@@ -630,6 +630,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - `431549c` permite submeter com Enter respostas estruturadas das jornadas internas 8–14 usando o mesmo verificador do botão e preservando rascunhos. Na integração passaram 4/4 testes Chromium/WebKit (`/projetos/kiver/aprincar-audit/gesture-integrado/keyboard-journey.log`); na cópia isolada, a regressão das cinco jornadas passou offline em nove tamanhos por motor (`/projetos/kiver/aprincar-audit/keyboard-submit/`). O conteúdo continua sem aprovação pedagógica e fora do catálogo. Etapas 41–44 IN_PROGRESS.
 
+- A partição `25/32` na revisão de produto `abeb2b9` passou 16/16 em Chromium, incluindo construção de padrões, arraste, teclado e ACK (`/projetos/kiver/aprincar-audit/color-intent-integrado/shard25.log`). É apenas uma partição; a suíte integral, aparelhos físicos e parecer continuam pendentes.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
