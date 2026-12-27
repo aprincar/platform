@@ -592,6 +592,8 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - A matriz PWA de `3f335ce` exibiu 14/14 PASS e os testes de rede 15/15 na cópia isolada. Um teste adicional de cópia a 390 px falhou por contexto sem toque, mesma configuração já corrigida em `6d0b2cd`; a falha original não é PASS e os traces devem permanecer preservados. Repetição do candidato posterior está em andamento.
 
+- No candidato `8020def`, build, 222/222 testes principais, typecheck e lint passaram; 15/15 testes integrados Chromium passaram, incluindo atualização da galeria, rascunho, cópia e recompensas (`/projetos/kiver/aprincar-audit/gallery-integrado/`). PWA continua em execução, e uma possível sobreposição do novo aviso em 568×320 está em inspeção. O resultado não comprova dispositivos físicos ou validação pedagógica.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
