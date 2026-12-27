@@ -2,7 +2,7 @@
 (() => {
   const { C, FONT } = window.AprincarConstants;
   const FRUIT_TYPES = ['apple', 'banana', 'grape', 'orange', 'pear', 'strawberry', 'watermelon', 'pineapple', 'mango', 'kiwi'];
-  const isCancelled = pointer => ['touchcancel', 'pointercancel'].includes(pointer?.event?.type);
+  const { isCancelled } = window.AprincarInputGestures;
 
   class FruitBasketScene extends window.AprincarBaseScene {
     layoutChrome() {
@@ -275,8 +275,8 @@
         side ? (stage.top + stage.bottom - actionHeight - gap) / 2 : actionY, actionWidth,
         actionHeight, 'Retirar', '__remove__', C.white, 'action');
       remove.removeAllListeners('pointerup');
-      remove.on('pointerup', () => {
-        if (this.locked || !this.basket.length) return;
+      remove.on('pointerup', pointer => {
+        if (isCancelled(pointer) || this.locked || !this.basket.length) return;
         this.removeFruit(this.basket.at(-1));
         if (window.AprincarAudio) window.AprincarAudio.pop();
         this.publishFruits('tap-remove');
@@ -292,8 +292,8 @@
         'action'
       );
       check.removeAllListeners('pointerup');
-      check.on('pointerup', () => {
-        if (this.locked) return;
+      check.on('pointerup', pointer => {
+        if (isCancelled(pointer) || this.locked) return;
         const ok = this.selected === this.challenge.answer;
         this.submitResult(ok, {
           selected: this.selected,

@@ -247,7 +247,7 @@
         this.roundGroup.add(slotContainer);
         slotContainer.setSize(slotWidth, slotHeight);
         slotContainer.setInteractive({ useHandCursor: true });
-        slotContainer.on('pointerup', () => chooseDestination(color, 'tap'));
+        slotContainer.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) chooseDestination(color, 'tap'); });
         this.addRoundControl(
           this.destinations, `Destino ${index + 1}`, cell.x, cell.y,
           slotWidth, slotHeight, () => chooseDestination(color, 'accessible-control')
@@ -274,8 +274,8 @@
           pieceContainer.y = pointer.y;
           this.updateState({ lastGesture: 'drag' });
         },
-        onDragEnd: () => {
-          if (this.locked) {
+        onDragEnd: (pointer) => {
+          if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) {
             this.restorePiece(pieceContainer, sourceX, sourceY);
             return;
           }

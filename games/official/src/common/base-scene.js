@@ -305,7 +305,7 @@
 
       this.roundGroup.add([shadow, visual, box, text]);
       this.target(kind === 'action' ? label : value, x, y, w, h, kind);
-      box.on('pointerup', () => this.choose(value, box));
+      box.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) this.choose(value, box); });
       return box;
     }
 

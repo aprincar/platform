@@ -115,8 +115,8 @@
         controls.append(button);
         this.letterControlTargets.push({ button, x: cell.x, y: cell.y, size: hitSize });
 
-        hitZone.on('pointerup', () => {
-          if (this.locked) return;
+        hitZone.on('pointerup', pointer => {
+          if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) return;
           if (window.AprincarAudio) window.AprincarAudio.pop();
           this.choose(letter, bubbleContainer);
         });

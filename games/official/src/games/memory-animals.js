@@ -392,7 +392,7 @@
           'memory-card'
         );
 
-        hitZone.on('pointerup', () => this.flipCard(cardContainer));
+        hitZone.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) this.flipCard(cardContainer); });
         this.addMemoryControl(cardContainer, index, card, cell.x, cell.y, cardWidth, cardHeight);
         this.memoryCardViews.push({ container: cardContainer, hitZone, button: cardContainer.getData('control'), target: this.testTargets[this.testTargets.length - 1] });
       });

@@ -361,8 +361,8 @@
             tokenContainer.x = pointer.x;
             tokenContainer.y = pointer.y;
           },
-          onDragEnd: () => {
-            if (this.locked) {
+          onDragEnd: (pointer) => {
+            if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) {
               restore();
               return;
             }

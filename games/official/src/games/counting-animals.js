@@ -461,7 +461,7 @@
         const button = this.addRoundControl(
           'Contar bicho', cell.x, cell.y, hitSize, hitSize, countAnimal, Boolean(counted)
         );
-        hitZone.on('pointerdown', countAnimal);
+        hitZone.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) countAnimal(); });
       });
 
       const options = this.challenge.options || [count];

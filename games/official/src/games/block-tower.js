@@ -233,8 +233,8 @@
             blockContainer.x = pointer.x;
             blockContainer.y = pointer.y;
           },
-          onDragEnd: () => {
-            if (this.locked) {
+          onDragEnd: (pointer) => {
+            if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) {
               this.syncBlock(block);
               return;
             }
@@ -295,7 +295,7 @@
           this.publishBlocks('undo');
         };
         remove.removeAllListeners('pointerup');
-        remove.on('pointerup', undo);
+        remove.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) undo(); });
         this.addTowerControl('Remover último bloco', removeX, removeY, actionWidth, buttonHeight, undo);
       }
       const check = this.addCardButton(
@@ -327,7 +327,7 @@
         });
       };
       check.removeAllListeners('pointerup');
-      check.on('pointerup', checkAnswer);
+      check.on('pointerup', pointer => { if (!window.AprincarInputGestures.isCancelled(pointer)) checkAnswer(); });
       this.addTowerControl('Conferir torre', checkX, actionY, actionWidth, buttonHeight, checkAnswer);
       this.positionTowerControls();
       if (restoreFocus) this.blocks[0].control.focus();
