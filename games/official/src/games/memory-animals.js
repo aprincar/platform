@@ -5,6 +5,20 @@
     '🐙': 'polvo', '🐶': 'cachorro', '🐱': 'gato', '🦁': 'leão', '🐵': 'macaco' };
 
   class MemoryAnimalsScene extends window.AprincarBaseScene {
+    async create() {
+      // Some embedded browsers emit a window resize without Phaser's parent
+      // observer notifying its scale manager. Synchronize it with the actual
+      // game viewport; Phaser's resize event then lays out the current board.
+      const syncViewport = () => {
+        if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
+          this.scale.resize(window.innerWidth, window.innerHeight);
+        }
+      };
+      window.addEventListener('resize', syncViewport);
+      this.events.once('shutdown', () => window.removeEventListener('resize', syncViewport));
+      await super.create();
+    }
+
     // Phaser's smoothed frame delta can stretch 450 ms into several seconds
     // under load. Use elapsed time on active frames, while preserving at least
     // the original 450 - 2 * 120 ms with both faces fully visible.
@@ -269,6 +283,7 @@
         const { x, y, w, h } = geometry[index];
         view.container.setPosition(x, y);
         view.hitZone.setSize(w, h);
+        view.hitZone.input.hitArea.setSize(w, h);
         this.drawCardFaces(view.container.getData('backGfx'), view.container.getData('frontGfx'), w, h);
         view.container.getData('starIcon').setFontSize(Math.round(Math.min(w, h) * 0.42));
         view.container.getData('valueText').setFontSize(Math.round(Math.min(w, h) * 0.40));
