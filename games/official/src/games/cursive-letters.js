@@ -14,6 +14,14 @@
   };
 
   class CursiveLettersScene extends window.AprincarBaseScene {
+    // Include inconclusive checks, which bypass recordEvidence.
+    recordOutcome(result, metadata, options) {
+      const skillId = ['li', 'le', 'mi'].includes(this.challenge.answer)
+        ? 'writing.cursive.join'
+        : CFG.skillId;
+      return super.recordOutcome(result, metadata, { ...options, skillId });
+    }
+
     nextRound() {
       this.detachTraceInput?.();
       this.clearRound();

@@ -411,3 +411,63 @@ for(const slug of ['print-letters','cursive-letters','prewriting-trails']){
     assert.deepEqual(events,[]);
   });
 }
+
+for (const [slug, primary, secondary] of [
+  ['cursive-letters', ['l', 'i', 'u', 'e', 'm'], ['li', 'le', 'mi']],
+  ['prewriting-trails', ['linha', 'subida', 'montanha'], ['onda', 'curva', 'espiral']],
+]) {
+  test(slug + ' assigns each check to the declared skill for the current path across cycles', async () => {
+    const { scene, window, events, check } = fixture(slug);
+    const { skillId, secondarySkills } = window.APRINCAR_GAME_CONFIG;
+    assert.equal(secondarySkills.length, 1);
+    assert.notEqual(skillId, secondarySkills[0]);
+    const paths = [...primary, ...secondary];
+    for (const [index, key] of [...paths, ...paths].entries()) {
+      scene.level = index + 1;
+      scene.nextRound();
+      events.length = 0;
+      const { guidePoints, drawingBounds } = window.__APRINCAR_GAME_STATE__;
+      const guide = guidePoints.map((path) =>
+        path.map(({ x, y }) => ({
+          x: (x - drawingBounds.left) / drawingBounds.width,
+          y: (y - drawingBounds.top) / drawingBounds.height,
+        })),
+      );
+
+      await check();
+      assert.equal(events[0].confidence, 0);
+      assert.equal(scene.consecutiveFailures, 0);
+      // Omit a required dot where applicable, otherwise trace away from the path.
+      scene.strokes = guide.length > 1
+        ? guide.slice(0, 1)
+        : [[{ x: 0.05, y: 0.02 }, { x: 0.95, y: 0.02 }]];
+      await check();
+      assert.equal(scene.consecutiveFailures, 1);
+      assert.ok(!events.includes('reward'));
+      // Retry alone is not a corrective cue. Exercise both states.
+      scene.roundVisualCueShown = index >= paths.length;
+      scene.strokes = guide;
+      await check();
+
+      const expected = secondary.includes(key) ? secondarySkills[0] : skillId;
+      const payloads = events.filter((event) => typeof event === 'object');
+      assert.deepEqual(
+        payloads.map(({ skillId, result, metadata }) =>
+          [skillId, metadata.traceKey, result, metadata.assessment, metadata.retry]),
+        [
+          [expected, key, 'observed', 'inconclusive', false],
+          [expected, key, 'failure', 'retry', false],
+          [expected, key, 'success', 'matched', true],
+        ],
+        'level ' + scene.level,
+      );
+      for (const payload of payloads) {
+        assert.equal(payload.independent, false);
+        const cue = index >= paths.length && payload.result === 'success';
+        assert.equal(payload.metadata.visualCueShown, cue);
+        assert.equal(payload.assistance, cue ? 'visual-cue' : 'guided');
+      }
+      assert.deepEqual(events.slice(-2), ['reward', 'advance']);
+    }
+  });
+}

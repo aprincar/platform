@@ -12,6 +12,14 @@
   };
 
   class PrewritingTrailsScene extends window.AprincarBaseScene {
+    // Include inconclusive checks, which bypass recordEvidence.
+    recordOutcome(result, metadata, options) {
+      const skillId = ['onda', 'curva', 'espiral'].includes(this.challenge.answer)
+        ? 'motor.prewriting.curves'
+        : CFG.skillId;
+      return super.recordOutcome(result, metadata, { ...options, skillId });
+    }
+
     nextRound() {
       if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
         this.scale.resize(window.innerWidth, window.innerHeight);
