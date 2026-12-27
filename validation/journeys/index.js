@@ -1,3 +1,4 @@
+import { structures } from './structures.mjs';
 import cardsSource from '../../docs/product/drafts/BRINCAR_JUNTOS_REVISAO.md?raw';
 import early from '../../docs/product/drafts/jornadas-iniciais/jornadas.json';
 import * as workshop from '../../docs/product/drafts/oficina-matematica/desafios.mjs';
@@ -227,6 +228,7 @@ function labView() {
       add('p', task.limites, details);
     });
   const math = group('Modelagem matemática');
+  math('Projeto de mural', structures);
   for (const task of lab.situacoes) {
     const name = { percentual: 'Orçamento', proporcao: 'Proporção', algebra: 'Equação' }[task.tipo];
     math(name + ' • ' + task.anoProposto + 'º ano', () => numbers(task, lab.avaliar, ui));

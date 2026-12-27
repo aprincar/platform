@@ -146,6 +146,33 @@ for (const engine of [chromium, webkit]) {
         await page.getByRole('button', { name: /Em cada consulta/ }).press('Enter');
         await verify('pendente de revisão');
         await capture(width + '-leitura');
+        await click('Voltar à jornada');
+        await click('Projeto de mural');
+        await fill('6', '10');
+        await click('Conferir');
+        await verify('Conte quantas peças');
+        await page.getByRole('combobox', { name: 'Colunas', exact: true }).selectOption('3');
+        await click('Conferir');
+        await verify('atende às condições');
+        await capture(width + '-painel');
+        await click('Representar uma parte');
+        await page.getByRole('combobox', { name: 'Versão para revisão', exact: true }).selectOption('9º ano');
+        await fill('10', '16', '0,625');
+        await click('Conferir');
+        await verify('atende às condições');
+        await capture(width + '-fracao');
+        await page.getByRole('combobox', { name: 'Versão para revisão', exact: true }).selectOption('6º ano');
+        await click('Programar fileiras');
+        await click('Avançar uma fileira');
+        await click('Conferir');
+        await verify('Revise o comando 1');
+        await click('Desfazer');
+        await click('Preencher fileira');
+        await click('Avançar uma fileira');
+        await click('Preencher fileira');
+        await click('Conferir');
+        await verify('atende às condições');
+        await capture(width + '-algoritmo');
       }
       assert.deepEqual(errors, []);
     } finally {
