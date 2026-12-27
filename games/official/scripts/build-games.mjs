@@ -15,6 +15,7 @@ const brand = fs.readFileSync(path.join(root, 'src/runtime/brand.js'), 'utf8');
 // Common infrastructure
 const audio = fs.readFileSync(path.join(root, 'src/common/audio.js'), 'utf8');
 const instructions = fs.readFileSync(path.join(root, 'src/common/instructions.js'), 'utf8');
+const roundSession = fs.readFileSync(path.join(root, 'src/common/round-session.js'), 'utf8');
 const instructionPlayer = fs.readFileSync(path.join(root, 'src/common/pedagogical-audio.mjs'), 'utf8').replace(/^export /gm, '');
 // The official build uses only reviewed, versioned material. Do not accept
 // an environment override that could inject an untracked recording into CI.
@@ -73,15 +74,16 @@ for (const game of games) {
     mechanic: game.experience.mechanic,
     familyId: game.familyId,
     objective: game.objective,
-    mobileFirst: game.mobileFirst === true
+    mobileFirst: game.mobileFirst === true,
+    roundSession: game.slug !== 'paint-free'
   });
 
   const reviewed = JSON.stringify(reviewedInstructions[game.slug] || {}).replaceAll('<', '\\u003c');
   let engine;
   if (game.mode === 'three') {
-    engine = `${three}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${gameSpecificCode}`;
+    engine = `${three}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${roundSession}\n${gameSpecificCode}`;
   } else {
-    engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
+    engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${roundSession}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
   }
 
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
@@ -90,7 +92,7 @@ for (const game of games) {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.1',
+    version: '1.1.2',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },

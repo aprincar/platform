@@ -8,6 +8,7 @@ export const GAME_MESSAGE_TYPES = [
   'reward.request',
   'storage.get',
   'storage.set',
+  'storage.advanceLevel',
   'storage.remove',
   'capability.request',
   'host.navigateBack',
@@ -117,6 +118,14 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
       if (!validKey(payload.key)) return { ok: false, error: 'storage key is invalid' };
       if (encodedBytes(payload.value) > MAX_STORAGE_VALUE_BYTES)
         return { ok: false, error: 'storage value exceeds size limit' };
+      return { ok: true };
+    case 'storage.advanceLevel':
+      if (
+        payload.key !== 'round-progress:v1' ||
+        !Number.isSafeInteger(payload.nextLevel) ||
+        !finiteInRange(payload.nextLevel, 1, Number.MAX_SAFE_INTEGER)
+      )
+        return { ok: false, error: 'round progress is invalid' };
       return { ok: true };
     case 'capability.request':
       if (typeof payload.name !== 'string' || payload.name.length === 0 || payload.name.length > 128)

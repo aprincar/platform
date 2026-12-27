@@ -84,6 +84,8 @@ export class AprincarGameClient {
       this.request('storage.get', { key, scope }),
     set: (key: string, value: unknown, scope: 'device' | 'profile' = 'profile') =>
       this.request('storage.set', { key, value, scope }),
+    advanceLevel: (nextLevel: number) =>
+      this.request('storage.advanceLevel', { key: 'round-progress:v1', nextLevel }),
     remove: (key: string, scope: 'device' | 'profile' = 'profile') =>
       this.request('storage.remove', { key, scope }),
   };

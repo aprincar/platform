@@ -70,6 +70,10 @@
 
   let objects = [];
   let level = 1;
+  let completedInVisit = 0;
+  let roundPauseOpen = false;
+  let roundSaveAllowed = true;
+  let roundDemo = false;
   let answer = '';
   let locked = false;
   let evidenceStatus = 'idle';
@@ -458,9 +462,30 @@
 
     if (ok) {
       consecutiveFailures = 0;
+      let progressWarning = '';
+      if (roundSaveAllowed) {
+        try {
+          const saved = await window.AprincarRoundSession.save(level + 1);
+          roundDemo = saved.demo;
+        } catch (error) {
+          roundSaveAllowed = false;
+          progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
+          console.warn('Could not save round progress', error);
+        }
+      } else progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
       setTimeout(() => {
         level += 1;
-        round();
+        completedInVisit += 1;
+        if (completedInVisit >= window.AprincarRoundSession.batchSize || progressWarning) {
+          roundPauseOpen = true;
+          publish({ roundPause: true });
+          const warning = progressWarning || (roundDemo ? 'Nesta demonstração, a fase não será guardada ao sair.' : '');
+          window.AprincarRoundSession.offer(() => {
+            roundPauseOpen = false;
+            completedInVisit = 0;
+            round();
+          }, warning);
+        } else round();
       }, 850);
       return;
     }
@@ -570,11 +595,29 @@
 
   (async () => {
     await aprincar.session.start({ mode: 'geometry-3d' });
+    try {
+      const previous = await window.AprincarRoundSession.restore();
+      level = previous.level;
+      roundDemo = previous.demo;
+    } catch (error) {
+      roundSaveAllowed = false;
+      console.warn('Could not restore round progress', error);
+    }
     round();
+    if (!roundSaveAllowed) {
+      locked = true;
+      roundPauseOpen = true;
+      publish({ progressStatus: 'unconfirmed' });
+      window.AprincarRoundSession.offer(() => {
+        locked = false;
+        roundPauseOpen = false;
+        publish();
+      }, 'Não foi possível recuperar sua fase. Nesta visita, a fase não será guardada.');
+    }
   })();
 
   function loop(time) {
-    objects.forEach((object, index) => {
+    if (!roundPauseOpen) objects.forEach((object, index) => {
       if (!reducedMotion.matches) object.rotation.y += 0.004 + index * 0.001;
       object.position.y = object.userData.baseY +
         (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);

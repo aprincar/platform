@@ -64,6 +64,36 @@ test('runtime budget blocks extension flooding within one session', () => {
   assert.throws(() => budget.consume('storageWrite'), /quota/i);
 });
 
+test('level checkpoint is restricted to its own key and an integer within bounds', () => {
+  for (const level of [1, 100000, 100001, Number.MAX_SAFE_INTEGER])
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'storage.advanceLevel',
+        payload: { key: 'round-progress:v1', nextLevel: level },
+      }).ok,
+      true,
+    );
+  for (const level of [0, -1, 1.1, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity, '2', undefined])
+    assert.equal(
+      protocol.validateGameMessagePayload({
+        type: 'storage.advanceLevel',
+        payload: { key: 'round-progress:v1', nextLevel: level },
+      }).ok,
+      false,
+    );
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'storage.advanceLevel',
+      payload: { key: 'other', nextLevel: 1 },
+    }).ok,
+    false,
+  );
+  assert.equal(
+    protocol.validateGameMessagePayload({ type: 'storage.set', payload: { key: 'legacy', value: 1 } }).ok,
+    true,
+  );
+});
+
 test('evidence must declare a result, and legacy cues are normalized conservatively', () => {
   const validate = protocol.validateGameMessagePayload;
   const base = { type: 'evidence.submit', payload: { skillId: 'math.counting.1-10' } };

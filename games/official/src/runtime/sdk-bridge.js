@@ -35,10 +35,11 @@
   }
   window.aprincar={
     request,
+    requestExit:()=>{if(!port)return false;try{port.postMessage({type:'APRINCAR_REQUEST_EXIT'});return true;}catch{return false;}},
     session:{start:(p={})=>request('session.start',p),complete:(p={})=>request('session.complete',p),abandon:(p={})=>request('session.abandon',p)},
     evidence:{submit:(p,id)=>request('evidence.submit',p,id)},
     rewards:{request:(p,id)=>request('reward.request',p,id)},
-    storage:{get:key=>request('storage.get',{key}),set:(key,value)=>request('storage.set',{key,value}),remove:key=>request('storage.remove',{key})},
+    storage:{get:key=>request('storage.get',{key}),set:(key,value)=>request('storage.set',{key,value}),advanceLevel:nextLevel=>request('storage.advanceLevel',{key:'round-progress:v1',nextLevel}),remove:key=>request('storage.remove',{key})},
     capability:{request:(name,payload)=>request('capability.request',{name,payload})},
     demoEvents
   };

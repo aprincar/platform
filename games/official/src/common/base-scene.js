@@ -27,6 +27,10 @@
       this.stars = 0;
       this.testTargets = [];
       this.challenge = null;
+      this.completedInVisit = 0;
+      this.roundPauseOpen = false;
+      this.roundSaveAllowed = true;
+      this.roundDemo = false;
       this.mobileFirst = CFG.mobileFirst === true;
       this.embeddedHud = this.mobileFirst && window.parent !== window;
     }
@@ -38,12 +42,34 @@
       if (this.mobileFirst) {
         this.scale.on('resize', () => {
           this.layoutChrome();
-          if (typeof this.onViewportResize === 'function') this.onViewportResize();
+          if (!this.roundPauseOpen && typeof this.onViewportResize === 'function') this.onViewportResize();
         });
       }
 
       await aprincar.session.start({ mode: CFG.mode });
+      if (CFG.roundSession) {
+        try {
+          const previous = await window.AprincarRoundSession.restore();
+          this.level = previous.level;
+          this.roundDemo = previous.demo;
+        } catch (error) {
+          this.roundSaveAllowed = false;
+          console.warn('Could not restore round progress', error);
+        }
+      }
       this.nextRound();
+      if (CFG.roundSession && !this.roundSaveAllowed) {
+        this.roundPauseOpen = true;
+        this.locked = true;
+        this.updateState({ inputReady: false, progressStatus: 'unconfirmed' });
+        this.scene.pause();
+        window.AprincarRoundSession.offer(() => {
+          this.roundPauseOpen = false;
+          this.locked = false;
+          this.scene.resume();
+          this.updateState({ inputReady: true });
+        }, 'Não foi possível recuperar sua fase. Nesta visita, a fase não será guardada.');
+      }
     }
 
     createChrome() {
@@ -370,10 +396,35 @@
           window.AprincarFeedback.celebrate(this, centerX, centerY);
         }
         this.updateState({ rewardStatus: 'granted' });
+        let progressWarning = '';
+        if (CFG.roundSession && this.roundSaveAllowed) {
+          try {
+            const saved = await window.AprincarRoundSession.save(this.level + 1);
+            this.roundDemo = saved.demo;
+          } catch (error) {
+            this.roundSaveAllowed = false;
+            progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
+            console.warn('Could not save round progress', error);
+          }
+        } else if (CFG.roundSession && !this.roundSaveAllowed) {
+          progressWarning = 'Não foi possível guardar sua fase. Peça ajuda a um adulto.';
+        }
         window.setTimeout(() => {
           if (!this.scene.isActive()) return;
           this.level++;
-          this.nextRound();
+          this.completedInVisit++;
+          if (CFG.roundSession && (this.completedInVisit >= window.AprincarRoundSession.batchSize || progressWarning)) {
+            this.roundPauseOpen = true;
+            this.updateState({ inputReady: false, roundPause: true });
+            this.scene.pause();
+            const warning = progressWarning || (this.roundDemo ? 'Nesta demonstração, a fase não será guardada ao sair.' : '');
+            window.AprincarRoundSession.offer(() => {
+              this.roundPauseOpen = false;
+              this.completedInVisit = 0;
+              this.scene.resume();
+              this.nextRound();
+            }, warning);
+          } else this.nextRound();
         }, 800);
       } else {
         if (window.AprincarAudio) window.AprincarAudio.softError();

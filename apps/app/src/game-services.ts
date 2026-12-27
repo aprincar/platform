@@ -219,6 +219,54 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           });
           return { saved: true };
         }
+        case 'storage.advanceLevel': {
+          if (trust !== 'official' || !manifest.permissions.includes('storage'))
+            throw new Error('Round progress is unavailable');
+          const currentSession = sessionId;
+          if (!currentSession) throw new Error('Start a session before advancing a level');
+          const key = `${profileId}:${gameId}:round-progress:v1`;
+          let budgetReserved = false;
+          return db
+            .transaction('rw', [db.profiles, db.sessions, db.gameState], async () => {
+              if (!(await db.profiles.get(profileId))) throw new Error('Profile is no longer available');
+              const session = await db.sessions.get(currentSession);
+              if (
+                !session ||
+                session.endedAt ||
+                session.profileId !== profileId ||
+                session.extensionId !== gameId
+              )
+                throw new Error('Round progress requires an active session for this profile and game');
+              const previous = await db.gameState.get(key);
+              const value = previous?.value as { nextLevel?: unknown } | undefined;
+              if (
+                previous &&
+                (!value ||
+                  typeof value !== 'object' ||
+                  !Number.isSafeInteger(value.nextLevel) ||
+                  Number(value.nextLevel) < 1 ||
+                  Number(value.nextLevel) > Number.MAX_SAFE_INTEGER)
+              )
+                throw new Error('Stored round progress is invalid');
+              const nextLevel = Math.max(Number(value?.nextLevel ?? 1), p.nextLevel);
+              if (previous && nextLevel === value?.nextLevel) return { saved: true, nextLevel };
+              budget.consume('storageWrite');
+              budgetReserved = true;
+              await db.gameState.put({
+                id: key,
+                profileId,
+                extensionId: gameId,
+                key: 'round-progress:v1',
+                value: { nextLevel },
+                updatedAt: new Date().toISOString(),
+              });
+              return { saved: true, nextLevel };
+            })
+            .catch((error: unknown) => {
+              if (budgetReserved) budget.release('storageWrite');
+              throw error;
+            });
+        }
         case 'storage.remove': {
           if (!manifest.permissions.includes('storage')) throw new Error('storage permission not declared');
           budget.consume('storageWrite');

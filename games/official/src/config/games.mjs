@@ -19,7 +19,7 @@ export const games = [
     ages: [4, 7],
     interests: ['math', 'counting', 'animals'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Safari dos bichos',
       mechanic: 'tap-count',
@@ -48,7 +48,7 @@ export const games = [
     ages: [4, 7],
     interests: ['math', 'counting', 'fruits'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Feira da cesta',
       mechanic: 'drag-into-basket',
@@ -76,7 +76,7 @@ export const games = [
     ages: [4, 7],
     interests: ['math', 'counting', 'construction'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Obra da torre',
       mechanic: 'stack',
@@ -104,7 +104,7 @@ export const games = [
     ages: [2, 5],
     interests: ['colors', 'logic', 'drag'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Ateliê das cores',
       mechanic: 'drag-match',
@@ -133,7 +133,7 @@ export const games = [
     ages: [4, 8],
     interests: ['logic', 'patterns'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Trem dos padrões',
       mechanic: 'tap-sequence',
@@ -161,7 +161,7 @@ export const games = [
     ages: [4, 7],
     interests: ['letters', 'literacy'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Caça ao tesouro das letras',
       mechanic: 'tap-chase',
@@ -190,7 +190,7 @@ export const games = [
     ages: [4, 7],
     interests: ['letters', 'writing'],
     playType: 'practice',
-    permissions: ['handwriting'],
+    permissions: ['handwriting', 'storage'],
     experience: {
       fantasy: 'Escola de escrita',
       mechanic: 'trace',
@@ -246,7 +246,7 @@ export const games = [
     ages: [3, 7],
     interests: ['memory', 'animals', 'logic'],
     playType: 'practice',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Reserva dos pares',
       mechanic: 'flip-pairs',
@@ -274,7 +274,7 @@ export const games = [
     ages: [5, 9],
     interests: ['geometry', '3d', 'exploration'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Missão espacial',
       mechanic: 'rotate-select',
@@ -304,7 +304,7 @@ export const games = [
     ages: [3, 6],
     interests: ['writing', 'motor', 'tracing'],
     playType: 'practice',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Trilhas do lápis',
       mechanic: 'trace-path',
@@ -334,7 +334,7 @@ export const games = [
     ages: [4, 7],
     interests: ['letters', 'writing', 'tracing'],
     playType: 'practice',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Oficina das letras',
       mechanic: 'trace-print-letter',
@@ -364,7 +364,7 @@ export const games = [
     ages: [6, 9],
     interests: ['letters', 'writing', 'cursive'],
     playType: 'practice',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Ateliê da cursiva',
       mechanic: 'trace-cursive',
@@ -393,7 +393,7 @@ export const games = [
     ages: [3, 5],
     interests: ['paint', 'colors', 'creative'],
     playType: 'learning',
-    permissions: [],
+    permissions: ['storage'],
     experience: {
       fantasy: 'Livro de colorir',
       mechanic: 'paint-regions',
