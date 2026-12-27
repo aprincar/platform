@@ -306,6 +306,7 @@
       };
 
       const response = await aprincar.evidence.submit(payload);
+      if (response?.accepted !== true) throw new Error('Evidence acknowledgement missing');
 
       if (result === 'failure') this.consecutiveFailures += 1;
       else if (result === 'success') this.consecutiveFailures = 0;
@@ -336,15 +337,30 @@
     }
 
     async submitResult(ok, metadata = {}, { retryMessage } = {}) {
-      if (this.locked) return;
+      if (this.locked) return false;
       this.locked = true;
-      this.updateState({ lastResult: ok ? 'success' : 'failure', inputReady: false });
+      this.updateState({ evidenceStatus: 'pending', inputReady: false });
       window.AprincarInstructions.stop();
       this.gameFeedback?.removeAttribute('data-instruction-notice');
+      this.gameFeedback?.removeAttribute('data-result');
+      this.statusText.setText('Guardando resposta...');
+      try {
+        await this.recordEvidence(ok, metadata);
+        if (ok) {
+          this.updateState({ rewardStatus: 'pending' });
+          const reward = await aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2 });
+          if (!reward?.id && reward?.granted !== true) throw new Error('Reward acknowledgement missing');
+        }
+      } catch (error) {
+        // A lost reply may follow a successful write. Never send it again here.
+        this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
+        this.updateState({ evidenceStatus: 'unconfirmed', lastResult: 'error', inputReady: false });
+        console.warn('Aprincar result could not be confirmed', error);
+        return false;
+      }
+      this.updateState({ evidenceStatus: 'confirmed', lastResult: ok ? 'success' : 'failure' });
       this.statusText.setText(ok ? 'Muito bem!' : (retryMessage ?? 'Tente outra vez!'));
       if (this.gameFeedback) this.gameFeedback.dataset.result = ok ? 'success' : 'retry';
-      await this.recordEvidence(ok, metadata);
-
       if (ok) {
         this.stars += 2;
         this.starText.setText(`⭐ ${this.stars}`);
@@ -353,20 +369,7 @@
           const centerY = this.mobileFirst ? this.layout.stage.centerY : 320;
           window.AprincarFeedback.celebrate(this, centerX, centerY);
         }
-        this.updateState({ rewardStatus: 'pending' });
-        // Reward persistence is secondary to the game loop. A slow or unavailable
-        // host must never leave a correct answer stuck on the same round.
-        void Promise.resolve()
-          .then(() => aprincar.rewards.request({ reason: `${CFG.mode}-round`, amount: 2 }))
-          .then(() => this.updateState({ rewardStatus: 'granted' }))
-          .catch((error) => {
-            this.stars = Math.max(0, this.stars - 2);
-            if (this.starText?.active) this.starText.setText(`⭐ ${this.stars}`);
-            this.updateState({ rewardStatus: 'unavailable' });
-            console.warn('Aprincar reward could not be persisted', error);
-          });
-        // Round progression is user-flow timing, not simulation timing. A native
-        // timer keeps it moving even if Phaser's clock is paused or throttled.
+        this.updateState({ rewardStatus: 'granted' });
         window.setTimeout(() => {
           if (!this.scene.isActive()) return;
           this.level++;
@@ -376,10 +379,11 @@
         if (window.AprincarAudio) window.AprincarAudio.softError();
         this.locked = false;
         this.updateState({ inputReady: true });
-
         if (this.consecutiveFailures >= 2) this.showRoundAssistance();
       }
+      return true;
     }
+
   }
 
   window.AprincarBaseScene = AprincarBaseScene;

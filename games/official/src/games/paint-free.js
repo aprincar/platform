@@ -237,6 +237,7 @@
         this.locked = true;
         this.updateState({ inputReady: false });
 
+        let confirmed = false;
         try {
           await aprincar.storage.set('paint:last', {
             strokes: this.paintStrokes,
@@ -266,14 +267,20 @@
             );
           }
 
+          confirmed = true;
           this.statusText.setText('Desenho guardado com carinho! ✨');
           this.updateState({
             paintSaved: true,
             lastResult: 'observed'
           });
+        } catch (error) {
+          this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
+          this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
+          console.warn('Aprincar result could not be confirmed', error);
+          return;
         } finally {
-          this.locked = false;
-          this.updateState({ inputReady: true });
+          this.locked = !confirmed;
+          this.updateState({ inputReady: confirmed });
         }
       });
 

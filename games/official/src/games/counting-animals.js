@@ -81,7 +81,7 @@
 
     async submitResult(ok, metadata = {}) {
       if (this.locked) return;
-      await super.submitResult(ok, metadata);
+      if (!await super.submitResult(ok, metadata)) return;
       if (this.countStatus) {
         if (this.challenge?.type === 'comparison') {
           const [left, right] = this.challenge.groups;

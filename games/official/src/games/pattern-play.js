@@ -19,7 +19,7 @@
 
     async submitResult(ok, metadata = {}) {
       if (this.locked) return;
-      await super.submitResult(ok, metadata);
+      if (!await super.submitResult(ok, metadata)) return;
       if (this.patternRenderPending) this.updateState({ inputReady: false });
       if (!this.statusText?.active) return;
       this.statusText.setText(ok ? `Isso! Repete de ${this.challenge.motif.length} em ${this.challenge.motif.length}.`

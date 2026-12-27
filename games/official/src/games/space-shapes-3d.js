@@ -416,7 +416,7 @@
     publish({ assistance, independent });
 
     try {
-      await aprincar.evidence.submit({
+      const response = await aprincar.evidence.submit({
         skillId: CFG.skillId,
         result: ok ? 'success' : 'failure',
         independent,
@@ -430,6 +430,11 @@
           selected: mesh.userData.id
         }
       });
+      if (response?.accepted !== true) throw new Error('Evidence acknowledgement missing');
+      if (ok) {
+        const reward = await aprincar.rewards.request({ reason: 'geometry-3d', amount: 2 });
+        if (!reward?.id && reward?.granted !== true) throw new Error('Reward acknowledgement missing');
+      }
     } catch (error) {
       // The host may have persisted the evidence even if its reply was lost.
       // Do not resubmit, award a star, advance, or leave false feedback visible.
@@ -453,11 +458,6 @@
 
     if (ok) {
       consecutiveFailures = 0;
-      // A reward is secondary to the persisted learning evidence. A slow or
-      // unavailable reward host must not strand the child in a locked round.
-      void Promise.resolve()
-        .then(() => aprincar.rewards.request({ reason: 'geometry-3d', amount: 2 }))
-        .catch((error) => console.warn('Aprincar 3D reward could not be persisted', error));
       setTimeout(() => {
         level += 1;
         round();

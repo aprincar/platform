@@ -11,7 +11,7 @@ function sceneFixture() {
   vm.runInNewContext(code, {
     window,
     Phaser: { Scene: class {} },
-    aprincar: { evidence: { submit(payload) { evidence.push(payload); } } },
+    aprincar: { evidence: { submit(payload) { evidence.push(payload); return { accepted: true }; } } },
   });
   const scene = new window.AprincarBaseScene();
   scene.input = { off() {} };
@@ -57,4 +57,45 @@ test('a real choice cue starts only after rendering and clears for the next roun
   assert.equal(evidence[3].independent, true);
   assert.equal(evidence[3].metadata.retry, false);
   assert.equal(evidence[3].metadata.visualCueShown, false);
+});
+
+test('success remains pending until both acknowledgements arrive', async () => {
+  let acceptEvidence, acceptReward;
+  const evidence = new Promise(resolve => { acceptEvidence = resolve; });
+  const reward = new Promise(resolve => { acceptReward = resolve; });
+  const window = { APRINCAR_GAME_CONFIG: { mode: 'test' }, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} }, setTimeout() { throw new Error('must not advance before confirmation'); } };
+  vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: { evidence: { submit: () => evidence }, rewards: { request: () => reward } }, console });
+  const scene = new window.AprincarBaseScene();
+  const messages = [];
+  scene.statusText = { setText: value => messages.push(value) };
+  scene.starText = { setText() {} };
+  scene.gameFeedback = { dataset: {}, removeAttribute() {} };
+  scene.challenge = {};
+  const pending = scene.submitResult(true);
+  assert.equal(messages.at(-1), 'Guardando resposta...');
+  assert.equal(scene.stars, 0);
+  acceptEvidence({ accepted: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(scene.stars, 0);
+  acceptReward(null);
+  assert.equal(await pending, false);
+  assert.equal(scene.stars, 0);
+  assert.equal(scene.locked, true);
+  assert.equal(messages.at(-1), 'Registro não confirmado. Saia e tente de novo.');
+});
+
+test('rejected or missing evidence does not report success or ask for reward', async () => {
+  for (const evidenceResponse of [Promise.reject(new Error('offline')), Promise.resolve({ demo: true })]) {
+    let rewardRequests = 0;
+    const window = { APRINCAR_GAME_CONFIG: {}, APRINCAR_BRAND: {}, AprincarInstructions: { stop() {} } };
+    vm.runInNewContext(code, { window, Phaser: { Scene: class {} }, aprincar: { evidence: { submit: () => evidenceResponse }, rewards: { request: () => { rewardRequests++; } } }, console });
+    const scene = new window.AprincarBaseScene();
+    const messages = [];
+    scene.statusText = { setText: value => messages.push(value) };
+    scene.challenge = {};
+    assert.equal(await scene.submitResult(true), false);
+    assert.equal(rewardRequests, 0);
+    assert.equal(scene.stars, 0);
+    assert.equal(messages.includes('Muito bem!'), false);
+  }
 });

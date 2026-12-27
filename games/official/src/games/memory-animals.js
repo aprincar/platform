@@ -207,8 +207,10 @@
           a.setData('matched', true);
           b.setData('matched', true);
           this.memoryMatched += 1;
-          this.statusText.setText('Par encontrado!');
-          if (this.gameFeedback) this.gameFeedback.dataset.result = 'success';
+          if (this.memoryMatched < this.challenge.pairs) {
+            this.statusText.setText('Par encontrado!');
+            if (this.gameFeedback) this.gameFeedback.dataset.result = 'success';
+          }
           this.updateState({
             matchedPairs: this.memoryMatched,
             moves: this.memoryMoves
@@ -220,6 +222,7 @@
               moves: this.memoryMoves,
               pairs: this.challenge.pairs
             });
+            return;
           }
         } else {
           this.statusText.setText('Tente outro par!');
@@ -248,7 +251,15 @@
             lastResult: 'failure',
             moves: this.memoryMoves
           });
-          await this.recordEvidence(false, { memoryMismatch: true });
+          try {
+            await this.recordEvidence(false, { memoryMismatch: true });
+          } catch (error) {
+            this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
+            if (this.gameFeedback) delete this.gameFeedback.dataset.result;
+            this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
+            console.warn('Aprincar result could not be confirmed', error);
+            return;
+          }
         }
 
         this.memoryOpen = [];
