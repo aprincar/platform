@@ -166,6 +166,23 @@ test('a self-chosen AB and ABC each yield one construction event, distinct from 
     expect(row.metadata).not.toHaveProperty('target');
     expect(row.metadata).not.toHaveProperty('sequence');
   }
+
+  // Repeating ABA exactly still does not make a unit of three distinct pieces.
+  await begin(frame);
+  await play(frame, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  await check.tap();
+  await expect.poll(async () => (await getGameState(frame)).attempts).toBe(1);
+  await waitForGameInput(frame);
+  expect((await getGameState(frame)).level).toBe(6);
+  const repeated = await records(page);
+  expect(repeated.rewards).toBe(5);
+  expect(repeated.evidence).toHaveLength(6);
+  expect(repeated.evidence.filter((row) => row.result === 'failure')).toEqual([
+    expect.objectContaining({
+      skillId: 'logic.patterns.abc',
+      metadata: expect.objectContaining({ assessment: 'pattern-construction', patternLength: 3 }),
+    }),
+  ]);
 });
 
 test('editing a motif is free, a retry and actual assistance remain distinct across rotation', async ({
