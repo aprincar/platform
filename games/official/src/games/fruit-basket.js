@@ -2,6 +2,7 @@
 (() => {
   const { C, FONT } = window.AprincarConstants;
   const FRUIT_TYPES = ['apple', 'banana', 'grape', 'orange', 'pear', 'strawberry', 'watermelon', 'pineapple', 'mango', 'kiwi'];
+  const isCancelled = pointer => ['touchcancel', 'pointercancel'].includes(pointer?.event?.type);
 
   class FruitBasketScene extends window.AprincarBaseScene {
     layoutChrome() {
@@ -197,7 +198,12 @@
             fruitContainer.x = pointer.x;
             fruitContainer.y = pointer.y;
           },
-          onDragEnd: () => {
+          onDragEnd: (pointer) => {
+            if (isCancelled(pointer)) {
+              this.syncFruit(fruit);
+              this.publishFruits('cancel');
+              return;
+            }
             if (this.locked) {
               this.syncFruit(fruit);
               return;
@@ -226,8 +232,8 @@
 
             this.publishFruits('drag');
           },
-          onTap: () => {
-            if (this.locked) return;
+          onTap: (pointer) => {
+            if (this.locked || isCancelled(pointer)) return;
 
             if (fruitContainer.getData('picked') === true) {
               this.removeFruit(fruit);
