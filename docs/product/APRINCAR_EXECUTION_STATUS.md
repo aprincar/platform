@@ -632,6 +632,10 @@ Os recortes antigos de #56 e #82 não substituem o plano aprovado de 2–14 anos
 
 - A partição `25/32` na revisão de produto `abeb2b9` passou 16/16 em Chromium, incluindo construção de padrões, arraste, teclado e ACK (`/projetos/kiver/aprincar-audit/color-intent-integrado/shard25.log`). É apenas uma partição; a suíte integral, aparelhos físicos e parecer continuam pendentes.
 
+- `96a328a` anuncia na região ao vivo a quantidade e o último comando do mural interno 11–14, inclusive ao desfazer. Na integração passaram 2/2 testes Chromium/WebKit (`/projetos/kiver/aprincar-audit/gesture-integrado/program.log`); a cópia isolada passou a regressão offline das cinco jornadas em nove tamanhos por motor (`/projetos/kiver/aprincar-audit/program-feedback/`). Não houve teste com leitor de tela real nem aprovação pedagógica; etapa 43 IN_PROGRESS.
+
+- `32e1e68` informa como indisponíveis cartas abertas ou pareadas da Memória; `aae627e` sincroniza também o estado das demais cartas durante comparação e ACK sem removê-las do foco. A cópia isolada passou 5/5 por navegador mais cenários de fim de trava e rejeição (`/projetos/kiver/aprincar-audit/abeb-access/`); `4e0c4a6` identifica bundles `1.1.52-memory.1`. Na integração passaram build, 222/222 testes principais, typecheck e lint (`/projetos/kiver/aprincar-audit/memory-availability-integrado/`); testes de navegador e PWA estão pendentes. Sem leitor de tela real ou aparelho físico; etapas 20 e 32 IN_PROGRESS.
+
 - Em `9fe2c35`, passaram 9/9 testes integrados Chromium: foco, sete fases com toque e teclado, e sete provas de recompensa (`/projetos/kiver/aprincar-audit/basket-integrado/e2e.log`). A execução de sete fases levou 2,5 minutos, dentro do limite original; PWA, dispositivos físicos e parecer continuam pendentes.
 
 - A linha concorrente acrescentou em `26c684e` a preparação de build histórica isolada no CI para o ensaio PWA real A→B→A; a configuração foi incorporada sem alterar seus arquivos de trabalho locais. A execução remota de CI ainda não foi observada nesta revisão.
