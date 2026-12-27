@@ -341,6 +341,8 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
           return { removed: true };
         }
         case 'capability.request': {
+          if (p.name === 'evidence.idempotent-v1' && trust === 'official')
+            return { supported: true, version: 1 };
           if (p.name === 'handwriting.evaluate') {
             if (!manifest.permissions.includes('handwriting'))
               throw new Error('handwriting permission not declared');

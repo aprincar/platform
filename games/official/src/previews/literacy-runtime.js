@@ -31,12 +31,15 @@
   let listening;
   let mode = 'explore';
   let word;
+  let wordPending = null;
+  let wordConfirmed = false;
   let muted = false;
   let hostMuted = false;
   const fixedMode = document.querySelector('main').dataset.fixedMode;
+  const assessmentEnabled = document.querySelector('main').dataset.assessment === 'true';
   const host = createLiteracyHost(window.aprincar);
   const evidence = createLiteracyEvidence(window.aprincar, {
-    enabled: document.querySelector('main').dataset.assessment === 'true',
+    enabled: assessmentEnabled,
     mode: fixedMode, host, catalog,
   });
   let view = 0;
@@ -50,6 +53,28 @@
     return element;
   };
   const say = (message) => { feedback.textContent = message; };
+  async function confirmEvidence(event, onConfirmed, stillRelevant = () => true) {
+    if (!assessmentEnabled) { onConfirmed(); return; }
+    const current = view;
+    say('Guardando sua resposta…');
+    const accepted = await evidence.record(event);
+    if (current !== view || !stillRelevant()) return;
+    if (!accepted && evidence.wasRecorded(event)) {
+      onConfirmed();
+      say('Esta atividade já tinha registro. Você pode continuar.');
+      return;
+    }
+    if (!accepted) {
+      say('Não foi possível guardar. Tente novamente ou peça ajuda a um adulto.');
+      const retry = button(actions, 'Tentar guardar novamente', () => {
+        retry.remove();
+        void confirmEvidence(event, onConfirmed, stillRelevant);
+      });
+      retry.focus();
+      return;
+    }
+    onConfirmed();
+  }
   const audioFeedback = (result) => {
     if (result.status === 'muted') say('O áudio está silenciado.');
     else if (result.status === 'unavailable') say('Gravação ainda não aprovada. Você pode explorar visualmente.');
@@ -85,7 +110,9 @@
           tile.removeAttribute('data-playing');
           if (current === view && operation === audioOperation) {
             audioFeedback(result);
-            void evidence.record({ targetId: item.id, result: 'observed', playback: result });
+            if (assessmentEnabled && result.status === 'played') {
+              void confirmEvidence({ targetId: item.id, result: 'observed', playback: result }, () => audioFeedback(result), () => operation === audioOperation);
+            }
           }
         });
         tile.setAttribute('aria-label', item.kind === 'syllable' ? item.label : title + ': ' + label);
@@ -107,23 +134,26 @@
       return button(choices, item.label, () => {
         const result = listening.choose(item.id);
         if (result === 'unassessed') return;
-        void evidence.record({ targetId: target.id, result, attempts: listening.state.attempts,
-          playback: { status: 'played', clipId: challenge.audioId } });
         for (const option of options) option.disabled = true;
-        say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
-        replay.disabled = listening.state.complete;
-        if (result === 'success') {
-          const last = listeningIndex === listeningOrder.length - 1;
-          button(actions, last ? 'Explorar outra vez' : 'Próximo som', () => {
-            if (last) {
-              listeningIndex = 0;
-              listeningOrder = createListeningOrder(items);
-            } else listeningIndex++;
-            changeMode('listen');
-            get('heading').focus();
-          }).focus();
-          if (last) say('Muito bem! Você explorou todos os sons desta família.');
-        }
+        replay.disabled = true;
+        const event = { targetId: target.id, result, attempts: listening.state.attempts,
+          playback: { status: 'played', clipId: challenge.audioId } };
+        void confirmEvidence(event, () => {
+          say(result === 'success' ? 'Muito bem!' : 'Escute mais uma vez e tente de novo.');
+          replay.disabled = listening.state.complete;
+          if (result === 'success') {
+            const last = listeningIndex === listeningOrder.length - 1;
+            button(actions, last ? 'Explorar outra vez' : 'Próximo som', () => {
+              if (last) {
+                listeningIndex = 0;
+                listeningOrder = createListeningOrder(items);
+              } else listeningIndex++;
+              changeMode('listen');
+              get('heading').focus();
+            }).focus();
+            if (last) say('Muito bem! Você explorou todos os sons desta família.');
+          }
+        });
       }, true);
     });
     const replay = button(actions, 'Ouvir som', async () => {
@@ -175,7 +205,7 @@
           say('');
           showWord(piece.id);
         }
-      }, state.complete || state.selected.includes(piece.id) || state.selected.length === word.challenge.expectedLabels.length);
+      }, Boolean(wordPending) || state.complete || state.selected.includes(piece.id) || state.selected.length === word.challenge.expectedLabels.length);
       element.dataset.pieceId = piece.id;
     }
     const undo = button(actions, 'Desfazer', () => {
@@ -183,17 +213,23 @@
       const next = choices.querySelector('button:not(:disabled)');
       const undoButton = actions.firstElementChild;
       (undoButton && !undoButton.disabled ? undoButton : next)?.focus();
-    }, state.complete || !state.selected.length);
+    }, Boolean(wordPending) || state.complete || !state.selected.length);
     const confirm = button(actions, 'Conferir', () => {
       const result = word.submit();
-      if (result !== 'unassessed') void evidence.record({ targetId: item.id, result, attempts: word.state.attempts });
-      say(result === 'success' ? 'Muito bem! Você montou a palavra.' : 'Experimente outra ordem.');
+      if (result === 'unassessed') return;
+      wordPending = { targetId: item.id, result, attempts: word.state.attempts };
       showWord();
-      if (result === 'success') actions.lastElementChild?.focus();
-      else actions.firstElementChild?.focus();
-    }, !state.canSubmit);
+      void confirmEvidence(wordPending, () => {
+        wordPending = null;
+        wordConfirmed = result === 'success';
+        say(result === 'success' ? 'Muito bem! Você montou a palavra.' : 'Experimente outra ordem.');
+        showWord();
+        if (result === 'success') actions.lastElementChild?.focus();
+        else actions.firstElementChild?.focus();
+      });
+    }, Boolean(wordPending) || !state.canSubmit);
     confirm.classList.add('primary');
-    if (state.complete) button(actions, 'Próxima palavra', () => {
+    if (state.complete && !wordPending && (!assessmentEnabled || wordConfirmed)) button(actions, 'Próxima palavra', () => {
       wordIndex = (wordIndex + 1) % inFamily(catalog.words).length;
       startWord();
       say('');
@@ -205,6 +241,8 @@
     }
   }
   function startWord() {
+    wordPending = null;
+    wordConfirmed = false;
     const item = inFamily(catalog.words)[wordIndex];
     const distractors = inFamily(catalog.syllables).map(part => part.label).filter(label => !item.syllables.includes(label));
     word = createWordSession(item, distractors.slice(0, 2));
