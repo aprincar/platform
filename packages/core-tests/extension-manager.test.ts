@@ -357,3 +357,65 @@ test('verified new catalog can reuse an unchanged legacy offline cache without d
   });
   assert.equal((await manager.resolve(registration)).source, 'cache');
 });
+
+test('preserves the exact prepared official package across a failed and successful version change and offline rollback', async () => {
+  // Package A is the canonical official output produced by build:games. B is a
+  // synthetic, distinctly versioned update for this test, not a release.
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  const output = path.resolve('games/official/dist');
+  const entries = JSON.parse(await fs.readFile(path.join(output, 'registry.json'), 'utf8'));
+  const a = entries.find((item: any) => item.id === 'aprincar.counting-animals');
+  assert.ok(a, 'canonical counting game missing; run build:games');
+  const originalManifest = JSON.parse(
+    await fs.readFile(path.join(output, 'extensions/counting-animals/manifest.json'), 'utf8'),
+  );
+  const originalHtml = await fs.readFile(path.join(output, 'extensions/counting-animals/game.html'), 'utf8');
+  assert.equal(await sha256(originalHtml), a.integrity);
+  assert.equal(await sha256(JSON.stringify(originalManifest)), a.manifestIntegrity);
+
+  const nextManifest = { ...originalManifest, version: '999.0.0' };
+  const nextHtml = originalHtml + '\n<!-- synthetic rollback fixture -->';
+  const b = {
+    ...a,
+    version: nextManifest.version,
+    integrity: await sha256(nextHtml),
+    manifestIntegrity: await sha256(JSON.stringify(nextManifest)),
+  };
+  const cache = new MemoryCache();
+  let target = { manifest: originalManifest, html: originalHtml };
+  let offline = false;
+  let failWrite = false;
+  const originalPut = cache.put.bind(cache);
+  cache.put = async (key, value) => {
+    if (failWrite) throw Object.assign(new Error('storage full'), { name: 'QuotaExceededError' });
+    await originalPut(key, value);
+  };
+  const manager = new ExtensionManager(cache, {
+    fetch: async () => {
+      if (offline) throw new Error('offline');
+      return { ok: true, json: async () => target.manifest, text: async () => target.html };
+    },
+  });
+
+  assert.equal((await manager.resolve(a)).html, originalHtml);
+  target = { manifest: nextManifest, html: nextHtml };
+  failWrite = true;
+  await assert.rejects(manager.resolve(b), { name: 'OfflineStorageQuotaError' });
+  assert.equal(await cache.get(manager.key(b)), null);
+  assert.equal((await manager.cached(a))?.html, originalHtml);
+  failWrite = false;
+  assert.equal((await manager.resolve(b)).html, nextHtml);
+  offline = true;
+  const rollback = await manager.resolve(a);
+  const forward = await manager.resolve(b);
+  assert.equal(rollback.source, 'cache');
+  assert.equal(forward.source, 'cache');
+  assert.equal(await sha256(rollback.html), a.integrity);
+  assert.equal(await sha256(forward.html), b.integrity);
+  assert.equal(await sha256(JSON.stringify(rollback.manifest)), a.manifestIntegrity);
+  assert.equal(await sha256(JSON.stringify(forward.manifest)), b.manifestIntegrity);
+  await manager.unpin(b);
+  assert.equal(await cache.get(manager.key(b)), null);
+  assert.equal((await manager.resolve(a)).html, originalHtml);
+});
