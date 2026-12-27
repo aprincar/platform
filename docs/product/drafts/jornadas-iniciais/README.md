@@ -17,3 +17,9 @@ node --test docs/product/drafts/jornadas-iniciais/jornadas.test.mjs
 ```
 
 Os testes verificam apenas estrutura, diversidade de contextos e ausência de marcadores de aprovação; não avaliam qualidade, licença, segurança nem adequação pedagógica. As etapas 40 e seus gates continuam abertos.
+
+## Prévia para revisão adulta
+
+`preview.html` permite examinar as dez propostas, seus três contextos e os convites físicos por faixa. Sirva a raiz do repositório por HTTP local; o carregamento usa apenas `jornadas.json` e arquivos locais. O conteúdo permanece fora do App e do catálogo, sem armazenamento, emissão de eventos ou pontuação. Não é uma atividade digital para crianças, não oferece áudio aprovado, parametrização ou decisão de prontidão. A faixa é orientativa e não equivale a série. A prévia permanece sujeita às revisões acima.
+
+Execute a verificação estrutural e a prévia com `node --test docs/product/drafts/jornadas-iniciais/jornadas.test.mjs` e `PLAYWRIGHT_EXECUTABLE_PATH=/caminho/do/chrome node --test docs/product/drafts/jornadas-iniciais/preview.browser.test.mjs`. Opcionalmente `APRINCAR_PREVIEW_SCREENSHOTS` indica onde guardar capturas locais. Os testes não validam segurança dos materiais nem adequação pedagógica.

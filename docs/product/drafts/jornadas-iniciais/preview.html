@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jornadas iniciais — prévia interna</title>
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão adulta. Conteúdo não aprovado; não disponível no aplicativo.
+      </p>
+      <header>
+        <p class="eyebrow">Jornadas iniciais · propostas de 4 a 7 anos</p>
+        <h1>Convites para descobrir juntos</h1>
+        <p>Escolha uma faixa e um tema para examinar os exemplos e a proposta fora da tela.</p>
+      </header>
+      <section aria-labelledby="orientacoes">
+        <h2 id="orientacoes">Antes de começar</h2>
+        <p>
+          O adulto acompanha, escolhe materiais grandes e seguros e ajusta a proposta à criança. A criança
+          pode escolher outra forma de participar ou parar.
+        </p>
+        <p>
+          A faixa orienta a escolha: não define prontidão, série ou capacidade. A observação é opcional e não
+          é avaliação ou diagnóstico.
+        </p>
+      </section>
+      <section aria-labelledby="revisar">
+        <h2 id="revisar">Examinar uma proposta</h2>
+        <p>Os exemplos são sugestões para revisão, sem áudio aprovado ou avaliação automática.</p>
+        <div class="filters">
+          <label for="band">Faixa proposta</label>
+          <select id="band" disabled>
+            <option>Carregando propostas…</option>
+          </select>
+          <label for="track">Tema</label>
+          <select id="track" disabled>
+            <option>Carregando propostas…</option>
+          </select>
+        </div>
+        <p id="load-error" role="alert" hidden>
+          Não foi possível carregar as propostas. Recarregue a página quando o arquivo local estiver
+          disponível.
+        </p>
+        <div id="content" hidden>
+          <h3 id="track-title"></h3>
+          <p id="objective"></p>
+          <p id="readiness"></p>
+          <h4>Três contextos para conversar</h4>
+          <div id="contexts" class="cards"></div>
+          <h4>Formas de participação</h4>
+          <p id="accessibility"></p>
+          <h4>Proposta fora da tela</h4>
+          <article class="mission" aria-labelledby="mission-title">
+            <h5 id="mission-title"></h5>
+            <p id="mission-steps"></p>
+            <p id="mission-observation"></p>
+            <p id="mission-safety"></p>
+          </article>
+        </div>
+      </section>
+      <section aria-labelledby="physical-title">
+        <h2 id="physical-title">Todos os convites fora da tela</h2>
+        <p>Abra os cartões para examinar os convites da faixa escolhida.</p>
+        <div id="missions" class="cards"></div>
+      </section>
+      <p class="footnote">
+        As propostas, as faixas, o áudio e a acessibilidade precisam de revisão independente. Nada é salvo,
+        enviado ou considerado prova de aprendizagem.
+      </p>
+    </main>
+  </body>
+</html>
