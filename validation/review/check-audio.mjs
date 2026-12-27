@@ -1,3 +1,5 @@
+import { literacyDraft } from '../../games/official/src/challenges/literacy.mjs';
+import { recordingChecklist } from '../../games/official/scripts/literacy-recordings.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -6,11 +8,16 @@ import { chromium, webkit } from '@playwright/test';
 import { instructionReviewRows } from '../../games/official/scripts/instruction-inventory.mjs';
 const [, , kit, output] = process.argv;
 if (!kit || !output) throw Error('Use node validation/review/check-audio.mjs KIT NEW_DIRECTORY');
-const url = pathToFileURL(resolve(kit, 'OUVIR.html')).href;
-const rows = JSON.parse(readFileSync(join(kit, 'instrucoes.json'))).recordings;
+const literacy = process.argv[4] === '--literacy';
+const url = pathToFileURL(resolve(kit, literacy ? 'ALFABETIZACAO.html' : 'OUVIR.html')).href;
+const inventory = JSON.parse(
+  readFileSync(join(kit, literacy ? 'recordings.json' : 'instrucoes.json')),
+).recordings;
+const expected = literacy ? recordingChecklist(literacyDraft) : instructionReviewRows();
+const rows = inventory.filter((row) => row.kind !== 'phoneme-in-context');
 assert.deepEqual(
-  rows.map((r) => [r.id, r.status, r.reviewedBy, r.license]),
-  instructionReviewRows().map((r) => [r.id, 'pending', null, null]),
+  inventory.map((r) => [r.id, r.status, r.reviewedBy, r.license]),
+  expected.map((r) => [r.id, 'pending', null, null]),
 );
 mkdirSync(output);
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
@@ -56,7 +63,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           peak = Math.max(peak, Math.abs(sample));
         }
         results.push({
-          id: element.getAttribute('aria-labelledby').slice(1),
+          id: element.getAttribute('aria-labelledby').replace(/^i(?=[a-f0-9]{32}$)/, ''),
           seconds: decoded.duration,
           channels: decoded.numberOfChannels,
           peak,
@@ -71,14 +78,22 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       { flag: 'wx' },
     );
     assert.equal(decoded.length, rows.length);
-    for (const [i, item] of decoded.entries()) {
-      assert.equal(item.id, rows[i].id);
+    assert.equal(new Set(decoded.map((item) => item.id)).size, rows.length);
+    for (const item of decoded) {
+      const reference = rows.find((row) => row.id === item.id);
+      assert(reference, item.id);
       assert.equal(item.channels, 1);
       assert.ok(item.peak > 0.001 && item.rms > 0 && Number.isFinite(item.rms), item.id);
-      assert.ok(Math.abs(item.seconds - rows[i].duration) < 0.15, item.id);
+      assert.ok(Math.abs(item.seconds - reference.duration) < 0.15, item.id);
     }
     const groups = page.locator('details');
-    assert.equal(await groups.count(), 14);
+    const count = await groups.count();
+    assert.equal(count, literacy ? 6 : 14);
+    if (literacy) {
+      assert.equal(await page.locator('aside').count(), 6);
+      assert.equal(await page.locator('img').count(), 18);
+      await page.locator('details[open] summary').click();
+    }
     for (const [width, height] of [
       [390, 844],
       [820, 1180],
@@ -108,9 +123,21 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await clip.evaluate((el) => el.pause());
       await title.click();
     }
+    if (literacy) {
+      await page.locator('details').evaluateAll((groups) => groups.forEach((g) => (g.open = true)));
+      await page.locator('img').evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
+      for (const width of [320, 390, 820, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        assert(
+          await page.locator('img').evaluateAll((images) => images.every((img) => img.naturalWidth > 0)),
+        );
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.screenshot({ path: join(output, name + '-all-' + width + '.png'), fullPage: true });
+      }
+    }
     console.log('local blob resources', local);
     assert.deepEqual(errors, []);
-    console.log(name, browser.version(), decoded.length, 'decoded, 14 playback checks');
+    console.log(name, browser.version(), decoded.length, 'decoded,', count, 'playback checks');
   } finally {
     await browser.close();
   }

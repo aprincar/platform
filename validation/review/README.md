@@ -54,3 +54,14 @@ Extraia o pacote em uma pasta vazia. Confira os hashes em `SHA256SUMS` antes de 
 | 11–14     | laboratorio-leitura.html           | Leitura crítica, evidência e fonte                                 |
 
 Registre um parecer por arquivo em `previews` na cópia privada do dossiê. A prévia integrada está em `JORNADAS.html`. Todos os pareceres começam pendentes. Para repetir a verificação de abertura e interação nos dois motores, use `node --test validation/review/previews.browser.test.mjs`. Defina `APRINCAR_REVIEW_CAPTURES` com um diretório novo para guardar as capturas.
+
+## Escuta privada de alfabetização
+
+A ferramenta separa a matriz de instruções da matriz de alfabetização. O diretório de origem deve conter as 54 gravações sintéticas em WAV mono, a ficha inicial de 60 entradas exportada por recordingChecklist, a revisão pendente gerada por literacy-review-kit.mjs --export e source.json com identificação do modelo, leituras e hashes. Mantenha os arquivos fora da pasta do conteúdo de produção.
+
+```sh
+node validation/review/literacy.mjs "$ORIGEM" "$KIT_NOVO"
+node validation/review/check-audio.mjs "$KIT_NOVO" "$CAPTURAS_NOVAS" --literacy
+```
+
+Confira os limites de uso em [LITERACY.md](LITERACY.md). O ensaio técnico abre o HTML offline nos dois motores, identifica clipes duplicados ou ausentes, verifica PCM, decodificação, dimensões das imagens, teclado, toque e largura de tela. A escuta de seis amostras por motor usa volume mudo. O resultado não confirma inteligibilidade nem permite avançar o gate de pronúncia.
