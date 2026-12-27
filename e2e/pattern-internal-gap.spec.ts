@@ -26,7 +26,7 @@ for (const [width, height] of [
   test(`internal gap stays clear and can be completed at ${width}x${height}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await completeOnboarding(page, 'Padrão');
-    const { frame, iframe } = await openGame(page, 'aprincar.pattern-play', 'Trem dos Padrões');
+    const { frame } = await openGame(page, 'aprincar.pattern-play', 'Trem dos Padrões');
     await waitForGameInput(frame);
     const first = await getGameState(frame);
     const firstAnswer = frame.getByRole('button', { name: `Escolher ${names[first.challenge.answer]}` });
@@ -56,7 +56,10 @@ for (const [width, height] of [
           x - geometry.carWidth / 2 >= slot.x! + slot.w! / 2 - 0.01,
       ).toBe(true);
     }
-    await iframe.screenshot({ path: testInfo.outputPath(`internal-${width}x${height}.png`) });
+    // A clipped iframe screenshot can leave Chromium's touch coordinates in
+    // the outer viewport space. Capture the full screen without changing the
+    // touch interaction or its assertions.
+    await page.screenshot({ path: testInfo.outputPath(`internal-${width}x${height}.png`) });
     if (width === 568) {
       const target = state.targets.find((item) => item.kind === 'choice' && item.value === c.answer)!;
       const canvas = (await frame.locator('canvas').boundingBox())!;
