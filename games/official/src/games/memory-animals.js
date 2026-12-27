@@ -5,6 +5,18 @@
     '🐙': 'polvo', '🐶': 'cachorro', '🐱': 'gato', '🦁': 'leão', '🐵': 'macaco' };
 
   class MemoryAnimalsScene extends window.AprincarBaseScene {
+    updateState(values) {
+      super.updateState(values);
+      // The cards remain focusable so their contents and the current status
+      // can be read, but no card can be activated while a pair is resolving.
+      for (const view of this.memoryCardViews ?? []) {
+        if (!view.button.isConnected) continue;
+        const unavailable = this.locked || view.container.getData('open') || view.container.getData('matched');
+        if (unavailable) view.button.setAttribute('aria-disabled', 'true');
+        else view.button.removeAttribute('aria-disabled');
+      }
+    }
+
     async create() {
       // Some embedded browsers emit a window resize without Phaser's parent
       // observer notifying its scale manager. Synchronize it with the actual
@@ -151,7 +163,7 @@
       const value = cardContainer.getData('accessibleValue');
       button.setAttribute('aria-label', state === 'fechada' ? `Carta ${number}, fechada` : `Carta ${number}, ${state}, ${value}`);
       button.setAttribute('aria-pressed', String(state !== 'fechada'));
-      if (state === 'fechada') button.removeAttribute('aria-disabled');
+      if (state === 'fechada' && !this.locked) button.removeAttribute('aria-disabled');
       else button.setAttribute('aria-disabled', 'true');
     }
 
