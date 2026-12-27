@@ -40,11 +40,49 @@ for (const viewport of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       viewport.width,
     );
-    await page.screenshot({
+    const image = await page.screenshot({
+      scale: 'css',
       path: process.env.APRINCAR_PAINT_EVIDENCE_DIR
         ? path.join(process.env.APRINCAR_PAINT_EVIDENCE_DIR, `${viewport.width}x${viewport.height}.png`)
         : testInfo.outputPath(`${viewport.width}x${viewport.height}.png`),
     });
+    const save = (await frame.getByRole('button', { name: 'Guardar', exact: true }).boundingBox())!;
+    // Check the actual text pixels. Sample the background inside the flat top of the
+    // button and the text in its center strip, excluding rounded borders and shadows.
+    const contrast = await page.evaluate(
+      async ({ png, box }) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + png;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const linear = (byte: number) => {
+          const n = byte / 255;
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+        };
+        const lum = (data: Uint8ClampedArray, i: number) =>
+          0.2126 * linear(data[i]!) + 0.7152 * linear(data[i + 1]!) + 0.0722 * linear(data[i + 2]!);
+        const bg = lum(ctx.getImageData(box.x + box.width / 2, box.y + box.height * 0.18, 1, 1).data, 0);
+        const pixels = ctx.getImageData(
+          box.x + 4,
+          box.y + box.height * 0.3,
+          box.width - 8,
+          box.height * 0.4,
+        ).data;
+        const ratios = [];
+        for (let i = 0; i < pixels.length; i += 4) {
+          const fg = lum(pixels, i);
+          ratios.push((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05));
+        }
+        // Require multiple text pixels to meet the target, not just a single outlier.
+        return ratios.sort((a, b) => b - a)[9]!;
+      },
+      { png: image.toString('base64'), box: save },
+    );
+    expect(contrast, 'Contraste do rótulo Guardar').toBeGreaterThanOrEqual(4.5);
     await clickCanvasTarget(
       page,
       frame,

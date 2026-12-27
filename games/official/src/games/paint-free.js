@@ -724,8 +724,12 @@
         const cell = actionGrid.points[index];
         const button = this.addCardButton(cell.x, cell.y, cell.width, cell.height, label, label,
           label === 'Guardar' ? C.leaf : C.white, 'action');
-        this.roundGroup.list.at(-1)?.setFontSize(Math.min(18, Math.max(12, cell.width / label.length * 1.35)));
-        if (label === 'Guardar') this.testTargets.at(-1).value = 'Guardar desenho';
+        const text = this.roundGroup.list.at(-1);
+        text.setFontSize(Math.min(18, Math.max(12, cell.width / label.length * 1.35)));
+        if (label === 'Guardar') {
+          text.setColor(C.ink);
+          this.testTargets.at(-1).value = 'Guardar desenho';
+        }
         button.removeAllListeners('pointerup');
         const activate = () => {
           if (this.locked || this.paintPointer) return;
