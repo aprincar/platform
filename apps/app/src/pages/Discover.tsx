@@ -4,8 +4,9 @@ import { useMemo, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
-import { isAgeEligible } from '@aprincar/learning-engine';
+import { hasValidChildAge, isAgeEligible } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
+import { Link } from '@tanstack/react-router';
 
 const DISCOVERY_FILTERS = [
   { id: 'all', label: 'Todos', matches: () => true },
@@ -56,6 +57,8 @@ export function Discover() {
     setQ('');
     setCategory('all');
   };
+  const ageUnavailable = profile && !hasValidChildAge(profile.age);
+  const needsAdultPlay = hasValidChildAge(profile?.age) && profile.age < 4;
 
   return (
     <div className="aprincar-page approved-catalog">
@@ -91,12 +94,34 @@ export function Discover() {
 
       {list.length === 0 ? (
         <EmptyState
-          title="Nenhum jogo encontrado"
-          description="Tente outra busca ou limpe o filtro."
+          title={
+            ageUnavailable
+              ? 'Peça ajuda a um responsável'
+              : needsAdultPlay
+                ? 'Brincar juntos'
+                : 'Nenhum jogo encontrado'
+          }
+          description={
+            ageUnavailable
+              ? 'Para escolher brincadeiras adequadas, informe a idade na área do responsável.'
+              : needsAdultPlay
+                ? 'As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras fora da tela.'
+                : 'Tente outra busca ou limpe o filtro.'
+          }
           action={
-            <Button onClick={reset} leftSection={<RotateCcw size={16} />}>
-              Limpar filtros
-            </Button>
+            ageUnavailable ? (
+              <Button component={Link} to="/parent">
+                Área do responsável
+              </Button>
+            ) : needsAdultPlay ? (
+              <Button component={Link} to="/missions">
+                Ver brincadeiras fora da tela
+              </Button>
+            ) : (
+              <Button onClick={reset} leftSection={<RotateCcw size={16} />}>
+                Limpar filtros
+              </Button>
+            )
           }
         />
       ) : (

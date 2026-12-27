@@ -36,15 +36,21 @@ export interface LearningRecommendation {
   ranked: RecommendationScore[];
 }
 
+export function hasValidChildAge(age?: number): age is number {
+  return typeof age === 'number' && Number.isInteger(age) && age >= 2 && age <= 14;
+}
+
 /** Age guidance gates discovery before preferences influence ranking. */
 export function isAgeEligible(entry: RegistryEntry, age?: number): boolean {
   return (
     entry.trust !== 'experimental' &&
-    (age === undefined ||
-      (Number.isFinite(age) &&
-        entry.ageGuidance !== undefined &&
-        age >= entry.ageGuidance.min &&
-        age <= entry.ageGuidance.max))
+    hasValidChildAge(age) &&
+    // The approved 2–3 journey requires adult-operated, reviewed digital
+    // experiences. Until that gate exists, keep physical missions available.
+    age >= 4 &&
+    entry.ageGuidance !== undefined &&
+    age >= entry.ageGuidance.min &&
+    age <= entry.ageGuidance.max
   );
 }
 

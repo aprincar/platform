@@ -160,10 +160,10 @@ test('age eligibility is applied before focus, interest, and offline ranking', (
   const registry = [letters, mockRegistry[2]!];
   const profile = { id: 'p1', name: 'Teste', age: 2, focusSkills: ['letters'], interests: ['letters'] };
   const online = recommendNextExperience({ profile, registry });
-  assert.deepEqual(
-    online.ranked.map(({ entry }) => entry.id),
-    ['aprincar.color-match'],
-  );
+  assert.deepEqual(online.ranked, []);
+  const older = recommendNextExperience({ profile: { ...profile, age: 4 }, registry });
+  assert.ok(older.ranked.some(({ entry }) => entry.id === 'aprincar.color-match'));
+  assert.ok(older.ranked.some(({ entry }) => entry.id === 'letters'));
   const offline = recommendNextExperience({
     profile,
     registry,
@@ -185,6 +185,17 @@ test('age boundaries are inclusive and an unmatched age receives no recommendati
         ({ entry }) => entry.ageGuidance && age >= entry.ageGuidance.min && age <= entry.ageGuidance.max,
       ),
     );
-    if (age > 7) assert.equal(result.recommended, null);
+    if (age < 4 || age > 7) assert.equal(result.recommended, null);
+  }
+});
+
+test('unknown and invalid ages cannot make a game eligible or enter recommendations', () => {
+  assert.deepEqual(recommendNextExperience({ registry: mockRegistry }).ranked, []);
+  for (const age of [undefined, NaN, Infinity, 1, 15, 5.5]) {
+    const result = recommendNextExperience({
+      profile: { id: 'legacy', name: 'Teste', age },
+      registry: mockRegistry,
+    });
+    assert.deepEqual(result.ranked, []);
   }
 });

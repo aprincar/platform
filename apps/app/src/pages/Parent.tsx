@@ -25,7 +25,7 @@ import {
 } from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
 import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
-import { summarizeLearningTrails } from '@aprincar/learning-engine';
+import { hasValidChildAge, isAgeEligible, summarizeLearningTrails } from '@aprincar/learning-engine';
 import { getSkill, SKILLS } from '@aprincar/skill-graph';
 import {
   BarChart3,
@@ -51,7 +51,7 @@ import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
 
 export function Parent() {
   const authorization = useParentAuthorization();
-  const { profile, profiles, registry, selectProfile, createProfile } = useAppStore();
+  const { profile, profiles, registry, selectProfile, createProfile, refresh } = useAppStore();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<string | null>('overview');
@@ -70,8 +70,16 @@ export function Parent() {
   const dailyLimit = current?.dailyLimit ?? 0;
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
-    () => (current ? summarizeLearningTrails(current.profileId, current.evidence, registry, Date.now()) : []),
-    [current, registry],
+    () =>
+      current
+        ? summarizeLearningTrails(
+            current.profileId,
+            current.evidence,
+            registry.filter((entry) => isAgeEligible(entry, profile?.age)),
+            Date.now(),
+          )
+        : [],
+    [current, registry, profile?.age],
   );
 
   // Add profile modal
@@ -88,6 +96,11 @@ export function Parent() {
   const [clockConfirmOpened, setClockConfirmOpened] = useState(false);
   const [clockSaving, setClockSaving] = useState(false);
   const [clockError, setClockError] = useState('');
+  const [ageOpened, setAgeOpened] = useState(false);
+  const [ageProfileId, setAgeProfileId] = useState<string | null>(null);
+  const [profileAge, setProfileAge] = useState<number | string>('');
+  const [ageError, setAgeError] = useState('');
+  const [ageSaving, setAgeSaving] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -173,6 +186,29 @@ export function Parent() {
           </Badge>
         </div>
       </section>
+
+      {profile && !hasValidChildAge(profile.age) && (
+        <section className="parent-card approved-parent-card" aria-label="Idade do perfil">
+          <h3>Informe a idade deste perfil</h3>
+          <Text size="sm">
+            A idade ajuda a apresentar brincadeiras dentro da faixa indicada. Os dados existentes serão
+            mantidos.
+          </Text>
+          <Button
+            className="ap-primary"
+            size="lg"
+            mt="md"
+            onClick={() => {
+              setProfileAge('');
+              setAgeError('');
+              setAgeProfileId(profile.id);
+              setAgeOpened(true);
+            }}
+          >
+            Informar idade
+          </Button>
+        </section>
+      )}
 
       {current?.clockIssue && (
         <section className="parent-card approved-parent-card" aria-label="Horário do aparelho">
@@ -271,7 +307,8 @@ export function Parent() {
                     {profile?.avatar} {profile?.name}
                   </Text>
                   <Text size="sm" c="dimmed">
-                    {profile?.age ?? '—'} anos · foco personalizado
+                    {hasValidChildAge(profile?.age) ? `${profile.age} anos` : 'Idade não informada'} · foco
+                    personalizado
                   </Text>
                 </div>
 
@@ -306,6 +343,11 @@ export function Parent() {
                   Atividades praticadas e sugestões opcionais de revisão. Não são notas nem comprovação de
                   domínio.
                 </Text>
+                {trailSummaries.length === 0 && (
+                  <Text size="sm" mt="sm">
+                    Ainda não há trilhas disponíveis para este perfil.
+                  </Text>
+                )}
                 {trailSummaries.map((trail) => (
                   <div key={trail.worldId} className="skill-row">
                     <Group justify="space-between" align="center" wrap="wrap">
@@ -482,7 +524,8 @@ export function Parent() {
                       <div>
                         <strong>{p.name}</strong>
                         <Text size="xs" c="dimmed">
-                          {p.age} anos · {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
+                          {hasValidChildAge(p.age) ? `${p.age} anos` : 'Idade não informada'} ·{' '}
+                          {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
                         </Text>
                       </div>
                     </Group>
@@ -629,6 +672,89 @@ export function Parent() {
           )}
         </div>
       </div>
+
+      <Modal
+        opened={ageOpened}
+        onClose={() => {
+          if (!ageSaving) setAgeOpened(false);
+        }}
+        title="Idade do perfil"
+        centered
+        radius="xl"
+      >
+        <Stack>
+          <Text size="sm">
+            Informe a idade aproximada, de 2 a 14 anos. A indicação não substitui a avaliação do responsável.
+          </Text>
+          <NumberInput
+            label="Idade do perfil"
+            size="lg"
+            hideControls
+            inputMode="numeric"
+            min={2}
+            max={14}
+            allowDecimal={false}
+            value={profileAge}
+            onChange={setProfileAge}
+          />
+          {ageError && (
+            <Text role="alert" c="red">
+              {ageError}
+            </Text>
+          )}
+          <Group justify="flex-end">
+            <Button variant="subtle" size="lg" disabled={ageSaving} onClick={() => setAgeOpened(false)}>
+              Cancelar
+            </Button>
+            <Button
+              className="ap-primary"
+              size="lg"
+              loading={ageSaving}
+              onClick={async () => {
+                if (!profile || !ageProfileId || profile.id !== ageProfileId) {
+                  setAgeError('O perfil mudou. Feche e selecione o perfil novamente.');
+                  return;
+                }
+                const age = typeof profileAge === 'number' ? profileAge : Number(profileAge);
+                if (!Number.isInteger(age) || age < 2 || age > 14) {
+                  setAgeError('Informe uma idade entre 2 e 14 anos.');
+                  return;
+                }
+                const id = ageProfileId;
+                setAgeSaving(true);
+                setAgeError('');
+                try {
+                  await db.transaction('rw', [db.profiles, db.settings], async () => {
+                    const saved = await db.profiles.get(id);
+                    const selected = (await db.settings.get('selectedProfile'))?.value;
+                    const available = await db.profiles.toArray();
+                    const selectedId =
+                      available.find((candidate) => candidate.id === selected)?.id ?? available[0]?.id;
+                    const pin = (await db.settings.get('parentPin'))?.value;
+                    if (
+                      !saved ||
+                      selectedId !== id ||
+                      !authorization ||
+                      JSON.stringify(pin) !== authorization
+                    )
+                      throw new Error('Authorization expired');
+                    if (hasValidChildAge(saved.age)) throw new Error('Age already updated');
+                    await db.profiles.put({ ...saved, age });
+                  });
+                  await refresh();
+                  setAgeOpened(false);
+                } catch {
+                  setAgeError('Não foi possível guardar a idade. Confira o perfil e tente novamente.');
+                } finally {
+                  setAgeSaving(false);
+                }
+              }}
+            >
+              Salvar idade
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       <Modal
         opened={clockConfirmOpened}

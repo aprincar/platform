@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { db, extensionCacheAdapter, persistStorage, type ChildProfile } from '@aprincar/storage';
+import { db, extensionCacheAdapter, liveQuery, persistStorage, type ChildProfile } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
 import { normalizeThemePreference, observeThemePreference, type AprincarThemePreference } from './theme';
@@ -219,6 +219,28 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [localLoading]);
 
   useEffect(() => observeThemePreference(themePreference), [themePreference]);
+
+  // Keep the selected profile current when a responsible adult corrects it
+  // in another tab. A stale age must never keep an ineligible game open.
+  useEffect(() => {
+    if (!profile?.id) return;
+    const id = profile.id;
+    const subscription = liveQuery(() => db.profiles.get(id)).subscribe({
+      next(updated) {
+        setProfile((previous) => (previous?.id === id ? (updated ?? null) : previous));
+        setProfiles((previous) =>
+          updated
+            ? previous.map((item) => (item.id === id ? updated : item))
+            : previous.filter((item) => item.id !== id),
+        );
+      },
+      error() {
+        // On an unavailable database, fail closed rather than retain an old age.
+        setProfile((previous) => (previous?.id === id ? { ...previous, age: undefined } : previous));
+      },
+    });
+    return () => subscription.unsubscribe();
+  }, [profile?.id]);
 
   const value = useMemo<AppStore>(
     () => ({

@@ -5,6 +5,7 @@ import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   recommendNextExperience,
   isAgeEligible,
+  hasValidChildAge,
   type LearningRecommendation,
 } from '@aprincar/learning-engine';
 import { ArrowRight, BarChart3, Gamepad2 } from 'lucide-react';
@@ -26,6 +27,7 @@ export function Home() {
   const { profile, registry, libraryIds, isOfflineReady } = useAppStore();
   const [recommendation, setRecommendation] = useState<{
     profileId: string;
+    age: number | undefined;
     offline: boolean;
     registry: typeof registry;
     value: LearningRecommendation;
@@ -57,6 +59,7 @@ export function Home() {
         const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([id]) => id));
         setRecommendation({
           profileId: profile.id,
+          age: profile.age,
           offline,
           registry,
           value: recommendNextExperience({
@@ -81,6 +84,7 @@ export function Home() {
   const fitting = registry.filter((entry) => isAgeEligible(entry, profile?.age));
   const ranked =
     recommendation?.profileId === profile?.id &&
+    recommendation?.age === profile?.age &&
     recommendation?.offline === offline &&
     recommendation?.registry === registry
       ? recommendation.value
@@ -90,9 +94,28 @@ export function Home() {
     : offline
       ? []
       : fitting.slice(0, 4);
+  const needsAdultPlay = hasValidChildAge(profile?.age) && profile.age < 4;
 
   return (
     <div className="aprincar-page approved-home">
+      {profile && !hasValidChildAge(profile.age) && (
+        <section className="parent-card approved-parent-card" aria-label="Idade do perfil">
+          <h2>Peça ajuda a um responsável</h2>
+          <p>Para escolher brincadeiras adequadas, é preciso informar a idade deste perfil.</p>
+          <Button component={Link} to="/parent" className="approved-primary-cta">
+            Área do responsável
+          </Button>
+        </section>
+      )}
+      {needsAdultPlay && (
+        <section className="parent-card approved-parent-card" aria-label="Brincar com um adulto">
+          <h2>Brincar juntos</h2>
+          <p>
+            As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras
+            fora da tela.
+          </p>
+        </section>
+      )}
       <section className="approved-home-hero">
         <div className="approved-hero-copy">
           <div className="approved-hero-kicker">Brincar hoje. Descobrir sempre.</div>
@@ -100,11 +123,11 @@ export function Home() {
           <p>Jogos educativos para um futuro com mais possibilidades.</p>
           <Button
             component={Link}
-            to="/discover"
+            to={needsAdultPlay ? '/missions' : '/discover'}
             className="approved-primary-cta"
             rightSection={<ArrowRight size={18} />}
           >
-            Explorar jogos
+            {needsAdultPlay ? 'Ver brincadeiras fora da tela' : 'Explorar jogos'}
           </Button>
         </div>
         <div className="approved-hero-visual">

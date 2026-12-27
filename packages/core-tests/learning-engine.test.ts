@@ -10,6 +10,7 @@ const entry = (id: string, skill: string): RegistryEntry => ({
   trust: 'official',
   name: { 'pt-BR': id },
   skills: [skill],
+  ageGuidance: { min: 4, max: 7 },
   manifestUrl: '/manifest.json',
   entryUrl: '/game.html',
   integrity: 'a'.repeat(64),
@@ -17,9 +18,10 @@ const entry = (id: string, skill: string): RegistryEntry => ({
 const math = entry('math-game', 'math.counting.1-10');
 const letters = entry('letters-game', 'literacy.letter.recognition');
 const registry = [math, letters];
+const eligibleProfile = { id: 'p', name: 'Teste', age: 5 };
 
 test('onboarding focus domains affect deterministic recommendations', () => {
-  const profile = { id: 'p', name: 'Teste', focusSkills: ['math'] };
+  const profile = { ...eligibleProfile, focusSkills: ['math'] };
   assert.equal(recommendNextExperience({ registry, profile }).recommended?.id, math.id);
   assert.equal(
     recommendNextExperience({ registry: [...registry].reverse(), profile }).recommended?.id,
@@ -28,9 +30,13 @@ test('onboarding focus domains affect deterministic recommendations', () => {
 });
 
 test('offline recommendations never select unavailable games', () => {
-  assert.equal(recommendNextExperience({ registry, isOffline: true }).recommended, null);
+  assert.equal(
+    recommendNextExperience({ registry, profile: eligibleProfile, isOffline: true }).recommended,
+    null,
+  );
   const result = recommendNextExperience({
     registry,
+    profile: eligibleProfile,
     isOffline: true,
     offlineReadyIds: new Set([letters.id]),
   });
@@ -39,9 +45,12 @@ test('offline recommendations never select unavailable games', () => {
 });
 
 test('immediate repetition is disfavored, and ties are stable', () => {
-  assert.equal(recommendNextExperience({ registry, recentGameIds: [math.id] }).recommended?.id, letters.id);
   assert.equal(
-    recommendNextExperience({ registry }).recommended?.id,
-    recommendNextExperience({ registry: [...registry].reverse() }).recommended?.id,
+    recommendNextExperience({ registry, profile: eligibleProfile, recentGameIds: [math.id] }).recommended?.id,
+    letters.id,
+  );
+  assert.equal(
+    recommendNextExperience({ registry, profile: eligibleProfile }).recommended?.id,
+    recommendNextExperience({ registry: [...registry].reverse(), profile: eligibleProfile }).recommended?.id,
   );
 });
