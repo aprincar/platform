@@ -4,6 +4,14 @@
   const BLOCK_COLORS = [C.purple, C.coral, C.sun, C.leaf, C.sky];
 
   class BlockTowerScene extends window.AprincarBaseScene {
+    updateState(values) {
+      super.updateState(values);
+      for (const { button } of this.towerControlsList ?? []) {
+        if (this.locked) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
+
     createTowerControls() {
       const focused = this.towerControlsList?.findIndex(({ button }) => button === document.activeElement) ?? -1;
       this.towerObserver?.disconnect();
@@ -63,6 +71,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label', label);
+      if (this.locked) button.setAttribute('aria-disabled', 'true');
       button.style.cssText = 'position:absolute;background:transparent;border:0;padding:0;border-radius:12px;pointer-events:none';
       button.addEventListener('focus', () => {
         button.style.outline = '3px solid #14213f';
