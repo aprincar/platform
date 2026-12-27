@@ -92,7 +92,7 @@ for (const game of games) {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.24',
+    version: '1.1.25',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },
