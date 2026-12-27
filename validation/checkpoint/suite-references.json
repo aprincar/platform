@@ -16,5 +16,14 @@
     "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
     "browserVersion": "Google Chrome 159.0.8154.112",
     "inventory": "b457eb40ef4feead359ea96e5cc8b2a6520c428831da54adf719a5593607e6d0"
+  },
+  {
+    "sha": "5c1c7898f5389bdaa4e29500228539e226c70962",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "7b2d79c9ef72b1b9c83d7e5f444fb5184d45a43936b3ef3253e04ad95912a790"
   }
 ]
