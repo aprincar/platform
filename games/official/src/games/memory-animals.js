@@ -354,6 +354,9 @@
       // Reserve the card before starting the asynchronous flip. A quick
       // second tap on the same card must never form a pair with itself.
       cardContainer.setData('open', true);
+      // Confirm the action for assistive technology before the visual flip.
+      this.describeMemoryCard(cardContainer, 'aberta');
+      this.memoryAnnouncement.textContent = `Carta ${cardContainer.getData('number')}: ${cardContainer.getData('accessibleValue')}.`;
       const backGfx = cardContainer.getData('backGfx');
       const starIcon = cardContainer.getData('starIcon');
       const frontGfx = cardContainer.getData('frontGfx');
@@ -370,8 +373,6 @@
           starIcon.setVisible(false);
           frontGfx.setVisible(true);
           valueText.setVisible(true);
-          this.describeMemoryCard(cardContainer, 'aberta');
-          this.memoryAnnouncement.textContent = `Carta ${cardContainer.getData('number')}: ${cardContainer.getData('accessibleValue')}.`;
 
           this.tweens.add({
             targets: cardContainer,
