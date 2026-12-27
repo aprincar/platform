@@ -11,7 +11,7 @@ function fixture(slug, reply) {
   const events = [];
   const buttons = {};
   let Scene;
-  const window = {
+  const window = Object.assign(new EventTarget(), {
     APRINCAR_GAME_CONFIG: games.find((game) => game.slug === slug),
     APRINCAR_BRAND: {},
     createAprincarPhaserConfig(value) {
@@ -27,7 +27,7 @@ function fixture(slug, reply) {
     setTimeout() {
       events.push('advance');
     },
-  };
+  });
   const context = vm.createContext({
     window,
     console,
@@ -391,18 +391,20 @@ for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters']) {
 
 for(const slug of ['print-letters','cursive-letters','prewriting-trails']){
   test(slug+' never stacks recovery listeners across rounds and releases them on shutdown',()=>{
-    const {scene,events}=fixture(slug,inconclusive);
+    const {scene,events,window}=fixture(slug,inconclusive);
     const canvas=scene.game.canvas;
     for(const name of ['pointerdown','pointercancel']){
       assert.equal(getEventListeners(canvas,name).length,1);
     }
     const old=getEventListeners(canvas,'pointerdown')[0];
     scene.nextRound();
+    assert.equal(getEventListeners(window,"resize").length,1);
     assert.notEqual(getEventListeners(canvas,'pointerdown')[0],old);
     for(const name of ['pointerdown','pointercancel']){
       assert.equal(getEventListeners(canvas,name).length,1);
     }
     scene.events.emit('shutdown');
+    assert.equal(getEventListeners(window,"resize").length,0);
     for(const name of ['pointerdown','pointercancel']){
       assert.equal(getEventListeners(canvas,name).length,0);
     }
