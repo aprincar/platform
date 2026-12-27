@@ -9,7 +9,15 @@ import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } fro
 import { extensionManager, useAppStore } from '../app-store';
 import { createGameServices } from '../game-services';
 import { GAME_INSTRUCTIONS, speakLocalInstruction, stopLocalInstruction } from '../game-instructions';
-import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
+import {
+  db,
+  localDay,
+  sumUsageSecondsForDay,
+  usageClockDiscontinuity,
+  usageClockRollback,
+  type ClockSample,
+  type UsageClockState,
+} from '@aprincar/storage';
 
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
@@ -44,6 +52,7 @@ function PlayRuntime() {
   const [error, setError] = useState('');
   const [limitReached, setLimitReached] = useState(false);
   const [limitMinutes, setLimitMinutes] = useState(0);
+  const [trackingReady, setTrackingReady] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [speechStatus, setSpeechStatus] = useState('');
@@ -92,6 +101,7 @@ function PlayRuntime() {
     setResolved(null);
     setError('');
     setLimitReached(false);
+    setTrackingReady(false);
     if (!entry || !profile || !isAgeEligible(entry, profile.age)) return;
     let active = true;
 
@@ -139,7 +149,9 @@ function PlayRuntime() {
           // A critical write rejected by the browser must not leave a locked game
           // on screen or pretend that progress was recorded.
           if (
-            ['session.start', 'evidence.submit', 'storage.set'].includes(args[0].type) &&
+            ['session.start', 'evidence.submit', 'storage.set', 'storage.advanceLevel'].includes(
+              args[0].type,
+            ) &&
             cause instanceof Error &&
             cause.name === 'QuotaExceededError'
           ) {
@@ -157,23 +169,30 @@ function PlayRuntime() {
   }, [profile?.id, profile?.age, gameId, entry?.trust, retry]);
 
   // Screen time belongs to the host, independently of messages sent by a game.
+  // Reserve at most one second before exposing the iframe. A clean close
+  // reconciles that reservation to actual monotonic time.
   useEffect(() => {
     if (!services || !profile || !resolved || limitReached || error || helpOpen || exitDialogOpen) return;
     let active = true;
     let segment: { id: string; start: number } | null = null;
+    let previous: ClockSample | null = null;
+    let lastLimitCheck = 0;
     let queue = Promise.resolve();
+    const clockKey = `usageClock:${profile.id}`;
+    const clockMessage = 'O horário deste aparelho mudou. Peça ao responsável para verificar o horário.';
     const saveSegment = async (finish: boolean) => {
       if (!segment) return;
       const current = segment;
       if (finish) segment = null;
-      const seconds = Math.max(0, Math.floor((performance.now() - current.start) / 1000));
+      const elapsed = Math.max(0, (performance.now() - current.start) / 1000);
+      const seconds = finish ? elapsed : Math.floor(elapsed) + 1;
       await db.transaction('rw', [db.profiles, db.sessions], async () => {
         if (!(await db.profiles.get(profile.id))) return;
         const row = await db.sessions.get(current.id);
         if (row && !row.endedAt) {
           await db.sessions.put({
             ...row,
-            durationSeconds: Math.max(row.durationSeconds ?? 0, seconds),
+            durationSeconds: finish ? seconds : Math.max(row.durationSeconds ?? 0, seconds),
             ...(finish ? { endedAt: new Date().toISOString() } : {}),
           });
         }
@@ -182,34 +201,80 @@ function PlayRuntime() {
     const check = async () => {
       if (!active || document.visibilityState !== 'visible') {
         await saveSegment(true);
+        previous = null;
         return;
       }
+      const sample = { wall: Date.now(), monotonic: performance.now() };
+      const jump = previous ? usageClockDiscontinuity(previous, sample) : false;
+      const validClock = await db.transaction('rw', [db.profiles, db.settings], async () => {
+        if (!(await db.profiles.get(profile.id))) throw new Error('Profile is no longer available');
+        const stored = (await db.settings.get(clockKey))?.value as UsageClockState | undefined;
+        if (stored?.issue) return false;
+        if (jump || (stored && usageClockRollback(stored.lastWall, sample.wall))) {
+          await db.settings.put({
+            key: clockKey,
+            value: {
+              lastWall: stored?.lastWall ?? previous?.wall ?? sample.wall,
+              issue: {
+                detectedAt: sample.wall,
+                previousWall: previous?.wall ?? stored?.lastWall ?? sample.wall,
+              },
+            },
+          });
+          return false;
+        }
+        await db.settings.put({
+          key: clockKey,
+          value: { lastWall: Math.max(stored?.lastWall ?? sample.wall, sample.wall) },
+        });
+        return true;
+      });
+      if (!validClock) {
+        await saveSegment(true);
+        if (active) {
+          stopLocalInstruction();
+          setError(clockMessage);
+        }
+        return;
+      }
+      previous = sample;
       if (!segment) {
         const id = crypto.randomUUID();
+        const start = performance.now();
         await db.transaction('rw', [db.profiles, db.sessions], async () => {
           if (!(await db.profiles.get(profile.id))) throw new Error('Profile is no longer available');
           await db.sessions.add({
             id,
             profileId: profile.id,
             extensionId: gameId,
-            startedAt: new Date().toISOString(),
+            startedAt: new Date(sample.wall).toISOString(),
+            durationSeconds: 1,
             source: 'host',
           });
         });
-        segment = { id, start: performance.now() };
+        segment = { id, start };
+        if (!active) {
+          await saveSegment(true);
+          return;
+        }
       } else await saveSegment(false);
       const limit = Number((await db.settings.get(`dailyLimit:${profile.id}`))?.value ?? 0);
       if (!active) return;
       setLimitMinutes(limit);
-      if (limit > 0) {
+      // The one-second writes bound crash loss; a five-second read cadence
+      // avoids repeatedly scanning a large history on low-end devices.
+      if (limit > 0 && (!lastLimitCheck || sample.monotonic - lastLimitCheck >= 5000)) {
+        lastLimitCheck = sample.monotonic;
         const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
         if (active && sumUsageSecondsForDay(sessions, localDay()) >= limit * 60) {
           setExitDialogOpen(false);
           setHelpOpen(false);
           stopLocalInstruction();
           setLimitReached(true);
+          return;
         }
       }
+      if (active) setTrackingReady(true);
     };
     const schedule = () => {
       queue = queue.then(check).catch(() => {
@@ -218,7 +283,7 @@ function PlayRuntime() {
     };
     schedule();
     document.addEventListener('visibilitychange', schedule);
-    const timer = window.setInterval(schedule, 5000);
+    const timer = window.setInterval(schedule, 1000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -331,7 +396,7 @@ function PlayRuntime() {
               onExit={leaveGame}
             />
           </div>
-        ) : !resolved || !services ? (
+        ) : !resolved || !services || !trackingReady ? (
           <GameLoading title={`Preparando ${gameName}…`} />
         ) : (
           <div className="approved-game-surface">

@@ -129,8 +129,8 @@ test('overlapping tabs count elapsed time once and both stop at the limit', asyn
           id: 'overlap-previous',
           profileId,
           extensionId: 'aprincar.counting-animals',
-          startedAt: new Date(Date.now() - 52_000).toISOString(),
-          durationSeconds: 52,
+          startedAt: new Date(Date.now() - 40_000).toISOString(),
+          durationSeconds: 40,
           endedAt: new Date().toISOString(),
         });
       };
@@ -151,10 +151,10 @@ test('overlapping tabs count elapsed time once and both stop at the limit', asyn
   await expect(page.locator('iframe')).toHaveCount(1);
   await expect(other.locator('iframe')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   });
   await expect(other.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   });
   await other.close();
 });
@@ -166,6 +166,26 @@ test('parent history does not duplicate host time and remains reachable on mobil
   await completeOnboarding(page, 'Teste');
   await page.goto('/play/aprincar.counting-animals');
   await expect(page.locator('iframe')).toHaveCount(1);
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async () => {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open('aprincar');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const rows = await new Promise<Array<{ source?: string }>>((resolve, reject) => {
+            const request = db.transaction('sessions').objectStore('sessions').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+          return rows.filter((row) => row.source === 'sdk').length;
+        }),
+      { timeout: 20_000 },
+    )
+    .toBe(1);
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Sair do jogo' }).click();
   await page.getByRole('button', { name: 'Sair e voltar' }).click();

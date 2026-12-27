@@ -40,3 +40,29 @@ export function sumUsageSecondsForDay(sessions: UsageSession[], day: string): nu
   }
   return total / 1000;
 }
+
+// The wall clock may change while a game is open. A monotonic clock lets the
+// host detect a large discontinuity without treating normal elapsed time or a
+// local midnight as an adjustment. Across restarts only rollback is detectable.
+export const USAGE_CLOCK_TOLERANCE_MS = 120_000;
+export interface UsageClockState {
+  lastWall: number;
+  issue?: { detectedAt: number; previousWall: number };
+}
+export interface ClockSample {
+  wall: number;
+  monotonic: number;
+}
+export function usageClockDiscontinuity(previous: ClockSample, next: ClockSample): boolean {
+  if (![previous.wall, previous.monotonic, next.wall, next.monotonic].every(Number.isFinite)) return true;
+  const elapsed = next.monotonic - previous.monotonic;
+  const dayChanged = localDay(new Date(previous.wall)) !== localDay(new Date(next.wall));
+  const tolerance = dayChanged ? 2_000 : USAGE_CLOCK_TOLERANCE_MS;
+  return elapsed < 0 || Math.abs(next.wall - previous.wall - elapsed) > tolerance;
+}
+export function usageClockRollback(lastWall: number, now: number): boolean {
+  if (!Number.isFinite(lastWall) || !Number.isFinite(now) || now >= lastWall) return false;
+  const previousDay = localDay(new Date(lastWall));
+  const currentDay = localDay(new Date(now));
+  return currentDay !== previousDay || now < lastWall - USAGE_CLOCK_TOLERANCE_MS;
+}

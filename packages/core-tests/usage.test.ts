@@ -54,3 +54,37 @@ test('counts host segments and legacy sessions while ignoring SDK sessions', () 
   ];
   assert.equal(sumUsageSecondsForDay(sessions, '2026-08-27'), 90);
 });
+
+test('detects wall-clock discontinuity without treating ordinary elapsed time as a change', async () => {
+  const { usageClockDiscontinuity, usageClockRollback } = await import('../storage/src/usage.ts');
+  const previous = { wall: Date.parse('2026-12-26T23:59:59Z'), monotonic: 1000 };
+  assert.equal(usageClockDiscontinuity(previous, { wall: previous.wall + 3000, monotonic: 4000 }), false);
+  assert.equal(
+    usageClockDiscontinuity(previous, { wall: previous.wall + 86_400_000, monotonic: 4000 }),
+    true,
+  );
+  assert.equal(
+    usageClockDiscontinuity(previous, { wall: previous.wall - 86_400_000, monotonic: 4000 }),
+    true,
+  );
+  assert.equal(usageClockDiscontinuity(previous, { wall: NaN, monotonic: 4000 }), true);
+  assert.equal(usageClockRollback(previous.wall, previous.wall - 200_000), true);
+  assert.equal(usageClockRollback(previous.wall, previous.wall + 86_400_000), false);
+  const nearMidnight = new Date('2026-12-26T23:59:50').getTime();
+  const afterMidnight = new Date('2026-12-27T00:00:05').getTime();
+  assert.equal(
+    usageClockDiscontinuity(
+      { wall: nearMidnight, monotonic: 1000 },
+      { wall: afterMidnight, monotonic: 2000 },
+    ),
+    true,
+  );
+  assert.equal(
+    usageClockDiscontinuity(
+      { wall: nearMidnight, monotonic: 1000 },
+      { wall: afterMidnight, monotonic: 16000 },
+    ),
+    false,
+  );
+  assert.equal(usageClockRollback(afterMidnight, nearMidnight), true);
+});

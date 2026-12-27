@@ -15,7 +15,13 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { db, localDay, sumUsageSecondsForDay, type GameSessionRow } from '@aprincar/storage';
+import {
+  db,
+  localDay,
+  sumUsageSecondsForDay,
+  type GameSessionRow,
+  type UsageClockState,
+} from '@aprincar/storage';
 import { useEffect, useMemo, useState } from 'react';
 import type { EvidenceEvent, SkillState } from '@aprincar/extension-contracts';
 import { summarizeLearningTrails } from '@aprincar/learning-engine';
@@ -54,6 +60,7 @@ export function Parent() {
     sessions: GameSessionRow[];
     evidence: EvidenceEvent[];
     dailyLimit: number;
+    clockIssue: boolean;
   } | null>(null);
   const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
@@ -77,6 +84,9 @@ export function Parent() {
   const [confirmPin, setConfirmPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
   const [pinError, setPinError] = useState('');
+  const [clockConfirmOpened, setClockConfirmOpened] = useState(false);
+  const [clockSaving, setClockSaving] = useState(false);
+  const [clockError, setClockError] = useState('');
 
   useEffect(() => {
     if (!profile) return;
@@ -85,11 +95,12 @@ export function Parent() {
     setFailedProfileId(null);
     void db
       .transaction('r', [db.skillStates, db.settings, db.sessions, db.evidence], async () => {
-        const [states, limit, sessions, evidence] = await Promise.all([
+        const [states, limit, sessions, evidence, clock] = await Promise.all([
           db.skillStates.where('profileId').equals(profileId).toArray(),
           db.settings.get(`dailyLimit:${profileId}`),
           db.sessions.where('profileId').equals(profileId).toArray(),
           db.evidence.where('profileId').equals(profileId).toArray(),
+          db.settings.get(`usageClock:${profileId}`),
         ]);
         return {
           profileId,
@@ -97,6 +108,7 @@ export function Parent() {
           sessions: sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
           evidence,
           dailyLimit: Number(limit?.value ?? 0),
+          clockIssue: Boolean((clock?.value as UsageClockState | undefined)?.issue),
         };
       })
       .then((value) => {
@@ -153,13 +165,25 @@ export function Parent() {
             onChange={(val) => val && selectProfile(val)}
             data={profiles.map((p) => ({ value: p.id, label: `${p.avatar} ${p.name}` }))}
             radius="xl"
-            style={{ width: 170 }}
+            style={{ width: 'clamp(110px, 35vw, 170px)' }}
           />
           <Badge size="lg" color="teal" variant="light">
             Dados locais
           </Badge>
         </div>
       </section>
+
+      {current?.clockIssue && (
+        <section className="parent-card approved-parent-card" aria-label="Horário do aparelho">
+          <h3>Verifique o horário deste aparelho</h3>
+          <Text size="sm" role="status">
+            O horário deste aparelho mudou. Confira data, hora e fuso antes de continuar.
+          </Text>
+          <Button className="ap-primary" size="lg" mt="md" onClick={() => setClockConfirmOpened(true)}>
+            Conferi o horário
+          </Button>
+        </section>
+      )}
 
       <div className="parent-layout">
         {/* Sidebar navigation */}
@@ -602,6 +626,67 @@ export function Parent() {
           )}
         </div>
       </div>
+
+      <Modal
+        opened={clockConfirmOpened}
+        onClose={() => {
+          if (!clockSaving) setClockConfirmOpened(false);
+        }}
+        title="Confirmar horário do aparelho"
+        centered
+        radius="xl"
+      >
+        <Stack>
+          <Text>
+            Uma data incorreta pode alterar a contagem diária. Confirme somente depois de verificar a data, a
+            hora e o fuso no aparelho.
+          </Text>
+          {clockError && (
+            <Text role="alert" c="red">
+              {clockError}
+            </Text>
+          )}
+          <Group justify="flex-end">
+            <Button
+              variant="subtle"
+              size="lg"
+              disabled={clockSaving}
+              onClick={() => setClockConfirmOpened(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="ap-primary"
+              loading={clockSaving}
+              onClick={async () => {
+                if (!profile) return;
+                const id = profile.id;
+                setClockSaving(true);
+                setClockError('');
+                try {
+                  await db.transaction('rw', [db.profiles, db.settings], async () => {
+                    if (!(await db.profiles.get(id))) throw new Error('Profile is no longer available');
+                    const pin = (await db.settings.get('parentPin'))?.value;
+                    if (!authorization || JSON.stringify(pin) !== authorization)
+                      throw new Error('Authorization expired');
+                    await db.settings.put({ key: `usageClock:${id}`, value: { lastWall: Date.now() } });
+                  });
+                  setSnapshot((previous) =>
+                    previous?.profileId === id ? { ...previous, clockIssue: false } : previous,
+                  );
+                  setClockConfirmOpened(false);
+                } catch {
+                  setClockError('Não foi possível confirmar o horário. Tente novamente.');
+                } finally {
+                  setClockSaving(false);
+                }
+              }}
+            >
+              Confirmar horário
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       {/* Add profile modal */}
       <Modal

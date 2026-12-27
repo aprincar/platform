@@ -143,6 +143,7 @@ export async function deleteChildProfile(profileId: string) {
       await db.missionHistory.where('profileId').equals(profileId).delete();
       await db.mutationReceipts.where('profileId').equals(profileId).delete();
       await db.settings.delete(`dailyLimit:${profileId}`);
+      await db.settings.delete(`usageClock:${profileId}`);
       await db.profiles.delete(profileId);
       if ((await db.settings.get('selectedProfile'))?.value === profileId) {
         const next = await db.profiles.toCollection().first();
