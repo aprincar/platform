@@ -83,6 +83,7 @@
       let current = null;
       let previous = null;
       let pointerId = null;
+      let actionPointer = null;
       const redrawInk = () => {
         ink.clear();
         ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
@@ -119,6 +120,7 @@
       });
 
       const finishStroke = (pointer, outside) => {
+        if (actionPointer?.id === pointer.id) actionPointer = null;
         if (!current || pointer.id !== pointerId) return;
         const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
           pointer.x > layout.width || pointer.y > layout.height;
@@ -154,9 +156,18 @@
       const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
         'Conferir', '__check__', C.sun, 'action');
 
+      const armAction = (pointer, button) => {
+        if (!this.locked && !current && !actionPointer) actionPointer = { id: pointer.id, button };
+      };
+      const releaseAction = (pointer, button) => {
+        if (actionPointer?.id !== pointer.id || actionPointer.button !== button) return false;
+        actionPointer = null;
+        return !pointer.wasCanceled && !this.locked && !current;
+      };
       clear.removeAllListeners('pointerup');
-      clear.on('pointerup', () => {
-        if (this.locked) return;
+      clear.on('pointerdown', pointer => armAction(pointer, clear));
+      clear.on('pointerup', pointer => {
+        if (!releaseAction(pointer, clear)) return;
         ink.clear();
         caption?.setVisible(true);
         this.strokes = [];
@@ -167,8 +178,9 @@
       });
 
       check.removeAllListeners('pointerup');
-      check.on('pointerup', async () => {
-        if (this.locked) return;
+      check.on('pointerdown', pointer => armAction(pointer, check));
+      check.on('pointerup', async pointer => {
+        if (!releaseAction(pointer, check)) return;
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
         const { score, retryMessage, outcome } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);

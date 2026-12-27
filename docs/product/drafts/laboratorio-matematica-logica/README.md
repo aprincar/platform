@@ -20,3 +20,7 @@ O teste cobre as duas estratégias de cada conjunto, processos e resultados inco
 - Múltiplas variantes de cada tipo e dificuldade por ano; frações/decimais, programação desplugada e geometria dinâmica estão ausentes. Este recorte não satisfaz a etapa 43 nem o escopo integral 11–14.
 - Interface DOM/2D adequada, teclado e tecnologias assistivas, execução offline no App, testes de dispositivos e feedback revisado; uma resposta não modelada deve poder ser explicada fora do avaliador.
 - Integração com trilhas, versionamento, privacidade e testes de regressão após revisão. Não ativar o catálogo infantil antes dos gates aplicáveis.
+
+## Prévia interna
+
+`preview.html` oferece as 12 situações e as duas estratégias estruturadas de cada uma para revisão. Sirva a raiz do repositório por HTTP e abra este arquivo; nada é publicado no App ou no catálogo. Uma estratégia alternativa pode ser explicada a uma pessoa, sem julgamento automático. A prévia aceita apenas inteiros não negativos conforme o contrato do avaliador, não salva ou transmite respostas, e não implica aprovação dos anos propostos ou do conteúdo. Não há progressão, áudio, instalação ou suporte offline no App.

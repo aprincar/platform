@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Laboratório de leitura — prévia interna</title>
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão. Conteúdo não aprovado; respostas não são salvas nem avaliadas como
+        aprendizagem.
+      </p>
+      <header>
+        <p class="eyebrow">Laboratório de leitura e investigação</p>
+        <h1>Leia, compare e investigue</h1>
+        <p>
+          Escolha uma situação fictícia. Você pode conversar sobre suas ideias ou anotá-las fora desta tela.
+        </p>
+      </header>
+      <label for="atividade">Escolha uma situação</label>
+      <select id="atividade"></select>
+      <section aria-labelledby="titulo">
+        <p class="progress" id="tipo"></p>
+        <h2 id="titulo"></h2>
+        <p id="contexto"></p>
+        <div id="fontes" aria-label="Fontes fictícias"></div>
+        <form id="formulario">
+          <fieldset>
+            <legend id="pergunta"></legend>
+            <div id="opcoes"></div>
+          </fieldset>
+          <button type="submit">Conferir escolha</button>
+        </form>
+        <p id="feedback" role="status" aria-live="polite"></p>
+        <div class="reflection">
+          <h3>Para pensar e conversar</h3>
+          <p id="justificativa"></p>
+          <p>
+            Essa explicação não é recolhida nem avaliada nesta prévia. Uma escolha isolada não mostra o que
+            você aprendeu.
+          </p>
+          <details>
+            <summary>Critérios propostos para uma conversa</summary>
+            <ul id="rubrica"></ul>
+          </details>
+        </div>
+        <p id="limites" class="limits"></p>
+      </section>
+    </main>
+  </body>
+</html>
