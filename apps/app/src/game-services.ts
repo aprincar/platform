@@ -7,7 +7,7 @@ import {
 } from '@aprincar/game-sdk';
 import { db } from '@aprincar/storage';
 import { getSkill } from '@aprincar/skill-graph';
-import { ProgressEngine } from '@aprincar/progress-engine';
+import { ProgressEngine, type PreparedProgress } from '@aprincar/progress-engine';
 import { RewardEngine } from '@aprincar/reward-engine';
 import { assessHandwriting, evaluateHandwriting } from '@aprincar/handwriting';
 
@@ -23,6 +23,24 @@ async function mutationSignature(value: unknown): Promise<string> {
 export function createGameServices(profileId: string, gameId: string, trust: TrustLevel = 'official') {
   let sessionId: string | null = null;
   const budget = new RuntimeBudget();
+  type PracticeSnapshot = { count: number; summary: PreparedProgress };
+  const practice = new Map<string, PracticeSnapshot>();
+  // One initial fold per declared, assessable skill. No derived metadata is
+  // persisted or exported. A failed preload can be rebuilt on the first write.
+  const preparePractice = async (id: string, manifest: ExtensionManifest) => {
+    if (trust !== 'official') return;
+    const skills = new Set([
+      ...(manifest.contributes?.skills ?? []),
+      ...(manifest.contributes?.secondarySkills ?? []),
+    ]);
+    for (const skillId of skills) {
+      if (sessionId !== id) return;
+      if (getSkill(skillId)?.evidenceMode !== 'assessable') continue;
+      const rows = await db.evidence.where('[profileId+skillId]').equals([profileId, skillId]).toArray();
+      if (sessionId === id)
+        practice.set(skillId, { count: rows.length, summary: progress.prepare(profileId, skillId, rows) });
+    }
+  };
   const recordUsage = async (id: string, finish: boolean) => {
     await db.transaction('rw', [db.profiles, db.sessions], async () => {
       if (!(await db.profiles.get(profileId))) return;
@@ -43,6 +61,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
     if (!sessionId) return;
     const id = sessionId;
     sessionId = null;
+    practice.clear();
     await recordUsage(id, true);
   };
 
@@ -106,6 +125,9 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             });
           });
           sessionId = id;
+          await preparePractice(id, manifest).catch(() => {
+            if (sessionId === id) practice.clear();
+          });
           return { sessionId };
         }
         case 'session.complete':
@@ -143,6 +165,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
             occurredAt: new Date().toISOString(),
           };
           let budgetReserved = false;
+          let pending: PracticeSnapshot | undefined;
           return db
             .transaction(
               'rw',
@@ -165,12 +188,23 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                 }
                 await db.evidence.add(ev);
 
+                const priorPractice = practice.get(skillId);
                 if (ev.result !== 'observed') {
-                  const evidence = await db.evidence
-                    .where('[profileId+skillId]')
-                    .equals([profileId, skillId])
-                    .toArray();
-                  await db.skillStates.put(progress.calculate(profileId, skillId, evidence));
+                  // Evidence is append-only while a profile exists. A competing
+                  // tab (including a previous release) changes the row count.
+                  // Read it inside this same write transaction after add().
+                  const source = db.evidence.where('[profileId+skillId]').equals([profileId, skillId]);
+                  if (priorPractice && (await source.count()) === priorPractice.count + 1) {
+                    const summary = priorPractice.summary.appendUnique(ev);
+                    if (summary) pending = { count: priorPractice.count + 1, summary };
+                  }
+                  if (!pending) {
+                    const rows = await source.toArray();
+                    pending = { count: rows.length, summary: progress.prepare(profileId, skillId, rows) };
+                  }
+                  await db.skillStates.put(pending.summary.state);
+                } else if (priorPractice) {
+                  pending = { count: priorPractice.count + 1, summary: priorPractice.summary };
                 }
                 const response = {
                   accepted: true,
@@ -181,6 +215,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                 return response;
               },
             )
+            .then((response) => {
+              // A failed state or receipt write must leave memory unchanged too.
+              if (pending && sessionId === ev.sessionId) practice.set(skillId, pending);
+              return response;
+            })
             .catch((error: unknown) => {
               if (budgetReserved) budget.release('evidence');
               throw error;

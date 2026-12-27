@@ -12,120 +12,182 @@ function trustWeight(evidence: EvidenceEvent): number {
   return trustOf(evidence) === 'community' ? 0.5 : 1;
 }
 
+// Only the original precision sums enter the next calculation. Never reconstruct
+// them from rounded confidence or from a historical SkillState.
+function emptyTotals(profileId: string, skillId: string) {
+  return {
+    profileId,
+    skillId,
+    total: 0,
+    scored: 0,
+    independentSuccesses: 0,
+    trustedIndependentSuccesses: 0,
+    assistedSuccesses: 0,
+    failures: 0,
+    effectiveTotal: 0,
+    weightedPositive: 0,
+    weightedNegative: 0,
+    contexts: new Set<string>(),
+    independentSessions: new Set<string>(),
+    trustedSessions: new Set<string>(),
+    trustedContexts: new Set<string>(),
+    lastTime: -Infinity,
+    lastId: '',
+    updatedAt: new Date(0).toISOString(),
+  };
+}
+type Totals = ReturnType<typeof emptyTotals>;
+
+function qualifies(item: EvidenceEvent, totals: Totals) {
+  return (
+    item.profileId === totals.profileId &&
+    item.skillId === totals.skillId &&
+    (item.result === 'success' || item.result === 'failure') &&
+    trustOf(item) !== 'experimental' &&
+    Number.isFinite(Date.parse(item.occurredAt)) &&
+    Number.isFinite(item.confidence) &&
+    Number.isFinite(item.difficulty)
+  );
+}
+
+function record(totals: Totals, event: EvidenceEvent) {
+  const explicit = event.attemptsExplicit === true && event.independenceExplicit === true;
+  const independent = explicit && event.independent && event.assistance === 'none' && event.attempts === 1;
+  totals.lastTime = Date.parse(event.occurredAt);
+  totals.lastId = event.id;
+  totals.updatedAt = event.occurredAt;
+  totals.total++;
+  totals.contexts.add(event.gameId);
+  const weight = trustWeight(event);
+  if (explicit) {
+    totals.scored++;
+    totals.effectiveTotal += weight;
+  }
+  if (event.result === 'failure') {
+    totals.failures++;
+    if (explicit) totals.weightedNegative += 0.55 * weight;
+    return;
+  }
+  if (independent) {
+    totals.independentSuccesses++;
+    // Only cardinality thresholds are used for sessions. Do not retain a
+    // child's entire session history, even in memory.
+    if (totals.independentSessions.size < 2) totals.independentSessions.add(event.sessionId);
+    if (trustOf(event) !== 'community') {
+      totals.trustedIndependentSuccesses++;
+      if (totals.trustedSessions.size < 3) totals.trustedSessions.add(event.sessionId);
+      if (totals.trustedContexts.size < 3) totals.trustedContexts.add(event.gameId);
+    }
+  }
+  if (event.independenceExplicit === true && (!event.independent || event.assistance !== 'none'))
+    totals.assistedSuccesses++;
+  if (explicit)
+    totals.weightedPositive +=
+      (independent ? 1 : 0.65) *
+      clamp(event.confidence, 0.25, 1) *
+      (0.75 + clamp(event.difficulty, 0, 1) * 0.25) *
+      weight;
+}
+
+function evaluate(totals: Totals): SkillState {
+  const {
+    profileId,
+    skillId,
+    total,
+    scored,
+    independentSuccesses,
+    trustedIndependentSuccesses,
+    assistedSuccesses,
+    failures,
+    effectiveTotal,
+    weightedPositive,
+    weightedNegative,
+    contexts,
+    independentSessions,
+    trustedSessions,
+    trustedContexts,
+    updatedAt,
+  } = totals;
+  const score =
+    effectiveTotal === 0
+      ? 0
+      : clamp((weightedPositive - weightedNegative + effectiveTotal * 0.55) / (effectiveTotal * 1.55), 0, 1);
+  let state: SkillStateName = 'unknown';
+  if (total > 0) state = 'exploring';
+  if (scored >= 2 && score >= 0.5) state = 'developing';
+  if (scored >= 4 && score >= 0.68 && independentSuccesses >= 2 && independentSessions.size >= 2)
+    state = 'comfortable';
+  if (
+    scored >= 5 &&
+    score >= 0.8 &&
+    trustedIndependentSuccesses >= 3 &&
+    trustedContexts.size >= 3 &&
+    trustedSessions.size >= 3
+  )
+    state = 'consolidated';
+  return {
+    evaluationVersion: 2,
+    hasUnscoredEvidence: scored !== total,
+    profileId,
+    skillId,
+    state,
+    confidence: Number(score.toFixed(3)),
+    evidenceCount: total,
+    independentSuccesses,
+    assistedSuccesses,
+    failures,
+    contextCount: contexts.size,
+    updatedAt,
+  };
+}
+
+export interface PreparedProgress {
+  readonly state: SkillState;
+  /** Call only after a successful unique primary-key insertion. An out-of-order
+   * insertion requires a fresh chronological fold to preserve floating-point sums. */
+  appendUnique(event: EvidenceEvent): PreparedProgress | undefined;
+}
+
+function prepareSnapshot(totals: Totals): PreparedProgress {
+  return {
+    state: evaluate(totals),
+    appendUnique(event) {
+      if (!qualifies(event, totals)) return undefined;
+      const time = Date.parse(event.occurredAt);
+      if (time < totals.lastTime || (time === totals.lastTime && event.id.localeCompare(totals.lastId) <= 0))
+        return undefined;
+      // Never mutate a committed snapshot while a transaction can still abort.
+      const next = {
+        ...totals,
+        contexts: new Set(totals.contexts),
+        trustedContexts: new Set(totals.trustedContexts),
+        independentSessions: new Set(totals.independentSessions),
+        trustedSessions: new Set(totals.trustedSessions),
+      };
+      record(next, event);
+      return prepareSnapshot(next);
+    },
+  };
+}
+
 export class ProgressEngine {
-  calculate(profileId: string, skillId: string, evidence: EvidenceEvent[]): SkillState {
+  prepare(profileId: string, skillId: string, evidence: readonly EvidenceEvent[]): PreparedProgress {
+    const totals = emptyTotals(profileId, skillId);
     const seen = new Set<string>();
-    const relevant = evidence
-      .filter(
-        (item) =>
-          item.profileId === profileId &&
-          item.skillId === skillId &&
-          (item.result === 'success' || item.result === 'failure') &&
-          trustOf(item) !== 'experimental' &&
-          Number.isFinite(Date.parse(item.occurredAt)) &&
-          Number.isFinite(item.confidence) &&
-          Number.isFinite(item.difficulty),
-      )
-      .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id))
-      .filter((item) => {
-        if (seen.has(item.id)) return false;
-        seen.add(item.id);
-        return true;
-      });
-    // A first attempt must be explicit. A retry or legacy event without an
-    // attempt count cannot establish independent success, even if the game
-    // claimed it was independent. Keep the event as practice evidence.
-    const isIndependent = (item: EvidenceEvent) =>
-      item.independent &&
-      item.assistance === 'none' &&
-      item.attempts === 1 &&
-      item.attemptsExplicit === true &&
-      item.independenceExplicit === true;
-    const independentSuccesses = relevant.filter((e) => e.result === 'success' && isIndependent(e)).length;
-    const trustedIndependentSuccesses = relevant.filter(
-      (e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community',
-    ).length;
-    const assistedSuccesses = relevant.filter(
-      (e) =>
-        e.result === 'success' &&
-        e.independenceExplicit === true &&
-        (!e.independent || e.assistance !== 'none'),
-    ).length;
-    const failures = relevant.filter((e) => e.result === 'failure').length;
-    const contexts = new Set(relevant.map((e) => e.gameId));
-    const independentSessions = new Set(
-      relevant.filter((e) => e.result === 'success' && isIndependent(e)).map((e) => e.sessionId),
-    );
-    const trustedSessions = new Set(
-      relevant
-        .filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community')
-        .map((e) => e.sessionId),
-    );
-    const trustedContexts = new Set(
-      relevant
-        .filter((e) => e.result === 'success' && isIndependent(e) && trustOf(e) !== 'community')
-        .map((e) => e.gameId),
-    );
-    const total = relevant.length;
-    const scoredEvidence = relevant.filter(
-      (e) => e.attemptsExplicit === true && e.independenceExplicit === true,
-    );
-    const effectiveTotal = scoredEvidence.reduce((sum, e) => sum + trustWeight(e), 0);
-    const weightedPositive = scoredEvidence.reduce((sum, e) => {
-      if (e.result !== 'success') return sum;
-      const independence = isIndependent(e) ? 1 : 0.65;
-      return (
-        sum +
-        independence *
-          clamp(e.confidence, 0.25, 1) *
-          (0.75 + clamp(e.difficulty, 0, 1) * 0.25) *
-          trustWeight(e)
-      );
-    }, 0);
-    const weightedNegative = scoredEvidence.reduce(
-      (sum, e) => sum + (e.result === 'failure' ? 0.55 * trustWeight(e) : 0),
-      0,
-    );
-    const score =
-      effectiveTotal === 0
-        ? 0
-        : clamp(
-            (weightedPositive - weightedNegative + effectiveTotal * 0.55) / (effectiveTotal * 1.55),
-            0,
-            1,
-          );
-    let state: SkillStateName = 'unknown';
-    if (total > 0) state = 'exploring';
-    if (scoredEvidence.length >= 2 && score >= 0.5) state = 'developing';
-    if (
-      scoredEvidence.length >= 4 &&
-      score >= 0.68 &&
-      independentSuccesses >= 2 &&
-      independentSessions.size >= 2
-    )
-      state = 'comfortable';
-    if (
-      scoredEvidence.length >= 5 &&
-      score >= 0.8 &&
-      trustedIndependentSuccesses >= 3 &&
-      trustedContexts.size >= 3 &&
-      trustedSessions.size >= 3
-    )
-      state = 'consolidated';
-    return {
-      evaluationVersion: 2,
-      hasUnscoredEvidence: scoredEvidence.length !== total,
-      profileId,
-      skillId,
-      state,
-      confidence: Number(score.toFixed(3)),
-      evidenceCount: total,
-      independentSuccesses,
-      assistedSuccesses,
-      failures,
-      contextCount: contexts.size,
-      updatedAt: relevant.at(-1)?.occurredAt ?? new Date(0).toISOString(),
-    };
+    const events = evidence
+      .filter((event) => qualifies(event, totals))
+      .map((event) => ({ event, time: Date.parse(event.occurredAt) }))
+      .sort((a, b) => a.time - b.time || a.event.id.localeCompare(b.event.id));
+    for (const { event } of events) {
+      if (seen.has(event.id)) continue;
+      seen.add(event.id);
+      record(totals, event);
+    }
+    return prepareSnapshot(totals);
+  }
+
+  calculate(profileId: string, skillId: string, evidence: EvidenceEvent[]): SkillState {
+    return this.prepare(profileId, skillId, evidence).state;
   }
 }
 

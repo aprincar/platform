@@ -180,3 +180,64 @@ test('legacy outcomes cannot inflate the score after a single new recorded succe
   assert.equal(state.independentSuccesses, 1);
   assert.equal(state.state, 'exploring');
 });
+
+test('a prepared session keeps full precision, explicit provenance and chronological tie breaks', () => {
+  const engine = new ProgressEngine();
+  const skill = 'math.counting.1-10';
+  const rows: EvidenceEvent[] = [];
+  let committed = engine.prepare('sofia', skill, []);
+  for (let i = 0; i < 90; i++) {
+    const event: EvidenceEvent = {
+      ...ev('game-' + (i % 4), i % 7 === 0 ? 'failure' : 'success', i % 6 !== 0),
+      sessionId: 'round-' + Math.floor(i / 3),
+      id: String(i).padStart(4, '0'),
+      occurredAt: new Date(Math.floor(i / 4)).toISOString(),
+      trust: i % 8 === 1 ? 'community' : 'official',
+      attempts: i % 9 === 1 ? 2 : 1,
+      attemptsExplicit: i % 11 === 0 ? undefined : true,
+      independenceExplicit: i % 13 === 0 ? undefined : true,
+      confidence: (i % 17) / 13,
+      difficulty: (i % 3) / 7,
+    };
+    const next = committed.appendUnique(event);
+    assert.ok(next);
+    assert.deepEqual(committed.state, engine.calculate('sofia', skill, rows));
+    rows.push(event);
+    assert.deepEqual(next.state, engine.calculate('sofia', skill, [...rows].reverse()));
+    committed = next;
+  }
+  const last = rows.at(-1)!;
+  assert.equal(committed.appendUnique({ ...last, id: '0000x' }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', occurredAt: rows[0].occurredAt }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', profileId: 'outro' }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', skillId: 'outra' }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', trust: 'experimental' }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', result: 'observed' }), undefined);
+  assert.equal(committed.appendUnique({ ...last, id: 'zzz', confidence: NaN }), undefined);
+  assert.deepEqual(committed.state, engine.calculate('sofia', skill, rows));
+});
+
+test('discarding a pending write cannot change the next attempt or satisfy mastery thresholds', () => {
+  const engine = new ProgressEngine();
+  const skill = 'math.counting.1-10';
+  const event = (i: number, game: string): EvidenceEvent => ({
+    ...ev(game, 'success'),
+    id: String(i),
+    occurredAt: new Date(i).toISOString(),
+    sessionId: 'r-' + i,
+    confidence: 1,
+    difficulty: 1,
+  });
+  const history = [event(1, 'a'), event(2, 'b'), event(3, 'b'), event(4, 'a')];
+  const committed = engine.prepare('sofia', skill, history);
+  assert.equal(committed.state.state, 'comfortable');
+  const discarded = committed.appendUnique(event(5, 'c'));
+  assert.equal(discarded?.state.state, 'consolidated');
+  const retried = committed.appendUnique(event(6, 'a'));
+  assert.equal(retried?.state.state, 'comfortable');
+  assert.equal(retried?.state.contextCount, 2);
+  assert.equal(retried?.state.evidenceCount, 5);
+  assert.equal(retried?.state.independentSuccesses, 5);
+  assert.equal(retried?.state.confidence, 1);
+  assert.equal(committed.state.evidenceCount, 4);
+});
