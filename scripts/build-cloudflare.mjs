@@ -1,3 +1,4 @@
+import { verifyDistributionAssets } from './verify-distribution-assets.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -31,4 +32,5 @@ if (registry !== fs.readFileSync(path.join(output, 'hub/registry.json'), 'utf8')
 fs.writeFileSync(path.join(output, 'registry.json'), registry);
 fs.writeFileSync(path.join(output, 'production-sha.txt'), sha + '\n');
 const entries = verifyCloudflarePackage(output, sha);
+verifyDistributionAssets(output);
 console.log(`Prepared native Worker assets for ${sha}: ${entries.length} games`);

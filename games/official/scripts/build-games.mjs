@@ -86,13 +86,16 @@ for (const game of games) {
     engine = `${phaser}\n${brand}\n${audio}\n${instructionPlayer}\n${instructions}\n${roundSession}\n${vectorArt}\n${feedback}\n${inputGestures}\n${layout}\n${traceTools}\n${phaserConfig}\n${baseScene}\n${gameSpecificCode}`;
   }
 
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
+  const licenseFile = game.mode === 'three' ? 'THREE-LICENSE.txt' : 'PHASER-LICENSE.md';
+  const notice = fs.readFileSync(path.join(root, 'vendor', licenseFile), 'utf8').replaceAll('\r\n','\n').trim();
+  if (notice.includes('--')) throw new Error('Unsafe engine license comment');
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><!-- ${notice} --><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${game.name} — Aprincar</title><style>${css}</style></head><body><div id="game"></div><script>window.APRINCAR_GAME_CONFIG=${config};window.APRINCAR_REVIEWED_INSTRUCTIONS=${reviewed};</script><script>${sdk}</script><script>${challengeSource}</script><script>${engine}</script></body></html>`;
 
   const manifest = {
     manifestVersion: 1,
     id: game.id,
     kind: 'game',
-    version: '1.1.21',
+    version: '1.1.22',
     publisher: 'aprincar',
     name: { 'pt-BR': game.name },
     description: { 'pt-BR': game.description },

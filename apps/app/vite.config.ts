@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,6 +8,7 @@ const basePath = (process.env.VITE_BASE_PATH ?? '/').replace(/\/?$/, '/');
 export default defineConfig({
   base: basePath,
   build: {
+    license: { fileName: 'THIRD-PARTY.txt' },
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -23,13 +25,23 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'aprincar-font-notice',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'OFL.txt',
+          source: readFileSync(new URL('./src/assets/fonts/OFL.txt', import.meta.url)),
+        });
+      },
+    },
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
       injectRegister: false,
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,json,svg,png,webp,woff2}'],
+        globPatterns: ['**/*.{js,css,html,json,svg,png,webp,woff2}', 'OFL.txt', 'THIRD-PARTY.txt'],
         globIgnores: ['extensions/**'],
       },
       manifest: {
