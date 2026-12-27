@@ -68,9 +68,20 @@ test('all eligible games and actions remain reachable after catalog navigation a
     expect(target).toBeGreaterThanOrEqual(48);
     expect(overflow).toBe(0);
   }
+  await page.setViewportSize({ width: 768, height: 1024 });
   await search.focus();
-  await page.keyboard.press('Tab');
-  await expect(filters.first()).toBeFocused();
+  for (let index = 0; index < sizes.length; index++) {
+    await page.keyboard.press('Tab');
+    const filter = filters.nth(index);
+    await expect(filter).toBeFocused();
+    const padding = await filter.evaluate((el) => {
+      const row = el.parentElement!.getBoundingClientRect();
+      const button = el.getBoundingClientRect();
+      return Math.min(button.left - row.left, row.right - button.right);
+    });
+    // Include the 3px focus ring and its offset, allowing subpixel rounding.
+    expect(padding).toBeGreaterThanOrEqual(5);
+  }
   await page.getByRole('button', { name: 'Memória', exact: true }).click();
   expect(await ids()).toEqual(expected.filter((id) => id.includes('memory')));
   await page.getByRole('button', { name: 'Todos', exact: true }).click();

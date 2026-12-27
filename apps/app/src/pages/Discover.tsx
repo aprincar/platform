@@ -91,6 +91,12 @@ export function Discover() {
               key={filter.id}
               aria-pressed={category === filter.id}
               className={category === filter.id ? 'active' : ''}
+              onFocus={({ currentTarget }) => {
+                // Native Tab navigation can leave a partially visible filter clipped.
+                if (currentTarget.matches(':focus-visible')) {
+                  currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                }
+              }}
               onClick={() => setCategory(filter.id)}
             >
               {filter.label}
