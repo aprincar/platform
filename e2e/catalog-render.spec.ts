@@ -53,11 +53,24 @@ test('all eligible games and actions remain reachable after catalog navigation a
     expect(state.ids).toEqual(expected.slice(0, state.ids.length));
     expect(state.busy).toBe(state.ids.length < expected.length ? 'true' : 'false');
   }
+  const search = page.getByRole('textbox', { name: 'Buscar jogos' });
+  const filters = page.getByRole('group', { name: 'Filtrar jogos por categoria' }).getByRole('button');
+  await expect(filters.first()).toHaveAttribute('aria-pressed', 'true');
+  expect((await search.boundingBox())?.height).toBeGreaterThanOrEqual(52);
+  const sizes = await filters.evaluateAll((buttons) =>
+    buttons.map((el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return Math.min(width, height);
+    }),
+  );
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(48);
+  await search.focus();
+  await page.keyboard.press('Tab');
+  await expect(filters.first()).toBeFocused();
   await page.getByRole('button', { name: 'Memória', exact: true }).click();
   expect(await ids()).toEqual(expected.filter((id) => id.includes('memory')));
   await page.getByRole('button', { name: 'Todos', exact: true }).click();
   expect(await ids()).toEqual(expected);
-  const search = page.getByRole('textbox', { name: 'Buscar jogos' });
   await search.fill(expected.at(-1)!);
   expect(await ids()).toEqual([expected.at(-1)]);
   await search.clear();

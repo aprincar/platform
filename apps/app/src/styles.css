@@ -4302,9 +4302,19 @@ a {
   box-shadow: 0 6px 20px rgba(37, 99, 235, 0.055);
 }
 .approved-search-input input {
-  min-height: 46px;
+  min-height: calc(var(--ap-touch-target) + 8px);
   border-radius: 14px;
   background: #fff;
+}
+/* Preserve the outer focus ring inside the horizontally scrolling filters. */
+.approved-catalog-tools .approved-chip-row {
+  gap: 8px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
+}
+.approved-catalog-tools .approved-chip-row button {
+  min-height: calc(var(--ap-touch-target) + 4px);
+  min-width: calc(var(--ap-touch-target) + 4px);
 }
 .approved-game-age {
   display: inline-flex;
@@ -4328,8 +4338,8 @@ a {
     box-shadow: none;
     background: transparent;
   }
-  .approved-search-input input {
-    min-height: 42px;
+  .approved-search-input input,
+  .approved-catalog-tools .approved-chip-row button {
     font-size: 12px;
   }
   .approved-search-input {
