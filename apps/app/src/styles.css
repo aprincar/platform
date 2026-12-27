@@ -3930,6 +3930,32 @@ a {
   color: var(--ap-navy);
   font-weight: 700;
 }
+.profile-management {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.profile-manage-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--ap-border);
+  text-align: start;
+  background: var(--ap-surface);
+  color: var(--ap-text);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.profile-manage-card[aria-pressed='true'] {
+  border: 2px solid var(--ap-primary);
+  background: var(--ap-primary-soft);
+}
+.profile-age-dialog .mantine-Modal-body {
+  overflow-wrap: anywhere;
+}
 .parent-skills-preview-head {
   flex-wrap: wrap;
 }

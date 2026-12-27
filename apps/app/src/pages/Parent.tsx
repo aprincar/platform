@@ -21,6 +21,7 @@ import {
   db,
   localDay,
   sumUsageSecondsForDay,
+  type ChildProfile,
   type GameSessionRow,
   type UsageClockState,
 } from '@aprincar/storage';
@@ -97,11 +98,15 @@ export function Parent() {
   const [clockConfirmOpened, setClockConfirmOpened] = useState(false);
   const [clockSaving, setClockSaving] = useState(false);
   const [clockError, setClockError] = useState('');
-  const [ageOpened, setAgeOpened] = useState(false);
-  const [ageProfileId, setAgeProfileId] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState<ChildProfile | null>(null);
   const [profileAge, setProfileAge] = useState<number | string>('');
   const [ageError, setAgeError] = useState('');
   const [ageSaving, setAgeSaving] = useState(false);
+  const editAge = (child: ChildProfile) => {
+    setProfileAge(hasValidChildAge(child.age) ? child.age : '');
+    setAgeError('');
+    setEditingProfile(child);
+  };
 
   useEffect(() => {
     if (!profile) return;
@@ -195,17 +200,7 @@ export function Parent() {
             A idade ajuda a apresentar brincadeiras dentro da faixa indicada. Os dados existentes serão
             mantidos.
           </Text>
-          <Button
-            className="ap-primary"
-            size="lg"
-            mt="md"
-            onClick={() => {
-              setProfileAge('');
-              setAgeError('');
-              setAgeProfileId(profile.id);
-              setAgeOpened(true);
-            }}
-          >
+          <Button className="ap-primary" size="lg" mt="md" onClick={() => editAge(profile)}>
             Informar idade
           </Button>
         </section>
@@ -489,7 +484,7 @@ export function Parent() {
           {/* Tab 3: Profiles */}
           {activeTab === 'profiles' && (
             <div className="parent-card approved-parent-card">
-              <div className="section-head" style={{ marginBottom: 16 }}>
+              <div className="section-head parent-skills-preview-head" style={{ marginBottom: 16 }}>
                 <div>
                   <h3 style={{ margin: 0 }}>Perfis Infantis Cadastrados</h3>
                   <p>Cada perfil mantém seu próprio progresso, biblioteca e tempo de tela.</p>
@@ -499,40 +494,33 @@ export function Parent() {
                 </Button>
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                  gap: 12,
-                }}
-              >
+              <div className="profile-management">
                 {profiles.map((p) => (
-                  <div
+                  <button
+                    type="button"
                     key={p.id}
-                    className={`profile-manage-card ${p.id === profile?.id ? 'active' : ''}`}
+                    className="profile-manage-card"
+                    aria-pressed={p.id === profile?.id}
                     onClick={() => selectProfile(p.id)}
-                    style={{
-                      padding: 16,
-                      borderRadius: 18,
-                      border:
-                        p.id === profile?.id ? '2px solid var(--ap-primary)' : '1px solid var(--ap-border)',
-                      background: p.id === profile?.id ? 'var(--ap-primary-soft)' : 'var(--ap-surface)',
-                      cursor: 'pointer',
-                    }}
                   >
-                    <Group gap="md">
-                      <div style={{ fontSize: 32 }}>{p.avatar}</div>
-                      <div>
-                        <strong>{p.name}</strong>
-                        <Text size="xs" c="dimmed">
-                          {hasValidChildAge(p.age) ? `${p.age} anos` : 'Idade não informada'} ·{' '}
-                          {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
-                        </Text>
-                      </div>
-                    </Group>
-                  </div>
+                    <span aria-hidden="true" style={{ fontSize: 32 }}>
+                      {p.avatar}
+                    </span>
+                    <span>
+                      <strong>{p.name}</strong>
+                      <Text component="span" display="block" size="sm">
+                        {hasValidChildAge(p.age) ? `${p.age} anos` : 'Idade não informada'} ·{' '}
+                        {p.id === profile?.id ? 'Ativo agora' : 'Toque para selecionar'}
+                      </Text>
+                    </span>
+                  </button>
                 ))}
               </div>
+              {profile && hasValidChildAge(profile.age) && (
+                <Button className="ap-secondary" mt="md" onClick={() => editAge(profile)}>
+                  Idade e atividades
+                </Button>
+              )}
             </div>
           )}
 
@@ -675,17 +663,20 @@ export function Parent() {
       </div>
 
       <Modal
-        opened={ageOpened}
+        opened={Boolean(editingProfile)}
         onClose={() => {
-          if (!ageSaving) setAgeOpened(false);
+          if (!ageSaving) setEditingProfile(null);
         }}
         title="Idade do perfil"
+        className="profile-age-dialog"
+        closeButtonProps={{ size: 44, 'aria-label': 'Fechar edição do perfil' }}
         centered
         radius="xl"
       >
         <Stack>
           <Text size="sm">
-            Informe a idade aproximada, de 2 a 14 anos. A indicação não substitui a avaliação do responsável.
+            Informe a idade aproximada de <strong>{editingProfile?.name}</strong>, de 2 a 14 anos. As
+            atividades disponíveis podem mudar. O histórico e a biblioteca serão mantidos.
           </Text>
           <NumberInput
             label="Idade do perfil"
@@ -695,6 +686,7 @@ export function Parent() {
             min={2}
             max={14}
             allowDecimal={false}
+            clampBehavior="none"
             value={profileAge}
             onChange={setProfileAge}
           />
@@ -704,7 +696,7 @@ export function Parent() {
             </Text>
           )}
           <Group justify="flex-end">
-            <Button variant="subtle" size="lg" disabled={ageSaving} onClick={() => setAgeOpened(false)}>
+            <Button variant="subtle" size="lg" disabled={ageSaving} onClick={() => setEditingProfile(null)}>
               Cancelar
             </Button>
             <Button
@@ -712,7 +704,7 @@ export function Parent() {
               size="lg"
               loading={ageSaving}
               onClick={async () => {
-                if (!profile || !ageProfileId || profile.id !== ageProfileId) {
+                if (!profile || !editingProfile || profile.id !== editingProfile.id) {
                   setAgeError('O perfil mudou. Feche e selecione o perfil novamente.');
                   return;
                 }
@@ -721,7 +713,7 @@ export function Parent() {
                   setAgeError('Informe uma idade entre 2 e 14 anos.');
                   return;
                 }
-                const id = ageProfileId;
+                const id = editingProfile.id;
                 setAgeSaving(true);
                 setAgeError('');
                 try {
@@ -739,13 +731,15 @@ export function Parent() {
                       JSON.stringify(pin) !== authorization
                     )
                       throw new Error('Authorization expired');
-                    if (hasValidChildAge(saved.age)) throw new Error('Age already updated');
+                    // Compare with the record shown when the dialog opened, even
+                    // if a concurrent tab has already refreshed the current profile.
+                    if (!Object.is(saved.age, editingProfile.age)) throw new Error('Age already updated');
                     await db.profiles.put({ ...saved, age });
                   });
                   await refresh();
-                  setAgeOpened(false);
+                  setEditingProfile(null);
                 } catch {
-                  setAgeError('Não foi possível guardar a idade. Confira o perfil e tente novamente.');
+                  setAgeError('Não foi possível guardar a idade. Feche e confira os dados atuais do perfil.');
                 } finally {
                   setAgeSaving(false);
                 }
