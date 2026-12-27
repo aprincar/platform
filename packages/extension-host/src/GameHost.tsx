@@ -139,12 +139,12 @@ export function GameHost({
         [channel.port2],
       );
 
-      // A release in the host is invisible to the sandboxed Ateliê. Only
+      // A release in the host is invisible to sandboxed drawing games. Only
       // relay the cancellation of a mouse drag that left this exact frame.
-      const writing =
-        manifest.id === 'aprincar.write-a' &&
+      const relayMouseCancel =
         manifest.publisher === 'aprincar' &&
-        manifest.permissions.includes('handwriting');
+        ((manifest.id === 'aprincar.write-a' && manifest.permissions.includes('handwriting')) ||
+          (manifest.id === 'aprincar.paint-free' && manifest.permissions.includes('storage')));
       let outsideMouse: number | undefined;
       const leave = (event: PointerEvent) => {
         if (event.isTrusted && event.pointerType === 'mouse' && (event.buttons & 1) === 1)
@@ -165,7 +165,7 @@ export function GameHost({
         outsideMouse = undefined;
         channel.port1.postMessage({ type: 'host.mouseCancel' });
       };
-      if (writing) {
+      if (relayMouseCancel) {
         frame.addEventListener('pointerout', leave);
         frame.addEventListener('pointerover', enter);
         window.addEventListener('pointerup', release, true);
@@ -173,7 +173,7 @@ export function GameHost({
       }
       disposeConnection = () => {
         active = false;
-        if (writing) {
+        if (relayMouseCancel) {
           frame.removeEventListener('pointerout', leave);
           frame.removeEventListener('pointerover', enter);
           window.removeEventListener('pointerup', release, true);

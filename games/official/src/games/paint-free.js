@@ -6,6 +6,7 @@
 
   class PaintFreeScene extends window.AprincarBaseScene {
     removePaintControls() {
+      this.detachPaintGesture?.();
       this.paintControlObserver?.disconnect();
       this.paintControls?.remove();
       this.paintControls = null;
@@ -83,8 +84,9 @@
       if (!this.embeddedHud && this.paintAnnouncements) this.paintAnnouncements.textContent = message;
     }
 
-    paintSizeExceeded() {
-      return new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000;
+    paintSizeExceeded(draft) {
+      const strokes = draft ? [...this.paintStrokes, draft] : this.paintStrokes;
+      return new TextEncoder().encode(JSON.stringify({ strokes, savedAt: new Date().toISOString() })).length > 30000;
     }
 
     drawKeyboardCursor(visible) {
@@ -117,7 +119,7 @@
     }
 
     handlePaintKey(event) {
-      if (this.locked || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape'].includes(event.key)) return;
+      if (this.locked || this.paintPointer || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape'].includes(event.key)) return;
       event.preventDefault();
       if (event.key === 'Escape') {
         this.finishKeyboardStroke();
@@ -283,7 +285,10 @@
     nextRound() {
       this.finishKeyboardStroke();
       const restoreFocus = this.createPaintControls();
+      // Resize can run while an asynchronous restore, save or deletion is pending.
+      const locked = this.locked;
       this.clearRound();
+      this.locked = locked;
       this.levelText.setText('Estúdio Livre');
       this.promptText.setText('Crie do seu jeito — solte a imaginação!');
 
@@ -373,6 +378,19 @@
         }
       );
 
+      // Phaser dispatches a release on its destination, including touchcancel.
+      // Only the same pointer pressing and releasing the same button may act.
+      const bindTap = (target, action) => {
+        const presses = new WeakMap();
+        target.on('pointerdown', pointer => {
+          if (pointer.primaryDown && !this.locked && !this.paintPointer) presses.set(pointer, pointer.downTime);
+        });
+        target.on('pointerup', pointer => {
+          const armed = presses.get(pointer) === pointer.downTime;
+          presses.delete(pointer);
+          if (armed && !pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) action();
+        });
+      };
       const paletteControls = [];
       let eraserSelection;
       const updatePaletteControls = () => {
@@ -402,7 +420,7 @@
         this.target(`color-${index}`, cell.x, cell.y, size, size, 'palette-choice');
 
         const selectColor = () => {
-          if (this.locked) return;
+          if (this.locked || this.paintPointer) return;
           this.finishKeyboardStroke();
           this.selectedColor = color;
           updatePaletteControls();
@@ -415,7 +433,7 @@
           });
           this.updateState({ selectedColor: color, lastGesture: 'tap-color' });
         };
-        hit.on('pointerup', selectColor);
+        bindTap(hit, selectColor);
         const button = this.addPaintControl(`Tinta ${COLOR_NAMES[index]}`, cell.x, cell.y, size, size, selectColor);
         paletteControls.push({ button, color, swatch });
       });
@@ -427,14 +445,14 @@
       this.roundGroup.list.at(-1)?.setFontSize(12);
       eraser.removeAllListeners('pointerup');
       const selectEraser = () => {
-        if (this.locked) return;
+        if (this.locked || this.paintPointer) return;
         this.finishKeyboardStroke();
         this.selectedColor = 0xffffff;
         updatePaletteControls();
         this.announcePaint('Borracha selecionada.');
         this.updateState({ selectedColor: 0xffffff });
       };
-      eraser.on('pointerup', selectEraser);
+      bindTap(eraser, selectEraser);
       const eraserWidth = Math.max(layout.touchTarget, Math.min(eraserCell.width, 80));
       eraserSelection = this.add.graphics();
       eraserSelection.lineStyle(3, 0x14213f, 1);
@@ -505,84 +523,86 @@
         this.drawKeyboardCursor(false);
       });
 
+      // Keep a live preview out of the saved and undoable strokes. An interrupted
+      // gesture can then be discarded without changing earlier ink or dirty state.
       let current = null;
       let previous = null;
-
-      canvasZone.on('pointerdown', (pointer) => {
-        if (this.locked) return;
+      const full = () => this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
+      const finish = (pointer, outside = false) => {
+        if (!current || pointer !== this.paintPointer) return;
+        let canceled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
+          pointer.x > layout.width || pointer.y > layout.height;
+        const dot = current.points.length === 1;
+        if (!canceled && dot) {
+          current.points.push({ ...current.points[0] });
+          if (this.paintSizeExceeded(current)) {
+            canceled = true;
+            full();
+          }
+        }
+        if (!canceled) {
+          this.paintStrokes.push(current);
+          this.paintDirty = true;
+          this.confirmDelete = false;
+          this.confirmNew = false;
+          this.updateState({ paintSaved: false, lastGesture: 'draw' });
+        }
+        this.paintPointer = null;
+        current = null;
+        previous = null;
+        if (canceled || dot) this.redrawPaint();
+        this.updateState({ paintStrokeCount: this.paintStrokes.length, inputReady: !this.locked });
+      };
+      canvasZone.on('pointerdown', pointer => {
+        if (this.locked || !pointer.primaryDown) return;
+        if (this.paintPointer === pointer) finish(pointer, true);
+        if (this.paintPointer) return;
         this.finishKeyboardStroke();
-        current = { color: this.selectedColor, width: this.brushSize / drawingBounds.width, normalizedWidth: true, points: [] };
-        previous = {
-          x: pointer.x,
-          y: pointer.y,
-          color: this.selectedColor,
-          size: this.brushSize
-        };
-        this.paintStrokes.push(current);
-        this.paintDirty = true;
-        this.confirmDelete = false;
-        this.confirmNew = false;
-        current.points.push(this.normPoint(pointer, canvasZone));
-        if (new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000) {
-          this.paintStrokes.pop();
-          current = null;
-          previous = null;
-          this.statusText.setText('O desenho está cheio. Guarde para preservar sua pintura.');
+        const draft = { color: this.selectedColor, width: this.brushSize / drawingBounds.width,
+          normalizedWidth: true, points: [this.normPoint(pointer, canvasZone)] };
+        if (this.paintSizeExceeded(draft)) {
+          full();
           return;
         }
-        this.updateState({
-          paintStrokeCount: this.paintStrokes.length,
-          paintSaved: false,
-          lastGesture: 'draw'
-        });
+        this.paintPointer = pointer;
+        current = draft;
+        previous = { x: pointer.x, y: pointer.y };
+        this.updateState({ paintStrokeCount: this.paintStrokes.length + 1 });
       });
 
-      canvasZone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || !current || !previous) return;
-
-        const point = this.normPoint(pointer, canvasZone);
-        // The SDK accepts 32 KiB per value. Stop before the limit and leave
-        // the already visible drawing intact rather than silently dropping ink.
-        current.points.push(point);
-        if (new TextEncoder().encode(JSON.stringify({ strokes: this.paintStrokes, savedAt: new Date().toISOString() })).length > 30000) {
+      canvasZone.on('pointermove', pointer => {
+        if (this.locked || !pointer.isDown || pointer !== this.paintPointer || !current) return;
+        current.points.push(this.normPoint(pointer, canvasZone));
+        if (this.paintSizeExceeded(current)) {
           current.points.pop();
-          this.statusText.setText('O desenho está cheio. Guarde para preservar sua pintura.');
+          full();
           return;
         }
-
-        this.paintGraphics.lineStyle(
-          previous.size,
-          previous.color,
-          previous.color === 0xffffff ? 1 : 0.95
-        );
-        this.paintGraphics.lineBetween(
-          previous.x,
-          previous.y,
-          pointer.x,
-          pointer.y
-        );
+        this.paintGraphics.lineStyle(this.brushSize, current.color, current.color === 0xffffff ? 1 : 0.95);
+        this.paintGraphics.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
         previous.x = pointer.x;
         previous.y = pointer.y;
       });
 
-      if (this.paintPointerUp) this.input.off('pointerup', this.paintPointerUp);
-      this.paintPointerUp = () => {
-        if (current?.points.length === 1) {
-          current.points.push({ ...current.points[0] });
-          if (this.paintSizeExceeded()) {
-            this.paintStrokes.pop();
-            this.announcePaint('O desenho está cheio. Guarde para preservar sua pintura.');
-          }
-          this.redrawPaint();
-        }
-        current = null;
-        previous = null;
-        this.updateState({
-          paintStrokeCount: this.paintStrokes.length,
-          inputReady: !this.locked
-        });
+      const release = pointer => finish(pointer);
+      const cancel = pointer => finish(pointer, true);
+      const cancelMouse = event => {
+        if (event.type === 'pointercancel' && event.pointerType !== 'mouse') return;
+        cancel(this.input.mousePointer);
       };
-      this.input.on('pointerup', this.paintPointerUp);
+      const canvas = this.game.canvas;
+      this.input.on('pointerup', release);
+      this.input.on('pointerupoutside', cancel);
+      window.addEventListener('aprincar-mouse-cancel', cancelMouse);
+      canvas.addEventListener('pointercancel', cancelMouse);
+      this.detachPaintGesture = () => {
+        this.input.off('pointerup', release);
+        this.input.off('pointerupoutside', cancel);
+        window.removeEventListener('aprincar-mouse-cancel', cancelMouse);
+        canvas.removeEventListener('pointercancel', cancelMouse);
+        this.paintPointer = null;
+        this.detachPaintGesture = null;
+      };
 
       const commands = {
         Desfazer: () => {
@@ -683,12 +703,12 @@
         if (label === 'Guardar') this.testTargets.at(-1).value = 'Guardar desenho';
         button.removeAllListeners('pointerup');
         const activate = () => {
-          if (this.locked) return;
+          if (this.locked || this.paintPointer) return;
           this.finishKeyboardStroke();
           if (label !== 'Novo') this.confirmNew = false;
           void commands[label]();
         };
-        button.on('pointerup', activate);
+        bindTap(button, activate);
         this.addPaintControl(label, cell.x, cell.y, cell.width, cell.height, activate);
       });
 
@@ -714,6 +734,7 @@
         },
         paintStrokeCount: this.paintStrokes.length,
         paintId: this.paintId,
+        paintSaved: Boolean(this.paintId && !this.paintDirty),
         paintCount: this.paintIds?.length ?? 0,
         paintGallery: Boolean(this.paintGallery),
         attempts: this.attempts,
