@@ -10,7 +10,7 @@ Use uma cópia local confiável do artefato de CI `17948234115` da execução `5
 printf '%s  %s\n' 685f87f55f81b33c7578ba7113edd138006bd79c5cad85feffed6f9baf641705 "$BASELINE_ZIP" | sha256sum -c - && unzip "$BASELINE_ZIP" -d "$BASELINE_DIR"
 ```
 
-Na raiz do checkout limpo com Node 22, dependências instaladas por `npm ci` e navegadores Playwright disponíveis, compile o candidato B. O teste exige o marcador de SHA do HEAD atual e executa o verificador de pacote local.
+Na raiz do checkout limpo com Node 22, dependências instaladas por `npm ci` e navegadores Playwright disponíveis, compile o candidato B. O teste exige o marcador de SHA do HEAD atual, compara o Worker nativo com os bytes do commit e executa o verificador de pacote local.
 
 ```sh
 npm run build:cloudflare

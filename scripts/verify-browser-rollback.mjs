@@ -38,10 +38,21 @@ async function load(root, revision, registry) {
   assert.equal(read('production-sha.txt').toString().trim(), revision);
   const game = registry.find((item) => item.id === gameId);
   assert.ok(game, 'Counting game missing from package');
-  const worker = (await import(pathToFileURL(path.resolve(root, 'deploy/cloudflare/native-worker.mjs'))))
-    .default;
+  const filename = 'deploy/cloudflare/native-worker.mjs';
+  const workerPath = path.resolve(root, filename);
+  const workerDigest = digest(readFileSync(workerPath));
+  // The marker covers the package in dist, while its native Worker is separate.
+  if (revision === sha) {
+    assert.equal(
+      workerDigest,
+      digest(execFileSync('git', ['show', sha + ':' + filename])),
+      'Native Worker differs from checkout',
+    );
+  }
+  const worker = (await import(pathToFileURL(workerPath))).default;
   const info = {
     revision,
+    nativeWorker: workerDigest,
     sw: digest(read('app/sw.js')),
     shell: digest(read('app/index.html')),
     registry: digest(read('app/registry.json')),
