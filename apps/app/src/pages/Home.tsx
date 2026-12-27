@@ -30,7 +30,7 @@ export function Home() {
     age: number | undefined;
     offline: boolean;
     registry: typeof registry;
-    value: LearningRecommendation;
+    value: LearningRecommendation | null;
   } | null>(null);
   const [offline, setOffline] = useState(!navigator.onLine);
   useEffect(() => {
@@ -75,20 +75,21 @@ export function Home() {
         });
       })
       .catch(() => {
-        if (active) setRecommendation(null);
+        if (active)
+          setRecommendation({ profileId: profile.id, age: profile.age, offline, registry, value: null });
       });
     return () => {
       active = false;
     };
   }, [profile, registry, libraryIds, offline, isOfflineReady]);
   const fitting = registry.filter((entry) => isAgeEligible(entry, profile?.age));
-  const ranked =
+  const recommendationReady =
     recommendation?.profileId === profile?.id &&
     recommendation?.age === profile?.age &&
     recommendation?.offline === offline &&
-    recommendation?.registry === registry
-      ? recommendation.value
-      : null;
+    recommendation?.registry === registry;
+  const ranked = recommendationReady ? recommendation.value : null;
+  const loadingRecommendation = Boolean(profile && !recommendationReady);
   const featured = ranked
     ? ranked.ranked.slice(0, 4).map(({ entry }) => entry)
     : offline
@@ -174,7 +175,7 @@ export function Home() {
             Ver catálogo <Gamepad2 size={16} />
           </Button>
         </div>
-        {featured.length === 0 && (
+        {!loadingRecommendation && featured.length === 0 && (
           <p>
             {offline
               ? 'Nenhum jogo preparado para uso offline. '
@@ -182,10 +183,21 @@ export function Home() {
             <Link to="/missions">Explore as missões fora da tela</Link>.
           </p>
         )}
-        <div className="approved-featured-grid">
-          {featured.map((entry) => (
-            <GameCard key={entry.id} entry={entry} compact />
-          ))}
+        <div
+          className={`approved-featured-loading${featured.length ? ' has-placeholders' : ''}`}
+          aria-busy={loadingRecommendation}
+        >
+          {loadingRecommendation && <p role="status">Preparando os jogos…</p>}
+          <div
+            className="approved-featured-grid"
+            aria-hidden={loadingRecommendation || undefined}
+            inert={loadingRecommendation || undefined}
+            style={{ visibility: loadingRecommendation ? 'hidden' : undefined }}
+          >
+            {featured.map((entry) => (
+              <GameCard key={entry.id} entry={entry} compact />
+            ))}
+          </div>
         </div>
       </section>
 

@@ -2989,6 +2989,17 @@ a {
   line-height: 1.4;
   color: #64748b;
 }
+.approved-featured-loading {
+  position: relative;
+}
+.approved-featured-loading > [role='status'] {
+  margin: 0;
+  color: var(--ap-text);
+}
+.approved-featured-loading.has-placeholders > [role='status'] {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
 .approved-featured-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
