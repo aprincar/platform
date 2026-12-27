@@ -109,7 +109,50 @@ const STORED_TEXT_DOMAINS: Readonly<Record<string, ReadonlySet<string>>> = {
   relation: new Set(['more', 'less']),
   interaction: new Set(['tap', 'drag', 'keyboard', 'accessible-control']),
   operation: new Set(['collect', 'add', 'subtract']),
+  symbol: new Set(['A', 'B', 'V', 'R', 'T']),
+  traceKey: new Set([
+    'linha',
+    'subida',
+    'montanha',
+    'onda',
+    'curva',
+    'espiral',
+    'I',
+    'L',
+    'T',
+    'V',
+    'A',
+    'E',
+    'l',
+    'i',
+    'u',
+    'e',
+    'm',
+    'li',
+    'le',
+    'mi',
+  ]),
 };
+const STORED_ANSWER_TEXT = new Set([
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  '●',
+  '▲',
+  '■',
+  '◆',
+  '★',
+  'violet',
+  'coral',
+  'sun',
+  'leaf',
+  'sky',
+  'left',
+  'right',
+  'equal',
+  'cube',
+  'sphere',
+  'cone',
+  'cylinder',
+]);
 
 function validEvidenceMetadata(value: unknown): boolean {
   const fields = record(value);
@@ -150,6 +193,12 @@ export function evidenceMetadataForStorage(
   // but cannot be retained as free text in these closed-domain fields.
   for (const [key, allowed] of Object.entries(STORED_TEXT_DOMAINS)) {
     if (key in metadata && (typeof metadata[key] !== 'string' || !allowed.has(metadata[key] as string)))
+      delete metadata[key];
+  }
+  // Answer fields also carry finite numeric counts; filter only their string
+  // form so existing counting, basket and tower events retain their values.
+  for (const key of ['selected', 'target']) {
+    if (typeof metadata[key] === 'string' && !STORED_ANSWER_TEXT.has(metadata[key] as string))
       delete metadata[key];
   }
   return metadata as Record<string, string | number | boolean | Record<string, number | boolean>>;

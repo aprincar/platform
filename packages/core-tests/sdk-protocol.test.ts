@@ -261,3 +261,100 @@ test('free text in closed-domain metadata does not enter new evidence storage', 
       assert.deepEqual(protocol.evidenceMetadataForStorage({ [key]: value }), { [key]: value });
   }
 });
+
+test('recognized answer and trace values survive while unrelated free text is omitted', () => {
+  const metadata = {
+    selected: 'Pessoa Exemplo',
+    target: 'pessoa@example.test',
+    symbol: 'Alice',
+    traceKey: 'João',
+  };
+  assert.equal(
+    protocol.validateGameMessagePayload({
+      type: 'evidence.submit',
+      payload: { skillId: 's', result: 'success', metadata },
+    }).ok,
+    true,
+  );
+  assert.deepEqual(protocol.evidenceMetadataForStorage(metadata), {});
+  for (const value of [
+    3,
+    0,
+    -1,
+    0.5,
+    'A',
+    'Z',
+    '●',
+    '▲',
+    '■',
+    '◆',
+    '★',
+    'violet',
+    'coral',
+    'sun',
+    'leaf',
+    'sky',
+    'left',
+    'right',
+    'equal',
+    'cube',
+    'sphere',
+    'cone',
+    'cylinder',
+  ]) {
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ selected: value, target: value }), {
+      selected: value,
+      target: value,
+    });
+  }
+  for (const value of ['A', 'B', 'V', 'R', 'T'])
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ symbol: value }), { symbol: value });
+  for (const value of [
+    'linha',
+    'subida',
+    'montanha',
+    'onda',
+    'curva',
+    'espiral',
+    'I',
+    'L',
+    'T',
+    'V',
+    'A',
+    'E',
+    'l',
+    'i',
+    'u',
+    'e',
+    'm',
+    'li',
+    'le',
+    'mi',
+  ])
+    assert.deepEqual(protocol.evidenceMetadataForStorage({ traceKey: value }), { traceKey: value });
+});
+
+test('generated official color, letter, pattern and comparison answers remain storable', async () => {
+  const challenges = await import('../../games/official/src/challenges/index.mjs');
+  for (let level = 1; level <= 30; level++) {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const generate of [
+        challenges.generateColorChallenge,
+        challenges.generateLetterChallenge,
+        challenges.generatePatternChallenge,
+        challenges.generateAnimalChallenge,
+      ]) {
+        const challenge = generate({ level, seed, rng: challenges.createSeededRandom(seed) });
+        for (const value of challenge.options) {
+          assert.deepEqual(
+            protocol.evidenceMetadataForStorage({ selected: value, target: challenge.answer }),
+            {
+              selected: value,
+              target: challenge.answer,
+            },
+          );
+        }
+      }
+    }
+  }
+});
