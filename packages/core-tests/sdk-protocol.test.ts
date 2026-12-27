@@ -424,3 +424,85 @@ test('a symbol in letter hunt can only be retained as a distractor, never the pr
     assert.deepEqual(sanitize('A', symbol), { selected: 'A' });
   }
 });
+
+test('only legacy color drops outside a slot accept a null choice as a neutral gesture', () => {
+  const meta = { level: 1, target: 'sky', interaction: 'drag', selected: null };
+  const payload = {
+    skillId: 'perception.colors.match',
+    result: 'failure',
+    independent: true,
+    assistance: 'none',
+    difficulty: 0.2 + 0.045,
+    confidence: 0.8,
+    attempts: 1,
+    metadata: meta,
+  };
+  const request = { type: 'evidence.submit', requestId: 'color-drop', payload };
+  const manifest = { id: 'aprincar.color-match', version: '1.1.1' };
+  const validate = protocol.validateGameMessagePayload;
+  assert.equal(validate(request).ok, false);
+  assert.deepEqual(protocol.evidenceMetadataForStorage(meta, manifest.id), {
+    level: 1,
+    target: 'sky',
+    interaction: 'drag',
+  });
+  assert.equal(meta.selected, null);
+  for (const version of ['1.1.0', '1.1.1']) {
+    const bundle = { ...manifest, version };
+    assert.deepEqual(validate(request, bundle), { ok: true, neutralColorDrop: true });
+    assert.deepEqual(
+      validate(
+        { ...request, payload: { ...payload, attempts: 3, independent: false, assistance: 'visual-cue' } },
+        bundle,
+      ),
+      { ok: true, neutralColorDrop: true },
+    );
+  }
+  const flags = { retry: false, visualCueShown: false };
+  const explicit = { ...request, payload: { ...payload, metadata: { ...meta, ...flags } } };
+  assert.deepEqual(validate(explicit, manifest), { ok: true, neutralColorDrop: true });
+  assert.equal(validate(explicit, { ...manifest, version: '1.1.0' }).ok, false);
+  for (const game of [
+    { ...manifest, id: 'aprincar.guided-painting' },
+    { ...manifest, version: '1.1.2' },
+    { ...manifest, version: '1.1.28' },
+    { ...manifest, version: '1.1.1-preview' },
+  ])
+    assert.equal(validate(request, game).ok, false);
+  for (const extra of [
+    { skillId: 'math.counting.1-10' },
+    { result: 'success' },
+    { result: 'observed' },
+    { confidence: 1 },
+    { attempts: 0 },
+    { attempts: 121 },
+    { difficulty: 0.8 },
+    { independent: false },
+    { assistance: 'visual-cue' },
+    { extra: true },
+  ])
+    assert.equal(validate({ ...request, payload: { ...payload, ...extra } }, manifest).ok, false);
+  for (const change of [
+    { level: 0 },
+    { target: 'Pessoa' },
+    { target: null },
+    { selected: {} },
+    { interaction: 'tap' },
+    { interaction: 'keyboard' },
+    { retry: false },
+    { ...flags, retry: true },
+    { ...flags, visualCueShown: true },
+    { sourceX: 2 },
+    { symbol: 'A' },
+    { childName: 'Pessoa' },
+  ])
+    assert.equal(
+      validate({ ...request, payload: { ...payload, metadata: { ...meta, ...change } } }, manifest).ok,
+      false,
+    );
+  assert.equal(validate({ ...request, requestId: undefined }, manifest).ok, false);
+  assert.deepEqual(
+    validate({ ...request, payload: { ...payload, metadata: { ...meta, selected: 'violet' } } }, manifest),
+    { ok: true },
+  );
+});

@@ -277,3 +277,88 @@ test('the host retains only game-specific text while binding retries to the orig
   });
   expect(JSON.stringify([data.rows, data.receipts])).not.toMatch(/Pessoa Teste|Outra Pessoa/);
 });
+
+test('legacy color drops outside the slots get an idempotent neutral acknowledgement and no award', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const data = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { createGameServices } = await load('/src/game-services.ts');
+    const profileId = 'legacy-color-drop',
+      gameId = 'aprincar.color-match',
+      skillId = 'perception.colors.match';
+    await db.profiles.add({
+      id: profileId,
+      name: 'Teste',
+      avatar: '⭐',
+      age: 5,
+      createdAt: new Date().toISOString(),
+    });
+    const responses = [];
+    const rejected = async (action: () => Promise<unknown>) => {
+      try {
+        await action();
+        return '';
+      } catch (error) {
+        return String(error);
+      }
+    };
+    for (const version of ['1.1.0', '1.1.1']) {
+      const host = createGameServices(profileId, gameId, 'official');
+      const manifest = { id: gameId, version, contributes: { skills: [skillId] }, permissions: [] };
+      const metadata = { level: 1, target: 'coral', selected: null, interaction: 'drag' };
+      const payload = {
+        skillId,
+        result: 'failure',
+        independent: true,
+        assistance: 'none',
+        difficulty: 0.2 + 0.045,
+        confidence: 0.8,
+        attempts: 1,
+        metadata,
+      };
+      const drop = { type: 'evidence.submit', requestId: 'outside-' + version, payload };
+      const noSession = await rejected(() => host.handle(drop, manifest));
+      await host.handle({ type: 'session.start' }, manifest);
+      const [first, concurrent] = await Promise.all([
+        host.handle(drop, manifest),
+        host.handle(drop, manifest),
+      ]);
+      const conflict = await rejected(() =>
+        host.handle({ ...drop, payload: { ...payload, metadata: { ...metadata, target: 'sky' } } }, manifest),
+      );
+      const invalidProof = await rejected(() =>
+        host.handle(
+          {
+            type: 'reward.request',
+            requestId: 'reward-' + version,
+            payload: { amount: 1, proofVersion: 2, evidenceId: drop.requestId },
+          },
+          manifest,
+        ),
+      );
+      await host.finish();
+      const restored = createGameServices(profileId, gameId, 'official');
+      const replay = await restored.handle(drop, manifest);
+      responses.push({ first, concurrent, conflict, invalidProof, noSession, replay });
+    }
+    const counts = await Promise.all([
+      db.evidence.count(),
+      db.skillStates.count(),
+      db.rewards.count(),
+      db.mutationReceipts.count(),
+    ]);
+    return { responses, counts };
+  }, process.cwd());
+  expect(data.counts).toEqual([0, 0, 0, 2]);
+  for (const result of data.responses) {
+    expect(result.noSession).toMatch(/Start a session/);
+    expect(result.conflict).toMatch(/Request ID reused/);
+    expect(result.invalidProof).toMatch(/evidence/i);
+    expect(result.first).toEqual({ accepted: true, affectsProgress: false });
+    expect(result.concurrent).toEqual(result.first);
+    expect(result.replay).toEqual(result.first);
+  }
+});

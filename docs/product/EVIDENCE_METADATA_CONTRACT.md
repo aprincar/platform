@@ -65,7 +65,16 @@ No rascunho de alfabetização, a referência inteira exige `catalogVersion` igu
 
 O inventário foi confrontado com os arquivos de jogos gerados em `d930406` (1.1.0) e `19f6807` (1.1.1), uma cópia local de 1.1.20 e as fontes da integração `77aaa05`. O protocolo continua em v1. Para cada jogo, aceita-se o vocabulário comum às versões observadas e suas adições conhecidas. Não é uma certificação individual de todas as versões. Um futuro valor textual legítimo pode ser omitido até que o domínio e os testes sejam atualizados.
 
-No Mundo das Cores de 1.1.0 e 1.1.1, soltar uma peça fora das caixas podia produzir `selected: null`. A validação estrutural preexistente rejeita esse tipo, que não é texto nem número. Esse caso não recebe confirmação de sucesso e requer decisão específica de compatibilidade. A versão mais recente devolve a peça sem emitir essa tentativa.
+### Soltura fora da caixa em clientes antigos
+
+Os arquivos originais de Mundo das Cores 1.1.0 e 1.1.1 aguardavam resposta do host ao soltar uma peça fora das caixas. Sem a resposta, a cena antiga poderia continuar bloqueada. A partir da alteração de jogo em `476d055`, o próprio cliente devolve a peça sem comunicar essa tentativa. O adaptador no host atende somente aos clientes antigos com a forma exata conhecida.
+
+- O validador recebe a identidade e a versão pelo manifesto. Exige `aprincar.color-match`, versão `1.1.0` ou `1.1.1`, identificador da solicitação, habilidade `perception.colors.match`, resultado `failure`, confiança 0,8, dificuldade calculada pela fase e indicação de independência e assistência coerentes com o número da tentativa.
+- Os quatro campos originais são a fase inteira positiva, o alvo entre as cinco cores oficiais, a seleção nula e a interação `drag`. A fonte 1.1.1 anterior a `476d055` também usou a variante com os dois indicadores explícitos de repetição e pista. A exceção não se aplica ao sucesso, a outra interação, a outros jogos ou versões ou a campos adicionais.
+- O serviço exige confiança oficial, manifesto, perfil, habilidade declarada, sessão e cota válidos. Grava somente o recibo de resposta com `accepted: true` e `affectsProgress: false`. Essa confirmação indica recebimento do gesto. Não há identificador de evidência, tentativa avaliada, atualização de progresso ou prêmio pelo gesto. A mesma solicitação retorna o recibo já salvo e alterações em sua carga continuam sendo conflito.
+- Os clientes antigos ainda contam a soltura na própria cena. A escolha efetiva seguinte pode chegar como segunda tentativa e não independente. Os pedidos de prêmio separados e sem prova v2 seguem o comportamento legado. O adaptador não altera bundles, versões ou eventos anteriores.
+
+### Repetição de uma escolha registrada
 
 O teste de persistência reproduz o reenvio de uma solicitação depois da troca de serviço e de versão, inclusive quando o texto foi omitido. A confirmação mantém o mesmo identificador de evidência e não cria outra entrada nem recalcula o progresso. Mudar o texto omitido e repetir o identificador da solicitação continua sendo conflito. Os campos históricos permanecem íntegros.
 

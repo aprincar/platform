@@ -69,7 +69,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
     finish,
     checkpoint,
     async handle(message: { type: string; requestId?: string; payload?: any }, manifest: ExtensionManifest) {
-      const validation = validateGameMessagePayload(message);
+      const validation = validateGameMessagePayload(message, manifest);
       if (!validation.ok) throw new Error(`Invalid game message: ${validation.error}`);
 
       if (manifest.id !== gameId) throw new Error('Game manifest identity mismatch');
@@ -185,6 +185,13 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                   session.extensionId !== gameId
                 ) {
                   throw new Error('Evidence requires an active session for this profile and game');
+                }
+                if (validation.neutralColorDrop) {
+                  // Keep the normal session, quota, transaction and replay checks.
+                  // With no choice there is no event ID to spend on a reward.
+                  const response = { accepted: true, affectsProgress: false };
+                  await saveReceipt(response);
+                  return response;
                 }
                 await db.evidence.add(ev);
 

@@ -226,6 +226,8 @@ export function evidenceMetadataForStorage(
 ): Record<string, string | number | boolean | Record<string, number | boolean>> | undefined {
   if (value === undefined) return undefined;
   const { sourceX: _sourceX, ...metadata } = value as Record<string, unknown>;
+  // The legacy no-choice response only saves a receipt, never a null selection.
+  if (metadata.selected === null) delete metadata.selected;
   const game = GAME_TEXT_DOMAINS.get(gameId);
   const catalog = LITERACY_REFERENCES.get(gameId);
   const exactReference =
@@ -250,7 +252,52 @@ function validKey(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_STORAGE_KEY;
 }
 
-export function validateGameMessagePayload(message: unknown): { ok: boolean; error?: string } {
+type HostGame = { id: string; version: string };
+
+// The two old color bundles awaited a reply for a drop outside every slot.
+// Match only their exact failure envelope. A null choice must never enter
+// the general metadata vocabulary, count as a failure or become reward proof.
+function legacyColorDrop(payload: Record<string, unknown>, game?: HostGame) {
+  if (game?.id !== 'aprincar.color-match' || (game.version !== '1.1.0' && game.version !== '1.1.1'))
+    return false;
+  const data = record(payload.metadata);
+  if (
+    !data ||
+    Object.getPrototypeOf(data) !== Object.prototype ||
+    data.selected !== null ||
+    data.interaction !== 'drag' ||
+    typeof data.target !== 'string' ||
+    !GAME_TEXT_DOMAINS.get(game.id)?.target?.has(data.target) ||
+    typeof data.level !== 'number' ||
+    !Number.isSafeInteger(data.level) ||
+    data.level < 1 ||
+    payload.skillId !== 'perception.colors.match' ||
+    payload.result !== 'failure' ||
+    typeof payload.attempts !== 'number' ||
+    payload.independent !== (payload.attempts === 1) ||
+    payload.confidence !== 0.8 ||
+    payload.difficulty !== Math.min(1, 0.2 + data.level * 0.045) ||
+    Object.keys(payload).length !== 8
+  )
+    return false;
+  const fields = Object.keys(data).length;
+  if (fields === 4) return payload.assistance === (payload.attempts > 2 ? 'visual-cue' : 'none');
+  // Later builds of 1.1.1 added both fields. The color drag scene did not
+  // expose a choice target on which the shared scene could display a hint.
+  const retry = payload.attempts > 1;
+  return (
+    game.version === '1.1.1' &&
+    fields === 6 &&
+    data.retry === retry &&
+    data.visualCueShown === false &&
+    payload.assistance === 'none'
+  );
+}
+
+export function validateGameMessagePayload(
+  message: unknown,
+  game?: HostGame,
+): { ok: boolean; error?: string; neutralColorDrop?: true } {
   if (!message || typeof message !== 'object') return { ok: false, error: 'message must be an object' };
   const value = message as Record<string, unknown>;
   if (typeof value.type !== 'string' || !(GAME_MESSAGE_TYPES as readonly string[]).includes(value.type))
@@ -293,11 +340,14 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
         (!Number.isInteger(payload.attempts) || !finiteInRange(payload.attempts, 1, 120))
       )
         return { ok: false, error: 'attempts must be an integer between 1 and 120' };
-      if (
-        payload.metadata !== undefined &&
-        (encodedBytes(payload.metadata) > MAX_METADATA_BYTES || !validEvidenceMetadata(payload.metadata))
-      )
-        return { ok: false, error: 'invalid evidence metadata' };
+      if (payload.metadata !== undefined) {
+        if (encodedBytes(payload.metadata) > MAX_METADATA_BYTES)
+          return { ok: false, error: 'invalid evidence metadata' };
+        if (!validEvidenceMetadata(payload.metadata)) {
+          if (value.requestId && legacyColorDrop(payload, game)) return { ok: true, neutralColorDrop: true };
+          return { ok: false, error: 'invalid evidence metadata' };
+        }
+      }
       // Old bundles omitted the trace verdict. If present, it must agree
       // with the event and the permanently guided drawing surface.
       const metadata = record(payload.metadata);

@@ -84,7 +84,7 @@ export function GameHost({
           return;
         }
         if (!isGameMessage(message)) return;
-        const validation = validateGameMessagePayload(message);
+        const validation = validateGameMessagePayload(message, manifest);
         if (!validation.ok) {
           if (
             typeof message.requestId === 'string' &&
