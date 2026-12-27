@@ -2,6 +2,35 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { completeOnboarding, confirmAdult } from './helpers';
 
+test('v2 consolidated aggregate is presented as practice without changing saved data', async ({ page }) => {
+  await completeOnboarding(page, 'Teste');
+  const before = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { value: profileId } = await db.settings.get('selectedProfile');
+    const state = {
+      evaluationVersion: 2, profileId, skillId: 'math.counting.1-10', state: 'consolidated',
+      confidence: 0.99, evidenceCount: 6, independentSuccesses: 6, assistedSuccesses: 0,
+      failures: 0, contextCount: 3, updatedAt: new Date().toISOString(),
+    };
+    await db.skillStates.put(state);
+    return state;
+  }, process.cwd());
+  await page.goto('/parent/skills/math.counting.1-10');
+  await confirmAdult(page);
+  await expect(page.getByText('Há registros sem detalhes suficientes para avaliação.')).toBeVisible();
+  await expect(page.getByText('Indicador interno de consistência:', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Voltar ao painel' }).click();
+  await expect(page.getByText('0 consolidadas · 0 praticando')).toBeVisible();
+  const stored = await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { value: profileId } = await db.settings.get('selectedProfile');
+    return db.skillStates.get([profileId, 'math.counting.1-10']);
+  }, process.cwd());
+  expect(stored).toEqual(before);
+});
+
 test('legacy derived states cannot assert independent mastery and remain unchanged in IndexedDB', async ({
   page,
 }, testInfo) => {
