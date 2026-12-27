@@ -5,6 +5,20 @@
     '🐙': 'polvo', '🐶': 'cachorro', '🐱': 'gato', '🦁': 'leão', '🐵': 'macaco' };
 
   class MemoryAnimalsScene extends window.AprincarBaseScene {
+    async create() {
+      // Some embedded browsers emit a window resize without Phaser's parent
+      // observer notifying its scale manager. Synchronize it with the actual
+      // game viewport; Phaser's resize event then lays out the current board.
+      const syncViewport = () => {
+        if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
+          this.scale.resize(window.innerWidth, window.innerHeight);
+        }
+      };
+      window.addEventListener('resize', syncViewport);
+      this.events.once('shutdown', () => window.removeEventListener('resize', syncViewport));
+      await super.create();
+    }
+
     removeMemoryControls() {
       this.memoryControlObserver?.disconnect();
       this.memoryControls?.remove();
@@ -96,8 +110,8 @@
       }
     }
 
-    showMemoryPage(page, announce = true) {
-      if (this.locked || page < 0 || page >= this.memoryPageCount) return;
+    showMemoryPage(page, announce = true, force = false) {
+      if ((!force && this.locked) || page < 0 || page >= this.memoryPageCount) return;
       this.memoryPage = page;
       const start = page * this.memoryPageSize;
       const end = Math.min(start + this.memoryPageSize, this.memoryCardViews.length);
@@ -142,24 +156,8 @@
       this.memoryNext = add('Próximas cartas', '›', layout.width - layout.padding - 24, 1);
     }
 
-    nextRound() {
-      const restoreFocus = this.createMemoryControls();
-      this.clearRound();
-      this.levelText.setText(`Fase ${this.level}`);
-
-      const seed = (Date.now() % 100000) + this.level * 97;
-      const rng = createSeededRandom(seed);
-      this.challenge = generateMemoryChallenge({ rng, seed, level: this.level });
-
-      const layout = this.layout;
+    memoryGrid(layout, cards) {
       const stage = layout.stage;
-      const cards = this.challenge.cards || [];
-
-      this.promptText.setText('Encontre todos os pares');
-      this.memoryOpen = [];
-      this.memoryMatched = 0;
-      this.memoryMoves = 0;
-
       let cols;
       if (layout.portrait) {
         cols = cards.length <= 8 ? 2 : cards.length <= 12 ? 3 : 4;
@@ -177,11 +175,7 @@
       const rowsThatFit = Math.max(1, Math.floor((gridHeight + gapY) / (layout.touchTarget + gapY)));
       this.memoryPageSize = Math.min(cards.length, cols * rowsThatFit);
       this.memoryPageCount = Math.ceil(cards.length / this.memoryPageSize);
-      this.memoryPage = 0;
-      this.memoryCardViews = [];
-      this.memoryPrevious = null;
-      this.memoryNext = null;
-      const grid = window.AprincarLayout.grid(this.memoryPageSize, {
+      return window.AprincarLayout.grid(this.memoryPageSize, {
         left: stage.left,
         top: gridTop,
         width: stage.width,
@@ -191,6 +185,78 @@
         gapX: layout.portrait ? 10 : 14,
         gapY
       });
+    }
+
+    onViewportResize() {
+      // Keep the original challenge and live card objects: pending flip timers,
+      // the currently open card and confirmed matches remain valid.
+      if (!this.memoryCardViews?.length || !this.challenge) return;
+      const focusedIndex = this.memoryCardViews.findIndex(view => view.button === document.activeElement);
+      const navFocused = document.activeElement === this.memoryPrevious || document.activeElement === this.memoryNext;
+      const anchor = focusedIndex >= 0 ? focusedIndex : this.memoryPage * this.memoryPageSize;
+      const previous = this.memoryPrevious;
+      const next = this.memoryNext;
+      previous?.remove();
+      next?.remove();
+      this.memoryControlTargets = this.memoryControlTargets.filter(item => item.button !== previous && item.button !== next);
+      this.memoryPrevious = null;
+      this.memoryNext = null;
+      const layout = this.layout;
+      const grid = this.memoryGrid(layout, this.challenge.cards);
+      this.memoryPage = Math.min(Math.floor(anchor / this.memoryPageSize), this.memoryPageCount - 1);
+      for (const [index, view] of this.memoryCardViews.entries()) {
+        const cell = grid.points[index % this.memoryPageSize];
+        const width = window.AprincarLayout.clamp(cell.width * 0.88, layout.touchTarget, layout.portrait ? 128 : 132);
+        const height = window.AprincarLayout.clamp(cell.height * 0.86, layout.touchTarget, layout.portrait ? 112 : 106);
+        view.container.setPosition(cell.x, cell.y);
+        // Redraw at the new size rather than stretching the original artwork.
+        // The container's scale belongs to the active flip tween.
+        view.backGfx.clear();
+        view.backGfx.fillStyle(0x7c3aed, 1);
+        view.backGfx.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
+        view.backGfx.lineStyle(3, 0xfbbf24, 0.85);
+        view.backGfx.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
+        view.frontGfx.clear();
+        view.frontGfx.fillStyle(0xffffff, 1);
+        view.frontGfx.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
+        view.frontGfx.lineStyle(3, 0x10b981, 0.85);
+        view.frontGfx.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
+        view.starIcon.setFontSize(`${Math.round(Math.min(width, height) * 0.42)}px`);
+        view.valueText.setFontSize(`${Math.round(Math.min(width, height) * 0.40)}px`);
+        view.hitZone.setSize(width, height);
+        view.hitZone.input.hitArea.setSize(width, height);
+        Object.assign(view.target, { x: cell.x, y: cell.y, w: width, h: height });
+        Object.assign(view.controlTarget, { x: cell.x, y: cell.y, width, height });
+      }
+      this.addMemoryNavigation(layout);
+      this.positionMemoryControls();
+      this.showMemoryPage(this.memoryPage, false, true);
+      this.updateState({ viewport: { width: layout.width, height: layout.height, portrait: layout.portrait } });
+      if (navFocused) this.memoryCardViews[this.memoryPage * this.memoryPageSize]?.button.focus();
+    }
+
+    nextRound() {
+      const restoreFocus = this.createMemoryControls();
+      this.clearRound();
+      this.levelText.setText(`Fase ${this.level}`);
+
+      const seed = (Date.now() % 100000) + this.level * 97;
+      const rng = createSeededRandom(seed);
+      this.challenge = generateMemoryChallenge({ rng, seed, level: this.level });
+
+      const layout = this.layout;
+      const cards = this.challenge.cards || [];
+
+      this.promptText.setText('Encontre todos os pares');
+      this.memoryOpen = [];
+      this.memoryMatched = 0;
+      this.memoryMoves = 0;
+
+      this.memoryPage = 0;
+      this.memoryCardViews = [];
+      this.memoryPrevious = null;
+      this.memoryNext = null;
+      const grid = this.memoryGrid(layout, cards);
 
       cards.forEach((card, index) => {
         const cell = grid.points[index % this.memoryPageSize];
@@ -283,7 +349,7 @@
 
         hitZone.on('pointerup', () => this.flipCard(cardContainer));
         this.addMemoryControl(cardContainer, index, card, cell.x, cell.y, cardWidth, cardHeight);
-        this.memoryCardViews.push({ container: cardContainer, hitZone, button: cardContainer.getData('control'), target: this.testTargets[this.testTargets.length - 1] });
+        this.memoryCardViews.push({ container: cardContainer, hitZone, button: cardContainer.getData('control'), target: this.testTargets[this.testTargets.length - 1], controlTarget: this.memoryControlTargets[this.memoryControlTargets.length - 1], backGfx, starIcon, frontGfx, valueText });
       });
 
       this.addMemoryNavigation(layout);
