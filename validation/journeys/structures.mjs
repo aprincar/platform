@@ -81,6 +81,7 @@ export function structures({ add, button, report }) {
     const [a, b] = fractions[i];
     const part = mode === 1;
     const sequence = [];
+    const commandLabels = { row: 'Preencher fileira', next: 'Avançar uma fileira' };
     const describe = add('p', '', body);
     const grid = add('div', '', body, 'panel-model');
     grid.setAttribute('role', 'img');
@@ -103,7 +104,17 @@ export function structures({ add, button, report }) {
           ' colunas e ' +
           height +
           ' fileiras.' +
-          (mode === 2 ? ' ' + filled + ' peças preenchidas.' : '');
+          (mode === 2
+            ? ' ' +
+              filled +
+              ' peças preenchidas. ' +
+              (sequence.length
+                ? sequence.length +
+                  (sequence.length === 1 ? ' comando. Último: ' : ' comandos. Último: ') +
+                  commandLabels[sequence.at(-1)] +
+                  '.'
+                : 'Nenhum comando.')
+            : '');
       report('');
     };
     const row = add('div', '', body, mode === 0 ? 'row panel-dimensions' : 'row');
@@ -154,8 +165,7 @@ export function structures({ add, button, report }) {
         'Comece na primeira fileira vazia. Monte instruções para preencher todas as fileiras uma única vez, de cima para baixo. Termine ao preencher a última.';
       const output = add('ol', '', body);
       output.setAttribute('aria-label', 'Comandos na ordem de execução');
-      const labels = { row: 'Preencher fileira', next: 'Avançar uma fileira' };
-      for (const [op, label] of Object.entries(labels))
+      for (const [op, label] of Object.entries(commandLabels))
         button(
           label,
           () => {
