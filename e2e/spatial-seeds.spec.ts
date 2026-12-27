@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import type { GameTarget } from './helpers';
 
 test.use({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
 
@@ -30,13 +31,9 @@ for (const level of [1, 5]) {
       const alternative = page.getByRole('button', { name: 'Explorar em 2D' });
       if (await alternative.isVisible()) await alternative.click();
       await page.waitForFunction(() => window.__APRINCAR_GAME_STATE__?.inputReady);
-      const snapshot = (await page.evaluate(() => window.__APRINCAR_GAME_STATE__!)) as {
-        level: number;
-        attempts: number;
-        challenge: { answer: string };
-        targets: Array<{ value: string; color: number; pitch: number; yaw: number }>;
-      };
-      const { targets, challenge } = snapshot;
+      const snapshot = await page.evaluate(() => window.__APRINCAR_GAME_STATE__!);
+      const { challenge } = snapshot;
+      const targets = snapshot.targets as Array<GameTarget & { color: number; pitch: number; yaw: number }>;
       expect(snapshot.level).toBe(level);
       expect(snapshot.attempts).toBe(0);
       expect(targets).toHaveLength(level === 1 ? 3 : 4);

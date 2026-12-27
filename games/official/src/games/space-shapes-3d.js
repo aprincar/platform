@@ -1,5 +1,5 @@
 // Formas no Espaço 3D — Missão Espacial
-(() => {
+(async () => {
   const CFG = window.APRINCAR_GAME_CONFIG;
   const THREE = window.THREE;
   const root = document.getElementById('game');
@@ -15,28 +15,65 @@
     <canvas id="three-canvas"></canvas>
   `;
 
-  const canvas = document.getElementById('three-canvas');
+  let canvas = document.getElementById('three-canvas');
+  const hud = root.querySelector('.three-ui');
   let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true
-    });
-  } catch {
-    // There is no usable WebGL context on this device. Do not start a session.
-    canvas.remove();
-    document.getElementById('three-level').remove();
-    document.getElementById('three-prompt').textContent = 'Este jogo 3D não está disponível';
-    const status = document.getElementById('three-status');
-    status.setAttribute('role', 'status');
-    status.textContent = 'Toque na seta para voltar e escolha outra brincadeira.';
-    return;
+  let surface;
+  let focusFirstShape = false;
+
+  // Do not begin an SDK session on an unsupported device without consent.
+  // A canvas with a failed/lost GL context cannot be reused for Canvas 2D.
+  function offerAlternative(interrupted, onChoose) {
+    const replacement = document.createElement('canvas');
+    replacement.id = 'three-canvas';
+    const context = replacement.getContext('2d');
+    const notice = document.createElement('section');
+    notice.style.cssText = 'position:fixed;inset:0;z-index:5;display:flex;overflow:auto;padding:16px;text-align:center;background:#f7f6f2;color:#14213f;line-height:1.4';
+    const heading = interrupted ? 'Imagem indisponível' : 'Este jogo 3D não está disponível';
+    const exit = interrupted
+      ? 'Você também pode esperar a imagem voltar ou sair pela seta.'
+      : 'Toque na seta para voltar e escolha outra brincadeira.';
+    notice.innerHTML = `
+      <div style="margin:auto;width:min(100%,420px)">
+        <h1 ${interrupted ? 'role="alert"' : ''} style="margin:0;font-size:clamp(22px,min(5vw,8vh),28px);line-height:1.2">${heading}</h1>
+        ${context ? `
+          <p style="margin:12px 0;font-size:17px">Em 2D, você pode girar e escolher as mesmas formas.</p>
+          <button type="button" style="background:#1d4ed8;color:white;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:16px;padding:10px 24px;min-height:52px;cursor:pointer;outline-offset:4px;touch-action:manipulation">Explorar em 2D</button>
+        ` : ''}
+        <p ${interrupted ? '' : 'role="status"'} style="margin:16px auto 0;max-width:32ch;font-size:15px;color:#475569">${exit}</p>
+      </div>`;
+    const button = notice.querySelector('button');
+    button?.addEventListener('click', event => {
+      if (!notice.isConnected) return;
+      renderer?.dispose();
+      renderer = undefined;
+      surface = context;
+      if (canvas.isConnected) canvas.replaceWith(replacement);
+      else root.append(replacement);
+      canvas = replacement;
+      notice.remove();
+      onChoose(event.detail === 0);
+    }, { once: true });
+    root.append(notice);
+    return notice;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  try {
+    const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
+    if (context) renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  } catch {
+    // An available context may still fail during shader/renderer setup.
+  }
+  if (!renderer) {
+    canvas.remove();
+    hud.hidden = true;
+    focusFirstShape = await new Promise(resolve => offerAlternative(false, resolve));
+    hud.hidden = false;
+  }
   const prompt = document.getElementById('three-prompt');
   const status = document.getElementById('three-status');
   status.setAttribute('role', 'status');
+  status.style.color = '#475569';
   status.style.minHeight = '2.6em';
   status.style.lineHeight = '1.3';
   const replay = window.AprincarInstructions.createReplayButton(
@@ -53,12 +90,16 @@
       status.removeAttribute('data-instruction-notice');
     }
   );
-  root.querySelector('.three-ui').append(replay);
+  hud.append(replay);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf7f6f2);
 
-  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 100);
+  // Parallel projection keeps circles round and parallel edges parallel,
+  // including solids near either edge of a short landscape viewport.
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  camera.position.z = 10;
+  let unitsPerPixel;
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7b6bbd, 2.1));
   const light = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -79,6 +120,8 @@
   let locked = false;
   let contextLost = false;
   let contextNotice;
+  let previousFocus;
+  let pendingFrame;
   let evidenceStatus = 'idle';
   let attempts = 0;
   let consecutiveFailures = 0;
@@ -150,8 +193,7 @@
       // Keep the focus outline outside the visible shape and inside the stage.
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
       const radius = mesh.geometry.boundingSphere.radius * 1.08;
-      const focal = playArea.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-      const radiusPixels = focal * radius / Math.max(0.1, camera.position.z - radius);
+      const radiusPixels = radius / unitsPerPixel;
       const half = Math.min(t.w, t.h) / 2;
       const room = Math.min(t.x - t.w / 2 - 4, view.width - t.x - t.w / 2 - 4,
         t.y - t.h / 2 - playArea.y - 4, view.height - t.y - t.h / 2 - 4);
@@ -262,20 +304,25 @@
       object.position.set(point.x, point.y, 0);
     });
 
-    renderer.setSize(view.width, view.height, false);
-    // WebGL viewport origin is bottom-left; all game coordinates and pointer
-    // positions are top-left CSS pixels. Render only into the playable area.
-    renderer.setViewport(playArea.x, view.height - playArea.y - playArea.height,
-      playArea.width, playArea.height);
-    camera.aspect = playArea.width / playArea.height;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (surface) {
+      canvas.width = Math.round(view.width * ratio);
+      canvas.height = Math.round(view.height * ratio);
+      surface.setTransform(ratio, 0, 0, ratio, 0, 0);
+    } else if (!contextLost) {
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+      renderer.setSize(view.width, view.height, false);
+      // The WebGL viewport origin is bottom-left, unlike our CSS coordinates.
+      renderer.setViewport(playArea.x, view.height - playArea.y - playArea.height,
+        playArea.width, playArea.height);
+    }
     const maxX = Math.max(0, ...layout.map(p => Math.abs(p.x))) + clearanceRadius;
     const maxY = Math.max(0, ...layout.map(p => Math.abs(p.y))) + clearanceRadius;
-    const tan = Math.tan(camera.fov * Math.PI / 360);
-    // Account for the closest surface of the rotating geometry, not just its
-    // center. This guarantees margin at all orientations and with the hint.
-    const distance = clearanceRadius + Math.max(maxX / (tan * camera.aspect), maxY / tan);
-    camera.position.set(0, 0, distance);
-    camera.lookAt(0, 0, 0);
+    unitsPerPixel = 2 * Math.max(maxX / playArea.width, maxY / playArea.height);
+    camera.right = playArea.width * unitsPerPixel / 2;
+    camera.left = -camera.right;
+    camera.top = playArea.height * unitsPerPixel / 2;
+    camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     publish();
@@ -284,15 +331,21 @@
 
   addEventListener('resize', resize);
 
+  function project(point, area) {
+    const clip = point.clone().project(camera);
+    return {
+      x: area.x + (clip.x + 1) * area.width / 2,
+      y: area.y + (1 - clip.y) * area.height / 2
+    };
+  }
+
   function publishedTargets() {
     const view = viewport();
     const area = playArea || stageFor(view);
     camera.updateMatrixWorld(true);
 
     return objects.map((object) => {
-      const projected = object.position.clone().project(camera);
-      const x = area.x + ((projected.x + 1) / 2) * area.width;
-      const y = area.y + (1 - (projected.y + 1) / 2) * area.height;
+      const { x, y } = project(object.position, area);
       const size = view.touchTarget;
       return {
         value: object.userData.id,
@@ -307,9 +360,11 @@
   }
 
   function publish(values = {}) {
+    requestDraw();
     const view = viewport();
     window.__APRINCAR_GAME_STATE__ = {
       mode: 'three',
+      renderMode: surface ? 'canvas2d' : 'webgl',
       variant: CFG.variant,
       familyId: 'spatial',
       objective: CFG.objective,
@@ -392,7 +447,8 @@
     });
 
     resize();
-    createShapeControls(restoreFocus);
+    createShapeControls(restoreFocus || focusFirstShape);
+    focusFirstShape = false;
   }
 
   function showAnswerHint() {
@@ -563,6 +619,7 @@
     pointer.x = ((localX - area.x) / area.width) * 2 - 1;
     pointer.y = -((localY - area.y) / area.height) * 2 + 1;
 
+    scene.updateMatrixWorld(true);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(objects)[0];
     if (hit) return hit.object;
@@ -606,27 +663,35 @@
   addEventListener('aprincar-mouse-cancel', cancelGesture);
   document.addEventListener('visibilitychange', cancelGesture);
 
-  canvas.addEventListener('webglcontextlost', (event) => {
-    // Tell the browser that this context may be restored, and keep the round
-    // intact without allowing a hidden shape to be selected.
-    event.preventDefault();
-    contextLost = true;
-    controls.inert = true;
-    cancelGesture();
-    contextNotice = document.createElement('div');
-    contextNotice.setAttribute('role', 'alert');
-    contextNotice.style.cssText = 'position:fixed;inset:0;z-index:5;display:grid;place-content:center;padding:24px;text-align:center;background:#f7f6f2;color:#14213f;font-size:18px;font-weight:600;line-height:1.5;font-family:inherit';
-    contextNotice.textContent = 'Imagem indisponível. Aguarde a recuperação ou saia para escolher outra brincadeira.';
-    root.append(contextNotice);
-    publish();
-  });
-
-  canvas.addEventListener('webglcontextrestored', () => {
+  function resumeView(byKeyboard = false) {
     contextLost = false;
     controls.inert = false;
+    hud.inert = false;
     contextNotice?.remove();
     contextNotice = undefined;
     resize();
+    if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
+    else if (byKeyboard) shapeButtons[0]?.focus({preventScroll: true});
+    previousFocus = undefined;
+  }
+
+  renderer?.domElement.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    if (event.target !== canvas || contextLost) return;
+    contextLost = true;
+    cancelGesture();
+    if (root.contains(document.activeElement)) previousFocus = document.activeElement;
+    controls.inert = true;
+    hud.inert = true;
+    contextNotice = offerAlternative(true, resumeView);
+    if (previousFocus) contextNotice.querySelector('button')?.focus({preventScroll: true});
+    publish();
+  });
+
+  renderer?.domElement.addEventListener('webglcontextrestored', event => {
+    // A late recovery on the detached WebGL canvas must not replace the
+    // user's choice or restart a round with an outstanding acknowledgement.
+    if (event.target === canvas && contextLost && !renderer.getContext().isContextLost()) resumeView();
   });
 
   (async () => {
@@ -652,16 +717,83 @@
     }
   })();
 
-  function loop(time) {
-    if (!roundPauseOpen) objects.forEach((object, index) => {
-      if (!reducedMotion.matches) object.rotation.y += 0.005;
-      object.position.y = object.userData.baseY +
-        (reducedMotion.matches ? 0 : Math.sin(time * 0.001 + index) * 0.07);
-    });
-
-    if (!contextLost) renderer.render(scene, camera);
-    requestAnimationFrame(loop);
+  // The four solids are convex and separated. Project their actual front
+  // faces into the same viewport used for WebGL, the raycaster and focus.
+  function drawProjection() {
+    const ctx = surface;
+    const area = playArea;
+    const sunlight = light.position.clone().normalize();
+    const normal = new THREE.Vector3();
+    const edge = new THREE.Vector3();
+    ctx.fillStyle = scene.background.getStyle();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1.2;
+    scene.updateMatrixWorld(true);
+    for (const mesh of objects) {
+      const { color, emissive, emissiveIntensity } = mesh.material;
+      const glow = emissive.clone().multiplyScalar(emissiveIntensity);
+      // The silhouette of an orthographic sphere is exactly a circle.
+      // Shade it directly instead of rasterizing ~1800 tiny triangles.
+      if (mesh.userData.id === 'sphere') {
+        const { x, y } = project(mesh.position, area);
+        const radius = mesh.geometry.parameters.radius * mesh.scale.x / unitsPerPixel;
+        const gradient = ctx.createRadialGradient(x + radius * 0.32, y - radius * 0.42, 0, x, y, radius);
+        gradient.addColorStop(0, color.clone().multiplyScalar(1.32).addScalar(0.16).add(glow).getStyle());
+        gradient.addColorStop(0.45, color.clone().add(glow).getStyle());
+        gradient.addColorStop(1, color.clone().multiplyScalar(0.34).add(glow).getStyle());
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      const { index, attributes } = mesh.geometry;
+      const points = [];
+      const pixels = [];
+      for (let i = 0; i < attributes.position.count; i++) {
+        const point = new THREE.Vector3().fromBufferAttribute(attributes.position, i).applyMatrix4(mesh.matrixWorld);
+        points.push(point);
+        pixels.push(project(point, area));
+      }
+      for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i);
+        const b = index.getX(i + 1);
+        const c = index.getX(i + 2);
+        const p = pixels[a], q = pixels[b], r = pixels[c];
+        // Screen Y points down, so clockwise or degenerate faces are hidden.
+        if ((q.x - p.x) * (r.y - p.y) >= (q.y - p.y) * (r.x - p.x)) continue;
+        normal.subVectors(points[b], points[a]).cross(edge.subVectors(points[c], points[a])).normalize();
+        const shade = 0.48 + 0.68 * Math.max(0, normal.dot(sunlight)) + 0.12 * normal.y;
+        ctx.fillStyle = ctx.strokeStyle = color.clone().multiplyScalar(shade).add(glow).getStyle();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+        ctx.lineTo(r.x, r.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
   }
 
-  requestAnimationFrame(loop);
+  function requestDraw() {
+    if (pendingFrame || document.hidden || contextLost || roundPauseOpen || !objects.length) return;
+    pendingFrame = requestAnimationFrame(time => {
+      pendingFrame = undefined;
+      if (document.hidden || contextLost || roundPauseOpen) return;
+      // Canvas 2D and reduced motion redraw on changes only.
+      const animate = renderer && !reducedMotion.matches && !locked;
+      if (animate) objects.forEach((object, index) => {
+        object.rotation.y += 0.005;
+        object.position.y = object.userData.baseY + Math.sin(time * 0.001 + index) * 0.07;
+      });
+      if (surface) drawProjection();
+      else renderer.render(scene, camera);
+      if (animate) requestDraw();
+    });
+  }
+
+  document.addEventListener('visibilitychange', requestDraw);
+  reducedMotion.addEventListener('change', requestDraw);
 })();
