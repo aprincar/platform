@@ -111,3 +111,23 @@ test('cards remain reachable and readable at five viewport sizes', async () => {
     await page.close();
   }
 });
+
+test('each optional observation has the card title in its accessible name', async () => {
+  const page = await browser.newPage();
+  await page.goto(url);
+  const cards = page.locator('.card');
+  for (let i = 0; i < (await cards.count()); i++) {
+    const card = cards.nth(i);
+    const title = await card.locator('summary span').last().innerText();
+    await card.locator('summary').click();
+    const checkbox = card.getByRole('checkbox', {
+      name: `Marcar observação de ${title} (opcional)`,
+      exact: true,
+    });
+    assert.equal(await checkbox.count(), 1, title);
+    await checkbox.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await checkbox.isChecked(), true);
+  }
+  await page.close();
+});
