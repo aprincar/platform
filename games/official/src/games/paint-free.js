@@ -232,6 +232,7 @@
     }
 
     async storePainting() {
+      const epoch = this.sceneEpoch;
       const id = this.paintId || crypto.randomUUID();
       const creating = !this.paintIds.includes(id);
       if (creating) {
@@ -239,12 +240,15 @@
       } else if (this.legacyWithoutIndex) {
         await aprincar.storage.set('paint:index', { version: 1, ids: this.paintIds });
       }
+      if (epoch !== this.sceneEpoch) return;
       await aprincar.storage.set(`paint:${id}`, {
         version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
       });
+      if (epoch !== this.sceneEpoch) return;
       if (creating) {
         const ids = [...this.paintIds, id];
         await aprincar.storage.set('paint:index', { version: 1, ids });
+        if (epoch !== this.sceneEpoch) return;
         this.paintIds = ids;
       }
       this.paintId = id;
@@ -690,26 +694,32 @@
         Anterior: () => this.browsePainting(-1),
         Próximo: () => this.browsePainting(1),
         Guardar: async () => {
+          const epoch = this.sceneEpoch;
           this.locked = true;
           this.updateState({ inputReady: false });
           let confirmed = false;
           try {
             await this.storePainting();
+            if (epoch !== this.sceneEpoch) return;
             const hasInk = this.paintStrokes.some(stroke => stroke.color !== 0xffffff && stroke.points.length > 1);
             if (hasInk) await this.recordOutcome(
               'observed', { creative: true, strokeCount: this.paintStrokes.length },
               { skillId: 'creativity.visual-expression', independent: true, assistance: 'none', difficulty: 0.2, confidence: 0.95 }
             );
+            if (epoch !== this.sceneEpoch) return;
             confirmed = true;
             this.statusText.setText('Desenho guardado com carinho! ✨');
             this.updateState({ paintSaved: true, paintId: this.paintId, paintCount: this.paintIds.length, lastResult: hasInk ? 'observed' : 'saved' });
           } catch (error) {
+            if (epoch !== this.sceneEpoch) return;
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
             console.warn('Aprincar result could not be confirmed', error);
           } finally {
-            this.locked = !confirmed;
-            this.updateState({ inputReady: confirmed });
+            if (epoch === this.sceneEpoch) {
+              this.locked = !confirmed;
+              this.updateState({ inputReady: confirmed });
+            }
           }
         }
       };

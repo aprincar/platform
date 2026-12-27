@@ -476,9 +476,11 @@
 
       const [a, b] = this.memoryOpen;
       const same = a.getData('card').pairId === b.getData('card').pairId;
+      const epoch = this.sceneEpoch;
 
       const pair = this.memoryOpen;
       this.afterPairVisible(pair, async () => {
+        if (epoch !== this.sceneEpoch) return;
         if (same) {
           if (window.AprincarAudio) window.AprincarAudio.chime();
           a.setData('matched', true);
@@ -537,8 +539,9 @@
               ...closed,
               this.recordOutcome('observed', { memoryMismatch: true }, { independent: false, assistance: 'none' })
             ]);
-            if (this.memoryOpen !== pair) return;
+            if (epoch !== this.sceneEpoch || this.memoryOpen !== pair) return;
           } catch (error) {
+            if (epoch !== this.sceneEpoch) return;
             this.statusText.setText('Registro não confirmado. Saia e tente de novo.');
             if (this.gameFeedback) delete this.gameFeedback.dataset.result;
             this.updateState({ lastResult: 'error', evidenceStatus: 'unconfirmed', inputReady: false });
