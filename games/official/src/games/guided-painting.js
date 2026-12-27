@@ -3,12 +3,38 @@
   const { C, FONT } = window.AprincarConstants;
   const CFG = window.APRINCAR_GAME_CONFIG;
 
+  // Deeper green and coral keep white symbols legible even on the small cue.
   const PALETTE = [
-    { name: 'azul', color: C.blue, symbol: '●' },
-    { name: 'amarelo', color: C.sun, symbol: '★' },
-    { name: 'verde', color: C.leaf, symbol: '▲' },
-    { name: 'coral', color: C.coral, symbol: '■' }
+    { name: 'azul', color: C.blue, symbol: '●', shape: 'círculo' },
+    { name: 'amarelo', color: C.sun, symbol: '★', shape: 'estrela' },
+    { name: 'verde', color: 0x047857, symbol: '▲', shape: 'triângulo' },
+    { name: 'coral', color: 0xcf3345, symbol: '■', shape: 'quadrado' }
   ];
+  const SYMBOLS = PALETTE.map(({ shape, symbol }) => ({ name: symbol, symbol, shape, color: 0x334155 }));
+  const REGION_SETS = [
+    [['circulo', 'círculo', 'circle'], ['quadrado', 'quadrado', 'square'], ['jardim', 'jardim', 'rect']],
+    [['janela', 'janela', 'square'], ['lua', 'lua', 'circle'], ['lago', 'lago', 'ellipse']],
+    [['selo', 'selo', 'square'], ['medalha', 'medalha', 'circle'], ['faixa', 'faixa', 'rect']]
+  ];
+
+  function paintingChallenge(level) {
+    const symbolOnly = level % 3 === 0;
+    const palette = symbolOnly ? SYMBOLS : PALETTE;
+    const pictures = REGION_SETS[(level - 1) % REGION_SETS.length];
+    const regions = [
+      { x: 0.24, y: 0.42, w: 0.25, h: 0.34 },
+      { x: 0.72, y: 0.40, w: 0.30, h: 0.30 },
+      { x: 0.50, y: 0.78, w: 0.58, h: 0.20 }
+    ].map((slot, index) => {
+      const [id, name, type] = pictures[index];
+      return { ...slot, id, name, type, target: palette[(index + level - 1) % palette.length] };
+    });
+    return { symbolOnly, palette, regions };
+  }
+
+  function ink(entry) {
+    return entry.name === 'amarelo' ? '#5b4200' : '#ffffff';
+  }
 
   // Match the published touch area even where palette ink is inset for its outline.
   function enableTarget(shape, width, height) {
@@ -102,12 +128,16 @@
 
     nextRound() {
       this.clearRound();
-      this.selected = PALETTE[0];
+      this.painting = paintingChallenge(this.level);
+      this.selected = this.painting.palette[0];
       this.painted = {};
+      this.needsReview = new Set();
       this.challenge = {
+        criterion: this.painting.symbolOnly ? 'symbol' : 'color-with-symbol',
         answer: 'all-regions-correct',
         difficulty: Math.min(0.75, 0.25 + this.level * 0.07)
       };
+      window.__APRINCAR_GAME_STATE__ = {};
       this.renderPainting(false);
     }
 
@@ -125,7 +155,10 @@
       const focusedIndex = this.createControls();
       this.renderedLayout = this.layout;
       this.levelText.setText(`Fase ${this.level}`);
-      this.promptText.setText('Escolha a tinta e pinte cada desenho pela pista de cor e símbolo');
+      const { symbolOnly, palette, regions } = this.painting;
+      this.promptText.setText(symbolOnly
+        ? 'Escolha o símbolo igual ao da pista e marque o desenho'
+        : 'Escolha a tinta e pinte cada desenho pela pista de cor e símbolo');
 
       const layout = this.layout;
       const stage = layout.stage;
@@ -143,7 +176,7 @@
 
       if (compactLandscape) {
         const gap = 10;
-        const paletteCols = singleRow && stage.width >= 540 ? PALETTE.length : 2;
+        const paletteCols = singleRow && stage.width >= 540 ? palette.length : 2;
         const paletteWidth = singleRow
           ? paletteCols * layout.touchTarget + (paletteCols - 1) * 8
           : Math.min(190, Math.max(150, stage.width * 0.24));
@@ -154,7 +187,7 @@
           width: paletteWidth,
           height: availableHeight
         };
-        const paletteGrid = window.AprincarLayout.grid(PALETTE.length, paletteBounds, {
+        const paletteGrid = window.AprincarLayout.grid(palette.length, paletteBounds, {
           cols: paletteCols,
           gapX: 8,
           gapY: 8
@@ -186,7 +219,7 @@
           width: stage.width,
           height: paletteHeight
         };
-        cells = window.AprincarLayout.row(PALETTE.length, paletteBounds, {
+        cells = window.AprincarLayout.row(palette.length, paletteBounds, {
           gap: 8,
           minWidth: layout.touchTarget,
           maxWidth: 72
@@ -201,17 +234,17 @@
       this.regionObjects = new Map();
 
       const paletteControls = [];
-      PALETTE.forEach((entry, index) => {
+      palette.forEach((entry, index) => {
         const cell = cells[index];
         const size = Math.max(layout.touchTarget, Math.min(cell.width, cell.height, 64));
-        const swatch = this.add.circle(cell.x, cell.y, size / 2 - 3, entry.color)
+        const swatch = this.add.circle(cell.x, cell.y, size / 2 - 3, symbolOnly ? 0xe2e8f0 : entry.color)
           .setStrokeStyle(3, entry.name === this.selected.name ? 0x14213f : 0xffffff);
         enableTarget(swatch, size, size);
         const label = this.add.text(cell.x, cell.y, entry.symbol, {
           fontFamily: FONT,
           fontSize: `${Math.round(size * 0.40)}px`,
           fontStyle: 'bold',
-          color: entry.name === 'amarelo' ? '#5b4200' : '#ffffff'
+          color: symbolOnly ? C.ink : ink(entry)
         }).setOrigin(0.5);
         this.roundGroup.add([swatch, label]);
         this.target(entry.name, cell.x, cell.y, size, size, 'palette-choice');
@@ -223,26 +256,14 @@
             item.swatch.setStrokeStyle(3, selected ? 0x14213f : 0xffffff);
             item.button.setAttribute('aria-pressed', String(selected));
           }
-          this.updateState({ selectedColor: entry.name, lastGesture: gesture });
+          this.updateState({ ...(symbolOnly ? { selectedSymbol: entry.name } : { selectedColor: entry.name }), lastGesture: gesture });
         };
-        const button = this.addControl(`Tinta ${entry.name}`, cell.x, cell.y, size, size, () => select('keyboard-color'));
+        const title = symbolOnly ? `Símbolo ${entry.shape}` : `Tinta ${entry.name}`;
+        const button = this.addControl(title, cell.x, cell.y, size, size, () => select(symbolOnly ? 'keyboard-symbol' : 'keyboard-color'));
         button.setAttribute('aria-pressed', String(entry === this.selected));
         paletteControls.push({ entry, swatch, button });
-        bindTap(swatch, () => select('tap-color'));
+        bindTap(swatch, () => select(symbolOnly ? 'tap-symbol' : 'tap-color'));
       });
-
-      const roundShift = (this.level - 1) % PALETTE.length;
-      const requirements = [
-        PALETTE[(0 + roundShift) % PALETTE.length],
-        PALETTE[(1 + roundShift) % PALETTE.length],
-        PALETTE[(2 + roundShift) % PALETTE.length]
-      ];
-
-      const regions = [
-        { id: 'circulo', type: 'circle', x: 0.24, y: 0.42, w: 0.25, h: 0.34, target: requirements[0] },
-        { id: 'quadrado', type: 'square', x: 0.72, y: 0.40, w: 0.30, h: 0.30, target: requirements[1] },
-        { id: 'jardim', type: 'rect', x: 0.50, y: 0.78, w: 0.58, h: 0.20, target: requirements[2] }
-      ];
 
       const board = this.add.graphics();
       board.fillStyle(0xffffff, 1);
@@ -257,46 +278,62 @@
         const slotWidth = Math.max(layout.touchTarget, (singleRow ? 0.24 : region.w) * canvasBounds.width);
         const slotHeight = singleRow ? Math.max(layout.touchTarget, Math.min(slotWidth, canvasBounds.height * 0.64))
           : Math.max(layout.touchTarget, region.h * canvasBounds.height);
-        // Only the garden stretches. Draw the shape, its cue and its controls
-        // from the same dimensions in both orientations.
         const side = Math.min(slotWidth, slotHeight);
-        const w = region.type === 'rect' ? slotWidth : side;
-        const h = region.type === 'rect' ? slotHeight : side;
+        const stretch = region.type === 'rect' || region.type === 'ellipse';
+        const w = stretch ? slotWidth : side;
+        const h = stretch ? slotHeight : side;
         let shape;
         if (region.type === 'circle') {
-          shape = this.add.circle(x, y, side / 2, 0xf8fafc)
-            .setStrokeStyle(4, 0x94a3b8);
+          shape = this.add.circle(x, y, side / 2, 0xf8fafc);
+        } else if (region.type === 'ellipse') {
+          shape = this.add.ellipse(x, y, w, h, 0xf8fafc);
         } else {
-          shape = this.add.rectangle(x, y, w, h, 0xf8fafc)
-            .setStrokeStyle(4, 0x94a3b8);
+          shape = this.add.rectangle(x, y, w, h, 0xf8fafc);
         }
-        const fill = PALETTE.find((entry) => entry.name === this.painted[region.id]);
-        if (fill) shape.setFillStyle(fill.color, 1);
         enableTarget(shape, w, h);
-
-        const cue = this.add.circle(x, y - h / 2 + 18, 14, region.target.color)
+        const cueRadius = window.AprincarLayout.clamp(Math.floor(side * 0.18), symbolOnly ? 12 : 14, 24);
+        const cueY = y - h / 2 + cueRadius + (symbolOnly ? 3 : 4);
+        const cue = this.add.circle(x, cueY, cueRadius, region.target.color)
           .setStrokeStyle(2, 0xffffff);
-        const cueSymbol = this.add.text(x, y - h / 2 + 18, region.target.symbol, {
-          fontFamily: FONT,
-          fontSize: '12px',
-          fontStyle: 'bold',
-          color: region.target.name === 'amarelo' ? '#5b4200' : '#ffffff'
+        const cueSymbol = this.add.text(x, cueY, region.target.symbol, {
+          fontFamily: FONT, fontSize: `${Math.max(16, Math.floor(cueRadius * 1.15))}px`, fontStyle: 'bold', color: ink(region.target)
         }).setOrigin(0.5);
-
-        this.roundGroup.add([shape, cue, cueSymbol]);
-        this.regionObjects.set(region.id, shape);
+        const stamp = this.add.text(x, y + Math.min(h / 2 - 13, h * 0.15 + 6), '', {
+          fontFamily: FONT, fontSize: `${window.AprincarLayout.clamp(Math.floor(side * 0.30), 19, 42)}px`, fontStyle: 'bold', color: C.ink
+        }).setOrigin(0.5);
+        const markerRadius = window.AprincarLayout.clamp(Math.floor(side * 0.13), 10, 16);
+        const markX = x + w / 2 - markerRadius + 4;
+        const markY = y + (symbolOnly ? 0 : 6);
+        const mark = this.add.circle(markX, markY, markerRadius, 0xfffbeb).setStrokeStyle(2, 0x92400e);
+        const question = this.add.text(markX, markY, '?', {
+          fontFamily: FONT, fontSize: `${Math.floor(markerRadius * 1.6)}px`, fontStyle: 'bold', color: '#78350f'
+        }).setOrigin(0.5);
+        this.roundGroup.add([shape, cue, cueSymbol, stamp, mark, question]);
         this.target(region.id, x, y, w, h, 'paint-region');
-
-        const regionName = { circulo: 'círculo', quadrado: 'quadrado', jardim: 'jardim' }[region.id];
-        const label = () => `Região ${regionName}, pista ${region.target.name} ${region.target.symbol}, ${this.painted[region.id] ? `pintada de ${this.painted[region.id]}` : 'não pintada'}`;
         const paint = () => {
           if (this.locked) return;
-          shape.setFillStyle(this.selected.color, 1);
           this.painted[region.id] = this.selected.name;
-          button.setAttribute('aria-label', label());
+          this.needsReview.delete(region.id);
+          refresh();
           this.publish(regions, canvasBounds, 'paint-region');
         };
-        const button = this.addControl(label(), x, y, w, h, paint);
+        const button = this.addControl(region.name, x, y, w, h, paint);
+        const refresh = () => {
+          const fill = palette.find(entry => entry.name === this.painted[region.id]);
+          const flagged = this.needsReview.has(region.id);
+          shape.setFillStyle(fill ? (symbolOnly ? 0xe2e8f0 : fill.color) : 0xf8fafc, 1);
+          shape.setStrokeStyle(4, flagged ? 0x92400e : 0x8291a6);
+          stamp.setText(symbolOnly && fill ? fill.symbol : '');
+          mark.setVisible(flagged);
+          question.setVisible(flagged);
+          const hint = symbolOnly ? region.target.shape : `${region.target.name} ${region.target.symbol}`;
+          const painted = symbolOnly
+            ? (fill ? `marcada com ${fill.shape}` : 'não marcada')
+            : (fill ? `pintada de ${fill.name}` : 'não pintada');
+          button.setAttribute('aria-label', `Região ${region.name}, pista ${hint}, ${painted}${flagged ? ', confira esta região' : ''}`);
+        };
+        this.regionObjects.set(region.id, refresh);
+        refresh();
         bindTap(shape, paint);
       }
 
@@ -318,19 +355,31 @@
       check.removeAllListeners('pointerup');
       const checkPainting = async () => {
         if (this.locked) return;
-        const correct = regions.filter((region) => this.painted[region.id] === region.target.name).length;
-        const score = correct / regions.length;
-        await this.submitResult(score === 1, {
-          correctRegions: correct,
+        const incorrect = regions.filter(region => this.painted[region.id] !== region.target.name);
+        const confirmed = await this.submitResult(incorrect.length === 0, {
+          correctRegions: regions.length - incorrect.length,
           totalRegions: regions.length,
           paintedRegions: Object.keys(this.painted).length
         });
+        if (confirmed && incorrect.length) {
+          this.roundVisualCueShown = true;
+          this.needsReview = new Set(incorrect.map(region => region.id));
+          for (const refresh of this.regionObjects.values()) refresh();
+        }
       };
       bindTap(check, checkPainting);
       this.addControl('Conferir pintura', checkPosition.x, checkPosition.y, checkPosition.width, buttonHeight, checkPainting);
       this.positionControls();
       if (focusedIndex >= 0) this.controlTargets[resizing ? focusedIndex : 0]?.button.focus({ preventScroll: true });
       this.publish(regions, canvasBounds, resizing ? undefined : 'ready');
+    }
+
+    recordEvidence(ok, metadata) {
+      // Paired symbols help match colors, so success cannot prove independent color recognition.
+      const options = this.painting.symbolOnly
+        ? { skillId: 'perception.shapes.match' }
+        : { skillId: CFG.skillId, independent: false, assistance: this.roundVisualCueShown ? 'visual-cue' : 'guided' };
+      return this.recordOutcome(ok ? 'success' : 'failure', metadata, options);
     }
 
     publish(regions, canvasBounds, lastGesture) {
@@ -346,11 +395,12 @@
         painted: { ...this.painted },
         regionRequirements: regions.map((region) => ({
           id: region.id,
-          color: region.target.name,
+          ...(this.painting.symbolOnly ? {} : { color: region.target.name }),
           symbol: region.target.symbol
         })),
         canvasBounds,
-        selectedColor: this.selected.name,
+        ...(this.painting.symbolOnly ? { selectedSymbol: this.selected.name } : { selectedColor: this.selected.name }),
+        attempts: this.attempts,
         ...(lastGesture ? { lastGesture } : {}),
         viewport: {
           width: layout.width,
