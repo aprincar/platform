@@ -151,8 +151,19 @@
         controls.append(button);
         this.letterControlTargets.push({ button, x: cell.x, y: cell.y, size: hitSize, diameter, bubbleContainer });
 
+        // Phaser dispatches pointerup to the object under the release, even
+        // when the gesture began elsewhere. Only a press on this option may
+        // select it; leaving the option cancels that press.
+        const presses = new WeakMap();
+        hitZone.on('pointerdown', pointer => {
+          if (!this.locked && pointer.primaryDown) presses.set(pointer, pointer.downTime);
+        });
+        hitZone.on('pointerout', pointer => presses.delete(pointer));
         hitZone.on('pointerup', pointer => {
-          if (this.locked || window.AprincarInputGestures.isCancelled(pointer)) return;
+          const pressedHere = presses.has(pointer) && presses.get(pointer) === pointer.downTime;
+          presses.delete(pointer);
+          if (!pressedHere || this.locked || window.AprincarInputGestures.isCancelled(pointer) ||
+              (!pointer.wasTouch && pointer.button !== 0)) return;
           if (window.AprincarAudio) window.AprincarAudio.pop();
           this.choose(letter, bubbleContainer);
         });
