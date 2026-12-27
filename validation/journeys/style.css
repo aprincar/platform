@@ -386,3 +386,53 @@ article > .row {
   outline: 3px solid var(--ap-focus);
   outline-offset: 3px;
 }
+.investigation .source {
+  background: var(--ap-soft);
+  padding: clamp(12px, 2vw, 20px);
+  margin-block: 16px;
+  border-radius: 16px;
+}
+.source h3 {
+  line-height: 1.4;
+  font-size: 1rem;
+  margin-block: 0 12px;
+}
+.source table {
+  border-spacing: 0 8px;
+  table-layout: fixed;
+  margin-bottom: 16px;
+}
+.source th:first-child {
+  width: 40%;
+}
+.source svg rect {
+  fill: var(--ap-action);
+}
+.investigation .prior {
+  margin-bottom: 12px;
+}
+.investigation [aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.investigation .criteria {
+  display: grid;
+  gap: 12px;
+}
+.criteria button {
+  text-align: left;
+}
+.investigation h2:focus-visible {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+}
+.investigation h2[tabindex] {
+  scroll-margin-top: 16px;
+}
+
+.investigation .source caption {
+  font-weight: 700;
+}
+.investigation .source svg {
+  display: block;
+}

@@ -9,11 +9,7 @@ import {
   localizar,
   producaoAberta,
 } from '../../docs/product/drafts/oficina-leitura-espaco/atividades.mjs';
-import {
-  atividades,
-  conferirEscolha,
-  mostrarEmprestimos,
-} from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
+import { mediaLab } from './investigation-view.js';
 import { route, net } from './space.js';
 import { extraWorkshop } from './workshop.js';
 import { numbers } from './numbers.js';
@@ -181,10 +177,6 @@ function starters(i) {
       observe();
     });
 }
-function rotation(items) {
-  const n = Math.floor(Math.random() * items.length);
-  return items.slice(n).concat(items.slice(0, n));
-}
 const previousOrder = new Map();
 function workshopView() {
   const read = group('Leitura e espaço', 'workshop-grid');
@@ -239,42 +231,7 @@ function workshopView() {
   extraWorkshop(group);
 }
 function labView() {
-  const media = group('Leitura, mídia e investigação');
-  for (const task of atividades)
-    media(task.tipo[0].toUpperCase() + task.tipo.slice(1), () => {
-      add('p', task.contexto);
-      for (const source of task.fontes) {
-        add('h3', source.origem);
-        add('p', source.texto);
-        mostrarEmprestimos(source, root);
-      }
-      add('h2', task.pergunta);
-      const choices = add('div', '', root, 'choices');
-      for (const opt of rotation(task.opcoes))
-        button(
-          opt.texto,
-          () => {
-            const result = conferirEscolha(task.id, opt.id);
-            for (const option of choices.children)
-              option.setAttribute('aria-pressed', String(option.textContent === opt.texto));
-            report(
-              'A escolha ' +
-                result.escolha +
-                '. Justificativa ' +
-                result.justificativa +
-                '. Avaliação final ' +
-                result.avaliacaoFinal +
-                '.',
-            );
-          },
-          choices,
-        );
-      add('aside', task.justificativa);
-      const details = add('details');
-      add('summary', 'Critérios para revisão humana', details);
-      for (const line of task.rubrica) add('p', line, details);
-      add('p', task.limites, details);
-    });
+  mediaLab(group);
   const math = group('Modelagem matemática');
   math('Projeto de mural', structures);
   for (const task of lab.situacoes) {

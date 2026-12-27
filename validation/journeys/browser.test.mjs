@@ -205,6 +205,35 @@ for (const engine of [chromium, webkit]) {
         await verify('pendente de revisão');
         await capture(width + '-leitura');
         await click('Voltar à jornada');
+        await click('Hipótese e investigação');
+        const year = page.getByRole('combobox', { name: 'Ano proposto' });
+        await year.selectOption('9º ano');
+        await click('Usar fonte A');
+        await click('Usar fonte B');
+        const supported = page.getByRole('button', { name: /Usar tarefas equivalentes/ });
+        await supported.press('Enter');
+        await verify('Justificativa não avaliada');
+        await click('Preparar revisão');
+        await verify('Revisão em dupla');
+        const sheet = page.locator('.investigation > div').filter({
+          has: page.getByRole('heading', { name: 'Revisão em dupla' }),
+        });
+        await sheet.getByText(/Três tempos em segundos foram 40/).waitFor({ state: 'visible' });
+        await sheet.getByText(/Três tempos em segundos foram 25/).waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: /Relaciona a diferença/ }).press('Space');
+        await verify('avaliação final continua pendente');
+        await capture(width + '-investigacao');
+        await click('Rever a escolha');
+        assert.equal(await supported.evaluate((el) => el === document.activeElement), true);
+        await click('Usar fonte B');
+        await click('Preparar revisão');
+        await verify('Há outra fonte no enunciado');
+        assert.equal(await sheet.getByText(/Três tempos em segundos foram 25/).count(), 0);
+        assert.equal(await sheet.getByText(/Três tempos em segundos foram 40/).isVisible(), true);
+        await year.selectOption('7º ano');
+        await verify('aviões de papel');
+        assert.equal(await page.locator('article [aria-pressed=true]').count(), 0);
+        await click('Voltar à jornada');
         await click('Interpretar dados');
         const loans = page.getByRole('table', { name: 'Empréstimos por semana' });
         assert.deepEqual(await loans.locator('tbody td').allTextContents(), ['12', '15', '9', '15']);

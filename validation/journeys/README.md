@@ -17,7 +17,7 @@ O teste requer Chromium com sandbox e WebKit. Se necessário, indique o executá
 | 2–3       | 12 cartões físicos e três propostas mediadas                                                   | O adulto opera a tela. Sons são imitados em família, sem clipes aprovados.                   |
 | 4–5 e 6–7 | Dez trilhas, três contextos por trilha, 17 convites físicos                                    | Mediação presencial. Sem pontuação, narração aprovada ou prontidão inferida.                 |
 | 8–10      | 29 situações matemáticas com duas estratégias, duas leituras, bilhete, trajetos e planificação | O gabarito cobre apenas os passos modelados. A produção aberta requer leitura humana.        |
-| 11–14     | Seis temas com três conjuntos por ano proposto e cinco investigações de mídia                  | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
+| 11–14     | Seis temas com três conjuntos por ano proposto e 20 investigações de mídia                     | Rubricas e dados fictícios. A justificativa é oral ou em papel e exige revisão independente. |
 
 O adulto seleciona o contexto e pode encerrar a qualquer momento. As observações ficam apenas na tela atual. Não há conta, acesso ao perfil, telemetria, certificado, gravação de voz, escrita de evidências ou integração com o SDK. Os testes verificam interação por toque emulado, teclado, recuperação, contraste das faces selecionadas, dimensões, bloqueio de APIs de armazenamento e ausência de pedidos HTTP. Eles não certificam aprendizagem, segurança de materiais físicos ou acessibilidade em dispositivo real.
 
@@ -32,3 +32,15 @@ Nas duas leituras, a posição das opções muda a cada abertura durante a mesma
 ### Projeto de mural
 
 O material de 11 a 14 anos inclui três tarefas novas para cada ano proposto do 6º ao 9º. Construa um painel que satisfaça área e perímetro simultaneamente, represente uma faixa por frações equivalentes e decimal ou construa uma sequência de comandos e teste-a com cartões. O verificador local aceita rotações, verifica as duas medidas, compara proporções por operações inteiras e indica o primeiro comando inconsistente. Explicações fora da tela dependem de análise humana. A indicação de ano é proposta para revisão, sem equivalência curricular presumida.
+
+### Investigação e revisão em dupla
+
+O arquivo de revisão oferece cinco temas de leitura por ano proposto, do 6º ao 9º. O ponto de partida usa os cinco textos originais. Outras quinze situações sintéticas em `investigations.mjs` exploram atribuição de falas, amostras e proporções, apelos de campanha, hipóteses concorrentes e interpretação de dados. A escolha de ano é livre. Não há correspondência automática entre idade, ano e prontidão.
+
+1. Escolha um caso e examine o contexto e a origem de cada fonte. Nos gráficos de empréstimos, a tabela fornece os mesmos valores das barras.
+2. Marque ao menos uma fonte e escolha uma interpretação. O gabarito provisório responde apenas à escolha fechada. Uma escolha divergente também pode chegar à discussão.
+3. Explique sua justificativa oralmente ou no papel, usando apenas os exemplos fictícios. Abra **Preparar revisão** para reunir a pergunta, o contexto, a escolha, os trechos selecionados e os limites. O material lembra que pode haver uma fonte não citada.
+4. Outra pessoa pode ler ou ouvir a justificativa e marcar os critérios que gostaria de retomar. Cada ficha inclui uma transferência fora da tela. Mesmo com todos os critérios marcados, a avaliação final continua pendente. Não existe uma ação de aprovação.
+5. **Rever a escolha** retorna à alternativa e descarta os pontos marcados. A troca de ano ou a saída descarta o trabalho daquela tela. As explicações não são digitadas, gravadas ou transmitidas. O protótipo não abre links, pesquisa pública ou chat.
+
+A distribuição por ano, os contextos fictícios, as rubricas e os gabaritos são hipóteses para revisão docente e jurídica. Uma futura aplicação com estudantes requer autorização e protocolo próprios. Esta ficha não registra autoria ou pareceres e não integra o catálogo. O teste unitário `investigations.test.mjs` usa respostas de referência separadas do renderizador. Os testes de navegador cobrem todas as escolhas e o caminho de discussão com mais de uma fonte. Em ambientes com pouca memória, use `node --test --test-concurrency=1 validation/journeys/*.test.mjs` para executar os arquivos em série.

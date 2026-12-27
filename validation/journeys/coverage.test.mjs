@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { investigations } from './investigations.mjs';
 import { atividades } from '../../docs/product/drafts/laboratorio-leitura/atividades.mjs';
 import { titulos, variantes } from '../../docs/product/drafts/laboratorio-matematica-logica/desafios.mjs';
 import { casos } from '../../docs/product/drafts/oficina-matematica/gabaritos.fixture.mjs';
@@ -94,7 +95,7 @@ const lab = variantes.map((task) => ({
 // The existing browser suite covers real touch, keyboard and geometry.
 // This sweep exercises every listed choice and numeric path via DOM events
 // against the exact single-file review artifact with networking disabled.
-function checkPackage({ cards, early, workshop, lab, leituras, atividades, casos, percursos }) {
+function checkPackage({ cards, early, workshop, lab, leituras, investigations, casos, percursos }) {
   const main = document.querySelector('main');
   const status = () =>
     main.querySelector('article > [role="status"]:last-child, .path-step + [role="status"]').textContent;
@@ -309,13 +310,40 @@ function checkPackage({ cards, early, workshop, lab, leituras, atividades, casos
     verifyPaths(task.paths, 'Os passos informados e o resultado são coerentes nesta situação.');
     back();
   }
-  for (const task of atividades) {
+  for (const task of investigations) {
     click(task.tipo[0].toUpperCase() + task.tipo.slice(1));
+    const year = main.querySelector('select');
+    check(year.options.length === 4, 'four year levels');
+    if (task.ano !== 6) change(year, task.ano - 6);
+    check(!main.querySelector('input,textarea,[contenteditable]'), 'no open text collection');
+    includes(task.requisito);
     includes(task.contexto);
+    click('Preparar revisão');
+    check(status().includes('Escolha uma das alternativas'), 'review must include an option');
     includes(task.justificativa);
     for (const source of task.fontes) {
       includes(source.origem);
       includes(source.texto);
+    }
+    const work = main.querySelector('.investigation').firstElementChild;
+    const review = work.nextElementSibling;
+    const firstOption = main.querySelector('.choices button').textContent;
+    const loans = task.fontes[0].emprestimos;
+    if (loans) {
+      const rows = [...main.querySelectorAll('tbody tr')];
+      check(rows.length === loans.length, 'chart row count');
+      rows.forEach((row, i) => {
+        check(
+          row.querySelector('th').textContent === String(i + 1) &&
+            row.querySelector('td').textContent === String(loans[i]),
+          'table counts',
+        );
+        check(
+          row.querySelector('svg').viewBox.baseVal.width === Math.max(...loans) &&
+            row.querySelector('rect').width.baseVal.value === loans[i],
+          'chart scale',
+        );
+      });
     }
     main.querySelector('summary').click();
     for (const criterion of task.rubrica) includes(criterion);
@@ -335,7 +363,49 @@ function checkPackage({ cards, early, workshop, lab, leituras, atividades, casos
         status().includes('Justificativa não avaliada. Avaliação final pendente de revisão.'),
         'open response must remain ungraded',
       );
+      click('Preparar revisão');
+      check(status().includes('Marque ao menos uma fonte'), 'review must cite a source');
+      for (const source of task.fontes) {
+        const control = click('Usar fonte ' + source.id.toUpperCase());
+        check(control.getAttribute('aria-pressed') === 'true', 'cite a source');
+      }
+      click('Preparar revisão');
+      check(!work.isConnected && review.innerText.includes(option.texto), 'review must identify option');
+      for (const text of [task.contexto, task.pergunta, task.justificativa, task.transferencia, task.limites])
+        check(review.innerText.includes(text), 'review content ' + text);
+      for (const source of task.fontes)
+        check(
+          review.innerText.includes(source.origem) && review.innerText.includes(source.texto),
+          'evidence in review',
+        );
+      const criteria = [...review.querySelectorAll('.criteria button')];
+      check(criteria.length === task.rubrica.length, 'criteria count');
+      for (const [i, mark] of criteria.entries()) {
+        check(
+          mark.textContent === task.rubrica[i] && mark.getAttribute('aria-pressed') === 'false',
+          'no preselected rubric',
+        );
+        mark.click();
+        check(mark.getAttribute('aria-pressed') === 'true', 'manual prompt flag');
+      }
+      check(
+        review.innerText.includes('avaliação final continua pendente') && !status(),
+        'marking all prompts never approves',
+      );
+      click('Rever a escolha');
+      check(
+        work.isConnected && !review.textContent && document.activeElement === selected,
+        'return to choice and discard review',
+      );
+      for (const source of task.fontes) click('Usar fonte ' + source.id.toUpperCase());
     }
+    change(year, task.ano === 9 ? 0 : task.ano - 5);
+    change(year, task.ano - 6);
+    check(
+      !status() && !main.querySelector('article [aria-pressed=true]') && !main.querySelector('.criteria'),
+      'clear review across years',
+    );
+    check(main.querySelector('.choices button').textContent !== firstOption, 'rotate choices on revisit');
     back();
   }
 }
@@ -363,6 +433,7 @@ for (const engine of [chromium, webkit]) {
       );
       assert.equal(lab.length, 72);
       assert.equal(atividades.length, 5);
+      assert.equal(investigations.length, 20);
       const browser = await engine.launch(
         engine === chromium
           ? { chromiumSandbox: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
@@ -395,7 +466,7 @@ for (const engine of [chromium, webkit]) {
         workshop,
         lab,
         leituras,
-        atividades,
+        investigations,
         casos,
         percursos,
       });
