@@ -192,7 +192,7 @@ for (const game of [
     game[1] + ' follows the visible guide on the small and horizontal screen',
     async ({ page, browserName }) => {
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Teste');
+      await completeOnboarding(page, 'Teste', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
       const { frame } = await openGame(page, game[0]!, game[1]!);
       test.setTimeout(180000);
       for (let phase = 1; phase <= Number(game[2]); phase++) {
@@ -583,7 +583,7 @@ for (const game of [
     async ({ page, browserName }) => {
       test.setTimeout(120000);
       const touch = browserName === 'chromium';
-      await completeOnboarding(page, 'Traçado');
+      await completeOnboarding(page, 'Traçado', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
       const { frame } = await openGame(page, game[0], game[1]);
       await waitForGameInput(frame);
       const status = frame.getByRole('status');
