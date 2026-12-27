@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
-export function cases(report, completed = false) {
+export function cases(report, completed = false, visit) {
   assert.deepEqual(report.errors, []);
   const ids = new Map();
-  function collect(suite) {
+  function collect(suite, parents = []) {
     for (const spec of suite.specs ?? []) {
       const title = spec.file + ' — ' + spec.title;
       assert(spec.id && !ids.has(spec.id), 'Duplicate or missing test ID in ' + title);
@@ -12,15 +12,21 @@ export function cases(report, completed = false) {
         const test = spec.tests[0];
         assert.equal(test.expectedStatus, 'passed', title);
         assert.equal(test.status, 'expected', title);
+        assert.equal(spec.ok, true, title);
         assert.deepEqual(
           test.results.map((r) => r.status),
           ['passed'],
           title,
         );
+        const [result] = test.results;
+        assert.equal(result.retry, 0, title);
+        assert.deepEqual(result.errors, [], title);
+        assert.equal(result.error, undefined, title);
       }
+      visit?.(spec, parents);
       ids.set(spec.id, title);
     }
-    for (const child of suite.suites ?? []) collect(child);
+    for (const child of suite.suites ?? []) collect(child, [...parents, child.title]);
   }
   collect(report);
   assert(ids.size > 0);

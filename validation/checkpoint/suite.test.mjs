@@ -9,9 +9,16 @@ const report = (...ids) => ({
         {
           specs: ids.map((id) => ({
             id,
+            ok: true,
             file: 'nested.spec.ts',
             title: id,
-            tests: [{ expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed' }] }],
+            tests: [
+              {
+                expectedStatus: 'passed',
+                status: 'expected',
+                results: [{ status: 'passed', retry: 0, errors: [] }],
+              },
+            ],
           })),
         },
       ],
@@ -31,6 +38,8 @@ test('errors, skipped cases, retries and expected failures cannot count as clean
     { status: 'skipped' },
     { expectedStatus: 'failed' },
     { results: [] },
+    { results: [{ status: 'passed', retry: 1, errors: [] }] },
+    { results: [{ status: 'passed', retry: 0, errors: [{ message: 'error' }] }] },
     { results: [{ status: 'failed' }, { status: 'passed' }] },
     { results: [{ status: 'interrupted' }] },
   ]) {

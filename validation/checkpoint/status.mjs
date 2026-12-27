@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { addBatchChecks } from './batches.mjs';
 import { ledger, inspectRun, acceptance, reconcile } from './ledger.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -63,6 +64,7 @@ if (process.argv[2]) {
       checks[name] = result;
     }
   }
+  addBatchChecks(checks, root, candidate);
 }
 const changed = git('status', '--porcelain');
 const result = {
