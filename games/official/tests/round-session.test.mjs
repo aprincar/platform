@@ -30,3 +30,18 @@ test('standalone demo is not represented as saved, and missing acknowledgement i
   const stale = fixture({ advanceLevel: async () => ({ saved: true, nextLevel: 1 }) });
   await assert.rejects(stale.save(2), /not confirmed/);
 });
+
+test('variant checkpoint uses its own key and requires a matching acknowledgement', async () => {
+  const rows = new Map([['round-progress:v1', { nextLevel: 7 }]]);
+  const session = fixture({
+    get: async key => rows.get(key) ?? null,
+    advanceLevel: async (nextLevel, key) => { rows.set(key, { nextLevel }); return { saved: true, nextLevel }; }
+  });
+  assert.equal((await session.restore()).level, 7);
+  assert.equal((await session.restore('round-progress:symbols:v1')).level, 1);
+  await session.save(2, 'round-progress:symbols:v1');
+  assert.equal((await session.restore()).level, 7);
+  assert.equal((await session.restore('round-progress:symbols:v1')).level, 2);
+  const bad = fixture({ advanceLevel: async () => ({ saved: true, nextLevel: 1 }) });
+  await assert.rejects(bad.save(2, 'round-progress:symbols:v1'), /not confirmed/);
+});

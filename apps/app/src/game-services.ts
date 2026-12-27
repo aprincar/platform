@@ -304,9 +304,11 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
         case 'storage.advanceLevel': {
           if (trust !== 'official' || !manifest.permissions.includes('storage'))
             throw new Error('Round progress is unavailable');
+          if (p.key === 'round-progress:symbols:v1' && gameId !== 'aprincar.color-match')
+            throw new Error('Round progress variant is unavailable');
           const currentSession = sessionId;
           if (!currentSession) throw new Error('Start a session before advancing a level');
-          const key = `${profileId}:${gameId}:round-progress:v1`;
+          const key = `${profileId}:${gameId}:${p.key}`;
           let budgetReserved = false;
           return db
             .transaction('rw', [db.profiles, db.sessions, db.gameState], async () => {
@@ -338,7 +340,7 @@ export function createGameServices(profileId: string, gameId: string, trust: Tru
                 id: key,
                 profileId,
                 extensionId: gameId,
-                key: 'round-progress:v1',
+                key: p.key,
                 value: { nextLevel },
                 updatedAt: new Date().toISOString(),
               });

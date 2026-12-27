@@ -177,3 +177,154 @@ test('symbol matching accepts a touch drag, with canceled drag neutral', async (
   await expect.poll(async () => (await getGameState(frame)).level).toBeGreaterThan(state.level);
   await cdp.detach();
 });
+
+test('legacy color progress and symbol progress remain separate across switches and reload', async ({
+  page,
+}) => {
+  await completeOnboarding(page, 'Teste', 5);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const profiles = await new Promise<Array<{ id: string }>>((resolve, reject) => {
+      const request = db.transaction('profiles').objectStore('profiles').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('gameState', 'readwrite');
+      const profileId = profiles[0]!.id;
+      const extensionId = 'aprincar.color-match';
+      tx.objectStore('gameState').put({
+        id: `${profileId}:${extensionId}:round-progress:v1`,
+        profileId,
+        extensionId,
+        key: 'round-progress:v1',
+        value: { nextLevel: 7 },
+        updatedAt: new Date().toISOString(),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  let { frame } = await openGame(page, 'aprincar.color-match', 'Mundo das Cores');
+  await waitForGameInput(frame);
+  expect((await getGameState(frame)).level).toBe(7);
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  let state = await getGameState(frame);
+  expect(state.level).toBe(1);
+  const answer = String(state.challenge.answer);
+  await frame.getByRole('button', { name: `Selecionar peça, ${symbols[answer]}` }).focus();
+  await page.keyboard.press('Enter');
+  await frame.getByRole('button', { name: `Destino ${symbols[answer]}` }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('colors');
+  expect((await getGameState(frame)).level).toBe(7);
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('gameState', 'readwrite');
+      const store = tx.objectStore('gameState');
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const row = request.result.find(
+          (r: any) => r.extensionId === 'aprincar.color-match' && r.key === 'round-progress:v1',
+        );
+        row.value.nextLevel = 9;
+        store.put(row);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).level).toBe(9);
+  await page.reload();
+  const handle = await page.locator('iframe[title="Mundo das Cores"]').elementHandle();
+  frame = (await handle?.contentFrame())!;
+  await expect
+    .poll(async () => Boolean(await frame.evaluate(() => window.__APRINCAR_GAME_STATE__)))
+    .toBe(true);
+  await waitForGameInput(frame);
+  expect((await getGameState(frame)).level).toBe(9);
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  state = await getGameState(frame);
+  expect(state.level).toBe(2);
+  const stored = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<any[]>((resolve, reject) => {
+      const request = db.transaction('gameState').objectStore('gameState').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows
+      .filter((row) => row.extensionId === 'aprincar.color-match')
+      .map((row) => [row.key, row.value.nextLevel])
+      .sort();
+  });
+  expect(stored).toEqual([
+    ['round-progress:symbols:v1', 2],
+    ['round-progress:v1', 9],
+  ]);
+});
+
+test('a legacy host rejecting symbol checkpoints warns and does not claim a saved level', async ({
+  page,
+}) => {
+  await completeOnboarding(page, 'Teste', 5);
+  const { frame } = await openGame(page, 'aprincar.color-match', 'Mundo das Cores');
+  await waitForGameInput(frame);
+  await frame.evaluate(() => {
+    const sdk = (window as any).aprincar;
+    const original = sdk.storage.advanceLevel;
+    sdk.storage.advanceLevel = (level: number, key: string) =>
+      key === 'round-progress:symbols:v1'
+        ? Promise.reject(new Error('legacy host rejects key'))
+        : original(level, key);
+  });
+  await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  const state = await getGameState(frame);
+  const answer = String(state.challenge.answer);
+  await frame.getByRole('button', { name: `Selecionar peça, ${symbols[answer]}` }).focus();
+  await page.keyboard.press('Enter');
+  await frame.getByRole('button', { name: `Destino ${symbols[answer]}` }).focus();
+  await page.keyboard.press('Enter');
+  await expect(frame.getByText('Não foi possível guardar sua fase. Peça ajuda a um adulto.')).toBeVisible();
+  const count = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<any[]>((resolve, reject) => {
+      const request = db.transaction('gameState').objectStore('gameState').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows.filter(
+      (row) => row.extensionId === 'aprincar.color-match' && row.key === 'round-progress:symbols:v1',
+    ).length;
+  });
+  expect(count).toBe(0);
+});

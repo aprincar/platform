@@ -26,6 +26,7 @@
     async create() {
       this.symbolMode = false;
       await super.create();
+      this.modeStates = {};
       this.createModeToggle();
     }
 
@@ -38,12 +39,38 @@
       button.style.cssText = 'pointer-events:auto;touch-action:manipulation;min-width:68px;min-height:48px;padding:4px 8px;border:2px solid #2563eb;border-radius:14px;background:#fff;color:#1745a5;font:700 14px/1 system-ui,sans-serif;cursor:pointer';
       button.addEventListener('focus', () => { button.style.outline = '3px solid #14213f'; button.style.outlineOffset = '1px'; });
       button.addEventListener('blur', () => { button.style.outline = ''; });
-      button.addEventListener('click', () => {
+      button.addEventListener('click', async () => {
         if (this.locked || this.roundPauseOpen) return;
-        this.symbolMode = !this.symbolMode;
-        button.setAttribute('aria-pressed', String(this.symbolMode));
-        button.style.background = this.symbolMode ? '#dbeafe' : '#fff';
-        this.nextRound();
+        this.locked = true;
+        button.disabled = true;
+        this.updateState({ inputReady: false });
+        const previousMode = this.symbolMode ? 'symbols' : 'colors';
+        const nextMode = this.symbolMode ? 'colors' : 'symbols';
+        this.modeStates[previousMode] = { level: this.level, demo: this.roundDemo, saveAllowed: this.roundSaveAllowed };
+        try {
+          let progress = this.modeStates[nextMode];
+          if (!progress || (!progress.demo && progress.saveAllowed !== false)) {
+            const stored = await window.AprincarRoundSession.restore(
+              nextMode === 'symbols' ? 'round-progress:symbols:v1' : undefined
+            );
+            progress = progress ? { ...progress, level: Math.max(progress.level, stored.level), demo: stored.demo } : stored;
+          }
+          this.symbolMode = nextMode === 'symbols';
+          this.level = progress.level;
+          this.roundDemo = progress.demo;
+          this.roundSaveAllowed = progress.saveAllowed !== false;
+          button.setAttribute('aria-pressed', String(this.symbolMode));
+          button.style.background = this.symbolMode ? '#dbeafe' : '#fff';
+          this.locked = false;
+          this.nextRound();
+        } catch (error) {
+          this.locked = false;
+          this.statusText.setText('Não foi possível recuperar a outra brincadeira. Tente novamente.');
+          this.updateState({ inputReady: true });
+          console.warn('Could not restore alternate round progress', error);
+        } finally {
+          button.disabled = false;
+        }
       });
       if (this.embeddedHud) {
         const header = this.gameHud.querySelector('.aprincar-game-progress');
@@ -67,6 +94,10 @@
       const left = 55, right = 85;
       this.statusText.setPosition(left + Math.max(0, this.layout.width - left - right) / 2, this.layout.height - (this.layout.portrait && this.layout.width <= 430 ? 60 : 34))
         .setWordWrapWidth(Math.max(100, this.layout.width - left - right));
+    }
+
+    saveRoundProgress(nextLevel) {
+      return window.AprincarRoundSession.save(nextLevel, this.symbolMode ? 'round-progress:symbols:v1' : undefined);
     }
 
     async recordEvidence(ok, metadata = {}) {

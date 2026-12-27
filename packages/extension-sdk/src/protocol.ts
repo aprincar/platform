@@ -285,7 +285,7 @@ export function validateGameMessagePayload(message: unknown): { ok: boolean; err
       return { ok: true };
     case 'storage.advanceLevel':
       if (
-        payload.key !== 'round-progress:v1' ||
+        (payload.key !== 'round-progress:v1' && payload.key !== 'round-progress:symbols:v1') ||
         !Number.isSafeInteger(payload.nextLevel) ||
         !finiteInRange(payload.nextLevel, 1, Number.MAX_SAFE_INTEGER)
       )
