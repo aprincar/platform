@@ -238,7 +238,7 @@
     async storePainting(asCopy = false) {
       const epoch = this.sceneEpoch;
       const id = asCopy ? crypto.randomUUID() : (this.paintId || crypto.randomUUID());
-      const creating = !this.paintIds.includes(id);
+      const creating = asCopy || !this.paintId;
       const result = await aprincar.storage.paintCommit('save', id, {
         version: 3, aspect: this.paintAspect, strokes: this.paintStrokes, savedAt: new Date().toISOString()
       }, !creating, asCopy ? null : (this.paintRevision ?? null));
@@ -660,10 +660,35 @@
           this.onViewportResize();
           this.statusText.setText('Novo desenho.');
         },
-        Galeria: () => {
-          this.paintGallery = true;
-          this.onViewportResize();
-          this.statusText.setText(this.paintIds.length ? `Desenhos guardados: ${this.paintIds.length}.` : 'Nenhum desenho guardado.');
+        Galeria: async () => {
+          const epoch = this.sceneEpoch;
+          this.locked = true;
+          this.updateState({ inputReady: false });
+          try {
+            const index = await aprincar.storage.get('paint:index');
+            if (epoch !== this.sceneEpoch) return;
+            if (index != null && (!Array.isArray(index.ids) ||
+                index.ids.some(id => typeof id !== 'string' || !id.length || id === 'index') ||
+                new Set(index.ids).size !== index.ids.length || index.pendingSave != null || index.pendingDelete != null)) {
+              throw new Error('Drawing index unavailable');
+            }
+            const legacy = index == null ? await aprincar.storage.get('paint:last') : null;
+            if (epoch !== this.sceneEpoch) return;
+            this.paintIds = index?.ids ?? (legacy ? ['last'] : []);
+            this.paintGallery = true;
+            this.onViewportResize();
+            this.updateState({ paintCount: this.paintIds.length });
+            this.statusText.setText(this.paintIds.length ? `Desenhos guardados: ${this.paintIds.length}.` : 'Nenhum desenho guardado.');
+          } catch (error) {
+            if (epoch !== this.sceneEpoch) return;
+            this.statusText.setText('Não foi possível atualizar a galeria. Tente novamente.');
+            console.warn('Could not refresh drawing gallery', error);
+          } finally {
+            if (epoch === this.sceneEpoch) {
+              this.locked = false;
+              this.updateState({ inputReady: true });
+            }
+          }
         },
         Voltar: () => {
           this.paintGallery = false;
