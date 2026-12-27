@@ -30,6 +30,7 @@ export type GameState = {
   };
   selectedCount?: number;
   inputReady?: boolean;
+  roundPause?: boolean;
   lastResult?: string | null;
   lastGesture?: string;
   matchedPairs?: number;

@@ -12,10 +12,22 @@
       const syncViewport = () => {
         if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
           this.scale.resize(window.innerWidth, window.innerHeight);
+          // The base scene skips its game-specific relayout while the pause
+          // dialog is open. The card objects remain stable, so resize them
+          // behind the modal without changing focus or ending the round.
+          if (this.roundPauseOpen) {
+            this.layoutChrome();
+            this.onViewportResize();
+          }
         }
       };
       window.addEventListener('resize', syncViewport);
-      this.events.once('shutdown', () => window.removeEventListener('resize', syncViewport));
+      const viewportObserver = new ResizeObserver(syncViewport);
+      viewportObserver.observe(document.documentElement);
+      this.events.once('shutdown', () => {
+        window.removeEventListener('resize', syncViewport);
+        viewportObserver.disconnect();
+      });
       await super.create();
     }
 
@@ -236,6 +248,13 @@
     }
 
     nextRound() {
+      // A voluntary break pauses the Phaser scene, so the scale manager can
+      // still contain the pre-rotation size when the child chooses Continue.
+      // Synchronize before creating the next board and its controls.
+      if (this.mobileFirst && window.innerWidth > 0 && window.innerHeight > 0) {
+        this.scale.resize(window.innerWidth, window.innerHeight);
+        this.layoutChrome();
+      }
       const restoreFocus = this.createMemoryControls();
       this.clearRound();
       this.levelText.setText(`Fase ${this.level}`);
