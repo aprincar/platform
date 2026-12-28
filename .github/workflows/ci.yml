@@ -47,6 +47,16 @@ jobs:
       - run: npm run verify:official
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="$(node -e "process.stdout.write(require('@playwright/test').chromium.executablePath())")"
+          profile="${RUNNER_TEMP}/aprincar-playwright-chromium.apparmor"
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile aprincar-playwright-chromium "%s" flags=(unconfined) {\n  userns,\n}\n' "$chrome" > "$profile"
+          sudo install -m 0644 "$profile" /etc/apparmor.d/aprincar-playwright-chromium
+          sudo apparmor_parser --replace /etc/apparmor.d/aprincar-playwright-chromium
+          sudo aa-status --profiled | grep -F aprincar-playwright-chromium
       - name: Build the pinned 1.1.20 PWA for the real A → B → A test
         shell: bash
         run: |
@@ -87,6 +97,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="$(node -e "process.stdout.write(require('@playwright/test').chromium.executablePath())")"
+          profile="${RUNNER_TEMP}/aprincar-playwright-chromium.apparmor"
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile aprincar-playwright-chromium "%s" flags=(unconfined) {\n  userns,\n}\n' "$chrome" > "$profile"
+          sudo install -m 0644 "$profile" /etc/apparmor.d/aprincar-playwright-chromium
+          sudo apparmor_parser --replace /etc/apparmor.d/aprincar-playwright-chromium
+          sudo aa-status --profiled | grep -F aprincar-playwright-chromium
       - name: Validate imported workspaces
         run: npm run check:content
       - name: Build and verify canonical game artifacts
