@@ -135,7 +135,8 @@ test('real A→B→A releases preserve progress and do not resurrect a removed d
     });
     active = index;
     await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      if (!registration) throw new Error('service worker registration unavailable at root scope');
       await registration.update();
     });
     await expect
