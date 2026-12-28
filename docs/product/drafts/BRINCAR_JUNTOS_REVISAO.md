@@ -19,12 +19,12 @@ O adulto escolhe materiais adequados à criança e permanece presente. Evitar ob
 | BJ-11 | Palmas e silêncio     | Faça uma palma e uma pausa, convidando a criança a participar se quiser. Alterne com gestos silenciosos e aceite outros ritmos.                                                 | Participação na interação, sem medir ritmo ou atenção.              |
 | BJ-12 | Organizar juntos      | Ofereça dois recipientes estáveis e objetos grandes de dois tipos. Proponha guardar cada tipo junto e aceite outras formas de organização.                                      | Escolhas, manipulação e comunicação durante a tarefa.               |
 
-## Explorações digitais opcionais a especificar
+## Explorações digitais opcionais para revisão
 
-As três ideias abaixo ainda não são atividades disponíveis. Sua inclusão exige contrato de mediação, acessibilidade, teste offline e aprovação pedagógica.
+As três ideias abaixo estão disponíveis somente como prévia local para revisão adulta em `brincar-juntos/exploracoes/`. Não integram o App, o catálogo nem a experiência infantil. A implementação técnica não valida mediação, acessibilidade, segurança, faixa etária ou adequação pedagógica; esses gates e os testes offline da integração continuam pendentes.
 
 1. **Cores compartilhadas** — adulto e criança escolhem cores e depois procuram objetos reais semelhantes. Sem avaliação de percepção cromática.
-2. **Sons cotidianos** — o adulto aciona sons locais revisados e conversa sobre suas fontes. Ausência de áudio aprovado impede publicar a atividade.
+2. **Sons cotidianos** — o adulto conduz gestos silenciosos com as mãos e conversa sobre sons do cotidiano. A prévia não reproduz áudio. Uma futura reprodução de clipes locais dependeria de gravações aprovadas.
 3. **História de escolhas** — o adulto apresenta uma pequena sequência visual e convida a criança a escolher o que acontece. Sem pontuação ou coleta de voz.
 
 ## Parecer pendente
@@ -33,4 +33,4 @@ O revisor de educação infantil deverá conferir faixa e materiais, segurança 
 
 ## Prévia interna dos cartões
 
-A prévia `brincar-juntos/preview.html` permite que um adulto revisor abra os 12 cartões sem incluir as propostas no App ou catálogo. Sirva a raiz do repositório localmente para utilizar a fonte Poppins local. A marcação opcional é somente visual, não é enviada nem armazenada e é limpa ao recarregar; não substitui observação ou parecer. A prévia não é um fluxo liberado para crianças, não implementa as três explorações digitais e não valida faixa, materiais ou BNCC. A revisão independente permanece obrigatória.
+A prévia `brincar-juntos/preview.html` permite que um adulto revisor abra os 12 cartões; `brincar-juntos/exploracoes/index.html` reúne as três propostas interativas. Ambas ficam fora do App e do catálogo. Sirva a raiz do repositório localmente para utilizar a fonte Poppins local. As escolhas são somente visuais, não são enviadas nem armazenadas e são limpas ao recarregar; não substituem observação ou parecer. Nenhuma prévia é um fluxo liberado para crianças ou valida faixa, materiais ou BNCC. A revisão independente permanece obrigatória.
