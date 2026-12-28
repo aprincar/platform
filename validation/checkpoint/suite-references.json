@@ -45,6 +45,15 @@
     "inventory": "defe73270f1c545327fe1de08cfd1f9e67a649012baf54f1caac2f287c6b38f7"
   },
   {
+    "sha": "d8226ae3cc1265d59638fb6e87c678b148d9f934",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "be6520f8758f19bf9d9555e20e783ef1781aded774de402c7248bb43e572515c"
+  },
+  {
     "sha": "e4dce2bf0b7bd9a71f3e28e966b6639c1e294463",
     "node": "v22.17.0",
     "playwright": "1.65.1",
