@@ -2,6 +2,14 @@
 
 **NO-GO técnico e de produção.** A fila normativa está em [APRINCAR_EXECUTION_STATUS.md](APRINCAR_EXECUTION_STATUS.md). Os resultados são cumulativos por revisão, sem transferência automática de aprovação para código posterior. O [plano diretor](APRINCAR_PLANO_DIRETOR_2_A_14.md) mantém os critérios de aceite.
 
+## Retomada — 28/12/2026, candidato local `2a59011`
+
+No checkout `/projetos/kiver/aprincar-integral-a81`, branch `local/homologacao-a81f`, SHA `2a59011d3b4513174e092409456ab7ef727dd741`, a suíte controlada fechou 540/540 em 16 shards (retries desativados), sem skips e sem casos ausentes. O shard de pintura que falhou na primeira passagem passou integralmente na repetição; o cenário isolado também passou 1/1. Os recibos e logs estão em `/projetos/kiver/aprincar-audit/integral/2a59011/suite-jobs2`.
+
+No mesmo SHA, `npm run check`, `npm run check:content`, Prettier, npm audit, SBOM, boundaries, release-version, snapshot, build Cloudflare e testes dos verificadores de pacote locais terminaram com saída 0. A migração A→B→A usou as builds A2 e B3 e passou 1/1. Uma tentativa com B apontou para `/app/assets` e falhou em 404; foi substituída pela repetição válida com a build raiz B3. Nenhum deploy foi feito.
+
+As capturas e matrizes Chromium/WebKit documentadas para `6a61bcb` cobrem a mesma árvore de produto; `2a59011` altera somente o teste de migração PWA. Elas não certificam hardware físico nem leitores de tela. A suíte local verde não fecha o plano: permanecem NO-GO técnico e de produção, ausência de CI remoto para o candidato, parecer jurídico, revisão pedagógica independente/BNCC, aprovação de voz e licenças, dispositivos reais, piloto consentido e decisão humana final. Ver o ledger para a lista completa de bloqueios por etapa.
+
 ## Proveniência em 27/12/2026, 04h51 de Cuiabá
 
 - Ubuntu 26.04.1 LTS, zsh, Git 2.53.0, Node 22.17.0, npm 10.9.2, Playwright 1.65.1. Lockfile SHA-256 `c5053c9c0245257c71dbf8bdc79a4794822dfa9def53d6e35457b610322a0480`.
