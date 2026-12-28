@@ -2,6 +2,14 @@
 
 Base inicial: `d109e0d344933cac2ca29eb08d1f1ec79e765f04` em `develop`. Os critérios e dependências estão no plano diretor. As referências apontam para trabalho realizado ou preparação do aceite. Só um resultado com SHA, escopo e saída registrados vale como prova. As dependências indicam a ordem para fechar cada etapa. O trabalho independente pode prosseguir.
 
+## Checkpoint de continuidade — 28/12/2026, candidato local `366318c`
+
+No SHA `366318c1b29414ffe58f257d971dc079f5a1796b`, branch `local/homologacao-a81f`, árvore limpa, revalidei os recibos locais do Worker/pacote Cloudflare, dry-run, seis E2E Cloudflare, rollback A→B→A em Chromium e WebKit e os quatro cenários de controles de dados/quota em ambos os motores. Os sete comandos concluíram com saída 0; o pacote ZIP passou `unzip -t` e seu SHA-256 é `ae45c255b3e7dde9862fdf26d71e84755b58021c20d5ed170b7990d42ffa5eac`. O recibo de saída está em `/projetos/kiver/aprincar-audit/integral/366318c/exit`; `privacy-exit` separa a bateria de privacidade.
+
+- Gitleaks 8.30.1 examinou ~142.993.755 bytes no workspace desse SHA, saiu 0 e não encontrou segredos. JSON e log externos: `/projetos/kiver/aprincar-audit/integral/366318c/gitleaks.json` (SHA-256 `37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570`) e `gitleaks.log` (SHA-256 `2385177f9090ba613b961f14483f92da48b571290d4dac525578401d74c8ae57`). A varredura cobre o estado do workspace, não histórico Git, binários ou todos os segredos possíveis.
+- `validation/checkpoint/status.mjs` confirmou 56 etapas: 1 PASS, 49 IN_PROGRESS, 6 BLOCKED; etapa 02 é a primeira aberta e o resultado geral permanece `NO-GO`. A reconciliação disponível registra 31 issues (29 abertas) e 78 PRs (9 abertos), sem issue ausente ou não mapeada. O status e os recibos de teste estão em `/projetos/kiver/aprincar-audit/integral/366318c/`.
+- A etapa 47 continua IN_PROGRESS por depender das etapas 07 e 46; os ensaios atuais fecham apenas os subchecks locais de Worker e rollback. A etapa 49 continua IN_PROGRESS apesar dos testes automatizados de exportação/exclusão: dependências 03/04/06, revisão jurídica, decisões de controlador/finalidade/retenção e avaliação de egress em aparelhos permanecem abertas. Nenhuma aprovação pedagógica, jurídica ou humana foi inferida; não houve deploy, push ou alteração remota.
+
 ## Checkpoint de continuidade — 28/12/2026, candidato `2a9b997`
 
 No SHA `2a9b9972477ddbbb65986d419b2282c351a26c66`, validei a entrega nativa Cloudflare sem publicação: build de 14 jogos, 126 ativos, seis testes Node do Worker/pacote, verificador local sem `--apply`, e seis E2E de headers, rotas, jogos offline, prévia de alfabetização e atualização/rollback. `native-candidate.zip` em `/projetos/kiver/aprincar-audit/integral/2a9b997/` passou `unzip -t`; SHA-256 `eac3284baba9b70eada04cb177784512806dc889268f3486575221761ba29ae2`. O pacote contém `production-sha.txt` com o SHA candidato.
