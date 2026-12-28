@@ -160,6 +160,11 @@ test('três criações permanecem separadas, permitem desfazer, borracha e exclu
       : testInfo.outputPath('depois-girar.png'),
   });
   await clickAction('Galeria');
+  await expect
+    .poll(async () =>
+      (await getGameState(frame)).targets.some((item) => item.kind === 'action' && item.value === 'Anterior'),
+    )
+    .toBe(true);
   await clickAction('Anterior');
   await expect.poll(async () => (await getPaintState(frame)).paintId).not.toBe(last.paintId);
   await clickAction('Excluir');
