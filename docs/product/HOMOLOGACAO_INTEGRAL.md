@@ -2,6 +2,12 @@
 
 **NO-GO técnico e de produção.** A fila normativa está em [APRINCAR_EXECUTION_STATUS.md](APRINCAR_EXECUTION_STATUS.md). Os resultados são cumulativos por revisão, sem transferência automática de aprovação para código posterior. O [plano diretor](APRINCAR_PLANO_DIRETOR_2_A_14.md) mantém os critérios de aceite.
 
+## Atualização — 28/12/2026, etapa 47 no candidato `7ab75e3`
+
+O ensaio de migração real A→B→A passou 1/1 no Chromium e 1/1 no WebKit, com as builds locais A 1.1.18 e B 1.1.55-prewriting.1, preservando progresso, evidências e recompensas nas duas abas sem restaurar download removido. A spec agora busca o registro do service worker pelo escopo antes de solicitar atualização, contornando a promessa `ready` pendente no WebKit. Os recibos com SHA estão em `/projetos/kiver/aprincar-audit/integral/7ab75e3/`.
+
+Esse ensaio não valida os headers do Cloudflare Worker nem a instalação física; a etapa 47 continua IN_PROGRESS. O ledger mantém 56 etapas, primeira aberta 02 e **NO-GO**. Nenhum deploy, merge remoto ou aprovação foi realizado.
+
 ## Retomada — 28/12/2026, candidato integrado `9e7231d`
 
 O candidato `9e7231dc2b078808d08b8e7ca9b5543039a4346c`, em `local/homologacao-a81f`, inclui a ponta local concorrente `develop` (`1f17a71`) como ancestral. A ponta remota `origin/develop` observada permanece `d109e0d`. A integração não alterou código de produto desde `6a61bcb`; atualizou testes, ferramentas e registros.
