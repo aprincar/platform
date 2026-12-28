@@ -162,7 +162,9 @@ test('três criações permanecem separadas, permitem desfazer, borracha e exclu
   await clickAction('Galeria');
   await expect
     .poll(async () =>
-      (await getGameState(frame)).targets.some((item) => item.kind === 'action' && item.value === 'Anterior'),
+      (await getGameState(frame)).targets.some(
+        (target) => target.kind === 'action' && target.value === 'Anterior',
+      ),
     )
     .toBe(true);
   await clickAction('Anterior');

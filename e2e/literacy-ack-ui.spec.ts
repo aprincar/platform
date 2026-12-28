@@ -292,7 +292,7 @@ test('context assembly is private, reversible and keeps the answer hidden until 
   await expect(panel).toHaveAttribute('data-practice', 'literacy.word.assemble-context');
   await expect(page.locator('#word-model')).toHaveText('');
   await expect(page.locator('#word-picture')).toHaveAttribute('alt', '');
-  await expect(panel).not.toContainText(/\bmola\b/i);
+  await expect(panel).not.toContainText(/mola/i);
   await expect(page.locator('#instruction')).toContainText('fio enrolado');
   for (const size of [
     { width: 320, height: 720 },

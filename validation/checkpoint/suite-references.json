@@ -51,6 +51,26 @@
     "binary": "/usr/bin/google-chrome",
     "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
     "browserVersion": "Google Chrome 159.0.8154.112",
-    "inventory": "259c27a1f5ad5c4e9607b438875a0cf0d4cd16b2683083c09dd7c3781ca1e984"
+    "inventory": "259c27a1f5ad5c4e9607b438875a0cf0d4cd16b2683083c09dd7c3781ca1e984",
+    "appPort": 44831,
+    "hubPort": 44832
+  },
+  {
+    "sha": "d8226ae3cc1265d59638fb6e87c678b148d9f934",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "be6520f8758f19bf9d9555e20e783ef1781aded774de402c7248bb43e572515c"
+  },
+  {
+    "sha": "e4dce2bf0b7bd9a71f3e28e966b6639c1e294463",
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "1ec96c306d35b9aaaf4943841b35478024528e74540d4ace140f35321ea4a173"
   }
 ]
