@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const root = resolve(process.cwd());
 const base = '/docs/product/drafts/brincar-juntos/exploracoes/';
@@ -27,10 +27,12 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH,
-  chromiumSandbox: true,
-});
+const browserType = process.env.APRINCAR_PREVIEW_ENGINE === 'webkit' ? webkit : chromium;
+const browser = await browserType.launch(
+  browserType === chromium
+    ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH, chromiumSandbox: true }
+    : {},
+);
 test.after(async () => {
   await browser.close();
   await new Promise((done) => server.close(done));
