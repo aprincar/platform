@@ -20,6 +20,7 @@ test('a check never replaces a review or a missing run', () => {
   assert.ok(relatedChecks(27).includes('targets'));
   assert.ok(relatedChecks(35).includes('review'));
   assert.ok(relatedChecks(44).includes('journeys'));
+  assert.ok(relatedChecks(49).includes('privacy'));
   assert.ok(relatedChecks(53).includes('incident'));
   assert.ok(!relatedChecks(35).includes('voices'));
   assert.ok(!relatedChecks(52).length);

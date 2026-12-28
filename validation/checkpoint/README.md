@@ -55,6 +55,8 @@ Os hashes conferem integridade local. O hash do navegador cobre o arquivo indica
 
 O campo `steps[].relatedChecks` aponta para as entradas correspondentes em `checks`. Cada entrada com comprovante traz revisão, código de saída, caminho do artefato e SHA-256. Verifique se o campo `proof` corresponde a `candidate`. O arquivo `manual-exit` pode registrar `journeys-build`, `journeys`, `scale-chrome`, `scale-webkit`, `voices` e `soak`, um par de nome e código de saída por linha. Guarde os logs originais, o SHA em `sha` e a revisão do ensaio de voz em `audio-sha`. A simulação de incidente usa `incident-exit` e `incident.json`.
 
+Os controles locais de exportação/exclusão de dados e a recuperação de quota usam `privacy-exit` com `privacy <código>` e `privacy.log`. O recibo cobre exclusão por perfil, exclusão total concorrente entre abas, falha transacional sem exclusão parcial e quota offline; não representa análise jurídica ou auditoria física de egress.
+
 O vínculo serve para localizar os testes pertinentes. O aceite de cada etapa continua dependendo do critério no plano e das verificações externas aplicáveis. As listas vazias das etapas 52 e 56 reservam o piloto consentido e a revisão após o GO. Nenhum recibo local substitui essas atividades.
 
 ### Matriz complementar de telas

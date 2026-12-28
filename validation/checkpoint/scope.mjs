@@ -10,7 +10,7 @@ const groups = [
   ],
   [[1], 'ci core types lint format build e2e-app e2e-hub'],
   [[2, 39, 40, 41, 42, 43, 44, 45], 'journeys-build journeys review'],
-  [[3, 4, 5, 11, 49], 'core unit e2e-app'],
+  [[3, 4, 5, 11, 49], 'core unit e2e-app privacy'],
   [[6, 7, 49], 'boundaries cf-e2e rollback'],
   [[8, 9], 'audit sbom snapshot official'],
   [[10, 12, 13, 14, 15, 16], 'core contracts'],
