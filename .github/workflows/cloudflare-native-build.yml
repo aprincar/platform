@@ -46,6 +46,8 @@ jobs:
           retention-days: 7
       - run: npm run build:literacy-preview -w aprincar-games-official
       - run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
       - run: npx playwright test --config playwright.cloudflare.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()

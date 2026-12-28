@@ -122,6 +122,8 @@ jobs:
         run: npm run verify:official
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
       - name: Run semantic and responsive E2E
         run: npm run test:e2e
       - name: Publish release
