@@ -80,7 +80,10 @@ function verifyCommand(report, config, i, folder, exit) {
     assert.equal(project.testDir, run.rootDir);
   }
   const { use } = run.filteredProjects[0];
-  assert.equal(use.baseURL, 'http://localhost:4173');
+  assert(Number.isInteger(config.appPort) && config.appPort >= 1024 && config.appPort <= 65535);
+  assert(Number.isInteger(config.hubPort) && config.hubPort >= 1024 && config.hubPort <= 65535);
+  assert.notEqual(config.appPort, config.hubPort);
+  assert.equal(use.baseURL, 'http://127.0.0.1:' + config.appPort);
   assert.deepEqual(use.launchOptions, { chromiumSandbox: true, executablePath: config.binary });
 }
 

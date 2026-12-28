@@ -27,12 +27,26 @@ function frozen() {
 }
 const require = createRequire(import.meta.url);
 const cli = require.resolve('@playwright/test/cli');
+const appPort = Number(process.env.APRINCAR_E2E_APP_PORT ?? 4173);
+const hubPort = Number(process.env.APRINCAR_E2E_HUB_PORT ?? 4174);
+assert(
+  Number.isInteger(appPort) &&
+    appPort >= 1024 &&
+    appPort <= 65535 &&
+    Number.isInteger(hubPort) &&
+    hubPort >= 1024 &&
+    hubPort <= 65535 &&
+    appPort !== hubPort,
+  'Aprincar E2E ports must be distinct TCP ports between 1024 and 65535',
+);
 const binary =
   process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? require('@playwright/test').chromium.executablePath();
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const config = {
   sha,
+  appPort,
+  hubPort,
   total,
   jobs,
   node: process.version,

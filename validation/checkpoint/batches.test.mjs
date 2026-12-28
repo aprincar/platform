@@ -18,6 +18,8 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const sha = 'a'.repeat(40);
 const env = {
   sha,
+  appPort: 4173,
+  hubPort: 4174,
   node: 'v22.17.0',
   playwright: '1.65.1',
   binary: '/chrome',
@@ -56,10 +58,11 @@ function report(ids, completed) {
   };
 }
 
-function fixture(t) {
+function fixture(t, ports = { appPort: 4173, hubPort: 4174 }) {
   const root = mkdtempSync(join(tmpdir(), 'checkpoint-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const suite = join(root, 'suite');
+  const base = { ...env, ...ports, total: 2, jobs: '1' };
   mkdirSync(suite);
   const path = (name) => join(root, name);
   const save = (name, data) =>
@@ -76,7 +79,7 @@ function fixture(t) {
     version: base.playwright,
     shard: null,
   };
-  const pins = [{ ...env, inventory: digest(JSON.stringify(listed.suites)) }];
+  const pins = [{ ...env, ...ports, inventory: digest(JSON.stringify(listed.suites)) }];
   save('cases.json', listed);
   save('suite/manifest.json', base);
   save('sha', sha);
@@ -101,7 +104,7 @@ function fixture(t) {
     ];
     const project = { outputDir, testDir: '/work/e2e', retries: 0, repeatEach: 1, name: '' };
     const use = {
-      baseURL: 'http://localhost:4173',
+      baseURL: 'http://127.0.0.1:' + base.appPort,
       launchOptions: { chromiumSandbox: true, executablePath: env.binary },
     };
     const result = report(ids, true);
@@ -161,6 +164,13 @@ test('both surfaces require one exact partition with trusted inventory, command,
   }
   assert.equal(gates['e2e-app'].cases, 1);
   assert.equal(gates['e2e-hub'].cases, 2);
+});
+
+test('a pinned isolated port pair is bound to the observed App base URL', (t) => {
+  const { inspect } = fixture(t, { appPort: 44831, hubPort: 44832 });
+  const result = inspect();
+  assert.equal(result.state, 'PASS', result.reason);
+  assert.equal(result.expected, 3);
 });
 
 test('legacy receipts and failing controls are not overwritten by a green batch report', (t) => {

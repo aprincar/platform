@@ -18,6 +18,18 @@ const binary =
   process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? require('@playwright/test').chromium.executablePath();
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const cli = require.resolve('@playwright/test/cli');
+const appPort = Number(process.env.APRINCAR_E2E_APP_PORT ?? 4173);
+const hubPort = Number(process.env.APRINCAR_E2E_HUB_PORT ?? 4174);
+assert(
+  Number.isInteger(appPort) &&
+    appPort >= 1024 &&
+    appPort <= 65535 &&
+    Number.isInteger(hubPort) &&
+    hubPort >= 1024 &&
+    hubPort <= 65535 &&
+    appPort !== hubPort,
+  'Aprincar E2E ports must be distinct TCP ports between 1024 and 65535',
+);
 const list = JSON.parse(
   execFileSync(process.execPath, [cli, 'test', '--list', '--reporter=json'], {
     encoding: 'utf8',
@@ -28,6 +40,8 @@ assert.deepEqual(list.errors, []);
 assert(list.suites.length);
 const reference = {
   sha,
+  appPort,
+  hubPort,
   node: process.version,
   playwright: require('@playwright/test/package.json').version,
   binary,
