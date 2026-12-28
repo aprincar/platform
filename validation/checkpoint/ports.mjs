@@ -17,10 +17,17 @@ export function resolvePorts(args = [], env = {}) {
   return { appPort, hubPort };
 }
 
-export function runtimeConfigSource(repoRoot, { appPort, hubPort }) {
+export function resolvePolling(env = {}) {
+  const value = env.APRINCAR_E2E_POLLING;
+  assert(value === undefined || value === '0' || value === '1', 'APRINCAR_E2E_POLLING must be 0 or 1');
+  return value === '1';
+}
+
+export function runtimeConfigSource(repoRoot, { appPort, hubPort }, { polling = false } = {}) {
   const baseConfig = pathToFileURL(join(repoRoot, 'playwright.config.ts')).href;
   const appUrl = 'http://localhost:' + appPort;
   const hubUrl = 'http://localhost:' + hubPort;
+  const pollingEnv = polling ? "env: { CHOKIDAR_USEPOLLING: '1' }," : '';
   return `import base from ${JSON.stringify(baseConfig)};
 
 export default {
@@ -32,12 +39,16 @@ export default {
       command: 'npm --prefix apps/app run dev -- --strictPort --port=${appPort}',
       cwd: ${JSON.stringify(repoRoot)},
       port: ${appPort},
+      url: ${JSON.stringify(appUrl)},
+      ${pollingEnv}
     },
     {
       ...base.webServer[1],
       command: 'npm --ignore-scripts --prefix apps/hub run dev -- --strictPort --port=${hubPort}',
       cwd: ${JSON.stringify(repoRoot)},
       port: ${hubPort},
+      url: ${JSON.stringify(hubUrl)},
+      ${pollingEnv}
     },
   ],
   use: { ...base.use, baseURL: ${JSON.stringify(appUrl)} },

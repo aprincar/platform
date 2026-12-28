@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolvePorts, runtimeConfigSource } from './ports.mjs';
+import { resolvePolling, resolvePorts, runtimeConfigSource } from './ports.mjs';
 
 test('checkpoint runner keeps the default ports and accepts a distinct CLI pair', () => {
   assert.deepEqual(resolvePorts(), { appPort: 4173, hubPort: 4174 });
@@ -16,6 +16,13 @@ test('environment ports are supported and explicit CLI ports take precedence', (
     appPort: 45001,
     hubPort: 45002,
   });
+});
+
+test('polling is explicit and rejects ambiguous values', () => {
+  assert.equal(resolvePolling(), false);
+  assert.equal(resolvePolling({ APRINCAR_E2E_POLLING: '0' }), false);
+  assert.equal(resolvePolling({ APRINCAR_E2E_POLLING: '1' }), true);
+  assert.throws(() => resolvePolling({ APRINCAR_E2E_POLLING: 'true' }));
 });
 
 test('port selection rejects malformed, privileged, duplicate and extra ports', () => {
@@ -35,7 +42,16 @@ test('runtime Playwright config binds both servers and App URL to the selected p
   assert.match(source, /port: 43173/);
   assert.match(source, /--port=43174/);
   assert.match(source, /port: 43174/);
+  assert.match(source, /url: "http:\/\/localhost:43173"/);
+  assert.match(source, /url: "http:\/\/localhost:43174"/);
   assert.match(source, /cwd: "\/repo\/aprincar"/);
   assert.match(source, /http:\/\/localhost:43173/);
   assert.match(source, /testDir: "\/repo\/aprincar\/e2e"/);
+  const polling = runtimeConfigSource(
+    '/repo/aprincar',
+    { appPort: 43173, hubPort: 43174 },
+    { polling: true },
+  );
+  assert.equal((polling.match(/CHOKIDAR_USEPOLLING/g) ?? []).length, 2);
+  assert.equal((source.match(/CHOKIDAR_USEPOLLING/g) ?? []).length, 0);
 });

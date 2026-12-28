@@ -73,12 +73,13 @@ function fixture(t) {
   };
   const listed = report([0, 1, 2], false);
   const ports = { appPort: 43173, hubPort: 43174 };
-  const runtimeSource = runtimeConfigSource('/work', ports);
+  const runtimeSource = runtimeConfigSource('/work', ports, { polling: false });
   const config = {
     ...base,
     repoRoot: '/work',
     configFile: path('playwright.config.mjs'),
     runtimeConfigSha256: digest(runtimeSource),
+    polling: false,
     ...ports,
   };
   save('playwright.config.mjs', runtimeSource);

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { cases } from './suite.mjs';
-import { resolvePorts, runtimeConfigSource } from './ports.mjs';
+import { resolvePolling, resolvePorts, runtimeConfigSource } from './ports.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const references = JSON.parse(readFileSync(new URL('./suite-references.json', import.meta.url), 'utf8'));
@@ -142,7 +142,9 @@ export function inspectBatches(directory, candidate, pins = references) {
     state.hashes['playwright.config.mjs'] = hash(configBytes);
     assert.equal(config.runtimeConfigSha256, state.hashes['playwright.config.mjs']);
     const ports = resolvePorts([String(config.appPort), String(config.hubPort)]);
-    assert.equal(configBytes.toString('utf8'), runtimeConfigSource(config.repoRoot, ports));
+    assert.equal(typeof config.polling, 'boolean');
+    const polling = resolvePolling({ APRINCAR_E2E_POLLING: config.polling ? '1' : '0' });
+    assert.equal(configBytes.toString('utf8'), runtimeConfigSource(config.repoRoot, ports, { polling }));
     const { total, jobs } = config;
     assert(Number.isInteger(total) && total >= 1 && total <= 128 && ['1', '2'].includes(jobs));
     assert.deepEqual(config, {
@@ -152,6 +154,7 @@ export function inspectBatches(directory, candidate, pins = references) {
       repoRoot: resolve(config.repoRoot),
       configFile: join(root, 'playwright.config.mjs'),
       runtimeConfigSha256: state.hashes['playwright.config.mjs'],
+      polling,
       ...ports,
     });
     const listed = json('cases.json');

@@ -13,7 +13,7 @@ import {
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { cases, coverage } from './suite.mjs';
-import { resolvePorts, runtimeConfigSource } from './ports.mjs';
+import { resolvePolling, resolvePorts, runtimeConfigSource } from './ports.mjs';
 
 const [, , destination, count = '16', jobs = '1', ...portArgs] = process.argv;
 if (!destination)
@@ -23,6 +23,7 @@ if (!destination)
 const total = Number(count);
 assert(Number.isInteger(total) && total > 0 && total <= 128 && ['1', '2'].includes(jobs));
 const { appPort, hubPort } = resolvePorts(portArgs, process.env);
+const polling = resolvePolling(process.env);
 const root = resolve(destination);
 const repoRoot = process.cwd();
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -39,7 +40,7 @@ const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('h
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 mkdirSync(root, { recursive: true });
 const configFile = join(root, 'playwright.config.mjs');
-const configSource = runtimeConfigSource(repoRoot, { appPort, hubPort });
+const configSource = runtimeConfigSource(repoRoot, { appPort, hubPort }, { polling });
 if (existsSync(configFile)) assert.equal(readFileSync(configFile, 'utf8'), configSource);
 else writeFileSync(configFile, configSource, { flag: 'wx' });
 const config = {
@@ -51,6 +52,7 @@ const config = {
   runtimeConfigSha256: hash(configFile),
   appPort,
   hubPort,
+  polling,
   node: process.version,
   playwright: require('@playwright/test/package.json').version,
   binary,
