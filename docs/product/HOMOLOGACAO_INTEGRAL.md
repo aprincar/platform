@@ -2,6 +2,12 @@
 
 **NO-GO técnico e de produção.** A fila normativa está em [APRINCAR_EXECUTION_STATUS.md](APRINCAR_EXECUTION_STATUS.md). Os resultados são cumulativos por revisão, sem transferência automática de aprovação para código posterior. O [plano diretor](APRINCAR_PLANO_DIRETOR_2_A_14.md) mantém os critérios de aceite.
 
+## Atualização — 28/12/2026, pacote nativo e rollback no candidato `2a9b997`
+
+O build Cloudflare local validou 14 jogos/126 ativos; seis testes Node de Worker/pacote e seis E2E de headers/rotas/offline/atualização passaram. O ZIP local verificou com `unzip -t` e SHA-256 `eac3284baba9b70eada04cb177784512806dc889268f3486575221761ba29ae2`. Sem `--apply`, deploy ou publicação. O ensaio de rollback usando baseline CI `d109e0d` passou em Chromium e WebKit, inclusive quota simulada e ciclo offline. Recibos: `/projetos/kiver/aprincar-audit/integral/2a9b997/`.
+
+A etapa 47 segue IN_PROGRESS por depender das etapas 07 e 46. O ledger mantém 56 etapas, primeira aberta 02 e **NO-GO** técnico/de produção; gates humanos seguem pendentes.
+
 ## Atualização — 28/12/2026, etapa 47 no candidato `7ab75e3`
 
 O ensaio de migração real A→B→A passou 1/1 no Chromium e 1/1 no WebKit, com as builds locais A 1.1.18 e B 1.1.55-prewriting.1, preservando progresso, evidências e recompensas nas duas abas sem restaurar download removido. A spec agora busca o registro do service worker pelo escopo antes de solicitar atualização, contornando a promessa `ready` pendente no WebKit. Os recibos com SHA estão em `/projetos/kiver/aprincar-audit/integral/7ab75e3/`.
