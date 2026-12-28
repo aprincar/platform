@@ -1,6 +1,8 @@
 import { test, expect, type Locator } from '@playwright/test';
 import { completeOnboarding, confirmAdult } from './helpers';
 
+const hubPort = Number(process.env.APRINCAR_E2E_HUB_PORT ?? 4174);
+
 async function assertBrand(container: Locator, variant = 'logo-horizontal-approved-v6.svg') {
   const logo = container.locator('img.aprincar-brand-logo');
   await expect(logo).toHaveCount(1);
@@ -57,7 +59,7 @@ test('the visible logo follows the selected app theme and survives reload', asyn
 });
 
 test('Hub has a single readable brand logo on mobile and desktop', async ({ page }) => {
-  await page.goto('http://localhost:4174/');
+  await page.goto(`http://127.0.0.1:${hubPort}/`);
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 1366, height: 768 },
