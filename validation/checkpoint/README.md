@@ -24,14 +24,16 @@ O ensaio PWA, o reinício e a medição de ciclos usam o App com base `/`. Se o 
 
 ## Regressão retomável do App e do Hub
 
-Em uma árvore limpa, com os navegadores e dependências preparados, execute a partir da raiz. As portas 4173 e 4174 precisam estar livres.
+Em uma árvore limpa, com os navegadores e dependências preparados, execute a partir da raiz. As portas 4173 e 4174 são os padrões. Se estiverem ocupadas, informe uma porta alternativa para App e Hub, em ordem, sem parar o processo que as ocupa.
 
 ```sh
 node --test validation/checkpoint/*.test.mjs
 node validation/checkpoint/run-e2e.mjs ../aprincar-audit/integral/$(git rev-parse HEAD)/suite 16 1
+# ou, em portas livres alternativas:
+node validation/checkpoint/run-e2e.mjs ../aprincar-audit/integral/$(git rev-parse HEAD)/suite 16 1 43173 43174
 ```
 
-O último argumento define um ou dois workers. Cada lote tem um diretório próprio para log, JSON e rastreamento das falhas. Repetir o mesmo comando aproveita somente os lotes completos do mesmo SHA e configuração, após conferir os hashes. Uma nova execução conserva as falhas anteriores para investigação. Se o SHA, o navegador ou a divisão mudar, use outro diretório. O programa descobre a lista completa a cada rodada e rejeita omissões, duplicatas, retries, casos pulados e erros globais. Uma aprovação dos lotes cobre a suíte E2E padrão. Os testes de PWA, desempenho, reinício e os demais gates são independentes.
+O argumento após a pasta define a quantidade de shards e o próximo define um ou dois workers. Os dois argumentos opcionais seguintes escolhem as portas App e Hub; também é possível usar `APRINCAR_E2E_APP_PORT` e `APRINCAR_E2E_HUB_PORT`. Portas devem ser distintas e estar entre 1024 e 65535. Cada lote tem um diretório próprio para log, JSON e rastreamento das falhas. Repetir o mesmo comando aproveita somente os lotes completos do mesmo SHA, navegador e par de portas, após conferir os hashes. Uma nova tentativa com configuração diferente usa outra pasta e conserva os recibos anteriores. O programa descobre a lista completa a cada rodada e rejeita omissões, duplicatas, retries, casos pulados e erros globais. Uma aprovação dos lotes cobre a suíte E2E padrão. Os testes de PWA, desempenho, reinício e os demais gates são independentes.
 
 O JSON associa o aceite e os riscos de cada linha do Plano Diretor à etapa correspondente. Se o diretório da auditoria contiver `issues.json` e `prs.json` exportados com GitHub CLI, o campo `tracker` informa as ligações por número, as issues fora do ledger e as referências ausentes. Os PRs são vinculados por número, inclusive o intervalo de dependências. O resultado de CI de uma branch remota não é transferido ao checkout local. Encerramento de issue não promove uma etapa.
 
@@ -39,11 +41,13 @@ O JSON associa o aceite e os riscos de cada linha do Plano Diretor à etapa corr
 
 ```sh
 node validation/checkpoint/status.mjs ../aprincar-audit/integral/c120f29 c120f29
+# Pin auditado fora do repositório, quando ainda não foi incorporado ao verificador versionado:
+node validation/checkpoint/status.mjs ../aprincar-audit/integral/fe20c3b-e2e fe20c3b /caminho/para/pin.json
 ```
 
 O campo `checks.e2e-batches` mostra o total de cenários esperados, os lotes conferidos, as pastas sem recibo e o SHA-256 de cada arquivo lido. Em `c120f29` a descoberta sem filtro trouxe 471 cenários. Dois pertencem ao Hub, em `hub.spec.ts` e `brand-integrity.spec.ts`, e 469 ao App. Ambos os grupos precisam passar juntos. Se já existir `e2e-exit`, as verificações individuais originais continuam valendo. O programa nunca combina uma metade de cada bateria nem altera o GO.
 
-O verificador compara `sha`, `suite-sha`, `suite/manifest.json` e os recibos com o commit completo e com a referência versionada em `suite-references.json`. O arquivo `cases.json` deve vir de `playwright test --list --reporter=json` no candidato sem filtros. O Playwright marca como pulados os itens de uma listagem. Cada execução real exige uma única resposta aprovada na tentativa zero, sem erro global, caso pulado, falha esperada, resultado instável ou duplicação. Os IDs, arquivos, posições, grupos e títulos têm de corresponder ao inventário. Cada log do relator `list` precisa confirmar o mesmo conjunto do JSON.
+O verificador compara `sha`, `suite-sha`, `suite/manifest.json` e os recibos com o commit completo e com a referência versionada em `suite-references.json`, ou com o pin JSON externo explícito como terceiro argumento do status. Esse pin deve ser produzido em checkout confiável e limpo do SHA exato por `node validation/checkpoint/pin-suite.mjs`, revisado e preservado junto aos recibos. O executor confere o hash da configuração temporária de Playwright e garante que os comandos dos dois servidores e o URL do App usam as portas declaradas no manifesto. O arquivo `cases.json` deve vir de `playwright test --list --reporter=json` no candidato sem filtros. O Playwright marca como pulados os itens de uma listagem. Cada execução real exige uma única resposta aprovada na tentativa zero, sem erro global, caso pulado, falha esperada, resultado instável ou duplicação. Os IDs, arquivos, posições, grupos e títulos têm de corresponder ao inventário. Cada log do relator `list` precisa confirmar o mesmo conjunto do JSON.
 
 Guarde os caminhos absolutos usados pelo executor e seus arquivos originais. Para o fechamento, preserve em `suite.log` a saída integral de `run-e2e.mjs`, com o cabeçalho e o resumo JSON sem faltas. O processo que invocou o programa deve gravar em `suite-exit` a linha `suite <código real de saída>`. Sem o recibo final a execução permanece pendente. Uma pasta de execução interrompida sem resultado, saída ou indicação de falha fica visível em `unfinished`. Ela não contribui com cenários. Uma segunda conclusão, falha registrada ou recibo extra invalida a bateria.
 

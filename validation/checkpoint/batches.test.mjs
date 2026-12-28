@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { addBatchChecks, inspectBatches } from './batches.mjs';
+import { runtimeConfigSource } from './ports.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const sha = 'a'.repeat(40);
@@ -71,6 +72,16 @@ function fixture(t) {
     save(name, object);
   };
   const listed = report([0, 1, 2], false);
+  const ports = { appPort: 43173, hubPort: 43174 };
+  const runtimeSource = runtimeConfigSource('/work', ports);
+  const config = {
+    ...base,
+    repoRoot: '/work',
+    configFile: path('playwright.config.mjs'),
+    runtimeConfigSha256: digest(runtimeSource),
+    ...ports,
+  };
+  save('playwright.config.mjs', runtimeSource);
   listed.config = {
     argv: ['node', 'playwright', 'test', '--list', '--reporter=json'],
     version: base.playwright,
@@ -78,7 +89,7 @@ function fixture(t) {
   };
   const pins = [{ ...env, inventory: digest(JSON.stringify(listed.suites)) }];
   save('cases.json', listed);
-  save('suite/manifest.json', base);
+  save('suite/manifest.json', config);
   save('sha', sha);
   save('suite-sha', sha);
   save('suite-exit', 'suite 0\n');
@@ -98,15 +109,16 @@ function fixture(t) {
       '--retries=0',
       '--reporter=list,json',
       '--output=' + outputDir,
+      '--config=' + config.configFile,
     ];
     const project = { outputDir, testDir: '/work/e2e', retries: 0, repeatEach: 1, name: '' };
     const use = {
-      baseURL: 'http://localhost:4173',
+      baseURL: 'http://localhost:' + config.appPort,
       launchOptions: { chromiumSandbox: true, executablePath: env.binary },
     };
     const result = report(ids, true);
     result.config = {
-      configFile: '/work/playwright.config.ts',
+      configFile: config.configFile,
       rootDir: '/work/e2e',
       argv: ['node', ...args],
       version: env.playwright,
@@ -127,7 +139,7 @@ function fixture(t) {
     save(dir + '/result.json', result);
     save(dir + '/exit.json', { args, status: 0, signal: null });
     save('suite/passed-' + i + '.json', {
-      config: base,
+      config,
       i,
       result: path(dir + '/result.json'),
       hash: digest(JSON.stringify(result)),
@@ -143,7 +155,7 @@ function fixture(t) {
     addBatchChecks(current, root, sha, pins);
     return current;
   };
-  return { root, path, pins, inspect, checks, save, edit, shard };
+  return { root, path, pins, inspect, checks, save, edit, shard, config };
 }
 
 test('both surfaces require one exact partition with trusted inventory, command, exits and hashes', (t) => {
@@ -243,10 +255,22 @@ test('report-level errors, shifted metadata, other command and retries remain in
     (r) => (r.config.shard.current = 1),
     (r) => r.config.argv.push('--grep', 'Hub'),
     (r) => (r.config.filteredProjects[0].use.launchOptions.chromiumSandbox = false),
+    (r) => (r.config.filteredProjects[0].use.baseURL = 'http://localhost:4173'),
   ]) {
     shard(2, [2], change);
     assert.equal(inspect().state, 'FAIL');
   }
+});
+
+test('reject a changed runtime server port even when its manifest hash is refreshed', (t) => {
+  const { path, save, edit, inspect } = fixture(t);
+  const config = readFileSync(path('playwright.config.mjs'), 'utf8').replace('43174', '4174');
+  save('playwright.config.mjs', config);
+  edit('suite/manifest.json', (manifest) => {
+    manifest.runtimeConfigSha256 = digest(config);
+    manifest.hubPort = 4174;
+  });
+  assert.equal(inspect().state, 'FAIL');
 });
 
 for (const [reason, change] of Object.entries({

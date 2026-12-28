@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { cases } from './suite.mjs';
+import { resolvePorts, runtimeConfigSource } from './ports.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const references = JSON.parse(readFileSync(new URL('./suite-references.json', import.meta.url), 'utf8'));
@@ -49,7 +50,7 @@ function scenarios(report, completed) {
 
 function verifyCommand(report, config, i, folder, exit) {
   const run = report.config;
-  const root = dirname(run.configFile);
+  const root = config.repoRoot;
   const output = join(folder, 'artifacts');
   const args = [
     join(root, 'node_modules/@playwright/test/cli.js'),
@@ -60,10 +61,11 @@ function verifyCommand(report, config, i, folder, exit) {
     '--retries=0',
     '--reporter=list,json',
     '--output=' + output,
+    '--config=' + config.configFile,
   ];
   assert.deepEqual(exit, { args, status: 0, signal: null });
   assert.deepEqual(run.argv.slice(1), args);
-  assert.equal(run.configFile, join(root, 'playwright.config.ts'));
+  assert.equal(run.configFile, config.configFile);
   assert.equal(run.rootDir, join(root, 'e2e'));
   assert.equal(run.version, config.playwright);
   assert.equal(run.fullyParallel, true);
@@ -80,7 +82,7 @@ function verifyCommand(report, config, i, folder, exit) {
     assert.equal(project.testDir, run.rootDir);
   }
   const { use } = run.filteredProjects[0];
-  assert.equal(use.baseURL, 'http://localhost:4173');
+  assert.equal(use.baseURL, 'http://localhost:' + config.appPort);
   assert.deepEqual(use.launchOptions, { chromiumSandbox: true, executablePath: config.binary });
 }
 
@@ -135,9 +137,23 @@ export function inspectBatches(directory, candidate, pins = references) {
     if (read('sha') !== candidate || state.proof !== candidate)
       return { ...state, reason: 'Different candidate' };
     const config = json('suite/manifest.json');
+    assert.equal(config.configFile, join(root, 'playwright.config.mjs'));
+    const configBytes = readFileSync(config.configFile);
+    state.hashes['playwright.config.mjs'] = hash(configBytes);
+    assert.equal(config.runtimeConfigSha256, state.hashes['playwright.config.mjs']);
+    const ports = resolvePorts([String(config.appPort), String(config.hubPort)]);
+    assert.equal(configBytes.toString('utf8'), runtimeConfigSource(config.repoRoot, ports));
     const { total, jobs } = config;
     assert(Number.isInteger(total) && total >= 1 && total <= 128 && ['1', '2'].includes(jobs));
-    assert.deepEqual(config, { ...runtime, total, jobs });
+    assert.deepEqual(config, {
+      ...runtime,
+      total,
+      jobs,
+      repoRoot: resolve(config.repoRoot),
+      configFile: join(root, 'playwright.config.mjs'),
+      runtimeConfigSha256: state.hashes['playwright.config.mjs'],
+      ...ports,
+    });
     const listed = json('cases.json');
     assert.equal(listed.config.version, config.playwright);
     assert.deepEqual(listed.config.argv.slice(2), ['test', '--list', '--reporter=json']);

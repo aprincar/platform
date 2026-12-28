@@ -13,12 +13,18 @@ import {
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { cases, coverage } from './suite.mjs';
+import { resolvePorts, runtimeConfigSource } from './ports.mjs';
 
-const [, , destination, count = '16', jobs = '1'] = process.argv;
-if (!destination) throw Error('Use node validation/checkpoint/run-e2e.mjs OUTSIDE_REPO [SHARDS] [WORKERS]');
+const [, , destination, count = '16', jobs = '1', ...portArgs] = process.argv;
+if (!destination)
+  throw Error(
+    'Use node validation/checkpoint/run-e2e.mjs OUTSIDE_REPO [SHARDS] [WORKERS] [APP_PORT HUB_PORT]',
+  );
 const total = Number(count);
 assert(Number.isInteger(total) && total > 0 && total <= 128 && ['1', '2'].includes(jobs));
+const { appPort, hubPort } = resolvePorts(portArgs, process.env);
 const root = resolve(destination);
+const repoRoot = process.cwd();
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sha = git('rev-parse', 'HEAD');
 function frozen() {
@@ -31,10 +37,20 @@ const binary =
   process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? require('@playwright/test').chromium.executablePath();
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+mkdirSync(root, { recursive: true });
+const configFile = join(root, 'playwright.config.mjs');
+const configSource = runtimeConfigSource(repoRoot, { appPort, hubPort });
+if (existsSync(configFile)) assert.equal(readFileSync(configFile, 'utf8'), configSource);
+else writeFileSync(configFile, configSource, { flag: 'wx' });
 const config = {
   sha,
   total,
   jobs,
+  repoRoot,
+  configFile,
+  runtimeConfigSha256: hash(configFile),
+  appPort,
+  hubPort,
   node: process.version,
   playwright: require('@playwright/test/package.json').version,
   binary,
@@ -42,7 +58,6 @@ const config = {
   browserVersion: execFileSync(binary, ['--version'], { encoding: 'utf8' }).trim(),
 };
 frozen();
-mkdirSync(root, { recursive: true });
 const manifest = join(root, 'manifest.json');
 if (existsSync(manifest)) assert.deepEqual(read(manifest), config);
 else writeFileSync(manifest, JSON.stringify(config, null, 2), { flag: 'wx' });
@@ -73,6 +88,7 @@ for (let i = 1; i <= total; i++) {
       '--retries=0',
       '--reporter=list,json',
       '--output=' + join(folder, 'artifacts'),
+      '--config=' + configFile,
     ];
     let processResult;
     try {

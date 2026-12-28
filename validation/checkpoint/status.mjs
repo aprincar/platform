@@ -75,7 +75,9 @@ if (process.argv[2]) {
       checks[name] = result;
     }
   }
-  addBatchChecks(checks, root, candidate);
+  const pins = process.argv[4] ? JSON.parse(readFileSync(resolve(process.argv[4]), 'utf8')) : undefined;
+  if (pins !== undefined && !Array.isArray(pins)) throw Error('Pinned inventory must be a JSON array');
+  addBatchChecks(checks, root, candidate, pins);
 }
 for (const step of progress.steps) {
   step.relatedChecks = relatedChecks(step.id);
