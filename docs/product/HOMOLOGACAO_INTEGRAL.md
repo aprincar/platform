@@ -16,6 +16,12 @@ No SHA `e1ecc1b5aeedf94b65f39aa2f9b16f066db81092`, escala passou 3/3 no Chromium
 
 Esses resultados fecham apenas os ensaios locais cobertos: não medem todos os jogos nem aparelho mínimo, bateria, temperatura, leitor de tela ou uso real. O ledger permanece com primeira etapa aberta 02 e **NO-GO técnico e de produção**. Continuam pendentes CI remoto no SHA, homologações externas de privacidade e pedagogia/BNCC, revisão de voz/licenças, aparelhos e leitores físicos, piloto consentido e decisão humana. Nenhum deploy ocorreu.
 
+## Retomada — 28/12/2026, candidato local `7d5ad80`
+
+No SHA `7d5ad80e8222f29bb7e4886386012080ebfae959`, foram confirmados core 224/224, typecheck, lint, formato, build, conteúdo dos 14 jogos/templates, audit, snapshot, pacote Cloudflare, performance/vitals, escala e reinício offline. A escala passou em Chromium/WebKit com três perfis de 10.000 eventos; os quatro reinícios offline cobriram Chrome e WebKit, idades sintéticas de 5 e 6 anos. Vitals de viewport emulados e ciclos do jogo Memória passaram nos limites definidos. Logs e capturas estão em `/projetos/kiver/aprincar-audit/integral/7d5ad80/`; a reconciliação atual do GitHub e o resultado do ledger ficam em `7d5ad80-candidate-status.json`.
+
+A revisão do teste vitals foi necessária porque o Chromium omitiu ocasionalmente o entry `first-input` num iframe móvel, embora registrasse eventos reais; o teste agora aceita uma dessas fontes observadas sem baixar os limites. Cinco repetições móveis e a bateria integral passaram. A suíte App/Hub de 540 casos segue comprovada para `9e7231d`; não foi repetida nem retipada para o SHA atual. O candidato mantém **NO-GO técnico e de produção**, com etapa aberta 02, pendência de CI exato, aparelhos e leitores físicos, análise jurídica, revisão pedagógica/BNCC, voz/licenças, piloto consentido e decisão humana. Nenhum deploy foi executado.
+
 ## Retomada — 28/12/2026, candidato local `2a59011`
 
 No checkout `/projetos/kiver/aprincar-integral-a81`, branch `local/homologacao-a81f`, SHA `2a59011d3b4513174e092409456ab7ef727dd741`, a suíte controlada fechou 540/540 em 16 shards (retries desativados), sem skips e sem casos ausentes. O shard de pintura que falhou na primeira passagem passou integralmente na repetição; o cenário isolado também passou 1/1. Os recibos e logs estão em `/projetos/kiver/aprincar-audit/integral/2a59011/suite-jobs2`.
