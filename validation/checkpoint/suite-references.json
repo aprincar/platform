@@ -72,5 +72,16 @@
     "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
     "browserVersion": "Google Chrome 159.0.8154.112",
     "inventory": "1ec96c306d35b9aaaf4943841b35478024528e74540d4ace140f35321ea4a173"
+  },
+  {
+    "sha": "9e7231dc2b078808d08b8e7ca9b5543039a4346c",
+    "appPort": 44831,
+    "hubPort": 44832,
+    "node": "v22.17.0",
+    "playwright": "1.65.1",
+    "binary": "/usr/bin/google-chrome",
+    "sha256": "aea09d69ce7f24d5901f6bfb15dd44d0c856e793e0a498f8d8393ec7d2c308ec",
+    "browserVersion": "Google Chrome 159.0.8154.112",
+    "inventory": "da796e5c9e583087eacfb46a7e36e7bc61dedc29323eb6969bb9299713d9ce95"
   }
 ]

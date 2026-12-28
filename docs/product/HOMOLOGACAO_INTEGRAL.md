@@ -2,6 +2,14 @@
 
 **NO-GO técnico e de produção.** A fila normativa está em [APRINCAR_EXECUTION_STATUS.md](APRINCAR_EXECUTION_STATUS.md). Os resultados são cumulativos por revisão, sem transferência automática de aprovação para código posterior. O [plano diretor](APRINCAR_PLANO_DIRETOR_2_A_14.md) mantém os critérios de aceite.
 
+## Retomada — 28/12/2026, candidato integrado `9e7231d`
+
+O candidato `9e7231dc2b078808d08b8e7ca9b5543039a4346c`, em `local/homologacao-a81f`, inclui a ponta local concorrente `develop` (`1f17a71`) como ancestral. A ponta remota `origin/develop` observada permanece `d109e0d`. A integração não alterou código de produto desde `6a61bcb`; atualizou testes, ferramentas e registros.
+
+E2E App/Hub: 540/540 em 16/16 shards, exit 0, sem skips e retries desativados. `npm run check`, `npm run check:content`, Prettier, npm audit, migração PWA A2→B3, build Cloudflare e verificadores locais do pacote passaram com exit 0. O inventário e os logs do novo candidato estão em `/projetos/kiver/aprincar-audit/integral/9e7231d`. Nenhum deploy ocorreu.
+
+O ledger confirma 56 etapas e primeira etapa aberta 02, porém mantém **NO-GO técnico e de produção**. Não há CI remoto para este SHA. Parecer jurídico, revisão pedagógica/BNCC, aprovação de voz/licenças, dispositivos e leitores de tela reais, piloto consentido e decisão humana de GO seguem pendentes; nenhum desses aceites foi inferido.
+
 ## Retomada — 28/12/2026, candidato local `2a59011`
 
 No checkout `/projetos/kiver/aprincar-integral-a81`, branch `local/homologacao-a81f`, SHA `2a59011d3b4513174e092409456ab7ef727dd741`, a suíte controlada fechou 540/540 em 16 shards (retries desativados), sem skips e sem casos ausentes. O shard de pintura que falhou na primeira passagem passou integralmente na repetição; o cenário isolado também passou 1/1. Os recibos e logs estão em `/projetos/kiver/aprincar-audit/integral/2a59011/suite-jobs2`.
