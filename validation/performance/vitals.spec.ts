@@ -92,7 +92,10 @@ async function settle(frame: Frame) {
 async function read(frame: Frame) {
   await settle(frame);
   const metrics = await frame.evaluate(() => (window as unknown as Probe).readTimings());
-  expect(metrics.firstInputMs, 'Missing first-input in document').not.toBeNull();
+  // Mobile emulation can omit First Input Timing for an individual iframe
+  // even when Event Timing records the real interaction. Keep requiring
+  // observed interaction data so a missing first-input is never treated as 0.
+  expect(metrics.firstInputMs !== null || metrics.interactionsMs.length > 0).toBe(true);
   return metrics;
 }
 
