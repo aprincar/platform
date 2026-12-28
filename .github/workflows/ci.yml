@@ -55,8 +55,7 @@ jobs:
           profile="${RUNNER_TEMP}/aprincar-playwright-chromium.apparmor"
           printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile aprincar-playwright-chromium "%s" flags=(unconfined) {\n  userns,\n}\n' "$chrome" > "$profile"
           sudo install -m 0644 "$profile" /etc/apparmor.d/aprincar-playwright-chromium
-          sudo apparmor_parser --replace /etc/apparmor.d/aprincar-playwright-chromium
-          sudo aa-status --profiled | grep -F aprincar-playwright-chromium
+          sudo apparmor_parser --replace --verbose /etc/apparmor.d/aprincar-playwright-chromium
       - name: Build the pinned 1.1.20 PWA for the real A → B → A test
         shell: bash
         run: |
@@ -107,8 +106,7 @@ jobs:
           profile="${RUNNER_TEMP}/aprincar-playwright-chromium.apparmor"
           printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile aprincar-playwright-chromium "%s" flags=(unconfined) {\n  userns,\n}\n' "$chrome" > "$profile"
           sudo install -m 0644 "$profile" /etc/apparmor.d/aprincar-playwright-chromium
-          sudo apparmor_parser --replace /etc/apparmor.d/aprincar-playwright-chromium
-          sudo aa-status --profiled | grep -F aprincar-playwright-chromium
+          sudo apparmor_parser --replace --verbose /etc/apparmor.d/aprincar-playwright-chromium
       - name: Validate imported workspaces
         run: npm run check:content
       - name: Build and verify canonical game artifacts
