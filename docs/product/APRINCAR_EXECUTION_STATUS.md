@@ -15,6 +15,7 @@ No SHA `7d5ad80e8222f29bb7e4886386012080ebfae959`, branch `local/homologacao-a81
 - Em `bf9c0cf6fe41ac3a56fb79d2c7bdfeb6e8078cd6`, `npm audit --json` passou com zero vulnerabilidades e SBOM CycloneDX passou com 627 componentes/628 dependências. Recibos e SHA-256 estão em `docs/product/APRINCAR_DEPENDENCY_REVIEW.md`; evidência cobre audit/SBOM local desse candidato, não CodeQL remoto nem revisão de licenças.
 - Gitleaks 8.30.1 examinou 143.585.599 bytes do workspace de `e17af6d84d94a60e029d399285191cf9168d2da3`, exit 0, sem achados. Os recibos externos e a limitação de não cobrir histórico Git estão registrados no parecer da etapa 09. Revisão de licenças e CodeQL aplicável ao candidato continuam pendentes.
 - `license-checker@25.0.1` enumerou 615 pacotes no lock: nenhum sem metadado, 14 `UNLICENSED` e 13 AGPL-3.0-only nos workspaces listados; não é decisão de compatibilidade ou distribuição. Recibo/hash e ressalvas do CLI estão no parecer da etapa 09. Revisão jurídica humana segue necessária.
+- Repeti Gitleaks no HEAD limpo `d76e92f`; exit 0 e sem achados, 143.587.713 bytes. Evidências e hashes constam no parecer. As 56 etapas ainda estão registradas com 1 PASS, 49 IN_PROGRESS e 6 BLOCKED; primeira aberta 02 e GO NO-GO.
 
 ## Checkpoint de continuidade — 28/12/2026, candidato `e1ecc1b`
 
