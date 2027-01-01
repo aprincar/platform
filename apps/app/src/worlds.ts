@@ -180,3 +180,9 @@ export const MISSIONS: MissionItem[] = [
 export const missionsForAge = (age?: number) =>
   // Without a valid age, offer only what suits the youngest children.
   MISSIONS.filter((mission) => Math.max(2, age || 0) >= (mission.minAge ?? 2));
+
+// Every mission was written for children up to 10. Older ones are told so,
+// instead of receiving a small child's task as if it were theirs.
+export const madeForYounger = (age?: number) => (age ?? 0) > 10;
+export const FOR_YOUNGER =
+  'Estas missões foram feitas para crianças menores. Você pode conduzir uma delas com alguém da família.';

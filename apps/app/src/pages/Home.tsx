@@ -15,9 +15,9 @@ import { Link } from '@tanstack/react-router';
 import { AprincarMascot } from '@aprincar/ui';
 import { isCachedNow, useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { CatalogUnavailable, NoGamesForAge } from '../components/CatalogNotices';
+import { CatalogUnavailable, NoGamesForAge, noGamesText } from '../components/CatalogNotices';
 import { GAME_FAMILIES, gamesInFamily } from '../game-families';
-import { missionsForAge } from '../worlds';
+import { FOR_YOUNGER, madeForYounger, missionsForAge } from '../worlds';
 
 const HOME_FAMILY_LABELS: Record<string, string> = {
   quantities: 'Números',
@@ -114,7 +114,9 @@ export function Home() {
   const families = GAME_FAMILIES.filter((family) => gamesInFamily(family.id, fitting).length);
   // One suggestion a day, the same for the whole day.
   const missions = missionsForAge(profile?.age);
-  const mission = missions[(Date.parse(localDay()) / 86_400_000) % missions.length]!;
+  const mission = madeForYounger(profile?.age)
+    ? { title: 'Conduza uma missão', prompt: FOR_YOUNGER }
+    : missions[(Date.parse(localDay()) / 86_400_000) % missions.length]!;
   const recommendationReady =
     recommendation?.profile === profile &&
     recommendation?.offline === offline &&
@@ -143,10 +145,7 @@ export function Home() {
       {needsAdultPlay && (
         <section className="parent-card approved-parent-card" aria-label="Brincar com um adulto">
           <h2>Brincar juntos</h2>
-          <p>
-            As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras
-            fora da tela.
-          </p>
+          <p>{noGamesText(profile!.age!)}</p>
         </section>
       )}
       <section className="approved-home-hero">

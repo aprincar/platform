@@ -3,7 +3,7 @@ import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
-import { resolveLearningTrail, isEligibleForProfile } from '@aprincar/learning-engine';
+import { hasValidChildAge, isEligibleForProfile, resolveLearningTrail } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
 import { OfflineStorageQuotaError } from '@aprincar/extension-manager';
@@ -488,7 +488,14 @@ function PlayRuntime() {
         ) : profile && !isEligibleForProfile(entry, profile) ? (
           <div style={{ padding: '0 16px', textAlign: 'center' }}>
             <GameError
-              message="Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?"
+              message={
+                !hasValidChildAge(profile.age)
+                  ? 'Falta informar a idade deste perfil. Peça ajuda a um responsável.'
+                  : 'Esta brincadeira ainda não está disponível para este perfil.' +
+                    (registry.some((item) => isEligibleForProfile(item, profile))
+                      ? ' Que tal escolher outra?'
+                      : '')
+              }
               onExit={leaveGame}
             />
           </div>
@@ -509,7 +516,14 @@ function PlayRuntime() {
         )}
       </main>
 
-      <Modal opened={helpOpen} onClose={closeHelp} centered title="Como brincar" radius="xl">
+      <Modal
+        opened={helpOpen}
+        onClose={closeHelp}
+        centered
+        title="Como brincar"
+        radius="xl"
+        closeButtonProps={{ size: 44, 'aria-label': 'Fechar janela' }}
+      >
         <Stack>
           <Text size="lg">{instruction}</Text>
           <Button

@@ -23,7 +23,7 @@ export function WorldDetail() {
   const guidance = gamesInFamily(world.id, registry).flatMap((game) => game.ageGuidance ?? []);
   const ages =
     guidance.length > 0 &&
-    `${Math.min(...guidance.map(({ min }) => min))} a ${Math.max(...guidance.map(({ max }) => max))} anos`;
+    `${Math.max(4, Math.min(...guidance.map(({ min }) => min)))} a ${Math.max(...guidance.map(({ max }) => max))} anos`;
 
   return (
     <div className="aprincar-page approved-world-detail">

@@ -1091,7 +1091,7 @@ a {
   padding: 22px;
   box-shadow: var(--ap-shadow-soft);
 }
-.parent-card h3 {
+.parent-card :is(h2, h3) {
   margin: 0 0 10px;
 }
 .skill-row {
@@ -3926,15 +3926,15 @@ a {
   color: var(--ap-muted);
   line-height: 1.55;
 }
-:root[data-aprincar-theme='dark'] .approved-game-runtime {
+:root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-game-runtime {
   background: var(--ap-bg);
 }
-:root[data-aprincar-theme='dark'] .approved-game-shell-header,
-:root[data-aprincar-theme='dark'] .approved-game-surface {
+:root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-game-shell-header,
+:root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-game-surface {
   background: var(--ap-surface);
   border-color: var(--ap-border);
 }
-:root[data-aprincar-theme='dark'] .approved-game-shell-title strong {
+:root:is([data-aprincar-theme='dark'], [data-aprincar-theme='contrast']) .approved-game-shell-title strong {
   color: var(--ap-text);
 }
 @media (max-width: 767px) {
@@ -3944,8 +3944,8 @@ a {
     padding-bottom: 6px;
   }
   .approved-game-back {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border-radius: 14px;
   }
   .approved-game-shell-mark svg {
@@ -4006,7 +4006,7 @@ a {
   border-radius: 20px;
   box-shadow: var(--ap-shadow-soft);
 }
-.approved-parent-card h3 {
+.approved-parent-card :is(h2, h3) {
   color: var(--ap-navy);
   font-weight: 700;
 }
@@ -4148,7 +4148,7 @@ a {
   border-radius: 14px;
 }
 :root[data-aprincar-theme='dark'] .approved-parent-header :is(h1, h2),
-:root[data-aprincar-theme='dark'] .approved-parent-card h3 {
+:root[data-aprincar-theme='dark'] .approved-parent-card :is(h2, h3) {
   color: var(--ap-text);
 }
 @media (max-width: 900px) {
@@ -5430,4 +5430,15 @@ a {
 }
 .guided-cards button {
   margin-top: 16px;
+}
+.pin-help summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  cursor: pointer;
+  color: var(--ap-muted);
+}
+.pin-help p {
+  margin: 0;
 }

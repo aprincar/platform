@@ -6,7 +6,7 @@ import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { EmptyState } from '@aprincar/ui';
-import { CatalogUnavailable, NoGamesForAge } from '../components/CatalogNotices';
+import { CatalogUnavailable, NoGamesForAge, noGamesText } from '../components/CatalogNotices';
 
 export function Library() {
   const { registry, profile, libraryIds, isOfflineReady } = useAppStore();
@@ -57,11 +57,7 @@ export function Library() {
       ) : list.length === 0 ? (
         <EmptyState
           title="Sua biblioteca está pronta para crescer"
-          description={
-            hasGames
-              ? 'Escolha jogos no catálogo para guardar aqui.'
-              : 'Os jogos para esta idade estão em preparação. As missões fora da tela já estão abertas.'
-          }
+          description={hasGames ? 'Escolha jogos no catálogo para guardar aqui.' : noGamesText(profile.age)}
           action={
             <Button
               component={Link}

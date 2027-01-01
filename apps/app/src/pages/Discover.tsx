@@ -6,7 +6,7 @@ import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
 import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
-import { CatalogUnavailable } from '../components/CatalogNotices';
+import { AgeNotice, CatalogUnavailable, noGamesText } from '../components/CatalogNotices';
 import { Link } from '@tanstack/react-router';
 
 const CatalogCard = memo(GameCard);
@@ -113,6 +113,7 @@ export function Discover() {
         </div>
       </section>
 
+      {fitting.length > 0 && <AgeNotice age={profile!.age!} />}
       {!registry.length ? (
         <CatalogUnavailable />
       ) : list.length === 0 ? (
@@ -130,7 +131,7 @@ export function Discover() {
             ageUnavailable
               ? 'Para escolher brincadeiras adequadas, informe a idade na área do responsável.'
               : needsAdultPlay
-                ? 'As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras fora da tela.'
+                ? noGamesText(profile.age!)
                 : nothingYet
                   ? 'Ainda não há jogos para esta idade. As missões fora da tela já estão abertas.'
                   : 'Tente outra busca ou limpe o filtro.'

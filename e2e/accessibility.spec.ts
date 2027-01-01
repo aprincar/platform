@@ -30,6 +30,7 @@ async function violations(page: Page) {
     const result = await axe.run(document, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
       resultTypes: ['violations'],
+      iframes: false,
     });
     return result.violations.flatMap((rule: any) =>
       rule.nodes.map((node: any) => {
@@ -55,6 +56,39 @@ const smallTargets = (page: Page) =>
           `${node.className} "${(node.ariaLabel ?? node.textContent)!.trim().slice(0, 30)}" ${Math.round(box.width)}x${Math.round(box.height)}`,
       ),
   );
+
+/** Ten hours played today, more than any limit. */
+async function spendTheDay(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['settings', 'sessions'], 'readwrite');
+      const selected = tx.objectStore('settings').get('selectedProfile');
+      selected.onsuccess = () => {
+        const profileId = selected.result.value;
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        tx.objectStore('settings').put({ key: `dailyLimit:${profileId}`, value: 1 });
+        tx.objectStore('sessions').put({
+          id: 'spent',
+          profileId,
+          extensionId: 'aprincar.counting-animals',
+          startedAt: start.toISOString(),
+          endedAt: new Date().toISOString(),
+          durationSeconds: 36_000,
+          source: 'host',
+        });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+}
 
 /** Saved practice, so the progress pages show real rows instead of an empty state. */
 async function practise(page: Page) {
@@ -126,6 +160,20 @@ for (const [theme, label] of themes)
         if (size === 'celular' && theme === 'light' && childPages.includes(path))
           expect.soft(await smallTargets(page), `alvos ${path}`).toEqual([]);
       }
+      // The frame around a game, its help, and the screen shown when the time ends.
+      await page.goto('/play/aprincar.counting-animals');
+      await expect(page.locator('iframe')).toBeVisible({ timeout: 30_000 });
+      await page.screenshot({ path: info.outputPath('jogo.png') });
+      expect.soft(await violations(page), `${theme} jogo`).toEqual([]);
+      await page.getByRole('button', { name: 'Como brincar' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.waitForTimeout(300);
+      expect.soft(await violations(page), `${theme} ajuda`).toEqual([]);
+      await spendTheDay(page);
+      await page.reload();
+      await expect(page.getByText('Você já brincou bastante hoje.')).toBeVisible({ timeout: 30_000 });
+      await page.screenshot({ path: info.outputPath('limite.png') });
+      expect.soft(await violations(page), `${theme} limite`).toEqual([]);
     });
 
 for (const [size, viewport] of [

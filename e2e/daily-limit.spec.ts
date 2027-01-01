@@ -122,3 +122,23 @@ test('the daily limit keeps the drawing the child had not saved yet', async ({ p
   });
   expect(saved).toEqual([2]);
 });
+
+test('clearing the limit to type another one never removes it', async ({ page }) => {
+  await completeOnboarding(page, 'Nina');
+  const open = async () => {
+    await page.goto('/parent');
+    await confirmAdult(page);
+    return page.getByLabel('Limite diário (minutos)');
+  };
+  let field = await open();
+  await field.fill('45');
+  await field.fill('');
+  await expect(page.getByText('O limite de 45 minutos continua valendo.')).toBeVisible();
+  field = await open();
+  await expect(field).toHaveValue('45');
+  await field.fill('');
+  await page.getByRole('button', { name: 'Retirar o limite diário' }).click();
+  await expect(page.getByText('Hoje não há limite de tempo.')).toBeVisible();
+  field = await open();
+  await expect(field).toHaveValue('');
+});

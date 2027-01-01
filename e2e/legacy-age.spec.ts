@@ -111,7 +111,7 @@ test('a legacy profile can be repaired when its saved selection points to a miss
   await page.getByRole('textbox', { name: 'Idade do perfil' }).fill('6');
   await page.getByRole('button', { name: 'Salvar idade' }).click();
   await expect(page.getByText('Informe a idade deste perfil')).toHaveCount(0);
-  await expect(page.getByText('6 anos · foco personalizado')).toBeVisible();
+  await expect(page.getByText('6 anos', { exact: true })).toBeVisible();
 });
 
 test('an open game closes when an adult corrects the age in another tab', async ({ page, context }) => {
@@ -132,6 +132,6 @@ test('an open game closes when an adult corrects the age in another tab', async 
   await expect(adult.getByText('Informe a idade deste perfil')).toHaveCount(0);
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(
-    page.getByText('Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?'),
+    page.getByText('Esta brincadeira ainda não está disponível para este perfil.', { exact: true }),
   ).toBeVisible();
 });

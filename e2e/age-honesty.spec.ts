@@ -15,6 +15,38 @@ test('a teenager is told what exists today and never lands on an empty world', a
   await expect(page.getByText('Trilha de aprendizagem')).toHaveCount(0);
   await page.goto('/library');
   await expect(page.getByRole('link', { name: 'Ver missões', exact: true })).toBeVisible();
+  // The missions were written for small children, and the page says so.
+  await page.goto('/');
+  await expect(page.getByText('Conduza uma missão')).toBeVisible();
+  await page.goto('/missions');
+  await expect(page.getByText('Estas missões foram feitas para crianças menores.')).toBeVisible();
+  await page.goto('/progress');
+  await expect(page.getByText('Quando você fizer uma missão fora da tela')).toBeVisible();
+  await page.goto('/missions');
+  await page
+    .getByRole('button', { name: /Fizemos/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Missão concluída/ })).toBeVisible();
+  await page.goto('/progress');
+  await expect(page.getByText('Você já fez 1 missão fora da tela.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Conquistas' }).click();
+  await expect(page.getByText('0/0')).toHaveCount(0);
+});
+
+test('an age with few games is told that more are on the way', async ({ page }) => {
+  await completeOnboarding(page, 'Teste', 10);
+  await page.goto('/discover');
+  await expect(page.getByText('Por enquanto há 1 jogo para esta idade.')).toBeVisible();
+  await page.goto('/parent');
+  await confirmAdult(page);
+  await page.getByRole('button', { name: /^Perfis/ }).click();
+  await page.getByRole('button', { name: 'Novo Perfil' }).click();
+  const age = page.getByRole('dialog').getByLabel('Idade');
+  await age.fill('13');
+  await expect(page.getByText('ainda estão em preparação')).toBeVisible();
+  await age.fill('6');
+  await expect(page.getByText('em preparação')).toHaveCount(0);
 });
 
 test('the first setup says what an age receives before the profile exists', async ({ page }) => {

@@ -77,6 +77,8 @@ test('a family moves real progress to another browser without touching who is th
   await other.getByRole('menuitem', { name: 'Sofia' }).click();
   await confirmAdult(other);
   await other.getByRole('button', { name: 'Confirmar troca' }).click();
+  // Leaving the page before the switch is saved would keep the other child.
+  await expect(other.getByRole('button', { name: /Menu de perfis/ })).toContainText('Sofia');
   await other.goto('/progress');
   await expect(
     other.locator('.approved-progress-row').filter({ hasText: 'Números e Quantidades' }),

@@ -307,7 +307,8 @@ export function GameCard({
           <span>{family?.title ?? skill}</span>
           <small className="approved-game-age">
             <Star size={12} fill="#FBBF24" strokeWidth={1.5} />
-            {entry.ageGuidance?.min ?? 2}–{entry.ageGuidance?.max ?? 10} anos
+            {/* The app opens games from 4, whatever the game itself supports. */}
+            {Math.max(4, entry.ageGuidance?.min ?? 4)}–{entry.ageGuidance?.max ?? 10} anos
           </small>
         </div>
         {!compact && <Badge variant="light">{skill}</Badge>}

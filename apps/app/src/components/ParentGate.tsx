@@ -129,7 +129,7 @@ export function ParentGate({
         <Text size="sm" c="dimmed" mb="md">
           {hasPin
             ? 'Digite o PIN para acessar os controles.'
-            : 'Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho.'}
+            : 'Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho. Anote: ele não pode ser recuperado.'}
         </Text>
         {notice && (
           <Text role="status" mb="sm">
@@ -164,6 +164,16 @@ export function ParentGate({
         <Button type="submit" className="ap-primary" fullWidth mt="md" loading={busy}>
           {hasPin ? 'Entrar' : 'Criar PIN'}
         </Button>
+        {hasPin && (
+          <details className="pin-help">
+            <summary>Esqueci o PIN</summary>
+            <p>
+              O PIN fica só neste aparelho e não pode ser recuperado. Para recomeçar, apague os dados deste
+              site nas configurações do navegador. Isso também apaga os perfis, o progresso e os jogos
+              baixados. Depois, se você tiver uma cópia dos dados, poderá restaurá-la em Configurações.
+            </p>
+          </details>
+        )}
       </form>
     </div>
   );

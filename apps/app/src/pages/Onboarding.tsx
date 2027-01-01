@@ -229,7 +229,7 @@ export function Onboarding() {
                     styles={{ visibilityToggle: { width: 44, height: 44 } }}
                     size="lg"
                     label="PIN do responsável"
-                    description="Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho."
+                    description="Crie um PIN de 4 a 8 dígitos para proteger os controles neste aparelho. Anote: ele não pode ser recuperado."
                     value={parentPin}
                     onChange={(e) => setPin(e.currentTarget.value)}
                     autoComplete="off"

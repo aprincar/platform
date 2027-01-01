@@ -20,9 +20,7 @@ test('age eligibility is enforced across discovery, trails and direct links', as
   await expect(page.locator(letters)).toHaveCount(0);
   await expect(page.locator('[data-game-id]')).toHaveCount(0);
   await expect(
-    page.getByText(
-      'As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras fora da tela.',
-    ),
+    page.getByText('Os jogos começam aos 4 anos. Até lá, um adulto pode escolher brincadeiras fora da tela.'),
   ).toBeVisible();
   // A previously saved game remains in storage but cannot be opened through the child library.
   await page.evaluate(async () => {
@@ -57,9 +55,7 @@ test('age eligibility is enforced across discovery, trails and direct links', as
   await expect(page.locator(letters)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Continuar' })).toHaveCount(0);
   await page.goto('/play/aprincar.letter-hunt');
-  await expect(
-    page.getByText('Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?'),
-  ).toBeVisible();
+  await expect(page.getByText(/Esta brincadeira ainda não está disponível para este perfil\./)).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
 });
 
@@ -73,9 +69,7 @@ test('ages two and three keep digital games blocked while physical missions rema
   await expect(page).toHaveURL(/\/missions$/);
   await page.goto('/play/aprincar.color-match');
   await expect(page.locator('iframe')).toHaveCount(0);
-  await expect(
-    page.getByText('Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?'),
-  ).toBeVisible();
+  await expect(page.getByText(/Esta brincadeira ainda não está disponível para este perfil\./)).toBeVisible();
 });
 
 test('profiles with no games in their age range do not see fallback games', async ({ page }) => {
@@ -84,8 +78,6 @@ test('profiles with no games in their age range do not see fallback games', asyn
   await page.goto('/discover');
   await expect(page.locator('[data-game-id]')).toHaveCount(0);
   await page.goto('/play/aprincar.paint-free');
-  await expect(
-    page.getByText('Esta brincadeira ainda não está disponível para este perfil. Que tal escolher outra?'),
-  ).toBeVisible();
+  await expect(page.getByText(/Esta brincadeira ainda não está disponível para este perfil\./)).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { db } from '@aprincar/storage';
 import { useAppStore } from '../app-store';
 import { GAME_FAMILIES } from '../game-families';
-import { missionsForAge } from '../worlds';
+import { FOR_YOUNGER, madeForYounger, missionsForAge } from '../worlds';
 import { Button } from '@mantine/core';
 import { MissionCard } from '@aprincar/ui';
 import { GuidedPlay } from '../components/GuidedPlay';
@@ -141,6 +141,11 @@ export function Missions() {
               </Button>
             )}
           </div>
+        )}
+        {madeForYounger(profile?.age) && (
+          <p className="guided-care">
+            As atividades para a sua idade ainda estão em preparação. {FOR_YOUNGER}
+          </p>
         )}
         {profile && !(profile.age! >= 4) && (
           <p className="guided-care">

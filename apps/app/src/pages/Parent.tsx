@@ -52,6 +52,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../app-store';
+import { AgeNotice } from '../components/CatalogNotices';
 import { LocalDataControls } from '../components/LocalDataControls';
 import { setParentPin, validParentPin } from '../parent-pin';
 import { useParentAuthorization } from '../parent-auth-context';
@@ -76,11 +77,14 @@ export function Parent() {
     dailyLimit: number;
     clockIssue: boolean;
   } | null>(null);
+  const [limitDraft, setLimitDraft] = useState<{ profileId: string; value: number | string } | null>(null);
   const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
   const states = current?.states ?? [];
   const sessions = current?.sessions ?? [];
   const dailyLimit = current?.dailyLimit ?? 0;
+  const draft = limitDraft?.profileId === profile?.id ? limitDraft : null;
+  const limitMissing = draft !== null && !(Math.round(Number(draft.value)) > 0);
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
     () =>
@@ -155,10 +159,13 @@ export function Parent() {
     };
   }, [profile?.id]);
 
-  const changeLimit = async (val: number | string) => {
+  const changeLimit = async (val: number | string, unlimited = false) => {
     if (!profile || !current) return;
     const profileId = profile.id;
-    const n = Math.min(300, Math.max(0, Math.round(Number(val) || 0)));
+    const n = unlimited ? 0 : Math.min(300, Math.round(Number(val)));
+    setLimitDraft(unlimited ? null : { profileId, value: val });
+    // Clearing the field to type another number must not remove the limit.
+    if (!unlimited && !(n > 0)) return;
     setSnapshot((previous) =>
       previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous,
     );
@@ -208,7 +215,7 @@ export function Parent() {
 
       {profile && !hasValidChildAge(profile.age) && (
         <section className="parent-card approved-parent-card" aria-label="Idade do perfil">
-          <h3>Informe a idade deste perfil</h3>
+          <h2>Informe a idade deste perfil</h2>
           <Text size="sm">
             A idade ajuda a apresentar brincadeiras dentro da faixa indicada. Os dados existentes serão
             mantidos.
@@ -221,7 +228,7 @@ export function Parent() {
 
       {current?.clockIssue && (
         <section className="parent-card approved-parent-card" aria-label="Horário do aparelho">
-          <h3>Verifique o horário deste aparelho</h3>
+          <h2>Verifique o horário deste aparelho</h2>
           <Text size="sm" role="status">
             O horário deste aparelho mudou. Confira data, hora e fuso antes de continuar.
           </Text>
@@ -316,8 +323,7 @@ export function Parent() {
                     {profile?.avatar} {profile?.name}
                   </Text>
                   <Text size="sm" c="dimmed">
-                    {hasValidChildAge(profile?.age) ? `${profile.age} anos` : 'Idade não informada'} · foco
-                    personalizado
+                    {hasValidChildAge(profile?.age) ? `${profile.age} anos` : 'Idade não informada'}
                   </Text>
                 </div>
 
@@ -347,7 +353,7 @@ export function Parent() {
               </div>
 
               <section className="parent-card approved-parent-card" aria-label="Trilhas de aprendizagem">
-                <h3>Trilhas de aprendizagem</h3>
+                <h2>Trilhas de aprendizagem</h2>
                 <Text size="sm" c="dimmed">
                   Atividades praticadas e sugestões opcionais de revisão. Não são notas nem comprovação de
                   domínio.
@@ -388,8 +394,8 @@ export function Parent() {
               <div className="parent-card approved-parent-card">
                 <div className="section-head parent-skills-preview-head" style={{ marginBottom: 12 }}>
                   <div>
-                    <h3 style={{ margin: 0 }}>Habilidades Observadas Recentemente</h3>
-                    <p>Evidências geradas organicamente através da manipulação e descoberta.</p>
+                    <h2 style={{ margin: 0 }}>Habilidades Observadas Recentemente</h2>
+                    <p>O que as brincadeiras mostraram até agora. Não é nota nem diagnóstico.</p>
                   </div>
                   <Button variant="subtle" color="violet" onClick={() => setActiveTab('skills')}>
                     Ver todas
@@ -433,27 +439,40 @@ export function Parent() {
                 }}
               >
                 <div className="parent-card approved-parent-card">
-                  <h3>Tempo de tela & Limites</h3>
+                  <h2>Tempo de tela & Limites</h2>
                   <Text size="sm" c="dimmed" mb="md">
                     Defina um limite diário de uso para {profile?.name ?? 'a criança'} neste aparelho.
                   </Text>
                   <NumberInput
                     label="Limite diário (minutos)"
-                    description="0 = sem limite de tempo"
+                    description={dailyLimit ? undefined : 'Hoje não há limite de tempo.'}
+                    placeholder="Sem limite"
+                    allowNegative={false}
                     min={0}
                     max={300}
                     hideControls
                     inputMode="numeric"
-                    value={dailyLimit}
-                    onChange={changeLimit}
+                    value={draft?.value ?? (dailyLimit || '')}
+                    onChange={(value) => void changeLimit(value)}
                   />
+                  {limitMissing && dailyLimit > 0 && (
+                    <>
+                      <Text role="status" size="sm" mt="sm">
+                        O limite de {dailyLimit} {dailyLimit === 1 ? 'minuto' : 'minutos'} continua valendo.
+                        Informe outro tempo ou retire o limite.
+                      </Text>
+                      <Button variant="light" size="md" mt="sm" onClick={() => void changeLimit(0, true)}>
+                        Retirar o limite diário
+                      </Button>
+                    </>
+                  )}
                 </div>
 
                 <div
                   className="parent-card approved-parent-card"
                   style={{ background: 'var(--ap-purple-soft)' }}
                 >
-                  <h3>Missões em Família</h3>
+                  <h2>Missões em Família</h2>
                   <Text size="sm">
                     Incentive atividades fora da tela para conectar o aprendizado digital com objetos e
                     situações do mundo real.
@@ -471,7 +490,7 @@ export function Parent() {
             <div className="parent-card approved-parent-card">
               <div className="section-head" style={{ marginBottom: 14 }}>
                 <div>
-                  <h3 style={{ margin: 0 }}>Mapa de Habilidades Pedagógicas</h3>
+                  <h2 style={{ margin: 0 }}>Mapa de Habilidades Pedagógicas</h2>
                   <p>Acompanhamento por áreas do desenvolvimento infantil.</p>
                 </div>
               </div>
@@ -500,7 +519,7 @@ export function Parent() {
             <div className="parent-card approved-parent-card">
               <div className="section-head parent-skills-preview-head" style={{ marginBottom: 16 }}>
                 <div>
-                  <h3 style={{ margin: 0 }}>Perfis Infantis Cadastrados</h3>
+                  <h2 style={{ margin: 0 }}>Perfis Infantis Cadastrados</h2>
                   <p>Cada perfil mantém seu próprio progresso, biblioteca e tempo de tela.</p>
                 </div>
                 <Button className="ap-primary" leftSection={<Plus size={16} />} onClick={openAddProfileModal}>
@@ -541,7 +560,7 @@ export function Parent() {
           {/* Tab 4: History / Timeline */}
           {activeTab === 'history' && current && (
             <div className="parent-card approved-parent-card">
-              <h3 style={{ marginBottom: 14 }}>Linha do Tempo de Brincadeiras</h3>
+              <h2 style={{ marginBottom: 14 }}>Linha do Tempo de Brincadeiras</h2>
               {sessions.filter((session) => session.source !== 'host').length === 0 ? (
                 <div className="empty-state">Nenhuma sessão registrada recentemente.</div>
               ) : (
@@ -600,7 +619,7 @@ export function Parent() {
               }}
             >
               <div className="parent-card approved-parent-card">
-                <h3>PIN de Segurança do Adulto</h3>
+                <h2>PIN de Segurança do Adulto</h2>
                 <Text size="sm" c="dimmed" mb="md">
                   O PIN ajuda a evitar acesso acidental. Quem controla o navegador pode alterar os dados
                   locais.
@@ -659,14 +678,14 @@ export function Parent() {
               </div>
 
               <div className="parent-card approved-parent-card">
-                <h3>Extensões da Comunidade</h3>
+                <h2>Extensões da Comunidade</h2>
                 <Text size="sm" c="dimmed" mt="md">
                   Jogos da comunidade estão indisponíveis enquanto aguardam curadoria.
                 </Text>
               </div>
 
               <div className="parent-card approved-parent-card">
-                <h3>Backup e Exportação</h3>
+                <h2>Backup e Exportação</h2>
                 <LocalDataControls />
               </div>
             </div>
@@ -703,8 +722,10 @@ export function Parent() {
             onChange={(value) => {
               if (value !== profileAge) setCursiveReady(false);
               setProfileAge(value);
+              setAgeError('');
             }}
           />
+          <AgeNotice age={Number(profileAge)} />
           {canConsiderCursive(Number(profileAge)) && (
             <label className="profile-cursive-choice">
               <input
@@ -880,6 +901,7 @@ export function Parent() {
             value={newChildAge}
             onChange={setNewChildAge}
           />
+          <AgeNotice age={Number(newChildAge)} />
           <Button
             className="ap-primary"
             fullWidth

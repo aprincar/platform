@@ -1,4 +1,4 @@
-import { Brain, Clock3, Sparkles, Trophy } from 'lucide-react';
+import { Brain, Clock3, Home, Sparkles, Trophy } from 'lucide-react';
 import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -27,6 +27,7 @@ export function Progress() {
     states: SkillState[];
     rewardCount: number;
     playedIds: Set<string>;
+    missionCount: number;
     sessionSeconds: number;
     todaySeconds: number;
   } | null>(null);
@@ -34,6 +35,8 @@ export function Progress() {
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
   const states = current?.states ?? [];
   const rewardCount = current?.rewardCount ?? 0;
+  const missionCount = current?.missionCount ?? 0;
+  const missionText = missionCount === 1 ? 'missão fora da tela' : 'missões fora da tela';
   const sessionSeconds = current?.sessionSeconds ?? 0;
   const todaySeconds = current?.todaySeconds ?? 0;
   const [view, setView] = useState<ProgressView>('skills');
@@ -58,14 +61,16 @@ export function Progress() {
     let active = true;
     setFailedProfileId(null);
     void db
-      .transaction('r', [db.skillStates, db.rewards, db.sessions], async () => {
-        const [states, rewards, sessions] = await Promise.all([
+      .transaction('r', [db.skillStates, db.rewards, db.sessions, db.missionHistory], async () => {
+        const [states, rewards, sessions, missionCount] = await Promise.all([
           db.skillStates.where('profileId').equals(profileId).toArray(),
           db.rewards.where('profileId').equals(profileId).toArray(),
           db.sessions.where('profileId').equals(profileId).toArray(),
+          db.missionHistory.where('profileId').equals(profileId).count(),
         ]);
         return {
           profileId,
+          missionCount,
           states: states.map(visibleSkillState),
           rewardCount: rewards.length,
           playedIds: new Set(sessions.map((row) => row.extensionId)),
@@ -218,31 +223,48 @@ export function Progress() {
                 </div>
               </div>
             ))}
-            {!rows.length && <p>Quando você brincar, o que explorou aparece aqui.</p>}
-            <p className="approved-progress-note">
-              Cada palavra mostra como foram as suas brincadeiras. Não é nota.
-            </p>
+            {!rows.length && (
+              <p>
+                {missionCount
+                  ? `Você já fez ${missionCount} ${missionText}.`
+                  : 'Quando você fizer uma missão fora da tela, ela aparece aqui.'}
+              </p>
+            )}
+            {rows.length > 0 && (
+              <p className="approved-progress-note">
+                Cada palavra mostra como foram as suas brincadeiras. Não é nota.
+              </p>
+            )}
           </section>
         )}
 
         {current && view === 'achievements' && (
           <section className="approved-progress-summary-grid" aria-label="Conquistas">
+            {rows.length > 0 && (
+              <>
+                <article className="approved-progress-summary-card blue">
+                  <Trophy size={28} />
+                  <strong>{rewardCount}</strong>
+                  <span>{rewardCount === 1 ? 'recompensa recebida' : 'recompensas recebidas'}</span>
+                </article>
+                <article className="approved-progress-summary-card yellow">
+                  <Sparkles size={28} />
+                  <strong>{evidenceTotal}</strong>
+                  <span>{evidenceTotal === 1 ? 'tentativa' : 'tentativas'}</span>
+                </article>
+                <article className="approved-progress-summary-card green">
+                  <Brain size={28} />
+                  <strong>
+                    {exploredFamilies}/{rows.length}
+                  </strong>
+                  <span>mundos explorados</span>
+                </article>
+              </>
+            )}
             <article className="approved-progress-summary-card blue">
-              <Trophy size={28} />
-              <strong>{rewardCount}</strong>
-              <span>{rewardCount === 1 ? 'recompensa recebida' : 'recompensas recebidas'}</span>
-            </article>
-            <article className="approved-progress-summary-card yellow">
-              <Sparkles size={28} />
-              <strong>{evidenceTotal}</strong>
-              <span>{evidenceTotal === 1 ? 'tentativa' : 'tentativas'}</span>
-            </article>
-            <article className="approved-progress-summary-card green">
-              <Brain size={28} />
-              <strong>
-                {exploredFamilies}/{rows.length}
-              </strong>
-              <span>mundos explorados</span>
+              <Home size={28} />
+              <strong>{missionCount}</strong>
+              <span>{missionText}</span>
             </article>
           </section>
         )}
