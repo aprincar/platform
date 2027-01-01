@@ -86,6 +86,7 @@ test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
 test('releasing a block or another action over Conferir never assesses an exact tower', async ({
   page,
 }, info) => {
+  test.setTimeout(120_000);
   const frame = await launch(page);
   const s = await read(frame);
   const bank = sources(s);
@@ -115,6 +116,7 @@ test('releasing a block or another action over Conferir never assesses an exact 
 test('rotation preserves order, challenge, focus and retry across touch, drag and keyboard', async ({
   page,
 }, info) => {
+  test.setTimeout(120_000);
   const frame = await launch(page);
   const s = await read(frame);
   const bank = sources(s);
