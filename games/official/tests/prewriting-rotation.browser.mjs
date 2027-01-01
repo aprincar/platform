@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { chromium } from 'playwright';
+
+const screenshotDirectory = process.env.APRINCAR_PREWRITING_ROTATION_SCREENSHOTS;
+const screenshot = async (page, name) => {
+  if (screenshotDirectory) await page.screenshot({ path: path.join(screenshotDirectory, name) });
+};
 
 const html = await readFile(new URL('../games/prewriting-trails/game.html', import.meta.url));
 const server = http.createServer((req, res) => {
@@ -46,7 +52,7 @@ test('retains completed ink and abandons an active stroke after rotation', {time
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[b]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await frame.waitForFunction(() => window.__APRINCAR_GAME_STATE__.strokeCount===1);
-    await page.screenshot({path:'/projetos/kiver/aprincar-audit/caminhos-rotacao/before-390.png'});
+    await screenshot(page, 'before-390.png');
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[b]});
     await frame.waitForFunction(() => window.__APRINCAR_GAME_STATE__.strokeCount===2);
@@ -59,7 +65,7 @@ test('retains completed ink and abandons an active stroke after rotation', {time
     assert.equal((await page.evaluate(() => window.__messages)).filter(x=>x==='evidence.submit').length,0);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     assert.equal((await read()).strokeCount,1);
-    await page.screenshot({path:'/projetos/kiver/aprincar-audit/caminhos-rotacao/after-568.png'});
+    await screenshot(page, 'after-568.png');
     await page.setViewportSize({width:390,height:844});
     await frame.waitForFunction(() => window.__APRINCAR_GAME_STATE__?.viewport?.width===390, null, {timeout:10000});
     assert.equal((await read()).strokeCount,1);

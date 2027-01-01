@@ -10,7 +10,7 @@ Na branch `local/consolidacao-2027-01`, criada a partir de `develop@b8524b4`, re
 - **Trazido das pastas irmãs:** merge de `local/homologacao-a81f` (testes e registros); ações por teclado em Letras de Forma e Cursiva (`bb9e03c`, `0e94998`); orientação ao adulto dentro das atividades 2–3 (`57490dc`). Os jogos passam ao candidato `1.1.56-actions.1`.
 - **Evidências antigas:** os caminhos `/projetos/kiver/aprincar-audit/...` citados nos checkpoints anteriores agora estão em `/projetos/backups/aprincar-audit-essencial-2026-12-31.zip` (SHA-256 `e85dd4d97eac3766a307fb6be0eeeee67fcd4d35f811fad14c454083080e26b9`). O arquivo guarda logs, recibos, 142 MP3 e 56 WAV; não guarda capturas nem ZIPs de candidatos.
 - **Suítes E2E de `fe20c3b` e `01e18f5`:** nenhum caso chegou a executar, por porta 4173 ocupada e `EMFILE`. São falhas de ambiente e não valem como aprovação nem como reprovação do produto.
-- **CI de `fe20c3b`:** `verify` foi cancelado aos 45 minutos durante os E2E em série; `canonical-games` falhou em `check:content`, com log acessível só por login. A CI agora divide os E2E em oito partes, sem retirar casos, e publica o erro como anotação.
+- **CI de `fe20c3b`:** `verify` foi cancelado aos 45 minutos durante os E2E em série. Em `canonical-games`, a causa provável é `prewriting-rotation.browser.mjs`: ele gravava capturas em `/projetos/kiver/aprincar-audit`, pasta que só existe na máquina de desenvolvimento. O log exige login, portanto a confirmação virá da próxima execução. A CI agora divide os E2E em oito partes sem retirar casos, roda os oito arquivos `*.browser.mjs` (dois estavam fora do gate), publica o erro como anotação e recusa caminhos absolutos de máquina no código.
 
 ## Checkpoint de continuidade — 28/12/2026, candidato local `366318c`
 

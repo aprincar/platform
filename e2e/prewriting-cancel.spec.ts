@@ -60,7 +60,7 @@ for (const [width, height] of [
   [820, 1180],
   [1280, 800],
 ] as const) {
-  test(`prewriting draws at ${width}x${height}`, async ({ page }) => {
+  test(`prewriting draws at ${width}x${height}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await completeOnboarding(page, 'Visual');
     const { frame } = await openGame(page, 'aprincar.prewriting-trails', 'Caminhos da Escrita');
@@ -92,7 +92,7 @@ for (const [width, height] of [
     await page.mouse.move(b.x, b.y, { steps: 12 });
     await page.mouse.up();
     await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
-    await page.screenshot({ path: `/projetos/kiver/aprincar-audit/prewriting-cancel/after-${width}.png` });
+    await page.screenshot({ path: testInfo.outputPath(`after-${width}.png`) });
   });
 }
 
