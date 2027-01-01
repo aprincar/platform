@@ -12,7 +12,7 @@ const sheet = () => ({
   })),
 });
 test('default catalog has exact baseline and rejects unknown or experimental entries', () => {
-  const baseline = expectedOfficialGames(null);
+  const baseline = expectedOfficialGames(null, new Map());
   assert.equal(baseline.length, 14);
   assert.doesNotThrow(() => assertOfficialCatalog(entries(baseline), baseline));
   assert.throws(() => assertOfficialCatalog([...entries(baseline), ...entries(literacyGames)], baseline));
@@ -29,7 +29,7 @@ test('all three literacy artifacts require explicit exact hash approval', () => 
   const broken = sheet(); broken.games[0].htmlSha256 = 'invalid';
   assert.throws(() => validateReleaseApproval(broken));
   const approved = validateReleaseApproval(sheet());
-  const expected = expectedOfficialGames(approved);
+  const expected = expectedOfficialGames(approved, new Map());
   assert.equal(expected.length, games.length + 3);
   assert.doesNotThrow(() => assertOfficialCatalog(entries(expected), expected));
   const wrong = entries(expected); wrong.at(-1).skills = ['reading.decode-word'];

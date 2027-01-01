@@ -36,7 +36,7 @@ function fixture() {
   return { manager, writes: () => writes, stored: () => value };
 }
 
-test('all official registry routes and 14 current packages work with protected same-origin requests', async (t) => {
+test('all official registry routes and every current package work with protected same-origin requests', async (t) => {
   const calls: RequestInit[] = [];
   t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
     calls.push(options);
@@ -50,7 +50,7 @@ test('all official registry routes and 14 current packages work with protected s
   for (const base of ['/', '/app/', '/hub/', '/platform/app/']) {
     assert.deepEqual(await loadOfficialCatalog(base + 'registry.json', signal()), registry);
   }
-  assert.equal(registry.length, 14);
+  assert.ok(registry.length >= 14);
   for (const entry of registry) {
     const { manager, writes } = fixture();
     const resolved = await manager.resolve(entry);

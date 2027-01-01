@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { expectedOfficialGames } from '../games/official/scripts/release-catalog.mjs';
+import { journeyGames } from '../games/official/src/config/journey-games.mjs';
 
 const read = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -30,10 +32,16 @@ export function verifyDistributionAssets(root) {
     assert.match(notices, /permission is hereby granted/i);
   }
   const entries = JSON.parse(read(join(root, 'registry.json')));
-  assert.equal(entries.length, 14);
+  assert.equal(entries.length, expectedOfficialGames().length);
+  const withoutEngine = new Set(journeyGames.map((game) => game.id));
   for (const item of entries) {
     assert.match(item.entryUrl, /^\/extensions\/[a-z0-9-]+\/game\.html$/);
     const html = read(join(root, item.entryUrl));
+    if (withoutEngine.has(item.id)) {
+      // An engine alone is over 400 KB. A larger page would need its license.
+      assert(html.length < 300_000, 'Unexpected engine ' + item.id);
+      continue;
+    }
     const license = item.id === 'aprincar.space-shapes-3d' ? 'THREE-LICENSE.txt' : 'PHASER-LICENSE.md';
     assert(
       html.includes(read('games/official/vendor/' + license).trim()),

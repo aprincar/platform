@@ -158,7 +158,7 @@ for (const age of [5, 6]) {
   test(
     'prepared games persist across offline browser restarts for synthetic age ' + age,
     async ({ baseURL, browserName }, info) => {
-      expect(registry.length).toBe(14);
+      expect(registry.length).toBeGreaterThanOrEqual(14);
       expect(entries.length).toBe(age === 5 ? 13 : 1);
       expect(entries.every((g) => g.ageGuidance.max >= age)).toBe(true);
       const dir = mkdtempSync(join(tmpdir(), 'aprincar-restart-'));

@@ -5,7 +5,10 @@ import { journeyGames } from '../../games/official/src/config/journey-games.mjs'
 import { reviewMatrix, withJourneys } from './matrix.mjs';
 const read = (name) => JSON.parse(readFileSync(name, 'utf8'));
 const draft = read('content/curriculum-bncc/draft-official-review.json');
-const registry = read('games/official/dist/registry.json');
+// The signed journeys have their own rows, checked below.
+const registry = read('games/official/dist/registry.json').filter(
+  (entry) => !journeyGames.some((game) => game.id === entry.id),
+);
 test('each skill has an explicit review decision pending for every relevant age band', () => {
   const rows = reviewMatrix(registry, draft);
   assert.equal(new Set(rows.map((r) => r.game)).size, 14);
