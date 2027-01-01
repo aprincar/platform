@@ -9,8 +9,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-platform-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
@@ -24,55 +22,36 @@ jobs:
       game_count: ${{ steps.artifact.outputs.game_count }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
     steps:
-      - name: Checkout production main
-        uses: actions/checkout@v4
-
-      - name: Checkout approved UI preview branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: 98fab1890a9a256dccbcd8431ca8a1150473c850
-          path: .approved-ui-preview
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install production dependencies
-        run: npm ci
-
-      - name: Install preview dependencies
-        working-directory: .approved-ui-preview
+      - name: Install dependencies
         run: npm ci
 
       - name: Verify production snapshot
         run: |
           npm run check:snapshot
 
-      - name: Verify preview snapshot
-        working-directory: .approved-ui-preview
-        run: npm run verify:official
-
-      - name: Assemble static production site with approved UI preview
+      - name: Assemble static production site
         run: |
           rm -rf site
-          mkdir -p site/app site/hub site/extensions site/preview/approved-ui site/preview/extensions
+          mkdir -p site/app site/hub site/extensions
 
-          # Production stays unchanged at /platform/.
           VITE_BASE_PATH=/platform/app/ npm run build -w @aprincar/app
           VITE_BASE_PATH=/platform/hub/ VITE_APRINCAR_APP_URL=/platform/app npm run build -w @aprincar/hub
           cp -R apps/app/dist/. site/app/
           cp -R apps/hub/dist/. site/hub/
           cp -R apps/app/public/extensions/. site/extensions/
-
-          # Approved redesign is published independently at /platform/preview/approved-ui/.
-          (
-            cd .approved-ui-preview
-            VITE_BASE_PATH=/platform/preview/approved-ui/ npm run build -w @aprincar/app
-          )
-          cp -R .approved-ui-preview/apps/app/dist/. site/preview/approved-ui/
-          cp -R .approved-ui-preview/apps/app/public/extensions/. site/preview/extensions/
 
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -89,15 +68,11 @@ jobs:
 
           rewrite('site/app/registry.json', '/platform');
           rewrite('site/hub/registry.json', '/platform');
-          rewrite('site/preview/approved-ui/registry.json', '/platform/preview');
           NODE
 
           cp site/app/registry.json site/registry.json
           cp canonical-games.json site/canonical-games.json
-
-          cp .approved-ui-preview/canonical-games.json site/preview/canonical-games.json
           printf '%s\n' '${{ github.sha }}' > site/production-sha.txt
-          printf '%s\n' "$(git -C .approved-ui-preview rev-parse HEAD)" > site/preview/approved-ui/preview-sha.txt
 
           cat > site/index.html <<'HTML'
           <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=app/"><title>Aprincar</title></head><body><p>Abrindo o <a href="app/">Aprincar</a>…</p><script>location.replace('app/' + location.search + location.hash)</script></body></html>
@@ -112,11 +87,9 @@ jobs:
           import crypto from 'node:crypto';
           import { assertOfficialCatalog, verifyApprovedArtifacts } from './games/official/scripts/release-catalog.mjs';
           verifyApprovedArtifacts('site/extensions');
-          for (const prefix of ['app', 'hub', 'preview/approved-ui']) {
+          for (const prefix of ['app', 'hub']) {
             const entries = JSON.parse(fs.readFileSync('site/' + prefix + '/registry.json', 'utf8'));
-            if (prefix === 'preview/approved-ui') {
-              if (entries.length !== 14) throw Error('Historical preview must preserve its 14 games');
-            } else assertOfficialCatalog(entries);
+            assertOfficialCatalog(entries);
             for (const entry of entries) {
               for (const url of [entry.entryUrl, entry.manifestUrl]) {
                 if (!url.startsWith('/platform/')) throw Error('Unexpected game URL: ' + url);
@@ -146,11 +119,15 @@ jobs:
     needs: build-site
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy production + approved UI preview
+      - name: Deploy production
         id: deployment
         uses: actions/deploy-pages@v4
         with:
@@ -159,6 +136,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -178,6 +156,5 @@ jobs:
           test "$published" = "$EXPECTED_SHA"
           curl -fsSL "$SITE/app/" >/dev/null
           curl -fsSL "$SITE/hub/" >/dev/null
-          curl -fsSL "$SITE/preview/approved-ui/" >/dev/null
           curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e --argjson count "$EXPECTED_GAME_COUNT" 'type == "array" and length == $count'
           node scripts/verify-published-site.mjs "$SITE/" "$EXPECTED_SHA"
