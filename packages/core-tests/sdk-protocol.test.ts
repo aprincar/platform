@@ -64,6 +64,30 @@ test('runtime budget blocks extension flooding within one session', () => {
   assert.throws(() => budget.consume('storageWrite'), /quota/i);
 });
 
+test('runtime budget refills with time, so a long visit keeps recording', () => {
+  let now = 0;
+  const budget = new protocol.RuntimeBudget({}, () => now);
+  // Two hours with one solved round every ten seconds.
+  for (let round = 0; round < 720; round++, now += 10_000) {
+    budget.consume('evidence');
+    budget.consume('reward');
+    budget.consume('storageWrite');
+  }
+
+  const burst = new protocol.RuntimeBudget({ rewards: 2 }, () => now);
+  burst.consume('reward');
+  now += 30_000;
+  burst.consume('reward');
+  now += 29_999;
+  assert.throws(() => burst.consume('reward'), /quota/i);
+  now += 1;
+  burst.consume('reward');
+  assert.throws(() => burst.consume('reward'), /quota/i);
+  // A write the database refused gives its place back.
+  burst.release('reward');
+  burst.consume('reward');
+});
+
 test('level checkpoint is restricted to its own key and an integer within bounds', () => {
   for (const level of [1, 100000, 100001, Number.MAX_SAFE_INTEGER])
     assert.equal(

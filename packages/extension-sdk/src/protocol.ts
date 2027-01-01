@@ -560,31 +560,36 @@ export function isGameMessage(value: unknown): value is GameMessage {
 }
 
 export type RuntimeBudgetKind = 'evidence' | 'reward' | 'storageWrite';
+const BUDGET_WINDOW_MS = 60_000;
+
+/** Stops a runaway game. The limits hold per minute, so a long visit never runs out. */
 export class RuntimeBudget {
   private readonly limits: Record<RuntimeBudgetKind, number>;
-  private readonly used: Record<RuntimeBudgetKind, number> = { evidence: 0, reward: 0, storageWrite: 0 };
+  private readonly used: Record<RuntimeBudgetKind, number[]> = { evidence: [], reward: [], storageWrite: [] };
+  private readonly now: () => number;
 
-  constructor(limits: Partial<{ evidence: number; rewards: number; storageWrites: number }> = {}) {
+  constructor(
+    limits: Partial<{ evidence: number; rewards: number; storageWrites: number }> = {},
+    now: () => number = () => performance.now(),
+  ) {
     this.limits = {
       evidence: limits.evidence ?? 120,
       reward: limits.rewards ?? 60,
       storageWrite: limits.storageWrites ?? 120,
     };
+    this.now = now;
   }
 
   consume(kind: RuntimeBudgetKind) {
-    if (this.used[kind] >= this.limits[kind]) throw new Error(`${kind} quota exceeded for this session`);
-    this.used[kind] += 1;
+    const now = this.now();
+    const recent = this.used[kind].filter((at) => now - at < BUDGET_WINDOW_MS);
+    this.used[kind] = recent;
+    if (recent.length >= this.limits[kind]) throw new Error(`${kind} quota exceeded for this minute`);
+    recent.push(now);
   }
 
   release(kind: RuntimeBudgetKind) {
-    if (this.used[kind] > 0) this.used[kind] -= 1;
-  }
-
-  reset() {
-    this.used.evidence = 0;
-    this.used.reward = 0;
-    this.used.storageWrite = 0;
+    this.used[kind].pop();
   }
 }
 
