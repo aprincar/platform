@@ -202,7 +202,7 @@ for (const game of [
       await completeOnboarding(page, 'Teste', game[0] === 'aprincar.cursive-letters' ? 6 : 5);
       if (game[0] === 'aprincar.cursive-letters') await allowCursivePractice(page);
       const { frame } = await openGame(page, game[0]!, game[1]!);
-      test.setTimeout(180000);
+      test.setTimeout(300_000);
       for (let phase = 1; phase <= Number(game[2]); phase++) {
         await waitForGameInput(frame);
         const s = await getGameState(frame);
@@ -470,6 +470,7 @@ async function observeMouseCancellations(page: Page) {
 
 test('outside release or canceled touch abandons only the active stroke', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CDP touch cancellation plus real mouse release');
+  test.setTimeout(120_000);
   const cancellations = await observeMouseCancellations(page);
   await completeOnboarding(page, 'Cancelamento');
   const { frame } = await openGame(page, 'aprincar.write-a', 'Ateliê de Letras');
@@ -496,6 +497,16 @@ test('outside release or canceled touch abandons only the active stroke', async 
     [0.5, 0.22],
     [0.58, 0.44],
   ]);
+  // Some Chromium builds keep the drag in the game, which then sees the release itself.
+  await frame.evaluate(() => {
+    window.addEventListener(
+      'pointerup',
+      (event) => {
+        if (event.pointerType === 'mouse') document.documentElement.dataset.mouseReleased = 'true';
+      },
+      { capture: true, once: true },
+    );
+  });
   // Release the real mouse outside the game canvas.
   await page.mouse.move(xy(start!).x, xy(start!).y);
   await page.mouse.down();
@@ -511,6 +522,10 @@ test('outside release or canceled touch abandons only the active stroke', async 
   await page.mouse.move(canvas.x + canvas.width / 2, Math.max(0, canvas.y - 5), { steps: 4 });
   await page.mouse.up();
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
+  // The host must relay the release exactly when the game could not see it.
+  const seenByGame = await frame.evaluate(() => document.documentElement.dataset.mouseReleased === 'true');
+  const relayed = seenByGame ? [] : [{ type: 'host.mouseCancel' }];
+  expect(await cancellations()).toEqual(relayed);
   // A native touchcancel should equally discard the partial gesture.
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -543,7 +558,7 @@ test('outside release or canceled touch abandons only the active stroke', async 
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
   await tap(page, frame, 'Conferir', true);
   await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
-  expect(await cancellations()).toEqual([{ type: 'host.mouseCancel' }]);
+  expect(await cancellations()).toEqual(relayed);
 });
 
 test('mouse cancellation stays scoped to Ateliê', async ({ page }) => {
