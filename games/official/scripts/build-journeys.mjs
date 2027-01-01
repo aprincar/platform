@@ -30,7 +30,7 @@ export async function buildJourney(game, directory = journeyCandidates) {
     manifestVersion: 1, id: game.id, kind: 'game', version: game.version, publisher: 'aprincar',
     name: { 'pt-BR': game.name }, description: { 'pt-BR': game.description },
     engines: { aprincar: '^1.0.0', sdkProtocol: 1 }, entrypoints: { game: 'game.html' },
-    permissions: [], optionalPermissions: [],
+    permissions: game.permissions ?? [], optionalPermissions: [],
     contributes: {
       skills: [game.skillId], secondarySkills: game.secondarySkills,
       ageGuidance: { min: game.ages[0], max: game.ages[1] },

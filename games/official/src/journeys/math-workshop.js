@@ -1,10 +1,16 @@
 import { activities, themes } from './math-workshop-content.mjs';
 import { createWorkshopEvidence } from './math-workshop-evidence.mjs';
+import { createWorkshopProgress } from './math-workshop-progress.mjs';
 
 // The host sandbox has no allow-forms, so a <form> would never fire submit.
 // Fields answer to a button and to Enter instead.
 const main = document.querySelector('main');
 const evidence = createWorkshopEvidence(window.aprincar);
+const marks = createWorkshopProgress(
+  window.aprincar,
+  activities.flatMap((activity) => activity.variations.map((item) => item.id)),
+);
+let marksLoaded = false;
 const progress = new Map(); // variation id -> attempts and help in this session
 const unsent = []; // recorded decisions that the host has not confirmed yet
 let origin; // card to focus when returning to the list
@@ -49,6 +55,23 @@ function ruler({ inicio, fim, intervalos, marca }, parent) {
   add('span', fim, ends);
 }
 
+function showMarks(activity, card) {
+  card.querySelector('small')?.remove();
+  const done = activity.variations.filter((item) => evidence.isSolved(item.id) || marks.has(item.id)).length;
+  const total = activity.variations.length;
+  if (done) add('small', done === total ? 'Resolvida' : `${done} de ${total} resolvidas`, card);
+}
+
+// The list is usable at once. Saved marks arrive later, without moving the focus.
+async function loadMarks() {
+  if (marksLoaded) return;
+  marksLoaded = await marks.load();
+  for (const activity of activities) {
+    const card = main.querySelector(`[data-activity="${activity.id}"]`);
+    if (card) showMarks(activity, card);
+  }
+}
+
 function home() {
   main.replaceChildren();
   heading('Escolha uma situação');
@@ -63,14 +86,11 @@ function home() {
       const card = button('', () => open(activity), list, 'card');
       card.dataset.activity = activity.id;
       add('span', activity.title, card);
-      const done = activity.variations.filter((item) => evidence.isSolved(item.id)).length;
-      if (done) {
-        const total = activity.variations.length;
-        add('small', done === total ? 'Resolvida' : `${done} de ${total} resolvidas`, card);
-      }
+      showMarks(activity, card);
     }
   }
   publish('home');
+  void loadMarks();
   const target = origin && main.querySelector(`[data-activity="${origin}"]`);
   if (target) target.focus();
   else window.scrollTo(0, 0);
@@ -179,12 +199,17 @@ function show(activity, variation, body) {
   async function save(request) {
     if (request) unsent.push(request);
     while (unsent.length) {
-      if (!(await evidence.send(unsent[0]))) break;
-      unsent.shift();
+      const item = unsent[0];
+      if (!(await evidence.send(item))) break;
+      // Another call may have confirmed the same request meanwhile.
+      if (unsent[0] === item) unsent.shift();
+      // Saved only after the record, so no later session shows a mark without one.
+      if (item.payload.result === 'success') marks.add(item.payload.metadata.target);
     }
+    const marked = await marks.flush();
     if (!saving.isConnected) return;
     saving.replaceChildren();
-    if (!unsent.length) return;
+    if (!unsent.length && marked) return;
     add('p', 'Sua resposta ainda não foi guardada. Você pode continuar.', saving);
     button('Tentar guardar', () => { saving.replaceChildren(); void save(); }, saving);
   }
@@ -259,7 +284,7 @@ function show(activity, variation, body) {
 
   draw(variation.strategies[0], false);
   publish('activity', { taskId: variation.id, solved: evidence.isSolved(variation.id), stage: 'inicio' });
-  if (unsent.length) void save();
+  void save();
 }
 
 window.addEventListener('pagehide', () => { void evidence.finish(); });

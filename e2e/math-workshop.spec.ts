@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Frame, type Page, type TestInfo } from '@playwright/test';
 import { completeOnboarding, openGame } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
@@ -146,6 +146,82 @@ test('a child corrects the path, solves it by keyboard and records each decision
   expect(await evidence(page)).toEqual(expected);
 });
 
+test('solved situations are remembered after leaving, only for that profile', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await simulateApproval(page, request, testInfo);
+  await completeOnboarding(page, 'Nove', 9);
+  const solve = async (frame: Frame) => {
+    await frame.getByRole('button', { name: 'Mudas na feira de ciências' }).click();
+    await frame.getByLabel('Quantas mudas chegaram à feira?').fill('73');
+    await frame.getByRole('button', { name: 'Continuar' }).click();
+    await frame.getByLabel('Quantas mudas das duas turmas ficaram na feira?').fill('55');
+    await frame.getByRole('button', { name: 'Conferir' }).click();
+    await expect(frame.getByRole('heading', { name: 'Compare os caminhos' })).toBeVisible();
+  };
+  const stored = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('aprincar');
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
+        const all = db.transaction('gameState').objectStore('gameState').getAll();
+        all.onsuccess = () => resolve(all.result);
+        all.onerror = () => reject(all.error);
+      });
+      db.close();
+      return rows
+        .filter((row) => row.extensionId === 'aprincar.math-workshop')
+        .map(({ key, value }) => ({ key, value }));
+    });
+  const saved = [{ key: 'workshop-progress:v1', value: { version: 1, solved: ['mudas-1'] } }];
+
+  const first = await openGame(page, id, title);
+  await solve(first.frame);
+  await expect.poll(stored).toEqual(saved);
+
+  await page.goto('/discover');
+  const second = await openGame(page, id, title);
+  const card = second.frame.getByRole('button', { name: /Mudas na feira de ciências/ });
+  await expect(card).toContainText('1 de 2 resolvidas');
+  await expect(second.frame.locator('.card small')).toHaveCount(1);
+  // Solving it again on another visit is new practice, not a duplicate mark.
+  await solve(second.frame);
+  await expect.poll(async () => (await evidence(page)).length).toBe(2);
+  expect(await stored()).toEqual(saved);
+
+  // A sibling starts from zero.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open('aprincar');
+      open.onsuccess = () => resolve(open.result);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const change = db.transaction('gameState', 'readwrite');
+      const store = change.objectStore('gameState');
+      const all = store.getAll();
+      all.onsuccess = () => {
+        for (const row of all.result) {
+          if (row.extensionId !== 'aprincar.math-workshop') continue;
+          store.delete(row.id);
+          store.put({ ...row, id: row.id.replace(row.profileId, 'outro-perfil'), profileId: 'outro-perfil' });
+        }
+      };
+      change.oncomplete = () => resolve();
+      change.onerror = () => reject(change.error);
+    });
+    db.close();
+  });
+  await page.goto('/discover');
+  const other = await openGame(page, id, title);
+  await expect(other.frame.getByRole('button', { name: 'Fita de um metro' })).toBeVisible();
+  await expect(other.frame.locator('.card small')).toHaveCount(0);
+});
+
 test('a prepared workshop opens and records practice offline', async ({
   page,
   request,
@@ -216,6 +292,12 @@ for (const [width, height] of [
 
     await frame.getByRole('button', { name: 'Marcas na ciclovia' }).click();
     await expect(frame.getByRole('img', { name: /^Reta de/ })).toBeVisible();
+    const sets = (
+      await frame.getByRole('group', { name: 'Números da situação' }).getByRole('button').all()
+    ).map((button) => button.boundingBox());
+    const [left, right] = await Promise.all(sets);
+    expect(right!.y).toBe(left!.y);
+    expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
     expect(await measure()).toEqual({ overflow: 0, small: [] });
     await page.screenshot({ path: testInfo.outputPath('activity.png') });
 

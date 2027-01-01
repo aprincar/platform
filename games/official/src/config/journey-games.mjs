@@ -21,6 +21,7 @@ export const journeyGames = [
     ],
     interests: ['numbers', 'puzzles'],
     playType: 'practice',
+    permissions: ['storage'],
     experience: {
       fantasy: 'Oficina de desafios',
       mechanic: 'strategy-comparison',

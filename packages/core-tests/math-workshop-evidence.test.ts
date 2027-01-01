@@ -11,7 +11,7 @@ test('the host accepts every workshop result and keeps which situation was pract
   const manifest = {
     id: game.id,
     version: game.version,
-    permissions: [],
+    permissions: game.permissions,
     optionalPermissions: [],
     contributes: { skills: [game.skillId], secondarySkills: game.secondarySkills },
   } as unknown as Parameters<typeof validateGameMessagePayload>[1];

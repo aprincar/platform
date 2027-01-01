@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { activities, themes } from '../src/journeys/math-workshop-content.mjs';
 import { createWorkshopEvidence } from '../src/journeys/math-workshop-evidence.mjs';
+import { createWorkshopProgress } from '../src/journeys/math-workshop-progress.mjs';
 import { journeyGames } from '../src/config/journey-games.mjs';
 import { casos } from '../../../docs/product/drafts/oficina-matematica/gabaritos.fixture.mjs';
 
@@ -118,4 +119,84 @@ test('a host without receipts gets no evidence', async () => {
 test('the runtime works inside the host sandbox, which blocks form submission', () => {
   const source = fs.readFileSync(new URL('../src/journeys/math-workshop.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /onsubmit|'submit'|'form'/);
+});
+
+function fakeStorage(initial = null) {
+  const store = { value: initial, writes: 0, failSet: 0, failGet: 0 };
+  return {
+    store,
+    storage: {
+      get: async () => {
+        if (store.failGet-- > 0) throw new Error('Game host request timed out');
+        return structuredClone(store.value);
+      },
+      set: async (key, value) => {
+        if (store.failSet-- > 0) throw new Error('Game host request timed out');
+        store.key = key;
+        store.value = structuredClone(value);
+        store.writes++;
+        return { saved: true };
+      },
+    },
+  };
+}
+const ids = variations.map((item) => item.id);
+
+test('solved situations come back in a new session, and nothing else is stored', async () => {
+  const sdk = fakeStorage();
+  const first = createWorkshopProgress(sdk, ids);
+  assert.equal(await first.load(), true);
+  first.add('mudas-1');
+  assert.equal(await first.flush(), true);
+  assert.equal(sdk.store.key, 'workshop-progress:v1');
+  assert.deepEqual(sdk.store.value, { version: 1, solved: ['mudas-1'] });
+  const second = createWorkshopProgress(sdk, ids);
+  assert.equal(second.has('mudas-1'), false);
+  assert.equal(await second.load(), true);
+  assert.equal(second.has('mudas-1'), true);
+  assert.equal(second.has('mudas-2'), false);
+  assert.equal(await second.flush(), true);
+  second.add('mudas-1');
+  assert.equal(await second.flush(), true);
+  assert.equal(sdk.store.writes, 1, 'nothing new, nothing written');
+});
+
+test('a failed write keeps the mark pending and a later one saves it', async () => {
+  const sdk = fakeStorage();
+  const progress = createWorkshopProgress(sdk, ids);
+  sdk.store.failSet = 1;
+  progress.add('mudas-1');
+  assert.equal(await progress.flush(), false);
+  assert.equal(progress.has('mudas-1'), true);
+  assert.equal(await progress.flush(), true);
+  assert.deepEqual(sdk.store.value.solved, ['mudas-1']);
+  sdk.store.failGet = 1;
+  progress.add('mudas-2');
+  assert.equal(await progress.flush(), false, 'an unreadable store is never overwritten');
+  assert.deepEqual(sdk.store.value.solved, ['mudas-1']);
+});
+
+test('marks saved by another open tab are kept', async () => {
+  const sdk = fakeStorage();
+  const one = createWorkshopProgress(sdk, ids);
+  const two = createWorkshopProgress(sdk, ids);
+  await Promise.all([one.load(), two.load()]);
+  one.add('mudas-1');
+  await one.flush();
+  two.add('mudas-2');
+  await two.flush();
+  assert.deepEqual(new Set(sdk.store.value.solved), new Set(['mudas-1', 'mudas-2']));
+});
+
+test('unknown, damaged or newer data never invents progress', async () => {
+  for (const value of [{ demo: true }, 'x', { version: 1 }, { version: 1, solved: [1, 'outra', null] }]) {
+    const progress = createWorkshopProgress(fakeStorage(value), ids);
+    await progress.load();
+    assert.ok(ids.every((id) => !progress.has(id)), JSON.stringify(value));
+  }
+  const newer = fakeStorage({ version: 2, solved: {} });
+  const progress = createWorkshopProgress(newer, ids);
+  progress.add('mudas-1');
+  assert.equal(await progress.flush(), false);
+  assert.deepEqual(newer.store.value, { version: 2, solved: {} });
 });
