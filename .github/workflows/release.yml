@@ -58,7 +58,7 @@ jobs:
 
   release:
     needs: inspect
-    if: needs.inspect.outputs.exists != 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: needs.inspect.outputs.exists != 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -76,6 +76,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Building the site on a merge is not a publication, so it must not create a release.
+      - name: Require that this SHA is the published one
+        run: |
+          set -euo pipefail
+          test "$(curl -fsSL "https://aprincar.github.io/platform/production-sha.txt?sha=$RELEASE_SHA")" = "$RELEASE_SHA"
       - name: Require successful main workflows for this SHA
         env:
           GH_TOKEN: ${{ github.token }}

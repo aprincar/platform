@@ -17,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-platform-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
-  cancel-in-progress: true
+  # A new commit replaces an older build, but never interrupts a publication.
+  group: pages-platform-${{ github.event_name == 'workflow_dispatch' && 'deploy' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build-site:

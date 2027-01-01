@@ -26,10 +26,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test deploy/cloudflare/native-worker.test.mjs scripts/verify-cloudflare-package.test.mjs
+      - run: node --test deploy/cloudflare/native-worker.test.mjs
       - name: Build and verify canonical games and native assets
         id: generate-snapshot
         run: npm run build:cloudflare
+      # Signed activities are checked against the bytes that were just built.
+      - run: node --test scripts/verify-cloudflare-package.test.mjs
       - run: node scripts/deploy-cloudflare.mjs
       - name: Upload generated canonical snapshot for reconciliation
         if: always() && steps.generate-snapshot.outcome == 'success'

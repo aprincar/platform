@@ -40,6 +40,16 @@ O procedimento de rollback remoto exige credencial e autorização apropriadas. 
 
 Um merge em `main` monta e confere o site, mas não publica. Com o GO registrado e a CI verde no commit, abra Actions → Publish App and Hub to GitHub Pages → Run workflow em `main` e informe o SHA completo aprovado. O workflow recusa outro SHA ou verificações que não passaram. Depois confere o site publicado.
 
+#### Configuração necessária no GitHub
+
+Em 01/01/2027, estas proteções não existiam. Sem elas, uma única pessoa pode publicar. Quem administra a organização precisa:
+
+- exigir revisores no ambiente `github-pages` e em `cloudflare-production`;
+- proteger `main` e `develop`: pull request, aprovação dos CODEOWNERS e as verificações da CI obrigatórias;
+- confirmar que as equipes citadas em `.github/CODEOWNERS` existem e têm acesso de escrita.
+
+Abrir direto o endereço de um jogo no GitHub Pages executa esse jogo na mesma origem do App, sem o isolamento que o App e o Worker aplicam. Por isso, só jogos oficiais revisados entram no site. O Worker nativo elimina essa diferença.
+
 ### Reverter
 
 - **GitHub Pages:** em um branch novo a partir de `main`, rode `git revert <SHA com defeito>`; em um merge, acrescente `-m 1`. Abra o pull request, espere a CI verde, faça o merge e publique o novo SHA como acima. O App instalado recebe a versão revertida como uma atualização comum, sem perder perfis.
