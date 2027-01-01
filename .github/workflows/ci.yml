@@ -12,17 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run test
-      - run: node --test scripts/verify-published-site.test.mjs scripts/verify-release-evidence.test.mjs scripts/ci/*.test.mjs validation/checkpoint/*.test.mjs
+      - run: node --test scripts/verify-published-site.test.mjs scripts/verify-release-evidence.test.mjs scripts/page-policy.test.mjs scripts/ci/*.test.mjs validation/checkpoint/*.test.mjs
       - run: npm run typecheck
       - run: npm run verify:release-version
       - run: npm run lint
@@ -36,7 +36,7 @@ jobs:
           npm exec -- prettier --write .
           git diff --no-color --no-ext-diff --binary > /tmp/aprincar-format.patch
           cat /tmp/aprincar-format.patch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && steps.formatting.outcome == 'failure'
         with:
           name: formatting-patch-${{ github.run_id }}
@@ -69,7 +69,7 @@ jobs:
         run: npx playwright test --config playwright.pwa.config.ts --max-failures=1
       - name: Upload PWA evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: platform-pwa-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -87,10 +87,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -103,7 +103,7 @@ jobs:
         run: npm run test:e2e -- --fully-parallel --shard=${{ matrix.shard }}/8
       - name: Upload browser evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: platform-e2e-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -127,10 +127,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -143,3 +143,27 @@ jobs:
         run: node scripts/ci/annotate-failure.mjs npm run check:content
       - name: Build and verify canonical game artifacts
         run: node scripts/ci/annotate-failure.mjs npm run check:snapshot
+
+  # What a human reviewer receives, and what happens after that person signs.
+  review-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
+      - name: Build the private review material
+        run: npm run build:games && node validation/journeys/build.mjs
+      - name: Check the review material in both engines
+        run: node --test validation/journeys/*.test.mjs validation/review/*.test.mjs
+      - name: Rehearse a release with fictional signatures
+        run: node scripts/rehearse-release.mjs

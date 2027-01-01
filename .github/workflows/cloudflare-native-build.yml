@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -33,7 +33,7 @@ jobs:
       - run: node scripts/deploy-cloudflare.mjs
       - name: Upload generated canonical snapshot for reconciliation
         if: always() && steps.generate-snapshot.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aprincar-official-snapshot-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
@@ -49,13 +49,13 @@ jobs:
       - name: Allow the Playwright Chromium sandbox through AppArmor
         run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
       - run: npx playwright test --config playwright.cloudflare.config.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: cloudflare-browser-evidence-${{ github.run_id }}
           path: test-results/cloudflare/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aprincar-cloudflare-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
@@ -74,8 +74,8 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Require approved SHA and green production workflows
@@ -90,7 +90,7 @@ jobs:
             result="$(jq -r --arg name "$name" '[.workflow_runs[] | select(.name == $name)] | sort_by(.run_number) | last | .conclusion // "pending"' <<< "$runs")"
             test "$result" = success || { echo "$name: $result"; exit 1; }
           done
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: aprincar-cloudflare-${{ github.sha }}
       - name: Publish approved bundle and verify served SHA
