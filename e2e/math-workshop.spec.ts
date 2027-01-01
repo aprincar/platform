@@ -1,77 +1,12 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Frame, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Frame, type Page } from '@playwright/test';
 import { completeOnboarding, openGame } from './helpers';
+import { journeyEvidence, journeyProgress, simulateApproval } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
 const id = 'aprincar.math-workshop';
 const title = 'Oficina de Matemática';
-const sha = (value: string) => createHash('sha256').update(value).digest('hex');
-
-// Serves the exact candidate as if its review had been approved. Nothing is
-// written to the repository catalog, and the host still checks every hash.
-async function simulateApproval(page: Page, request: APIRequestContext, testInfo: TestInfo) {
-  const { buildJourney } = await import('../games/official/scripts/build-journeys.mjs');
-  const { journeyGames } = await import('../games/official/src/config/journey-games.mjs');
-  const game = journeyGames.find((item: { id: string }) => item.id === id)!;
-  const directory = await buildJourney(game, testInfo.outputPath('candidate'));
-  const html = readFileSync(join(directory, 'game.html'), 'utf8');
-  const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'));
-  const base = '/extensions/' + game.slug;
-  const registry = await (await request.get('/registry.json')).json();
-  expect(registry.some((entry: { id: string }) => entry.id === id)).toBe(false);
-  registry.push({
-    id,
-    version: manifest.version,
-    trust: 'official',
-    publisher: manifest.publisher,
-    name: manifest.name,
-    description: manifest.description,
-    objective: { 'pt-BR': game.objective },
-    skills: manifest.contributes.skills,
-    secondarySkills: manifest.contributes.secondarySkills,
-    ageGuidance: manifest.contributes.ageGuidance,
-    manifestUrl: base + '/manifest.json',
-    entryUrl: base + '/game.html',
-    integrity: sha(html),
-    manifestIntegrity: sha(JSON.stringify(manifest)),
-    tags: manifest.contributes.interests,
-    experience: manifest.experience,
-  });
-  await page.route('**/registry.json', (route) => route.fulfill({ json: registry }));
-  await page.route('**' + base + '/game.html', (route) =>
-    route.fulfill({ contentType: 'text/html', body: html }),
-  );
-  await page.route('**' + base + '/manifest.json', (route) => route.fulfill({ json: manifest }));
-}
-
-const evidence = (page: Page) =>
-  page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('aprincar');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
-      const request = db.transaction('evidence').objectStore('evidence').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    db.close();
-    return rows
-      .filter((row) => row.gameId === 'aprincar.math-workshop')
-      .sort((a, b) => String(a.occurredAt).localeCompare(String(b.occurredAt)))
-      .map(({ skillId, result, attempts, independent, assistance, metadata }) => ({
-        skillId,
-        result,
-        attempts,
-        independent,
-        assistance,
-        metadata,
-      }));
-  });
+const evidence = (page: Page) => journeyEvidence(page, id);
 
 test('without an approval the workshop is absent from discovery and from a direct link', async ({ page }) => {
   await completeOnboarding(page, 'Nove', 9);
@@ -85,7 +20,7 @@ test('without an approval the workshop is absent from discovery and from a direc
 
 for (const age of [7, 11]) {
   test(`an approved workshop stays closed at age ${age}`, async ({ page, request }, testInfo) => {
-    await simulateApproval(page, request, testInfo);
+    await simulateApproval(id, page, request, testInfo);
     await completeOnboarding(page, 'Perfil', age);
     await page.goto('/discover');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -99,7 +34,7 @@ test('a child corrects the path, solves it by keyboard and records each decision
   page,
   request,
 }, testInfo) => {
-  await simulateApproval(page, request, testInfo);
+  await simulateApproval(id, page, request, testInfo);
   await completeOnboarding(page, 'Nove', 9);
   const { frame } = await openGame(page, id, title);
 
@@ -151,7 +86,7 @@ test('solved situations are remembered after leaving, only for that profile', as
   request,
 }, testInfo) => {
   test.setTimeout(120_000);
-  await simulateApproval(page, request, testInfo);
+  await simulateApproval(id, page, request, testInfo);
   await completeOnboarding(page, 'Nove', 9);
   const solve = async (frame: Frame) => {
     await frame.getByRole('button', { name: 'Mudas na feira de ciências' }).click();
@@ -161,23 +96,7 @@ test('solved situations are remembered after leaving, only for that profile', as
     await frame.getByRole('button', { name: 'Conferir' }).click();
     await expect(frame.getByRole('heading', { name: 'Compare os caminhos' })).toBeVisible();
   };
-  const stored = () =>
-    page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const open = indexedDB.open('aprincar');
-        open.onsuccess = () => resolve(open.result);
-        open.onerror = () => reject(open.error);
-      });
-      const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
-        const all = db.transaction('gameState').objectStore('gameState').getAll();
-        all.onsuccess = () => resolve(all.result);
-        all.onerror = () => reject(all.error);
-      });
-      db.close();
-      return rows
-        .filter((row) => row.extensionId === 'aprincar.math-workshop')
-        .map(({ key, value }) => ({ key, value }));
-    });
+  const stored = () => journeyProgress(page, id);
   const saved = [{ key: 'workshop-progress:v1', value: { version: 1, solved: ['mudas-1'] } }];
 
   const first = await openGame(page, id, title);
@@ -227,7 +146,7 @@ test('a prepared workshop opens and records practice offline', async ({
   request,
   context,
 }, testInfo) => {
-  await simulateApproval(page, request, testInfo);
+  await simulateApproval(id, page, request, testInfo);
   await completeOnboarding(page, 'Dez', 10);
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   const card = page.locator(`[data-game-id="${id}"]`);
@@ -276,7 +195,7 @@ for (const [width, height] of [
     page,
     request,
   }, testInfo) => {
-    await simulateApproval(page, request, testInfo);
+    await simulateApproval(id, page, request, testInfo);
     await completeOnboarding(page, 'Nove', 9);
     await page.setViewportSize({ width, height });
     const { frame } = await openGame(page, id, title);

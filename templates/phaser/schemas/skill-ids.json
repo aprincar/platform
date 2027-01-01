@@ -56,5 +56,11 @@
   "math.fractions.number-line",
   "math.decimals.measurement",
   "math.percentages.benchmark",
-  "math.equality.missing-value"
+  "math.equality.missing-value",
+  "math.percentages.of-quantity",
+  "math.proportion.unit-rate",
+  "math.algebra.linear-equation",
+  "math.fractions.decimal-measure",
+  "computing.loops.trace",
+  "math.geometry.shared-edges"
 ]

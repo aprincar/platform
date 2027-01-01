@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { activities, themes } from '../src/journeys/math-workshop-content.mjs';
-import { createWorkshopEvidence } from '../src/journeys/math-workshop-evidence.mjs';
-import { createWorkshopProgress } from '../src/journeys/math-workshop-progress.mjs';
+import { createWorkshopEvidence } from '../src/journeys/workshop-evidence.mjs';
+import { createWorkshopProgress } from '../src/journeys/workshop-progress.mjs';
 import { journeyGames } from '../src/config/journey-games.mjs';
 import { casos } from '../../../docs/product/drafts/oficina-matematica/gabaritos.fixture.mjs';
 
@@ -117,7 +117,7 @@ test('a host without receipts gets no evidence', async () => {
 });
 
 test('the runtime works inside the host sandbox, which blocks form submission', () => {
-  const source = fs.readFileSync(new URL('../src/journeys/math-workshop.js', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../src/journeys/workshop.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /onsubmit|'submit'|'form'/);
 });
 

@@ -3,7 +3,30 @@
   "status": "pending-review",
   "source": "https://basenacionalcomum.mec.gov.br/images/BNCC_20dez_site.pdf",
   "sourceVersion": "2018",
-  "scope": "Relações candidatas das jornadas ainda não liberadas, copiadas da etapa correspondente do Plano Diretor. Aguardam revisão independente e não aparecem no catálogo nem no mapeamento publicado.",
+  "scope": "Relações candidatas das jornadas ainda não liberadas. Partem da etapa correspondente do Plano Diretor; quando outro código da mesma fonte descreve melhor a tarefa, a nota informa. Aguardam revisão independente e não aparecem no catálogo nem no mapeamento publicado.",
+  "pageConvention": "Número de página do arquivo PDF, não número impresso. Revisão da associação depende do contexto integral e de profissional.",
+  "sourcePages": {
+    "EF03MA06": 287,
+    "EF03MA07": 287,
+    "EF03MA08": 287,
+    "EF03MA10": 287,
+    "EF04MA06": 291,
+    "EF04MA08": 291,
+    "EF04MA09": 291,
+    "EF05MA02": 295,
+    "EF05MA06": 295,
+    "EF05MA11": 295,
+    "EF06MA04": 301,
+    "EF06MA08": 301,
+    "EF06MA13": 301,
+    "EF07MA02": 307,
+    "EF07MA17": 307,
+    "EF07MA18": 307,
+    "EF08MA06": 313,
+    "EF08MA12": 313,
+    "EF08MA13": 313,
+    "EF09MA05": 317
+  },
   "journeys": [
     {
       "game": "aprincar.math-workshop",
@@ -72,6 +95,57 @@
             "EF05MA11"
           ],
           "note": "Apresenta uma igualdade com um valor desconhecido. Não avalia linguagem algébrica."
+        }
+      ]
+    },
+    {
+      "game": "aprincar.math-lab",
+      "planStep": 43,
+      "skills": [
+        {
+          "id": "math.percentages.of-quantity",
+          "references": [
+            "EF06MA13",
+            "EF07MA02",
+            "EF09MA05"
+          ],
+          "note": "Calcula 15%, 25%, 35% e 45% de totais inteiros. EF06MA13 não está na etapa 43 e parece o vínculo mais próximo. Não há acréscimos, descontos nem percentuais sucessivos."
+        },
+        {
+          "id": "math.proportion.unit-rate",
+          "references": [
+            "EF07MA17",
+            "EF08MA12",
+            "EF08MA13"
+          ],
+          "note": "Usa somente proporcionalidade direta com números inteiros. EF07MA17 e EF08MA13 não estão na etapa 43. Não pede sentença algébrica, gráfico nem variação inversa."
+        },
+        {
+          "id": "math.algebra.linear-equation",
+          "references": [
+            "EF07MA18",
+            "EF08MA06"
+          ],
+          "note": "Resolve igualdades na forma ax + b = c com solução inteira. EF07MA18 não está na etapa 43 e parece o vínculo mais próximo. A elaboração de problemas fica na conversa sem nota."
+        },
+        {
+          "id": "math.fractions.decimal-measure",
+          "references": [
+            "EF06MA08"
+          ],
+          "note": "Passa de fração e decimal de metro para centímetros. A reta é desenhada no papel e não é verificada."
+        },
+        {
+          "id": "computing.loops.trace",
+          "references": [
+            "EF06MA04"
+          ],
+          "note": "Acompanha um algoritmo pronto com repetição. Não constrói algoritmo nem fluxograma, que o código pede."
+        },
+        {
+          "id": "math.geometry.shared-edges",
+          "references": [],
+          "note": "Nenhum código da etapa 43 descreve esta contagem. EF07MA19 e EF07MA25 tratam de plano cartesiano e de triângulos, que a atividade não usa."
         }
       ]
     }

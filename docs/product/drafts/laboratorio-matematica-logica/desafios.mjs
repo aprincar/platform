@@ -104,6 +104,61 @@ export const estrategiasExtras = {
   ],
 };
 
+/** As duas estratégias de cada tema, com o texto de cada passo. */
+export const estrategias = {
+  percentual: [
+    [
+      'centésimo',
+      'Usar 1%',
+      { umPorCento: 'Quanto vale 1% do total?', parte: 'Quanto vale a porcentagem reservada?' },
+    ],
+    [
+      'decomposição',
+      'Combinar 10% e 5%',
+      {
+        dezPorCento: 'Quanto vale 10% do total?',
+        cincoPorCento: 'Quanto vale 5% do total?',
+        parte: 'Quanto vale a porcentagem reservada?',
+      },
+    ],
+  ],
+  proporcao: [
+    [
+      'valor-unitário',
+      'Encontrar a quantidade por módulo',
+      { porModulo: 'Quantas peças há em um módulo?', total: 'Quantas peças há no novo conjunto?' },
+    ],
+    [
+      'produto-cruzado',
+      'Usar produto e divisão',
+      {
+        produto: 'Qual é o produto das peças iniciais pelo novo número de módulos?',
+        divisor: 'Por qual número de módulos você divide?',
+        total: 'Qual é o resultado dessa divisão?',
+      },
+    ],
+  ],
+  algebra: [
+    [
+      'operações-inversas',
+      'Desfazer as operações',
+      {
+        subtracao: 'Qual é o resultado após retirar o termo adicionado?',
+        valorX: 'Qual valor de x você encontrou?',
+      },
+    ],
+    [
+      'substituição',
+      'Substituir e conferir',
+      {
+        valorX: 'Qual valor de x você quer conferir?',
+        ladoEsquerdo: 'Quanto vale o lado esquerdo ao substituir x?',
+      },
+    ],
+  ],
+  ...estrategiasExtras,
+};
+
 export const variantes = Object.freeze(
   conjuntos.flatMap((base) =>
     [0, 1, 2].flatMap((indice) => {

@@ -13,6 +13,7 @@ test('every official game has a short plain-language instruction', () => {
     'aprincar.syllable-listening',
     'aprincar.word-builder',
     'aprincar.math-workshop',
+    'aprincar.math-lab',
   ]);
   assert.deepEqual(Object.keys(GAME_INSTRUCTIONS).sort(), [...expected].sort());
   for (const instruction of Object.values(GAME_INSTRUCTIONS)) {

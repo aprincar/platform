@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { verifyCloudflarePackage } from '../../scripts/verify-cloudflare-package.mjs';
 import { drafts, renderPreview } from './previews.mjs';
-import { bands, reviewMatrix } from './matrix.mjs';
+import { bands, reviewMatrix, withJourneys } from './matrix.mjs';
 import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
 import { journeyGames } from '../../games/official/src/config/journey-games.mjs';
 import { buildJourney } from '../../games/official/scripts/build-journeys.mjs';
@@ -19,7 +19,8 @@ const bundle = join(candidate, 'dist/cloudflare');
 const registry = verifyCloudflarePackage(bundle, sha);
 const curriculum = 'content/curriculum-bncc/draft-official-review.json';
 const draft = JSON.parse(readFileSync(curriculum, 'utf8'));
-const rows = reviewMatrix(registry, draft);
+const journeyDraft = JSON.parse(readFileSync('content/curriculum-bncc/draft-journey-review.json', 'utf8'));
+const rows = reviewMatrix(registry, withJourneys(draft, journeyDraft));
 git(
   'diff',
   '--exit-code',
@@ -58,7 +59,9 @@ const dossier = {
   sourceVersion: draft.sourceVersion,
   pageConvention: draft.pageConvention,
   rows,
-  internalOnly: literacyGames.map((g) => ({ slug: g.slug, objective: g.objective, ...forms })),
+  internalOnly: [...literacyGames, ...journeyGames]
+    .filter((g) => !registry.some((entry) => entry.id === g.id))
+    .map((g) => ({ slug: g.slug, objective: g.objective, ...forms })),
   previews: drafts.map((id) => ({ file: id + '.html', ...forms })),
   journeys: bands.map((b) => ({ band: b.join('–'), ...forms })),
   decisions: [

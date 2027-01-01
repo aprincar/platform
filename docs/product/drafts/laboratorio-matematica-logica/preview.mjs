@@ -1,70 +1,12 @@
-import { avaliar, situacoes, variantes, titulos, estrategiasExtras, desenharMalha } from './desafios.mjs';
+import { avaliar, situacoes, variantes, titulos, estrategias, desenharMalha } from './desafios.mjs';
 
 const variant = document.querySelector('#variant');
-const strategies = {
-  ...Object.fromEntries(
-    Object.entries(estrategiasExtras).map(([tipo, methods]) => [
-      tipo,
-      methods.map(([id, label, fields]) => ({ id, label, fields: Object.entries(fields) })),
-    ]),
-  ),
-  percentual: [
-    {
-      id: 'centésimo',
-      label: 'Usar 1%',
-      fields: [
-        ['umPorCento', 'Quanto vale 1% do total?'],
-        ['parte', 'Quanto vale a porcentagem reservada?'],
-      ],
-    },
-    {
-      id: 'decomposição',
-      label: 'Combinar 10% e 5%',
-      fields: [
-        ['dezPorCento', 'Quanto vale 10% do total?'],
-        ['cincoPorCento', 'Quanto vale 5% do total?'],
-        ['parte', 'Quanto vale a porcentagem reservada?'],
-      ],
-    },
-  ],
-  proporcao: [
-    {
-      id: 'valor-unitário',
-      label: 'Encontrar a quantidade por módulo',
-      fields: [
-        ['porModulo', 'Quantas peças há em um módulo?'],
-        ['total', 'Quantas peças há no novo conjunto?'],
-      ],
-    },
-    {
-      id: 'produto-cruzado',
-      label: 'Usar produto e divisão',
-      fields: [
-        ['produto', 'Qual é o produto das peças iniciais pelo novo número de módulos?'],
-        ['divisor', 'Por qual número de módulos você divide?'],
-        ['total', 'Qual é o resultado dessa divisão?'],
-      ],
-    },
-  ],
-  algebra: [
-    {
-      id: 'operações-inversas',
-      label: 'Desfazer as operações',
-      fields: [
-        ['subtracao', 'Qual é o resultado após retirar o termo adicionado?'],
-        ['valorX', 'Qual valor de x você encontrou?'],
-      ],
-    },
-    {
-      id: 'substituição',
-      label: 'Substituir e conferir',
-      fields: [
-        ['valorX', 'Qual valor de x você quer conferir?'],
-        ['ladoEsquerdo', 'Quanto vale o lado esquerdo ao substituir x?'],
-      ],
-    },
-  ],
-};
+const strategies = Object.fromEntries(
+  Object.entries(estrategias).map(([tipo, methods]) => [
+    tipo,
+    methods.map(([id, label, fields]) => ({ id, label, fields: Object.entries(fields) })),
+  ]),
+);
 const select = document.querySelector('#situation');
 const form = document.querySelector('#challenge-form');
 const list = document.querySelector('#strategies');

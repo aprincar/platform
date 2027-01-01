@@ -24,8 +24,11 @@ export async function buildJourney(game, directory = journeyCandidates) {
   const code = fs.readFileSync(path.join(root, 'src/runtime/sdk-bridge.js'), 'utf8') + '\n' + output[0].code;
   if (/<\/script/i.test(code)) throw new Error(game.slug + ': unsafe script terminator');
   const template = fs.readFileSync(path.join(root, game.template), 'utf8');
-  const html = template.replace('/*__APRINCAR_JOURNEY_BUNDLE__*/', () => code);
-  if (html === template) throw new Error(game.slug + ': bundle marker is missing');
+  let html = template;
+  for (const [marker, value] of [['__APRINCAR_JOURNEY_TITLE__', game.name], ['/*__APRINCAR_JOURNEY_BUNDLE__*/', code]]) {
+    if (html.split(marker).length !== 2) throw new Error(game.slug + ': expected one ' + marker);
+    html = html.replace(marker, () => value);
+  }
   const manifest = {
     manifestVersion: 1, id: game.id, kind: 'game', version: game.version, publisher: 'aprincar',
     name: { 'pt-BR': game.name }, description: { 'pt-BR': game.description },

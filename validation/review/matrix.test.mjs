@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { reviewMatrix } from './matrix.mjs';
+import { journeyGames } from '../../games/official/src/config/journey-games.mjs';
+import { reviewMatrix, withJourneys } from './matrix.mjs';
 const read = (name) => JSON.parse(readFileSync(name, 'utf8'));
 const draft = read('content/curriculum-bncc/draft-official-review.json');
 const registry = read('games/official/dist/registry.json');
@@ -46,4 +47,24 @@ test('missing page, skill, transfer or invalid scope cannot be silently omitted'
   assert.throws(() => reviewMatrix([{ ...registry[0], id: 'new' }], draft), /transfer/);
   assert.throws(() => reviewMatrix([{ ...registry[0], ageGuidance: { min: 2, max: 15 } }], draft), /age/);
   assert.throws(() => reviewMatrix(registry, { ...draft, status: 'approved' }), /pending/);
+});
+test('an approved journey already has every row that its reviewers need', () => {
+  const journeys = read('content/curriculum-bncc/draft-journey-review.json');
+  const entries = journeyGames.map((game) => ({
+    id: game.id,
+    version: game.version,
+    integrity: 'x',
+    name: { 'pt-BR': game.name },
+    objective: { 'pt-BR': game.objective },
+    ageGuidance: { min: game.ages[0], max: game.ages[1] },
+    skills: [game.skillId],
+    secondarySkills: game.secondarySkills,
+  }));
+  const rows = reviewMatrix([...registry, ...entries], withJourneys(draft, journeys));
+  for (const game of journeyGames) {
+    const own = rows.filter((row) => row.game === game.id);
+    assert.equal(new Set(own.map((row) => row.skill)).size, 1 + game.secondarySkills.length);
+    assert.ok(own.every((row) => row.status === 'pending' && row.reviewer === null));
+  }
+  assert.deepEqual(reviewMatrix(registry, withJourneys(draft, journeys)), reviewMatrix(registry, draft));
 });

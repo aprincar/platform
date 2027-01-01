@@ -15,6 +15,8 @@ const transfer = {
     'Separe um conjunto de frutas de brinquedo. Mostre o que mudou depois de juntar ou retirar.',
   'guided-painting': 'Crie uma legenda com formas e cores e use-a para pintar um desenho novo.',
   'letter-hunt': 'Procure outra impressão da letra em uma embalagem limpa, entre números e sinais.',
+  'math-lab': 'Crie no papel um problema parecido. Resolva por dois métodos e compare os passos.',
+  'math-workshop': 'Mude um número da situação no papel. Mostre dois caminhos para o novo resultado.',
   'memory-animals': 'Forme pares com cartões grandes e indique a semelhança entre as figuras.',
   'paint-free': 'Experimente outra textura no papel e convide a comentar uma escolha sem dar nota.',
   'pattern-play': 'Crie uma sequência de palmas e gestos. Mostre qual trecho se repete e mude o início.',
@@ -23,6 +25,15 @@ const transfer = {
   'space-shapes-3d': 'Gire uma caixa de papel e antecipe a face que ficará escondida.',
   'write-a': 'Compare dois exemplos de A no papel. Mostre onde as linhas se encontram.',
 };
+// Journeys enter the catalog one by one, so their notes are kept in another file.
+export function withJourneys(draft, journeys) {
+  assert.equal(journeys.status, 'pending-review');
+  return {
+    ...draft,
+    sourcePages: { ...draft.sourcePages, ...journeys.sourcePages },
+    skills: [...draft.skills, ...journeys.journeys.flatMap((journey) => journey.skills)],
+  };
+}
 export function reviewMatrix(registry, draft) {
   assert.equal(draft.status, 'pending-review');
   const skills = new Map(draft.skills.map((s) => [s.id, s]));

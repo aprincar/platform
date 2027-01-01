@@ -178,6 +178,16 @@ const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
       ]),
     },
   ],
+  [
+    'aprincar.math-lab',
+    {
+      target: new Set(
+        ['orcamento', 'proporcao', 'igualdade', 'fita', 'programa', 'malha'].flatMap((group) =>
+          [6, 7, 8, 9].flatMap((year) => ['', '-v2', '-v3'].map((set) => group + '-' + year + set)),
+        ),
+      ),
+    },
+  ],
   ['aprincar.cursive-letters', { traceKey: new Set(['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']) }],
 ]);
 
