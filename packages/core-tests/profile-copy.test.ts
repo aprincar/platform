@@ -65,6 +65,7 @@ test('copies made by older versions keep every child and every record', () => {
 test('the two files exported by the first beta still restore the children', () => {
   const { schemaVersion, exportedAt, missionHistory, dailyLimits, rewards, gameState, sessions, ...base } =
     copy();
+  base.profiles[0].dailyGoalMinutes = 20;
   base.evidence = [
     { id: 'e1', profileId: 'p1', gameId: 'aprincar.a', skillId: 'logic.a', occurredAt: at },
     { id: 'e2', profileId: 'removed', gameId: 'aprincar.a', skillId: 'logic.a', occurredAt: at },
@@ -79,7 +80,8 @@ test('the two files exported by the first beta still restore the children', () =
       rows.evidence.map((row) => row.id),
       ['e1'],
     );
-    assert.equal(limits.size, 0);
+    // That file has no limits, so the time the adult had chosen applies.
+    assert.equal(limits.get('p1'), 20);
   }
 });
 
@@ -88,6 +90,7 @@ test('a damaged, foreign or altered copy is refused as a whole', () => {
     (data) => (data.schemaVersion = 2),
     (data) => (data.profiles = []),
     (data) => data.profiles.push(data.profiles[0]),
+    (data) => data.sessions.push(data.sessions[0]),
     (data) => (data.profiles[0].id = 'p1:aprincar.a'),
     (data) => (data.profiles[0].name = 7),
     (data) => (data.evidence = [{ id: 'e1', profileId: 'p1' }]),

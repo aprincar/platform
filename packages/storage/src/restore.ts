@@ -144,6 +144,8 @@ export function readProfileCopy(data: unknown) {
       if (name === 'missionHistory') row.id = `${row.profileId}:${row.missionId}`;
       return row;
     });
+    const keys = new Set(rows[name].map((row) => String(row.id ?? `${row.profileId}:${row.skillId}`)));
+    if (keys.size !== rows[name].length) throw new InvalidProfileCopyError('Repeated record: ' + name);
   }
 
   const dailyLimits = firstBeta ? [] : copy.dailyLimits;
@@ -156,5 +158,12 @@ export function readProfileCopy(data: unknown) {
     });
     limits.set(String(row.key).replace(/^dailyLimit:/, ''), Math.min(300, Math.round(Number(row.value))));
   }
+  // The first beta did not export limits, only the time the adult had chosen.
+  // Without a limit, the child would play with no end.
+  if (firstBeta)
+    for (const row of profiles) {
+      const minutes = Math.min(300, Math.round(Number(row.dailyGoalMinutes ?? 30)));
+      if (minutes > 0) limits.set(row.id as string, minutes);
+    }
   return { profiles, rows, limits };
 }
