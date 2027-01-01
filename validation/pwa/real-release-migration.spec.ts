@@ -135,7 +135,8 @@ test('real A→B→A releases preserve progress and do not resurrect a removed d
     });
     active = index;
     await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      if (!registration) throw new Error('service worker registration unavailable at root scope');
       await registration.update();
     });
     await expect
@@ -238,7 +239,8 @@ test('real A→B→A releases preserve progress and do not resurrect a removed d
     });
     await switchTo(1);
     await page.reload(); // The registry uses stale-while-revalidate; load after revalidation.
-    await page.getByRole('link', { name: 'Jogos', exact: true }).click();
+    await expect(page).toHaveURL(origin + '/discover');
+    await expect(page.getByRole('heading', { name: 'Jogos educativos' })).toBeVisible();
     const countCard = page.locator(`[data-game-id="${a.id}"]`);
     await expect(countCard.getByText('Offline pronto')).toBeVisible({ timeout: 30000 });
     await expect

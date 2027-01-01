@@ -53,6 +53,7 @@ if (process.argv[2]) {
     ['preview-exit', 'sha', 'restore-preview'],
     ['e2e-exit', 'e2e-sha', 'e2e-app e2e-hub'],
     ['reward-exit', 'reward-sha', 'rewards'],
+    ['privacy-exit', 'sha', 'privacy'],
   ]) {
     const records = existsSync(join(root, receipt)) ? read(receipt) : '';
     for (const name of names.split(' ')) {

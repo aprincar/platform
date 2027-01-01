@@ -24,6 +24,12 @@ const total = Number(count);
 assert(Number.isInteger(total) && total > 0 && total <= 128 && ['1', '2'].includes(jobs));
 const { appPort, hubPort } = resolvePorts(portArgs, process.env);
 const polling = resolvePolling(process.env);
+// Specs that open the Hub directly read the same pair as the servers.
+const env = {
+  ...process.env,
+  APRINCAR_E2E_APP_PORT: String(appPort),
+  APRINCAR_E2E_HUB_PORT: String(hubPort),
+};
 const root = resolve(destination);
 const repoRoot = process.cwd();
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -95,7 +101,7 @@ for (let i = 1; i <= total; i++) {
     let processResult;
     try {
       processResult = spawnSync(process.execPath, args, {
-        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: result },
+        env: { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: result },
         stdio: ['ignore', fd, fd],
       });
     } finally {

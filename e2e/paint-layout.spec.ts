@@ -88,6 +88,13 @@ for (const viewport of [
       frame,
       controls.find((item) => item.value === 'Galeria')!,
     );
+    await expect
+      .poll(async () =>
+        (await getGameState(frame)).targets.some(
+          (item) => item.kind === 'action' && item.value === 'Anterior',
+        ),
+      )
+      .toBe(true);
     const gallery = await getGameState(frame);
     const actions = gallery.targets.filter((item) => item.kind === 'action');
     for (const label of ['Anterior', 'Próximo', 'Excluir', 'Voltar']) {

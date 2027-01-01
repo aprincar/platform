@@ -2,6 +2,46 @@
 
 **NO-GO técnico e de produção.** A fila normativa está em [APRINCAR_EXECUTION_STATUS.md](APRINCAR_EXECUTION_STATUS.md). Os resultados são cumulativos por revisão, sem transferência automática de aprovação para código posterior. O [plano diretor](APRINCAR_PLANO_DIRETOR_2_A_14.md) mantém os critérios de aceite.
 
+## Atualização — 28/12/2026, pacote nativo e rollback no candidato `2a9b997`
+
+O build Cloudflare local validou 14 jogos/126 ativos; seis testes Node de Worker/pacote e seis E2E de headers/rotas/offline/atualização passaram. O ZIP local verificou com `unzip -t` e SHA-256 `eac3284baba9b70eada04cb177784512806dc889268f3486575221761ba29ae2`. Sem `--apply`, deploy ou publicação. O ensaio de rollback usando baseline CI `d109e0d` passou em Chromium e WebKit, inclusive quota simulada e ciclo offline. Recibos: `/projetos/kiver/aprincar-audit/integral/2a9b997/`.
+
+A etapa 47 segue IN_PROGRESS por depender das etapas 07 e 46. O ledger mantém 56 etapas, primeira aberta 02 e **NO-GO** técnico/de produção; gates humanos seguem pendentes.
+
+## Atualização — 28/12/2026, etapa 47 no candidato `7ab75e3`
+
+O ensaio de migração real A→B→A passou 1/1 no Chromium e 1/1 no WebKit, com as builds locais A 1.1.18 e B 1.1.55-prewriting.1, preservando progresso, evidências e recompensas nas duas abas sem restaurar download removido. A spec agora busca o registro do service worker pelo escopo antes de solicitar atualização, contornando a promessa `ready` pendente no WebKit. Os recibos com SHA estão em `/projetos/kiver/aprincar-audit/integral/7ab75e3/`.
+
+Esse ensaio não valida os headers do Cloudflare Worker nem a instalação física; a etapa 47 continua IN_PROGRESS. O ledger mantém 56 etapas, primeira aberta 02 e **NO-GO**. Nenhum deploy, merge remoto ou aprovação foi realizado.
+
+## Retomada — 28/12/2026, candidato integrado `9e7231d`
+
+O candidato `9e7231dc2b078808d08b8e7ca9b5543039a4346c`, em `local/homologacao-a81f`, inclui a ponta local concorrente `develop` (`1f17a71`) como ancestral. A ponta remota `origin/develop` observada permanece `d109e0d`. A integração não alterou código de produto desde `6a61bcb`; atualizou testes, ferramentas e registros.
+
+E2E App/Hub: 540/540 em 16/16 shards, exit 0, sem skips e retries desativados. `npm run check`, `npm run check:content`, Prettier, npm audit, migração PWA A2→B3, build Cloudflare e verificadores locais do pacote passaram com exit 0. O inventário e os logs do novo candidato estão em `/projetos/kiver/aprincar-audit/integral/9e7231d`. Nenhum deploy ocorreu.
+
+O ledger confirma 56 etapas e primeira etapa aberta 02, porém mantém **NO-GO técnico e de produção**. Não há CI remoto para este SHA. Parecer jurídico, revisão pedagógica/BNCC, aprovação de voz/licenças, dispositivos e leitores de tela reais, piloto consentido e decisão humana de GO seguem pendentes; nenhum desses aceites foi inferido.
+
+## Retomada — 28/12/2026, candidato local `e1ecc1b`
+
+No SHA `e1ecc1b5aeedf94b65f39aa2f9b16f066db81092`, escala passou 3/3 no Chromium e 3/3 no WebKit, com 3 perfis × 10.000 eventos, equivalência dos agregados e p95 de gravação 13,4/41 ms. `npm run build` e performance passaram; 20 ciclos do jogo Memória ficaram em p95 844,2 ms de abertura, máximo 55,1 ms de feedback e p95 16,7 ms de quadro, sem aumento de documentos, frames, ouvintes ou nós. Os p75 de vitals em Chromium ficaram abaixo das metas em celular, tablet e desktop emulados. Capturas e relatórios estão em `/projetos/kiver/aprincar-audit/integral/e1ecc1b/`.
+
+Esses resultados fecham apenas os ensaios locais cobertos: não medem todos os jogos nem aparelho mínimo, bateria, temperatura, leitor de tela ou uso real. O ledger permanece com primeira etapa aberta 02 e **NO-GO técnico e de produção**. Continuam pendentes CI remoto no SHA, homologações externas de privacidade e pedagogia/BNCC, revisão de voz/licenças, aparelhos e leitores físicos, piloto consentido e decisão humana. Nenhum deploy ocorreu.
+
+## Retomada — 28/12/2026, candidato local `7d5ad80`
+
+No SHA `7d5ad80e8222f29bb7e4886386012080ebfae959`, foram confirmados core 224/224, typecheck, lint, formato, build, conteúdo dos 14 jogos/templates, audit, snapshot, pacote Cloudflare, performance/vitals, escala e reinício offline. A escala passou em Chromium/WebKit com três perfis de 10.000 eventos; os quatro reinícios offline cobriram Chrome e WebKit, idades sintéticas de 5 e 6 anos. Vitals de viewport emulados e ciclos do jogo Memória passaram nos limites definidos. Logs e capturas estão em `/projetos/kiver/aprincar-audit/integral/7d5ad80/`; a reconciliação atual do GitHub e o resultado do ledger ficam em `7d5ad80-candidate-status.json`.
+
+A revisão do teste vitals foi necessária porque o Chromium omitiu ocasionalmente o entry `first-input` num iframe móvel, embora registrasse eventos reais; o teste agora aceita uma dessas fontes observadas sem baixar os limites. Cinco repetições móveis e a bateria integral passaram. A suíte App/Hub de 540 casos segue comprovada para `9e7231d`; não foi repetida nem retipada para o SHA atual. O candidato mantém **NO-GO técnico e de produção**, com etapa aberta 02, pendência de CI exato, aparelhos e leitores físicos, análise jurídica, revisão pedagógica/BNCC, voz/licenças, piloto consentido e decisão humana. Nenhum deploy foi executado.
+
+## Retomada — 28/12/2026, candidato local `2a59011`
+
+No checkout `/projetos/kiver/aprincar-integral-a81`, branch `local/homologacao-a81f`, SHA `2a59011d3b4513174e092409456ab7ef727dd741`, a suíte controlada fechou 540/540 em 16 shards (retries desativados), sem skips e sem casos ausentes. O shard de pintura que falhou na primeira passagem passou integralmente na repetição; o cenário isolado também passou 1/1. Os recibos e logs estão em `/projetos/kiver/aprincar-audit/integral/2a59011/suite-jobs2`.
+
+No mesmo SHA, `npm run check`, `npm run check:content`, Prettier, npm audit, SBOM, boundaries, release-version, snapshot, build Cloudflare e testes dos verificadores de pacote locais terminaram com saída 0. A migração A→B→A usou as builds A2 e B3 e passou 1/1. Uma tentativa com B apontou para `/app/assets` e falhou em 404; foi substituída pela repetição válida com a build raiz B3. Nenhum deploy foi feito.
+
+As capturas e matrizes Chromium/WebKit documentadas para `6a61bcb` cobrem a mesma árvore de produto; `2a59011` altera somente o teste de migração PWA. Elas não certificam hardware físico nem leitores de tela. A suíte local verde não fecha o plano: permanecem NO-GO técnico e de produção, ausência de CI remoto para o candidato, parecer jurídico, revisão pedagógica independente/BNCC, aprovação de voz e licenças, dispositivos reais, piloto consentido e decisão humana final. Ver o ledger para a lista completa de bloqueios por etapa.
+
 ## Proveniência em 27/12/2026, 04h51 de Cuiabá
 
 - Ubuntu 26.04.1 LTS, zsh, Git 2.53.0, Node 22.17.0, npm 10.9.2, Playwright 1.65.1. Lockfile SHA-256 `c5053c9c0245257c71dbf8bdc79a4794822dfa9def53d6e35457b610322a0480`.
