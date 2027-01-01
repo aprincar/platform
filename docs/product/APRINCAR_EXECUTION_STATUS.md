@@ -2,6 +2,16 @@
 
 Base inicial: `d109e0d344933cac2ca29eb08d1f1ec79e765f04` em `develop`. Os critérios e dependências estão no plano diretor. As referências apontam para trabalho realizado ou preparação do aceite. Só um resultado com SHA, escopo e saída registrados vale como prova. As dependências indicam a ordem para fechar cada etapa. O trabalho independente pode prosseguir.
 
+## Checkpoint de continuidade — 01/01/2027, consolidação das pastas irmãs
+
+Na branch `local/consolidacao-2027-01`, criada a partir de `develop@b8524b4`, reuni o trabalho que ainda estava fora de `develop`. **O resultado geral continua NO-GO.**
+
+- **Escopo confirmado pelo usuário em 01/01/2027:** a primeira entrega é a 2–14 completa, com as cinco jornadas integradas e aprovadas. Push em `origin/develop` autorizado após validação local. `main` e deploy seguem fora.
+- **Trazido das pastas irmãs:** merge de `local/homologacao-a81f` (testes e registros); ações por teclado em Letras de Forma e Cursiva (`bb9e03c`, `0e94998`); orientação ao adulto dentro das atividades 2–3 (`57490dc`). Os jogos passam ao candidato `1.1.56-actions.1`.
+- **Evidências antigas:** os caminhos `/projetos/kiver/aprincar-audit/...` citados nos checkpoints anteriores agora estão em `/projetos/backups/aprincar-audit-essencial-2026-12-31.zip` (SHA-256 `e85dd4d97eac3766a307fb6be0eeeee67fcd4d35f811fad14c454083080e26b9`). O arquivo guarda logs, recibos, 142 MP3 e 56 WAV; não guarda capturas nem ZIPs de candidatos.
+- **Suítes E2E de `fe20c3b` e `01e18f5`:** nenhum caso chegou a executar, por porta 4173 ocupada e `EMFILE`. São falhas de ambiente e não valem como aprovação nem como reprovação do produto.
+- **CI de `fe20c3b`:** `verify` foi cancelado aos 45 minutos durante os E2E em série; `canonical-games` falhou em `check:content`, com log acessível só por login. A CI agora divide os E2E em oito partes, sem retirar casos, e publica o erro como anotação.
+
 ## Checkpoint de continuidade — 28/12/2026, candidato local `366318c`
 
 No SHA `366318c1b29414ffe58f257d971dc079f5a1796b`, branch `local/homologacao-a81f`, árvore limpa, revalidei os recibos locais do Worker/pacote Cloudflare, dry-run, seis E2E Cloudflare, rollback A→B→A em Chromium e WebKit e os quatro cenários de controles de dados/quota em ambos os motores. Os sete comandos concluíram com saída 0; o pacote ZIP passou `unzip -t` e seu SHA-256 é `ae45c255b3e7dde9862fdf26d71e84755b58021c20d5ed170b7990d42ffa5eac`. O recibo de saída está em `/projetos/kiver/aprincar-audit/integral/366318c/exit`; `privacy-exit` separa a bateria de privacidade.
