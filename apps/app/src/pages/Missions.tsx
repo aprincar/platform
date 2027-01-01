@@ -37,7 +37,9 @@ export function Missions() {
     };
   }, [profile?.id, attempt]);
   const missions = missionsForAge(profile?.age);
-  const visible = missions.filter((mission) => filter === 'all' || mission.worldId === filter);
+  // Another child may not have any mission of the theme chosen before.
+  const theme = missions.some(({ worldId }) => worldId === filter) ? filter : 'all';
+  const visible = missions.filter((mission) => theme === 'all' || mission.worldId === theme);
   const guided = useGuidedPlay(profile?.age);
   const toggle = async (id: string, worldId: string) => {
     if (!profile || history?.profileId !== profile.id) return;
@@ -90,8 +92,8 @@ export function Missions() {
         <div className="approved-chip-row">
           <button
             type="button"
-            aria-pressed={filter === 'all'}
-            className={filter === 'all' ? 'active' : ''}
+            aria-pressed={theme === 'all'}
+            className={theme === 'all' ? 'active' : ''}
             onClick={() => setFilter('all')}
           >
             Todas
@@ -100,8 +102,8 @@ export function Missions() {
             <button
               key={family.id}
               type="button"
-              aria-pressed={filter === family.id}
-              className={filter === family.id ? 'active' : ''}
+              aria-pressed={theme === family.id}
+              className={theme === family.id ? 'active' : ''}
               onClick={() => setFilter(family.id)}
             >
               {family.title}
@@ -110,7 +112,7 @@ export function Missions() {
         </div>
       </section>
 
-      {guided && filter === 'all' && (
+      {guided && theme === 'all' && (
         <GuidedPlay
           key={guided.id}
           collection={guided}
@@ -140,7 +142,7 @@ export function Missions() {
             )}
           </div>
         )}
-        {profile?.age !== undefined && profile.age < 4 && (
+        {profile && !(profile.age! >= 4) && (
           <p className="guided-care">
             Aos 2 e 3 anos, um adulto escolhe objetos grandes e seguros e fica por perto o tempo todo.
           </p>

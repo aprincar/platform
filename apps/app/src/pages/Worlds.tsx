@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { isEligibleForProfile } from '@aprincar/learning-engine';
 import { useAppStore } from '../app-store';
-import { CatalogUnavailable } from '../components/CatalogNotices';
+import { CatalogUnavailable, NoGamesForAge } from '../components/CatalogNotices';
 import { GAME_FAMILIES, gamesInFamily } from '../game-families';
 
 export function Worlds() {
@@ -19,12 +19,7 @@ export function Worlds() {
         </div>
       </section>
       {!registry.length && <CatalogUnavailable />}
-      {registry.length > 0 && !families.length && (
-        <p>
-          Os jogos para esta idade estão em preparação.{' '}
-          <Link to="/missions">Explore as missões fora da tela</Link>.
-        </p>
-      )}
+      {registry.length > 0 && !families.length && <NoGamesForAge />}
       <section className="approved-world-grid">
         {families.map((family) => (
           <Link

@@ -96,7 +96,7 @@ export function Onboarding() {
           <AprincarMascot size={310} className="onboarding-mascot" />
           <div className="onboarding-visual-copy">
             <strong>Descobrir é uma grande aventura!</strong>
-            <span>Um espaço seguro para brincar e aprender.</span>
+            <span>Um espaço para brincar e aprender.</span>
           </div>
         </aside>
         <main ref={formRef} className="onboarding-form" data-step={step}>

@@ -44,6 +44,8 @@ export function ParentGate({
   }, []);
   useEffect(() => {
     if (!unlocked) return;
+    // Timers stop while a phone sleeps, so the wall clock is checked on return.
+    const until = Date.now() + UNLOCK_MS;
     const timer = window.setTimeout(() => setUnlocked(false), UNLOCK_MS);
     const subscription = liveQuery(parentPinFingerprint).subscribe({
       next: (value) => {
@@ -56,7 +58,8 @@ export function ParentGate({
     });
     const lock = () => {
       if (document.visibilityState === 'visible') filePicker.open = false;
-      else if (!filePicker.open) setUnlocked(false);
+      if (Date.now() >= until || (document.visibilityState !== 'visible' && !filePicker.open))
+        setUnlocked(false);
     };
     document.addEventListener('visibilitychange', lock);
     return () => {

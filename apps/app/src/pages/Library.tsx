@@ -4,9 +4,9 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { isEligibleForProfile } from '@aprincar/learning-engine';
+import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { EmptyState } from '@aprincar/ui';
-import { CatalogUnavailable } from '../components/CatalogNotices';
+import { CatalogUnavailable, NoGamesForAge } from '../components/CatalogNotices';
 
 export function Library() {
   const { registry, profile, libraryIds, isOfflineReady } = useAppStore();
@@ -43,7 +43,7 @@ export function Library() {
         </Badge>
       </section>
 
-      {hidden > 0 && (
+      {hidden > 0 && hasValidChildAge(profile?.age) && (
         <p>
           {hidden === 1
             ? '1 jogo guardado é para outra idade e não aparece aqui.'
@@ -52,6 +52,8 @@ export function Library() {
       )}
       {!registry.length ? (
         <CatalogUnavailable />
+      ) : !hasValidChildAge(profile?.age) ? (
+        <NoGamesForAge />
       ) : list.length === 0 ? (
         <EmptyState
           title="Sua biblioteca está pronta para crescer"

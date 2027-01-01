@@ -157,7 +157,9 @@ function PlayRuntime() {
       }
 
       const result = await extensionManager.resolve(entry);
-      if (active) setResolved(result);
+      if (!active) return;
+      setResolved(result);
+      if (sessionStorage.getItem(updateTried) === gameId) sessionStorage.removeItem(updateTried);
     })().catch((cause) => {
       console.warn('Game could not be opened', cause);
       if (active) setError(loadErrorMessage(cause, gameId));
@@ -467,7 +469,13 @@ function PlayRuntime() {
                 ? () => {
                     setUpdating(true);
                     sessionStorage.setItem(updateTried, gameId);
-                    void updateAppNow();
+                    // A successful update reloads the page before this.
+                    void updateAppNow().then(() =>
+                      window.setTimeout(() => {
+                        setUpdating(false);
+                        setRetry((value) => value + 1);
+                      }, 11_000),
+                    );
                   }
                 : error === clockMessage
                   ? () => void navigate({ to: '/parent' })

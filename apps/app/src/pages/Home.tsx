@@ -2,7 +2,7 @@ import { loadTrailEvidence } from '../trail-evidence';
 import { offlineCandidates } from '../offline-download';
 import { Button } from '@mantine/core';
 import { useEffect, useState } from 'react';
-import { db } from '@aprincar/storage';
+import { db, localDay } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   recommendNextExperience,
@@ -15,7 +15,7 @@ import { Link } from '@tanstack/react-router';
 import { AprincarMascot } from '@aprincar/ui';
 import { isCachedNow, useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { CatalogUnavailable } from '../components/CatalogNotices';
+import { CatalogUnavailable, NoGamesForAge } from '../components/CatalogNotices';
 import { GAME_FAMILIES, gamesInFamily } from '../game-families';
 import { missionsForAge } from '../worlds';
 
@@ -114,7 +114,7 @@ export function Home() {
   const families = GAME_FAMILIES.filter((family) => gamesInFamily(family.id, fitting).length);
   // One suggestion a day, the same for the whole day.
   const missions = missionsForAge(profile?.age);
-  const mission = missions[Math.floor(Date.now() / 86_400_000) % missions.length]!;
+  const mission = missions[(Date.parse(localDay()) / 86_400_000) % missions.length]!;
   const recommendationReady =
     recommendation?.profile === profile &&
     recommendation?.offline === offline &&
@@ -218,12 +218,17 @@ export function Home() {
         </div>
         {!registry.length && <CatalogUnavailable />}
         {registry.length > 0 && !loadingRecommendation && featured.length === 0 && (
-          <p>
-            {offline && fitting.length
-              ? 'Nenhum jogo preparado para uso offline. '
-              : 'Os jogos para esta idade estão em preparação. '}
-            <Link to="/missions">Explore as missões fora da tela</Link>.
-          </p>
+          <>
+            {offline && fitting.length ? (
+              <p>
+                Nenhum jogo preparado para uso offline.{' '}
+                <Link to="/missions">Explore as missões fora da tela</Link>.
+              </p>
+            ) : (
+              // Without an age, the notice at the top already asks for it.
+              hasValidChildAge(profile?.age) && <NoGamesForAge />
+            )}
+          </>
         )}
         <div
           className={`approved-featured-loading${featured.length ? ' has-placeholders' : ''}`}

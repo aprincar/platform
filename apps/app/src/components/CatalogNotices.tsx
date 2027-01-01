@@ -1,5 +1,6 @@
 import { Button, Text } from '@mantine/core';
 import { hasValidChildAge, isAgeEligible } from '@aprincar/learning-engine';
+import { Link } from '@tanstack/react-router';
 import { useAppStore } from '../app-store';
 
 /** The list of games could not be read. That is not the same as an age without games. */
@@ -11,6 +12,21 @@ export function CatalogUnavailable() {
         Tentar novamente
       </Button>
     </div>
+  );
+}
+
+/** Nothing in the catalog suits this profile, or its age is still missing. */
+export function NoGamesForAge() {
+  const { profile } = useAppStore();
+  return hasValidChildAge(profile?.age) ? (
+    <p>
+      Os jogos para esta idade estão em preparação.{' '}
+      <Link to="/missions">Explore as missões fora da tela</Link>.
+    </p>
+  ) : (
+    <p>
+      Falta informar a idade deste perfil. <Link to="/parent">Peça ajuda a um responsável</Link>.
+    </p>
   );
 }
 

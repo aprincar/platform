@@ -178,4 +178,5 @@ export const MISSIONS: MissionItem[] = [
 ];
 
 export const missionsForAge = (age?: number) =>
-  MISSIONS.filter((mission) => age === undefined || age >= (mission.minAge ?? 2));
+  // Without a valid age, offer only what suits the youngest children.
+  MISSIONS.filter((mission) => Math.max(2, age || 0) >= (mission.minAge ?? 2));

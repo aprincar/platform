@@ -19,5 +19,7 @@ test('two and three year olds get only missions without reading, syllables or sm
     missionsForAge(2).map((mission) => mission.id),
     ['mission-quantities-3', 'mission-logic-2', 'mission-spatial-2'],
   );
+  // The first beta saved an empty age as 0. There must always be one to show.
+  for (const age of [undefined, 0, NaN, 1]) assert.deepEqual(missionsForAge(age), missionsForAge(2));
   assert.equal(missionsForAge(4).length, MISSIONS.length);
 });

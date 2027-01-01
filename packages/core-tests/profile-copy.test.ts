@@ -62,6 +62,27 @@ test('copies made by older versions keep every child and every record', () => {
   assert.equal(limits.get('p1'), 300);
 });
 
+test('the two files exported by the first beta still restore the children', () => {
+  const { schemaVersion, exportedAt, missionHistory, dailyLimits, rewards, gameState, sessions, ...base } =
+    copy();
+  base.evidence = [
+    { id: 'e1', profileId: 'p1', gameId: 'aprincar.a', skillId: 'logic.a', occurredAt: at },
+    { id: 'e2', profileId: 'removed', gameId: 'aprincar.a', skillId: 'logic.a', occurredAt: at },
+  ];
+  for (const file of [
+    { ...base, sessions },
+    { ...base, rewards, gameState },
+  ]) {
+    const { profiles, rows, limits } = readProfileCopy(structuredClone(file));
+    assert.equal(profiles[0]!.id, 'p1');
+    assert.deepEqual(
+      rows.evidence.map((row) => row.id),
+      ['e1'],
+    );
+    assert.equal(limits.size, 0);
+  }
+});
+
 test('a damaged, foreign or altered copy is refused as a whole', () => {
   const changes: Array<(data: any) => unknown> = [
     (data) => (data.schemaVersion = 2),

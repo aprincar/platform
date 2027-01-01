@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { completeOnboarding } from './helpers';
+import { completeOnboarding, confirmAdult } from './helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -52,4 +52,55 @@ test('a catalog that fails to load is not described as an age without games', as
   await expect(page.getByText('Não foi possível carregar os jogos.')).toHaveCount(0);
   await page.goto('/discover');
   await expect(page.locator('[data-game-id]').first()).toBeVisible();
+});
+
+test('a profile saved by the first beta with age 0 asks for the age instead of breaking', async ({
+  page,
+}) => {
+  await completeOnboarding(page, 'Teste', 5);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('profiles', 'readwrite');
+      const store = tx.objectStore('profiles');
+      const all = store.getAll();
+      all.onsuccess = () => store.put({ ...all.result[0], age: 0 });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Peça ajuda a um responsável' })).toBeVisible();
+  for (const path of ['/worlds', '/library']) {
+    await page.goto(path);
+    await expect(page.getByText('Falta informar a idade deste perfil.')).toBeVisible();
+  }
+  await page.goto('/missions');
+  await expect(page.locator('[data-mission-id]')).toHaveCount(3);
+  await expect(page.getByText('um adulto escolhe objetos grandes')).toBeVisible();
+  await page.goto('/progress');
+  await expect(page.getByRole('heading', { name: 'Seu progresso' })).toBeVisible();
+});
+
+test('switching to a younger child drops a mission theme that child does not have', async ({ page }) => {
+  await completeOnboarding(page, 'Ana', 3);
+  await page.getByRole('button', { name: /Menu de perfis/ }).click();
+  await page.getByRole('menuitem', { name: 'Adicionar perfil' }).click();
+  await confirmAdult(page);
+  await page.getByLabel('Nome ou apelido').fill('Beto');
+  await page.getByRole('button', { name: 'Criar perfil' }).click();
+  await expect(page.getByRole('button', { name: /Menu de perfis/ })).toContainText('Beto');
+  await page.getByRole('link', { name: 'Ver missões em família' }).click();
+  await page.getByRole('button', { name: 'Letras e Escrita', exact: true }).click();
+  await page.getByRole('button', { name: /Menu de perfis/ }).click();
+  await page.getByRole('menuitem', { name: 'Ana' }).click();
+  await confirmAdult(page);
+  await page.getByRole('button', { name: 'Confirmar troca' }).click();
+  await expect(page.locator('[data-mission-id]')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true');
 });

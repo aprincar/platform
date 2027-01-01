@@ -110,7 +110,15 @@ function read(row: unknown, fields: Record<string, Check>): Row {
 /** Checks an exported copy completely, before anything is written. */
 export function readProfileCopy(data: unknown) {
   const copy = data as Row;
-  if (!object(data) || copy.schemaVersion !== 1 || !Array.isArray(copy.profiles) || !copy.profiles.length)
+  // The first beta exported only some tables, without a version, and could keep
+  // rows of children already removed.
+  const firstBeta = object(data) && copy.schemaVersion === undefined && Array.isArray(copy.evidence);
+  if (
+    !object(data) ||
+    (copy.schemaVersion !== 1 && !firstBeta) ||
+    !Array.isArray(copy.profiles) ||
+    !copy.profiles.length
+  )
     throw new InvalidProfileCopyError('Not an Aprincar copy');
   const profiles = copy.profiles.map((item) => {
     const row = read(item, profile);
@@ -125,7 +133,9 @@ export function readProfileCopy(data: unknown) {
 
   const rows = {} as Record<ProfileTable, Row[]>;
   for (const [name, fields] of Object.entries(tables) as Array<[ProfileTable, Record<string, Check>]>) {
-    const source = copy[name];
+    const source = firstBeta
+      ? ((copy[name] ?? []) as Row[]).filter((row) => ids.has(row?.profileId as string))
+      : copy[name];
     if (!Array.isArray(source)) throw new InvalidProfileCopyError('Missing table: ' + name);
     rows[name] = source.map((item) => {
       const row = read(item, { ...fields, profileId: (value) => ids.has(value as string) });
@@ -136,9 +146,10 @@ export function readProfileCopy(data: unknown) {
     });
   }
 
-  if (!Array.isArray(copy.dailyLimits)) throw new InvalidProfileCopyError('Missing limits');
+  const dailyLimits = firstBeta ? [] : copy.dailyLimits;
+  if (!Array.isArray(dailyLimits)) throw new InvalidProfileCopyError('Missing limits');
   const limits = new Map<string, number>();
-  for (const item of copy.dailyLimits) {
+  for (const item of dailyLimits) {
     const row = read(item, {
       key: (value) => typeof value === 'string' && ids.has(value.replace(/^dailyLimit:/, '')),
       value: amount,
