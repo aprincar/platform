@@ -16,6 +16,8 @@ h3{font-size:1.0625rem;line-height:1.35;margin:20px 0 8px}
 .checklist button{display:flex;gap:12px;align-items:center}
 .checklist button::before{content:'';flex:none;width:20px;height:20px;border:2px solid currentColor;border-radius:6px}
 .checklist button[aria-pressed=true]::before{content:'✓';line-height:16px;text-align:center}
+/* Wide system fonts: break "Pergunta 3" in two lines instead of widening the page. */
+.segments button{min-width:0;padding-inline:4px}
 .steps{margin:0 0 14px;padding-left:1.5rem}
 .journey{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
 .board{display:grid;gap:4px;width:100%;max-width:25rem;margin-bottom:12px}
