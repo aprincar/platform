@@ -86,7 +86,9 @@ jobs:
           import fs from 'node:fs';
           import crypto from 'node:crypto';
           import { assertOfficialCatalog, verifyApprovedArtifacts } from './games/official/scripts/release-catalog.mjs';
+          import { verifyGuidedPlay } from './games/official/scripts/guided-play.mjs';
           verifyApprovedArtifacts('site/extensions');
+          verifyGuidedPlay('site/app/guided.json');
           for (const prefix of ['app', 'hub']) {
             const entries = JSON.parse(fs.readFileSync('site/' + prefix + '/registry.json', 'utf8'));
             assertOfficialCatalog(entries);
@@ -157,4 +159,7 @@ jobs:
           curl -fsSL "$SITE/app/" >/dev/null
           curl -fsSL "$SITE/hub/" >/dev/null
           curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e --argjson count "$EXPECTED_GAME_COUNT" 'type == "array" and length == $count'
+          # The games are build outputs. The check compares the site with them.
+          npm ci
+          npm run build:games
           node scripts/verify-published-site.mjs "$SITE/" "$EXPECTED_SHA"
