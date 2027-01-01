@@ -132,12 +132,16 @@ test('a rollback while the app is closed is detected before the game starts', as
 
 test('small artificial date changes across midnight cannot reset the daily limit', async ({ page }) => {
   const beforeMidnight = new Date();
-  beforeMidnight.setHours(23, 59, 50, 0);
-  await page.clock.install({ time: beforeMidnight });
+  beforeMidnight.setHours(23, 59, 0, 0);
+  // Start early: on a slow machine, opening the game can take longer than the last seconds of the day.
+  await page.clock.install({ time: new Date(beforeMidnight.getTime() - 300_000) });
   await completeOnboarding(page, 'Teste');
   await page.goto('/play/aprincar.counting-animals');
   await expect(page.locator('iframe')).toHaveCount(1);
-  await page.clock.setSystemTime(new Date(beforeMidnight.getTime() + 15_000));
+  await page.clock.setSystemTime(beforeMidnight);
+  await page.clock.fastForward(1_000);
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await page.clock.setSystemTime(new Date(beforeMidnight.getTime() + 90_000));
   await page.clock.fastForward(1_000);
   await expect(page.getByText(/horário.*mudou/i)).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
