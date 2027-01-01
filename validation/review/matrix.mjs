@@ -1,3 +1,4 @@
+import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
 import assert from 'node:assert/strict';
 export const bands = [
   [2, 3],
@@ -42,6 +43,8 @@ export function reviewMatrix(registry, draft) {
   assert.equal(skills.size, draft.skills.length, 'duplicate skill');
   const rows = [];
   for (const game of registry) {
+    // Literacy is reviewed sound by sound, with the separate kit in LITERACY.md.
+    if (literacyGames.some((item) => item.id === game.id)) continue;
     const task = transfer[game.id.replace(/^aprincar\./, '')];
     assert.equal(typeof task, 'string', 'missing transfer ' + game.id);
     const { min, max } = game.ageGuidance;

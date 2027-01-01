@@ -135,7 +135,8 @@ if (approval) {
   delete env.APRINCAR_RECORDINGS_DIR;
   execFileSync(process.execPath, [path.join(root, 'scripts/build-literacy-preview.mjs'), '--candidate'], { env, stdio: 'inherit' });
   const candidate = path.join(root, 'dist', 'release-candidate');
-  verifyApprovedArtifacts(candidate, approval);
+  // This directory holds only the literacy games. Each journey is checked below.
+  verifyApprovedArtifacts(candidate, approval, new Map());
   for (const game of literacyGames) {
     const destination = path.join(gamesDir, game.slug);
     fs.mkdirSync(destination, { recursive: true });

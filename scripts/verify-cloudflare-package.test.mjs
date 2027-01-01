@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { approvedGuidedPlay } from '../games/official/scripts/guided-play.mjs';
+import { literacyGames } from '../games/official/src/config/literacy-games.mjs';
 import { journeyGames } from '../games/official/src/config/journey-games.mjs';
 import { expectedOfficialGames } from '../games/official/scripts/release-catalog.mjs';
 import { verifyCloudflarePackage, verifyServedAsset } from './verify-cloudflare-package.mjs';
@@ -19,8 +20,8 @@ test('native package verifies matching catalog, manifests and bytes before any u
   };
   try {
     const entries = expectedOfficialGames().map((game) => {
-      // A signed journey is bound to its real bytes. The other games can be fixtures.
-      if (journeyGames.includes(game)) {
+      // A signed activity is bound to its real bytes. The other games can be fixtures.
+      if ([...literacyGames, ...journeyGames].includes(game)) {
         for (const name of ['game.html', 'manifest.json'])
           write(
             'extensions/' + game.slug + '/' + name,

@@ -15,8 +15,8 @@ O host restringe conexões à própria origem. Câmera, microfone e geolocaliza�
 Em um checkout limpo com as dependências instaladas, use os comandos abaixo. A prévia de alfabetização só é lida pelo servidor de validação. A verificação de pacote sem argumentos termina antes de qualquer operação remota.
 
 ```sh
-node --test deploy/cloudflare/native-worker.test.mjs scripts/verify-cloudflare-package.test.mjs
 npm run build:cloudflare
+node --test deploy/cloudflare/native-worker.test.mjs scripts/verify-cloudflare-package.test.mjs
 node scripts/deploy-cloudflare.mjs
 npm run build:literacy-preview -w aprincar-games-official
 npx playwright test -c playwright.cloudflare.config.ts headers.spec.ts native.spec.ts update.spec.ts

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectedOfficialGames } from '../games/official/scripts/release-catalog.mjs';
+import { literacyGames } from '../games/official/src/config/literacy-games.mjs';
 import { journeyGames } from '../games/official/src/config/journey-games.mjs';
 
 const read = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
@@ -33,13 +34,15 @@ export function verifyDistributionAssets(root) {
   }
   const entries = JSON.parse(read(join(root, 'registry.json')));
   assert.equal(entries.length, expectedOfficialGames().length);
-  const withoutEngine = new Set(journeyGames.map((game) => game.id));
+  const withoutEngine = new Set([...literacyGames, ...journeyGames].map((game) => game.id));
   for (const item of entries) {
     assert.match(item.entryUrl, /^\/extensions\/[a-z0-9-]+\/game\.html$/);
     const html = read(join(root, item.entryUrl));
     if (withoutEngine.has(item.id)) {
       // An engine alone is over 400 KB. A larger page would need its license.
-      assert(html.length < 300_000, 'Unexpected engine ' + item.id);
+      // Embedded recordings are data, not code.
+      const code = html.replace(/data:audio\/[\w+;,=/-]+/g, '');
+      assert(code.length < 300_000, 'Unexpected engine ' + item.id);
       continue;
     }
     const license = item.id === 'aprincar.space-shapes-3d' ? 'THREE-LICENSE.txt' : 'PHASER-LICENSE.md';

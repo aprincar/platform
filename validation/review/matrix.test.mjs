@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
 import { journeyGames } from '../../games/official/src/config/journey-games.mjs';
 import { reviewMatrix, withJourneys } from './matrix.mjs';
 const read = (name) => JSON.parse(readFileSync(name, 'utf8'));
 const draft = read('content/curriculum-bncc/draft-official-review.json');
-// The signed journeys have their own rows, checked below.
+// Literacy has its own kit, and the signed journeys have their own rows, checked below.
 const registry = read('games/official/dist/registry.json').filter(
-  (entry) => !journeyGames.some((game) => game.id === entry.id),
+  (entry) => ![...literacyGames, ...journeyGames].some((game) => game.id === entry.id),
 );
 test('each skill has an explicit review decision pending for every relevant age band', () => {
   const rows = reviewMatrix(registry, draft);

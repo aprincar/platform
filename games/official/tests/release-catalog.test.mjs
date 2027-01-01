@@ -24,6 +24,8 @@ test('default catalog has exact baseline and rejects unknown or experimental ent
 test('all three literacy artifacts require explicit exact hash approval', () => {
   const pending = sheet(); pending.status = 'pending';
   assert.throws(() => validateReleaseApproval(pending));
+  const alone = sheet(); alone.technicalReviewer = ' Fixture-Pedagogy ';
+  assert.throws(() => validateReleaseApproval(alone));
   const duplicate = sheet(); duplicate.games[1] = duplicate.games[0];
   assert.throws(() => validateReleaseApproval(duplicate));
   const broken = sheet(); broken.games[0].htmlSha256 = 'invalid';

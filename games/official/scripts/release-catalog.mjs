@@ -13,9 +13,13 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 
+const separateReviewers = ({ reviewedBy, technicalReviewer }) =>
+  nonempty(reviewedBy) && nonempty(technicalReviewer) &&
+  reviewedBy.trim().toLowerCase() !== technicalReviewer.trim().toLowerCase();
+
 export function validateReleaseApproval(approval) {
   if (!approval || approval.version !== 1 || approval.status !== 'approved' ||
-      !nonempty(approval.reviewedBy) || !nonempty(approval.technicalReviewer) ||
+      !separateReviewers(approval) ||
       !isReviewDate(approval.reviewedAt) ||
       !Array.isArray(approval.games) || approval.games.length !== literacyGames.length) {
     throw new Error('Literacy release requires explicit pedagogical and technical approval');
@@ -42,8 +46,7 @@ export const journeyApprovalDirectory = path.join(root, 'content', 'journey-rele
 // past date and the exact bytes that they reviewed.
 export function validateJourneyApproval(approval, game) {
   if (!approval || approval.version !== 1 || approval.status !== 'approved' ||
-      !nonempty(approval.reviewedBy) || !nonempty(approval.technicalReviewer) ||
-      approval.reviewedBy.trim().toLowerCase() === approval.technicalReviewer.trim().toLowerCase() ||
+      !separateReviewers(approval) ||
       !isReviewDate(approval.reviewedAt)) {
     throw new Error('Journey release requires separate pedagogical and technical approval: ' + game.id);
   }

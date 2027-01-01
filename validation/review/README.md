@@ -64,12 +64,12 @@ A pasta `jornadas/` traz o arquivo exato que a criança abriria, e não uma pré
 3. Salve a ficha em `games/official/content/journey-releases/math-workshop.json`. A build só publica se os bytes gerados tiverem os hashes aprovados. Sem ficha, a atividade fica fora do catálogo, da busca e do link direto.
 4. Qualquer mudança no texto, na interface ou no conector dos jogos altera o hash e exige novo parecer. Para retirar a atividade, remova a ficha.
 
-5. Abra um pull request para `develop` só com a ficha. `npm run build:games` recusa hashes diferentes, nomes iguais, data futura ou ficha incompleta. A CI precisa passar, e a equipe de pedagogia precisa aprovar o pull request.
+5. Abra um pull request para `develop` só com a ficha. `npm run build:games` recusa hashes diferentes, nomes iguais, data futura ou ficha incompleta. Espere a CI passar e a aprovação da equipe de pedagogia. O GitHub só impede o merge sem elas quando a proteção de branch está ligada; veja [Operação](../../docs/OPERATIONS.md).
 6. A atividade chega às famílias só depois que esse commit entra em `main` e a pessoa responsável o publica, como em [Operação](../../docs/OPERATIONS.md).
 
 A ficha fica em um repositório público. Use o nome com que cada pessoa aceita ser citada e guarde o parecer completo e o consentimento no canal privado. O programa confere que há dois nomes e os bytes exatos; não confere a identidade de quem assinou. Atualizar as ferramentas de build também pode mudar os hashes. Quando isso acontece, a build para e a atividade precisa de nova conferência.
 
-Para ensaiar a liberação sem aprovar nada, rode `node scripts/rehearse-release.mjs`. Ele assina com nomes fictícios em uma cópia temporária, monta o pacote e roda os testes.
+Para ensaiar a liberação sem aprovar nada, rode `node scripts/rehearse-release.mjs`. Ele assina com nomes fictícios em uma cópia temporária, troca as vozes da alfabetização por tons, monta o pacote e roda os testes.
 
 A aprovação de uma jornada não substitui os gates jurídicos, de aparelhos e de piloto.
 

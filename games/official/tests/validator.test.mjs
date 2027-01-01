@@ -1,4 +1,4 @@
-import { journeyGames } from '../src/config/journey-games.mjs';
+import { games } from '../src/config/games.mjs';
 import { expectedOfficialGames } from '../scripts/release-catalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,8 +60,8 @@ test('all official games expose distinct fantasies and mechanics', () => {
   const root = new URL('../games/', import.meta.url);
   const manifests = fs.readdirSync(root, { withFileTypes: true }).filter((item) => item.isDirectory()).map((item) => JSON.parse(fs.readFileSync(new URL(`${item.name}/manifest.json`, root), 'utf8')));
   assert.equal(manifests.length, expectedOfficialGames().length);
-  // The journeys for 8 to 14 are workshops and may share a setting.
-  const playful = manifests.filter((manifest) => !journeyGames.some((game) => game.id === manifest.id));
+  // The literacy games and the journeys for 8 to 14 may share a setting.
+  const playful = manifests.filter((manifest) => games.some((game) => game.id === manifest.id));
   assert.equal(new Set(playful.map((manifest) => manifest.experience?.fantasy)).size, playful.length);
   assert.equal(new Set(playful.map((manifest) => manifest.experience?.mechanic)).size, playful.length);
   for (const manifest of manifests) assert.ok(manifest.experience?.learningSignals?.length);
