@@ -4,8 +4,8 @@ import fs from 'node:fs';
 
 test('official game runtimes consume the locked approved Aprincar identity', () => {
   const brand = fs.readFileSync(new URL('../src/runtime/brand.js', import.meta.url), 'utf8');
-  const phaser = fs.readFileSync(new URL('../src/runtime/phaser-runtime.js', import.meta.url), 'utf8');
-  const three = fs.readFileSync(new URL('../src/runtime/three-runtime.js', import.meta.url), 'utf8');
+  const phaser = fs.readFileSync(new URL('../src/common/base-scene.js', import.meta.url), 'utf8');
+  const three = fs.readFileSync(new URL('../src/games/space-shapes-3d.js', import.meta.url), 'utf8');
   const build = fs.readFileSync(new URL('../scripts/build-games.mjs', import.meta.url), 'utf8');
 
   assert.match(brand, /data-brand-version="approved-v1"/);

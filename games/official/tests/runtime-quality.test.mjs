@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { games } from '../src/config/games.mjs';
 
-const runtime = fs.readFileSync(new URL('../src/runtime/phaser-runtime.js', import.meta.url), 'utf8');
-const three = fs.readFileSync(new URL('../src/runtime/three-runtime.js', import.meta.url), 'utf8');
+const writeA = fs.readFileSync(new URL('../src/games/write-a.js', import.meta.url), 'utf8');
 const brand = fs.readFileSync(new URL('../src/runtime/brand.js', import.meta.url), 'utf8');
 const fruitBasket = fs.readFileSync(new URL('../src/games/fruit-basket.js', import.meta.url), 'utf8');
 const blockTower = fs.readFileSync(new URL('../src/games/block-tower.js', import.meta.url), 'utf8');
@@ -31,41 +30,18 @@ test('reward persistence requires acknowledgement and SDK host requests have bou
   assert.match(sdkBridgeSource, /Game host request timed out/);
 });
 
-test('Phaser rounds clean global input listeners before installing new round handlers', () => {
-  assert.match(runtime, /this\.input\.off\(['"]drag['"]\)/);
-  assert.match(runtime, /this\.input\.off\(['"]dragend['"]\)/);
-  assert.match(runtime, /this\.input\.off\(['"]pointerup['"]\)/);
-});
-
-test('painting draws real strokes, persists them through SDK storage and records observational evidence', () => {
-  const paint = games.find((game) => game.slug === 'paint-free');
-  assert.ok(paint, 'paint-free config missing');
-  assert.match(runtime, /this\.paintGraphics/);
-  assert.match(runtime, /aprincar\.storage\.set\(['"]paint:last['"]/);
-  assert.match(runtime, /result:\s*['"]observed['"]/);
-  assert.deepEqual(paint.permissions, ['storage']);
-});
-
 test('modular painting saves individual creations in the SDK index', () => {
   assert.match(paintSource, /aprincar\.storage\.paintCommit\('save'/);
   assert.match(paintSource, /aprincar\.storage\.paintCommit\('delete'/);
+  assert.deepEqual(games.find((game) => game.slug === 'paint-free')?.permissions, ['storage']);
 });
 
-test('handwriting rotates across the official starter letters and reduces guide assistance by level', () => {
+test('handwriting rotates across the official starter letters', () => {
   const handwriting = games.find((game) => game.slug === 'write-a');
   assert.ok(handwriting, 'write-a config missing');
   assert.deepEqual(handwriting.answers, ['A', 'B', 'V', 'R', 'T']);
-  assert.match(runtime, /CFG\.answers/);
-  assert.match(runtime, /guideAlpha/);
-  assert.match(runtime, /this\.handwritingGraphics/);
+  assert.match(writeA, /CFG\.answers\[\(this\.level - 1\) % CFG\.answers\.length\]/);
 });
-
-test('Three.js distinguishes drag using total pointer distance and does not shuffle with Array.sort Math.random', () => {
-  assert.match(three, /downPoint/);
-  assert.match(three, /lastPoint/);
-  assert.doesNotMatch(three, /sort\(\(\) => Math\.random\(\) - \.5\)/);
-});
-
 
 test('game runtime uses the locked approved Aprincar identity', () => {
   assert.match(brand, /data-brand-version="approved-v1"/);

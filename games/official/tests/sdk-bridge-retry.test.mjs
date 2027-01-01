@@ -61,7 +61,8 @@ test('a first acknowledgement or a channel error cancels the scheduled retry', a
   let channel;
   const disconnected = fixture((_, port) => { channel = port; });
   const pending = disconnected.api.rewards.request({ amount: 1 });
-  await new Promise(resolve => setTimeout(resolve, 5));
+  // The retry is a 5 ms timer here, so do not race it with another timer.
+  await new Promise(resolve => setImmediate(resolve));
   channel.onmessageerror();
   await assert.rejects(pending, /connection failed/);
   await new Promise(resolve => setTimeout(resolve, 30));
