@@ -16,10 +16,11 @@ for (const weight of [400, 700])
   for (const subset of ['latin', 'latin-ext'])
     allowed.set(`/apps/app/src/assets/fonts/poppins-${weight}-${subset}.woff2`, 'font/woff2');
 const server = createServer(async (request, response) => {
-  const type = allowed.get(request.url);
-  if (!type) return response.writeHead(404).end();
+  // The path comes from the list above, never from the request.
+  const [path, type] = [...allowed].find(([name]) => name === request.url) ?? [];
+  if (!path) return response.writeHead(404).end();
   try {
-    const bytes = await readFile(resolve(root, '.' + request.url));
+    const bytes = await readFile(resolve(root, '.' + path));
     response.writeHead(200, { 'content-type': type }).end(bytes);
   } catch {
     response.writeHead(500).end();

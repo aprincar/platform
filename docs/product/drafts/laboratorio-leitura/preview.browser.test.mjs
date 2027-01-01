@@ -21,10 +21,11 @@ for (const weight of [400, 700]) {
   }
 }
 const server = createServer(async (req, res) => {
-  const type = files.get(req.url);
-  if (!type) return res.writeHead(404).end();
+  // The path comes from the list above, never from the request.
+  const [path, type] = [...files].find(([name]) => name === req.url) ?? [];
+  if (!path) return res.writeHead(404).end();
   try {
-    const data = await readFile(resolve(root, `.${req.url}`));
+    const data = await readFile(resolve(root, `.${path}`));
     res.writeHead(200, { 'content-type': type }).end(data);
   } catch {
     res.writeHead(500).end();
