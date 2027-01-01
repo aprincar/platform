@@ -73,6 +73,7 @@ P0 impede uso ou expõe dados; P1 é defeito alto; P2 é relevante; P3 é melhor
 | C6     | P2  | O ambiente de publicação não exige revisor, e `main` e `develop` não exigem verificações                                                                                              | Aberto: só quem administra a organização pode ligar. Passos em `docs/OPERATIONS.md`                      |
 | C7     | P3  | A mesma pessoa podia assinar os dois papéis da alfabetização; registro repetido na cópia era tratado como falta de espaço; variáveis do Git podiam levar o ensaio ao repositório real | Corrigidos, os dois primeiros com teste                                                                  |
 | C8     | P3  | No Pages, o endereço direto de um jogo abre sem o isolamento do Worker                                                                                                                | Documentado; some com o Worker nativo                                                                    |
+| C9     | P2  | O CodeQL apontou duas expressões do validador de pacotes que um arquivo malicioso tornaria muito lentas                                                                               | Corrigido, com teste. Nenhum caso antes barrado passa agora, em 2 milhões de entradas aleatórias         |
 
 ## Decisões
 
