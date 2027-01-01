@@ -69,8 +69,8 @@ for (const dir of list) {
   )
     errors.push(`${name}: non-offline games must declare network in optionalPermissions`);
   if (
-    /<script[^>]+src=["']https?:\/\//i.test(html) ||
-    /import\s*\([^)]*https?:\/\//i.test(html) ||
+    /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
+    /import\s*\([^)]*(?:https?:)?\/\//i.test(html) ||
     /eval\s*\(/.test(html)
   )
     errors.push(`${name}: remote/dynamic executable code forbidden`);
