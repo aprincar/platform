@@ -31,16 +31,29 @@ Para problemas comuns, use [SUPPORT.md](../SUPPORT.md). Para vulnerabilidades ou
 1. Registrar SHA, resultado da CI, catálogo, artefato e GO/NO-GO em #85. Manter a origem antiga funcional.
 2. Verificar o pacote e registrar o identificador da versão anterior do Worker e o SHA atualmente servido. Preservar o artefato anterior. Não alterar domínio ou dados locais antes da verificação.
 3. Executar publicação somente do SHA aprovado. Conferir SHA, App, Hub, registries, manifestos e hashes de todos os jogos.
-4. Se houver divergência, erro de integridade, falha persistente de navegação ou incidente de privacidade, interromper a promoção. Restaurar a versão anterior no painel Cloudflare ou republicar o artefato conhecido do GitHub Pages conforme o ambiente afetado; não fazer force-push ou apagar a origem estável.
+4. Se houver divergência, erro de integridade, falha persistente de navegação ou incidente de privacidade, interromper a promoção. Seguir “Reverter” abaixo; não fazer force-push ou apagar a origem estável.
 5. Reexecutar o smoke a partir do checkout do SHA restaurado. Confirmar abertura de jogo com perfil fictício e funcionamento offline em navegador separado. Registrar horários, SHA anterior/novo, sintomas, causa e resultado; não incluir dados de usuários.
 
 O procedimento de rollback remoto exige credencial e autorização apropriadas. Este documento não certifica que um rollback real foi executado.
+
+### Publicar no GitHub Pages
+
+Um merge em `main` monta e confere o site, mas não publica. Com o GO registrado e a CI verde no commit, abra Actions → Publish App and Hub to GitHub Pages → Run workflow em `main` e informe o SHA completo aprovado. O workflow recusa outro SHA ou verificações que não passaram. Depois confere o site publicado.
+
+### Reverter
+
+- **GitHub Pages:** em um branch novo a partir de `main`, rode `git revert <SHA com defeito>`; em um merge, acrescente `-m 1`. Abra o pull request, espere a CI verde, faça o merge e publique o novo SHA como acima. O App instalado recebe a versão revertida como uma atualização comum, sem perder perfis.
+- **Cloudflare:** restaure a versão anterior do Worker no painel e confira o SHA servido.
+
+Antes do primeiro GO, ensaie a reversão no ambiente real e registre o tempo gasto. Isso ainda não foi feito.
 
 ## Smoke somente leitura
 
 A partir de um checkout limpo do SHA que se espera encontrar publicado:
 
 ```bash
+npm ci
+npm run build:games
 node scripts/verify-published-site.mjs https://aprincar.github.io/platform/ "$(git rev-parse HEAD)"
 ```
 
@@ -50,7 +63,7 @@ A monitoração deve usar apenas disponibilidade HTTP, duração de requisiçõe
 
 ## Configuração técnica
 
-`VITE_APRINCAR_REGISTRY_URLS` permite catálogos adicionais HTTPS. O App só os consulta após consentimento e não permite que fontes externas atribuam a si mesmas confiança oficial ou curada. `APRINCAR_GAMES_BASE_URL` configura o catálogo na geração dos jogos. O service worker mantém o shell local; os bundles de jogos são validados pelo ExtensionManager. Veja [Cloudflare](CLOUDFLARE_DEPLOYMENT.md) para build e publicação.
+`VITE_APRINCAR_REGISTRY_URLS` acrescenta catálogos HTTPS ao Hub durante o desenvolvimento. O App não os consulta. O site compilado bloqueia endereços externos pela política de segurança (`scripts/page-policy.mjs`), igual à do Worker. `APRINCAR_GAMES_BASE_URL` configura o catálogo na geração dos jogos. O service worker mantém o shell local; os bundles de jogos são validados pelo ExtensionManager. Veja [Cloudflare](CLOUDFLARE_DEPLOYMENT.md) para build e publicação.
 
 ## Sessões interrompidas
 

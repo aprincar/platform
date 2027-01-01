@@ -48,6 +48,27 @@ await import('../journeys/build.mjs');
 const destination = resolve('dist/review', sha, head);
 mkdirSync(resolve('dist/review', sha), { recursive: true });
 mkdirSync(destination);
+const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+/** The same words as the signed file, laid out for reading. */
+const readableCards = ({ title, ages, care, activities }) =>
+  `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${escape(title)}</title>
+<style>body{font:18px/1.5 system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem}article{border-top:1px solid;margin-top:2rem}</style>
+<h1>${escape(title)} • ${ages.join(' a ')} anos</h1><p><b>NO-GO. Revisão pendente.</b></p><p>${escape(care)}</p>
+${activities
+  .map(
+    (card) => `<article><h2>${escape(card.id + ' • ' + card.title)}</h2>
+${card.ideas
+  .map(
+    (idea) =>
+      `<p>${escape(idea.text)}</p>${idea.help ? `<p><b>Mostre como:</b> ${escape(idea.help)}</p>` : ''}<p><b>Observar:</b> ${escape(idea.observe)}</p>`,
+  )
+  .join('\n')}
+${card.help.map((text) => `<p><b>Ajuda:</b> ${escape(text)}</p>`).join('\n')}
+${card.access ? `<p><b>Outras formas de participar:</b> ${escape(card.access)}</p>` : ''}
+${card.mission ? `<h3>${escape(card.mission.title)}</h3><p>${escape(card.mission.text)}</p>` : ''}</article>`,
+  )
+  .join('\n')}</html>
+`;
 const hashes = [];
 function write(name, bytes) {
   writeFileSync(join(destination, name), bytes, { flag: 'wx' });
@@ -68,6 +89,7 @@ const dossier = {
     .filter((g) => !registry.some((entry) => entry.id === g.id))
     .map((g) => ({ slug: g.slug, objective: g.objective, ...forms })),
   previews: drafts.map((id) => ({ file: id + '.html', ...forms })),
+  familyCards: guidedCollections.map(({ slug }) => ({ file: 'familia/' + slug + '.html', ...forms })),
   journeys: bands.map((b) => ({ band: b.join('–'), ...forms })),
   decisions: [
     'jurídico',
@@ -140,7 +162,9 @@ for (const game of journeyGames) {
 }
 mkdirSync(join(destination, 'familia'));
 for (const collection of guidedCollections) {
-  write('familia/' + collection.slug + '.json', renderCollection(collection));
+  const text = renderCollection(collection);
+  write('familia/' + collection.slug + '.json', text);
+  write('familia/' + collection.slug + '.html', readableCards(JSON.parse(text)));
   write(
     'familia/' + collection.slug + '.release.json',
     JSON.stringify(pendingGuidedSheet(collection), null, 2) + '\n',

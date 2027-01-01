@@ -11,7 +11,7 @@ Com Node 22 e npm 10.9.2, rode `npm ci`, `npm run build:cloudflare`, `node --tes
 1. Confira o objetivo, faixa, ano escolar e pré-requisitos em MATRIZ.md. Verifique o texto integral e o contexto no PDF oficial indicado. Cada linha é uma hipótese. Marque como apoio, parcial, incompatível ou sem correspondência demonstrada, justificando. Uma faixa de catálogo pode atravessar etapas escolares diferentes.
 2. Em perfil fictício, tente uma solução independente, uma com pista, uma incorreta e uma inconclusiva. Repita com outra disposição e uma atividade de transferência. Verifique se feedback, ajuda, evidência e relato ao adulto distinguem as situações. Para escrita, anexe métricas por modelo, ordem, tolerância, variação motora e traços ambíguos. O corpus sintético ainda requer parecer.
 3. Abra JORNADAS.html offline com um adulto. Confira prontidão, linguagem, adequação da apresentação, material físico e possibilidade de recusa. Revise os três protótipos de alfabetização separadamente, incluindo fonema em contexto, locução, imagem, licença e atribuição por arquivo. Mantenha os rascunhos fora do catálogo.
-4. Guarde uma cópia privada do dossiê. Para cada linha, registre identificação profissional adulta, papel, data, parecer (aceito, revisar ou bloqueado), divergências, condições, fonte e evidência. Registre a segunda leitura independente e como resolveram divergências. Deixe pendente o que não foi examinado. Não envie o formulário preenchido ao repositório. Nenhuma decisão altera automaticamente a distribuição.
+4. Guarde uma cópia privada do dossiê. Para cada linha, registre identificação profissional adulta, papel, data, parecer (aceito, revisar ou bloqueado), divergências, condições, fonte e evidência. Registre a segunda leitura independente e como resolveram divergências. Deixe pendente o que não foi examinado. Não envie o formulário preenchido ao repositório; só a ficha de liberação, descrita abaixo, entra nele. Nenhuma decisão altera automaticamente a distribuição.
 5. Jurídico e responsável pelo produto validam INVENTARIO.md e DADOS.md por finalidade, incluindo controlador, canal privado, base, melhor interesse, armazenamento no aparelho, acesso físico, logs de infraestrutura, retenção, descarte e incidentes. Documente a decisão antes de qualquer piloto.
 
 ## Verificação em aparelhos reais
@@ -64,7 +64,24 @@ A pasta `jornadas/` traz o arquivo exato que a criança abriria, e não uma pré
 3. Salve a ficha em `games/official/content/journey-releases/math-workshop.json`. A build só publica se os bytes gerados tiverem os hashes aprovados. Sem ficha, a atividade fica fora do catálogo, da busca e do link direto.
 4. Qualquer mudança no texto, na interface ou no conector dos jogos altera o hash e exige novo parecer. Para retirar a atividade, remova a ficha.
 
+5. Abra um pull request para `develop` só com a ficha. `npm run build:games` recusa hashes diferentes, nomes iguais, data futura ou ficha incompleta. A CI precisa passar, e a equipe de pedagogia precisa aprovar o pull request.
+6. A atividade chega às famílias só depois que esse commit entra em `main` e a pessoa responsável o publica, como em [Operação](../../docs/OPERATIONS.md).
+
+A ficha fica em um repositório público. Use o nome com que cada pessoa aceita ser citada e guarde o parecer completo e o consentimento no canal privado. O programa confere que há dois nomes e os bytes exatos; não confere a identidade de quem assinou. Atualizar as ferramentas de build também pode mudar os hashes. Quando isso acontece, a build para e a atividade precisa de nova conferência.
+
+Para ensaiar a liberação sem aprovar nada, rode `node scripts/rehearse-release.mjs`. Ele assina com nomes fictícios em uma cópia temporária, monta o pacote e roda os testes.
+
 A aprovação de uma jornada não substitui os gates jurídicos, de aparelhos e de piloto.
+
+## Liberação dos cartões em família
+
+A pasta `familia/` traz três coleções que um adulto lê e conduz fora da tela: `brincar-juntos` (2–3), `descobertas-4-5` e `descobertas-6-7`.
+
+1. Um educador da etapa lê o `.html`, que mostra as mesmas palavras do `.json` que o App recebe. Confira segurança dos materiais, linguagem para a família e adequação à idade. Outra pessoa faz a revisão técnica.
+2. Com os dois pareceres favoráveis, preencha uma cópia do `.release.json` da coleção: `status` como `approved`, os dois nomes e a data. Não altere o hash.
+3. Salve em `games/official/content/guided-releases/`, com o nome da coleção, por exemplo `brincar-juntos.json`. Depois siga os passos 5 e 6 da liberação de jornadas.
+
+Qualquer mudança no texto altera o hash e interrompe a build até uma nova assinatura.
 
 ## Escuta privada de alfabetização
 

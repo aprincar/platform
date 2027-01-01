@@ -123,7 +123,7 @@ A documentação canônica da organização está em [aprincar/.github](https://
 
 A V1 usa domínios de versão independentes:
 
-- **Platform/package SemVer:** `1.0.0`
+- **Platform/package SemVer:** `1.1.0`, candidato ainda não publicado. A entrega 2–14 está em **NO-GO**; veja [o que falta](docs/product/MISSAO_PRODUCAO.md)
 - **Extension Manifest Schema:** `manifestVersion: 1`
 - **SDK wire protocol:** `PROTOCOL_VERSION = 1`
 

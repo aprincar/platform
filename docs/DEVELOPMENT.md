@@ -22,7 +22,7 @@ npm run test:e2e
 npm run check:production
 ```
 
-After changing an official game, run `npm run build:games` before testing the App or Hub; commit the regenerated artifacts together with their source. `check:snapshot` is a clean-checkout CI parity gate, not a formatter. The official browser suite requires system Chrome/Chromium (or `CHROME_BIN`); the Platform suite uses Playwright (`npx playwright install chromium`, or `PLAYWRIGHT_EXECUTABLE_PATH`).
+After changing an official game, run `npm run build:games` before testing the App or Hub. The generated bundles are ignored by Git; commit only their source. `check:snapshot` is a clean-checkout CI parity gate, not a formatter. The official browser suite requires system Chrome/Chromium (or `CHROME_BIN`); the Platform suite uses Playwright (`npx playwright install chromium`, or `PLAYWRIGHT_EXECUTABLE_PATH`).
 
 ## Local hooks
 

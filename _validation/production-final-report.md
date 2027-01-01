@@ -1,3 +1,5 @@
+> **Documento histórico, substituído.** Descreve a primeira versão de 2026. O veredito vigente é **NO-GO**: veja [MISSAO_PRODUCAO.md](../docs/product/MISSAO_PRODUCAO.md).
+
 # APRINCAR — MASTER PRODUCTION FINAL REPORT
 
 ## Execução Autônoma End-to-End até Produção
