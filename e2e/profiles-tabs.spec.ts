@@ -144,7 +144,7 @@ test('library follows the selected child after another tab adds and then removes
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   await page
     .locator('[data-game-id="aprincar.color-match"]')
-    .getByRole('button', { name: 'Biblioteca' })
+    .getByRole('button', { name: /^Guardar / })
     .click();
   await expect(colors).toBeVisible();
   await addProfile(page, 'Bia');

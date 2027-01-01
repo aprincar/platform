@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { completeOnboarding, confirmAdult, openGame, waitForGameInput } from './helpers';
+import { completeOnboarding, confirmAdult, getGameState, openGame, waitForGameInput } from './helpers';
 
 test('daily limit stops a running game rather than only checking at entry', async ({ page }) => {
   await completeOnboarding(page, 'Nina');
@@ -56,4 +56,69 @@ test('daily limit stops a running game rather than only checking at entry', asyn
     .click();
   await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('the daily limit keeps the drawing the child had not saved yet', async ({ page }) => {
+  await completeOnboarding(page, 'Teste', 5);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['settings', 'sessions'], 'readwrite');
+      const settings = tx.objectStore('settings');
+      const selected = settings.get('selectedProfile');
+      selected.onsuccess = () => {
+        const profileId = selected.result.value;
+        settings.put({ key: `dailyLimit:${profileId}`, value: 1 });
+        tx.objectStore('sessions').put({
+          id: 'almost-at-the-limit',
+          profileId,
+          extensionId: 'aprincar.paint-free',
+          startedAt: new Date(Date.now() - 42_000).toISOString(),
+          endedAt: new Date().toISOString(),
+          durationSeconds: 42,
+          source: 'host',
+        });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+  const { frame, iframe } = await openGame(page, 'aprincar.paint-free', 'Pintura Livre');
+  await waitForGameInput(frame);
+  const box = (await iframe.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
+  expect((await getGameState(frame)).paintSaved).toBe(false);
+  await expect(page.getByText('Falta cerca de 1 minuto')).toBeVisible();
+  // A second stroke is still under the finger when the time ends.
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.55);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 5 });
+  await expect(page.getByRole('heading', { name: 'Você já brincou bastante hoje.' })).toBeVisible({
+    timeout: 40_000,
+  });
+  await expect(page.getByText('O tempo combinado para hoje terminou: 1 minuto.')).toBeVisible();
+  const saved = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('aprincar');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<Array<{ key: string; value: any }>>((resolve, reject) => {
+      const request = db.transaction('gameState').objectStore('gameState').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows.filter((row) => /^paint:[0-9a-f-]{36}$/.test(row.key)).map((row) => row.value.strokes.length);
+  });
+  expect(saved).toEqual([2]);
 });

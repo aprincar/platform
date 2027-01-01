@@ -9,7 +9,35 @@
     <title>Aprincar</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Replaced when the app starts. Only slow or failed starts last long enough to show it. -->
+      <style>
+        .opening {
+          padding: 30vh 24px 0;
+          text-align: center;
+          font:
+            1.125rem/1.6 system-ui,
+            sans-serif;
+          color: #14213f;
+          animation: opening 0s 4s both;
+        }
+        .opening a {
+          display: inline-block;
+          padding: 12px 20px;
+          color: #1d4ed8;
+        }
+        @keyframes opening {
+          from {
+            visibility: hidden;
+          }
+        }
+      </style>
+      <div class="opening">
+        <p>Abrindo o Aprincar…</p>
+        <p>Está demorando? Confira a internet.</p>
+        <a href="">Tentar de novo</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

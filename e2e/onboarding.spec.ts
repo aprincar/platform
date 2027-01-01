@@ -20,7 +20,7 @@ test.describe('Onboarding and Profile Creation', () => {
       await age.blur();
       await expect(continueButton).toBeDisabled();
     }
-    await page.getByRole('button', { name: '6', exact: true }).click();
+    await page.getByRole('button', { name: '6 anos', exact: true }).click();
     await continueButton.click();
 
     await expect(page.getByRole('heading', { name: 'O que gosta de explorar?' })).toBeVisible();

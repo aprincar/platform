@@ -12,7 +12,7 @@ test('a previously downloaded official game refreshes after its integrity change
   await completeOnboarding(page, 'Continuidade');
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   const card = page.locator('[data-game-id="aprincar.counting-animals"]');
-  await card.getByRole('button', { name: 'Biblioteca', exact: true }).click();
+  await card.getByRole('button', { name: /^(Biblioteca|Guardar) ?/ }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline', exact: true }).click();
   await expect(card.getByText('Offline pronto', { exact: true })).toBeVisible();
 

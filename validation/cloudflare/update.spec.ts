@@ -37,7 +37,7 @@ test('service worker update and rollback preserve local practice and prepared ga
     await expect.poll(() => workerRevision(app)).toBe('baseline');
     await app.goto('/app/world/quantities');
     const trail = app.getByRole('region', { name: 'Vamos contar' });
-    await trail.getByRole('link', { name: 'Continuar' }).click();
+    await trail.getByRole('link', { name: /Começar|Continuar/ }).click();
     const iframe = app.locator('iframe[title="Conte os Bichos"]');
     await expect(iframe).toBeVisible();
     const frame = await (await iframe.elementHandle())?.contentFrame();
@@ -147,7 +147,7 @@ test('a waiting update can be applied explicitly without interrupting a game or 
     await expect.poll(() => workerRevision(page)).toBe('baseline');
     await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     const card = page.locator('[data-game-id="aprincar.counting-animals"]');
-    await card.getByRole('button', { name: 'Biblioteca', exact: true }).click();
+    await card.getByRole('button', { name: /^(Biblioteca|Guardar) ?/ }).click();
     await card.getByRole('button', { name: 'Disponibilizar offline', exact: true }).click();
     await expect(card.getByText('Offline pronto')).toBeVisible();
     await card.getByRole('link', { name: 'Jogar Conte os Bichos' }).click();

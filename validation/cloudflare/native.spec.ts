@@ -21,7 +21,7 @@ test('native App and Hub deep links and offline games', async ({ page, context }
   await page.goto('/app/discover');
   const card = page.locator('[data-game-id="aprincar.color-match"]');
   await expect(card.getByRole('button', { name: 'Disponibilizar offline' })).toBeVisible();
-  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByText('Offline pronto')).toBeVisible();
   await context.setOffline(true);

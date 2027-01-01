@@ -14,8 +14,10 @@ import { ParentOffline } from './pages/ParentOffline';
 import { Settings } from './pages/Settings';
 import { Play } from './pages/Play';
 import { Onboarding } from './pages/Onboarding';
+import { NotFound } from './pages/NotFound';
+import { PageError } from './pages/PageError';
 
-const root = createRootRoute({ component: RootLayout });
+const root = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 const index = createRoute({ getParentRoute: () => root, path: '/', component: Home });
 const onboarding = createRoute({ getParentRoute: () => root, path: '/onboarding', component: Onboarding });
 const discover = createRoute({ getParentRoute: () => root, path: '/discover', component: Discover });
@@ -52,6 +54,7 @@ const useMemoryHistory = Boolean(
 
 export const router = createRouter({
   basepath: import.meta.env.BASE_URL,
+  defaultErrorComponent: PageError,
   routeTree: root.addChildren([
     index,
     onboarding,

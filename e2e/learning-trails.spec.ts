@@ -12,7 +12,7 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await page.goto('/world/quantities');
   const trail = page.getByRole('region', { name: 'Vamos contar' });
   await expect(trail.getByText('0 de 3 atividades praticadas')).toBeVisible();
-  await trail.getByRole('link', { name: 'Continuar' }).click();
+  await trail.getByRole('link', { name: 'Começar' }).click();
   const iframe = page.locator('iframe[title="Conte os Bichos"]');
   await expect(iframe).toBeVisible({ timeout: 15000 });
   const frame = await (await iframe.elementHandle())?.contentFrame();
@@ -76,7 +76,7 @@ test('a trail launches a real game, resumes after exit and isolates profile prog
   await expect(page).toHaveURL(/\/world\/quantities$/);
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
   const next = trail.locator('.approved-trail-step').filter({ hasText: 'Encha a cesta' });
-  await expect(next.getByRole('link', { name: 'Continuar' })).toBeVisible();
+  await expect(next.getByRole('link', { name: 'Começar' })).toBeVisible();
   await page.reload();
   await expect(trail.getByText('1 de 3 atividades praticadas')).toBeVisible();
 

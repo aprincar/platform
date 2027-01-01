@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { db } from '@aprincar/storage';
 import { useAppStore } from '../app-store';
 import { GAME_FAMILIES } from '../game-families';
-import { MISSIONS } from '../worlds';
+import { missionsForAge } from '../worlds';
+import { Button } from '@mantine/core';
 import { MissionCard } from '@aprincar/ui';
+import { GuidedPlay } from '../components/GuidedPlay';
+import { useGuidedPlay } from '../guided-play';
 
 export function Missions() {
   const [filter, setFilter] = useState('all');
   const { profile } = useAppStore();
   const [history, setHistory] = useState<{ profileId: string; ids: Set<string> } | null>(null);
   const [error, setError] = useState<{ profileId: string; message: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const inFlight = useRef(new Set<string>());
   const [pending, setPending] = useState(new Set<string>());
   const completed =
@@ -31,11 +35,12 @@ export function Missions() {
     return () => {
       active = false;
     };
-  }, [profile?.id]);
-  const visible = MISSIONS.filter((mission) => filter === 'all' || mission.worldId === filter);
-  const toggle = async (id: string) => {
-    const mission = MISSIONS.find((item) => item.id === id);
-    if (!profile || !mission || history?.profileId !== profile.id) return;
+  }, [profile?.id, attempt]);
+  const missions = missionsForAge(profile?.age);
+  const visible = missions.filter((mission) => filter === 'all' || mission.worldId === filter);
+  const guided = useGuidedPlay(profile?.age);
+  const toggle = async (id: string, worldId: string) => {
+    if (!profile || history?.profileId !== profile.id) return;
     const profileId = profile.id;
     const key = `${profileId}:${id}`;
     if (inFlight.current.has(key)) return;
@@ -50,7 +55,7 @@ export function Missions() {
             id: key,
             profileId,
             missionId: id,
-            worldId: mission.worldId,
+            worldId,
             skills: [],
             completedAt: new Date().toISOString(),
           });
@@ -70,6 +75,9 @@ export function Missions() {
     }
   };
 
+  const locked = (id: string) =>
+    !profile || history?.profileId !== profile.id || pending.has(`${profile.id}:${id}`);
+
   return (
     <div className="aprincar-page approved-missions-page">
       <section className="approved-catalog-header">
@@ -88,7 +96,7 @@ export function Missions() {
           >
             Todas
           </button>
-          {GAME_FAMILIES.map((family) => (
+          {GAME_FAMILIES.filter(({ id }) => missions.some(({ worldId }) => worldId === id)).map((family) => (
             <button
               key={family.id}
               type="button"
@@ -102,6 +110,16 @@ export function Missions() {
         </div>
       </section>
 
+      {guided && filter === 'all' && (
+        <GuidedPlay
+          key={guided.id}
+          collection={guided}
+          played={(id) => completed.has(id)}
+          disabled={locked}
+          onToggle={(id) => void toggle(id, 'guided')}
+        />
+      )}
+
       <section className="approved-section">
         <div className="approved-section-head">
           <div>
@@ -112,7 +130,21 @@ export function Missions() {
           </div>
           <span>Com a família · sem tela</span>
         </div>
-        {error && error.profileId === profile?.id && <p role="alert">{error.message}</p>}
+        {error && error.profileId === profile?.id && (
+          <div role="alert">
+            <p>{error.message}</p>
+            {history?.profileId !== profile.id && (
+              <Button className="ap-primary" onClick={() => setAttempt((value) => value + 1)}>
+                Tentar novamente
+              </Button>
+            )}
+          </div>
+        )}
+        {profile?.age !== undefined && profile.age < 4 && (
+          <p className="guided-care">
+            Aos 2 e 3 anos, um adulto escolhe objetos grandes e seguros e fica por perto o tempo todo.
+          </p>
+        )}
         {profile && history?.profileId !== profile.id && !error && <p role="status">Carregando missões…</p>}
         <p>Marcar uma missão indica que vocês brincaram juntos. Não é uma avaliação de aprendizagem.</p>
         <div className="approved-missions-grid">
@@ -124,10 +156,8 @@ export function Missions() {
               prompt={mission.prompt}
               category={mission.category}
               completed={completed.has(mission.id)}
-              disabled={
-                !profile || history?.profileId !== profile.id || pending.has(`${profile.id}:${mission.id}`)
-              }
-              onComplete={() => void toggle(mission.id)}
+              disabled={locked(mission.id)}
+              onComplete={() => void toggle(mission.id, mission.worldId)}
             />
           ))}
         </div>

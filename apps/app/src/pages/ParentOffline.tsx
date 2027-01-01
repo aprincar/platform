@@ -104,7 +104,7 @@ export function ParentOffline() {
             Voltar para Painel do Responsável
           </Button>
           <div className="approved-kicker">Armazenamento & Funcionamento Local</div>
-          <h2 style={{ fontSize: 34 }}>Gerenciador Offline</h2>
+          <h1 style={{ fontSize: 34 }}>Gerenciador Offline</h1>
           <p>
             Controle quais jogos ficam baixados neste dispositivo para brincar sem conexão com a internet.
           </p>
@@ -120,7 +120,7 @@ export function ParentOffline() {
           <Text fz={32} fw={900}>
             {storageStats.offlineGameCount} de {registry.length}
           </Text>
-          <Text size="xs" c="teal">
+          <Text size="xs" c="var(--ap-green-text)">
             Prontos para uso offline
           </Text>
         </div>
@@ -163,7 +163,7 @@ export function ParentOffline() {
         </div>
 
         {error && (
-          <Text role="alert" c="red">
+          <Text role="alert" c="var(--ap-error)">
             {error}
           </Text>
         )}

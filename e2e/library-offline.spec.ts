@@ -10,7 +10,7 @@ test.describe('Library and Offline Persistence', () => {
     // 2. Add "Mundo das Cores" to library
     const colorCard = page.locator('[data-game-id]', { hasText: 'Mundo das Cores' });
     await expect(colorCard).toBeVisible();
-    await colorCard.getByRole('button', { name: 'Biblioteca' }).click();
+    await colorCard.getByRole('button', { name: /^Guardar / }).click();
 
     // 3. Prepare offline
     const offlineBtn = colorCard.getByRole('button', { name: 'Disponibilizar offline' });

@@ -17,7 +17,7 @@ export function App() {
   if (loading)
     return (
       <Center h="100vh">
-        <Loader />
+        <Loader role="status" aria-label="Abrindo o Aprincar…" />
       </Center>
     );
   if (!profile)

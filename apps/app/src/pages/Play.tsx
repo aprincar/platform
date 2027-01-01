@@ -1,12 +1,14 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
 import { resolveLearningTrail, isEligibleForProfile } from '@aprincar/learning-engine';
 import type { ResolvedExtension } from '@aprincar/extension-contracts';
 import { AprincarMascot, BrandMark, GameError, GameExitDialog, GameLoading } from '@aprincar/ui';
+import { OfflineStorageQuotaError } from '@aprincar/extension-manager';
 import { extensionManager, useAppStore } from '../app-store';
+import { updateAppNow } from '../pwa-update';
 import { createGameServices } from '../game-services';
 import { GAME_INSTRUCTIONS, speakLocalInstruction, stopLocalInstruction } from '../game-instructions';
 import {
@@ -21,6 +23,24 @@ import {
 
 const storageRecoveryMessage =
   'Não foi possível guardar a brincadeira. Peça a um adulto para liberar espaço e tente novamente.';
+
+const outdatedMessage = 'Esta brincadeira mudou. Atualize o Aprincar para continuar.';
+const clockMessage = 'O horário deste aparelho mudou. Peça ao responsável para verificar o horário.';
+const updateTried = 'aprincar:updated-for';
+
+function loadErrorMessage(cause: unknown, gameId: string) {
+  const text = cause instanceof Error ? cause.message : String(cause);
+  // The app and the game were published together. After a release, an app that
+  // has not updated yet receives the new game and rejects it.
+  if (/integrity mismatch|does not match extension manifest/.test(text))
+    return sessionStorage.getItem(updateTried) === gameId
+      ? 'Não foi possível abrir esta brincadeira agora. Escolha outra e tente de novo mais tarde.'
+      : outdatedMessage;
+  if (!navigator.onLine || cause instanceof TypeError || /Unable to fetch|timed out/.test(text))
+    return 'Esta brincadeira ainda não está neste aparelho. Conecte-se à internet e tente de novo.';
+  if (cause instanceof OfflineStorageQuotaError) return storageRecoveryMessage;
+  return 'Não foi possível abrir esta brincadeira. Tente de novo.';
+}
 
 export function Play() {
   const { gameId } = useParams({ from: '/play/$gameId' });
@@ -64,7 +84,11 @@ function PlayRuntime() {
   const [error, setError] = useState('');
   const [limitReached, setLimitReached] = useState(false);
   const [limitMinutes, setLimitMinutes] = useState(0);
+  const [updating, setUpdating] = useState(false);
+  const [lastMinute, setLastMinute] = useState(false);
   const [trackingReady, setTrackingReady] = useState(false);
+  const [wrapUp, setWrapUp] = useState(0);
+  const paintSaved = useRef<(() => void) | null>(null);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [speechStatus, setSpeechStatus] = useState('');
@@ -114,6 +138,7 @@ function PlayRuntime() {
     setError('');
     setLimitReached(false);
     setTrackingReady(false);
+    setWrapUp(0);
     if (!entry || !profile || !isEligibleForProfile(entry, profile)) return;
     let active = true;
 
@@ -134,7 +159,8 @@ function PlayRuntime() {
       const result = await extensionManager.resolve(entry);
       if (active) setResolved(result);
     })().catch((cause) => {
-      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      console.warn('Game could not be opened', cause);
+      if (active) setError(loadErrorMessage(cause, gameId));
     });
     return () => {
       active = false;
@@ -156,7 +182,11 @@ function PlayRuntime() {
       ...runtime,
       async handle(...args: Parameters<typeof runtime.handle>) {
         try {
-          return await runtime.handle(...args);
+          const result = await runtime.handle(...args);
+          // The record of the drawing follows its save. Leave room for both.
+          if (args[0].type === 'storage.paintCommit' && paintSaved.current)
+            window.setTimeout(paintSaved.current, 300);
+          return result;
         } catch (cause) {
           // A critical write rejected by the browser must not leave a locked game
           // on screen or pretend that progress was recorded.
@@ -193,7 +223,6 @@ function PlayRuntime() {
     let lastLimitCheck = 0;
     let queue = Promise.resolve();
     const clockKey = `usageClock:${profile.id}`;
-    const clockMessage = 'O horário deste aparelho mudou. Peça ao responsável para verificar o horário.';
     const saveSegment = async (finish: boolean) => {
       if (!segment) return;
       const current = segment;
@@ -282,10 +311,23 @@ function PlayRuntime() {
       if (limit > 0 && (!lastLimitCheck || sample.monotonic - lastLimitCheck >= 5000)) {
         lastLimitCheck = sample.monotonic;
         const sessions = await db.sessions.where('profileId').equals(profile.id).toArray();
-        if (active && sumUsageSecondsForDay(sessions, localDay()) >= limit * 60) {
+        const remaining = limit * 60 - sumUsageSecondsForDay(sessions, localDay());
+        // Say it while there is still time to finish the round.
+        if (active) setLastMinute(remaining <= 60);
+        if (active && remaining <= 0) {
           setExitDialogOpen(false);
           setHelpOpen(false);
           stopLocalInstruction();
+          if (gameId === 'aprincar.paint-free') {
+            // Time ends in the middle of a drawing. Let the game keep it first.
+            const saved = new Promise<void>((resolve) => {
+              paintSaved.current = resolve;
+              window.setTimeout(resolve, 2500);
+            });
+            setWrapUp((request) => request + 1);
+            await saved;
+            if (!active) return;
+          }
           setLimitReached(true);
           return;
         }
@@ -347,8 +389,8 @@ function PlayRuntime() {
           <span className="approved-kicker">Hora de descansar os olhos</span>
           <h1>Você já brincou bastante hoje.</h1>
           <p>
-            A meta de {limitMinutes} minutos foi alcançada. Que tal desenhar, construir ou fazer uma missão
-            fora da tela?
+            O tempo combinado para hoje terminou: {limitMinutes} {limitMinutes === 1 ? 'minuto' : 'minutos'}.
+            Que tal desenhar, construir ou fazer uma missão fora da tela?
           </p>
           <Group justify="center" mt="lg">
             <Button component={Link} to="/missions" className="approved-primary-cta">
@@ -377,7 +419,7 @@ function PlayRuntime() {
 
         <div className="approved-game-shell-title">
           <strong>{gameName}</strong>
-          <span>Aprincar</span>
+          <span role="status">{lastMinute ? 'Falta cerca de 1 minuto' : 'Aprincar'}</span>
         </div>
 
         <div className="approved-game-shell-mark approved-game-shell-controls">
@@ -410,7 +452,29 @@ function PlayRuntime() {
           </span>
         )}
         {error ? (
-          <GameError message={error} onRetry={() => setRetry((value) => value + 1)} onExit={leaveGame} />
+          <GameError
+            message={error}
+            busy={updating}
+            retryLabel={
+              error === outdatedMessage
+                ? 'Atualizar o Aprincar'
+                : error === clockMessage
+                  ? 'Área do responsável'
+                  : undefined
+            }
+            onRetry={
+              error === outdatedMessage
+                ? () => {
+                    setUpdating(true);
+                    sessionStorage.setItem(updateTried, gameId);
+                    void updateAppNow();
+                  }
+                : error === clockMessage
+                  ? () => void navigate({ to: '/parent' })
+                  : () => setRetry((value) => value + 1)
+            }
+            onExit={leaveGame}
+          />
         ) : !entry ? (
           <GameError message="Esta brincadeira não foi encontrada no catálogo." onExit={leaveGame} />
         ) : profile && !isEligibleForProfile(entry, profile) ? (
@@ -430,6 +494,7 @@ function PlayRuntime() {
               services={services}
               title={gameName}
               muted={muted}
+              wrapUp={wrapUp}
               onRequestExit={() => setExitDialogOpen(true)}
             />
           </div>

@@ -42,7 +42,7 @@ test('20 openings of locally prepared Memory with a real keyboard action and cle
   const games = page.getByRole('link', { name: 'Jogos', exact: true });
   await games.click();
   const card = page.locator('[data-game-id="' + id + '"]');
-  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByText('Offline pronto')).toBeVisible();
   await context.setOffline(true);

@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { AprincarMascot, Brand, AvatarPicker, AgePicker, InterestPicker } from '@aprincar/ui';
 import { hasValidChildAge } from '@aprincar/learning-engine';
 import { useAppStore } from '../app-store';
+import { AgeNotice } from '../components/CatalogNotices';
 import { hasParentPin, setParentPin, validParentPin } from '../parent-pin';
 
 export const ONBOARDING_STEPS = ['Perfil', 'Idade', 'Habilidades', 'Interesses', 'Tempo'] as const;
@@ -141,6 +142,9 @@ export function Onboarding() {
                 Escolha um avatar
               </Text>
               <AvatarPicker value={avatar} onChange={setAvatar} />
+              <Text size="sm" mt="lg">
+                Já tem uma cópia dos dados? Crie este perfil e depois abra Configurações para restaurar.
+              </Text>
             </section>
           )}
           {step === 1 && (
@@ -157,10 +161,16 @@ export function Onboarding() {
                 inputMode="numeric"
                 value={age}
                 onChange={setAge}
+                error={
+                  age !== '' && !hasValidChildAge(Number(age))
+                    ? 'O Aprincar atende crianças de 2 a 14 anos.'
+                    : undefined
+                }
                 size="lg"
                 radius="lg"
               />
               <AgePicker value={Number(age)} onChange={setAge} />
+              <AgeNotice age={Number(age)} />
             </section>
           )}
           {step === 2 && (
@@ -173,6 +183,7 @@ export function Onboarding() {
                   <button
                     key={id}
                     type="button"
+                    aria-pressed={focusSkills.includes(id)}
                     className={`onboarding-choice ${focusSkills.includes(id) ? 'selected' : ''}`}
                     onClick={() => setFocusSkills(toggle(focusSkills, id))}
                   >
@@ -195,12 +206,13 @@ export function Onboarding() {
             <section className="onboarding-step-panel">
               <span className="approved-kicker">Tempo</span>
               <h1 tabIndex={-1}>Tempo para brincar</h1>
-              <p>O responsável pode alterar essa preferência depois.</p>
+              <p>Ao completar esse tempo, os jogos param até amanhã. O responsável pode mudar depois.</p>
               <div className="time-choice-grid">
                 {timeOptions.map((minutes) => (
                   <button
                     key={minutes}
                     type="button"
+                    aria-pressed={dailyGoalMinutes === minutes}
                     className={`time-choice ${dailyGoalMinutes === minutes ? 'selected' : ''}`}
                     onClick={() => setDailyGoalMinutes(minutes)}
                   >
@@ -240,7 +252,7 @@ export function Onboarding() {
           )}
 
           {saveError && (
-            <Text role="alert" c="red">
+            <Text role="alert" c="var(--ap-error)">
               {saveError}
             </Text>
           )}

@@ -44,3 +44,40 @@ test('pagination keeps keyboard focus at both ends without changing attempts', a
   expect((await getGameState(frame)).attempts).toBe(initial.attempts);
   expect((await getGameState(frame)).selectedCount).toBe(initial.selectedCount);
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+] as const)
+  test(`a basket round is solved by keyboard alone at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await completeOnboarding(page, 'Teste', 5);
+    const { frame } = await openGame(page, 'aprincar.fruit-basket', 'Cesta de Frutas');
+    await waitForGameInput(frame);
+    const controls = frame.getByRole('group', { name: 'Controles da cesta' });
+    const before = await getGameState(frame);
+    const { operation, startCount, answer } = before.challenge as unknown as {
+      operation: string;
+      startCount: number;
+      answer: number;
+    };
+    const removing = operation === 'subtract';
+    for (let count = startCount; count !== answer; count += removing ? -1 : 1) {
+      await controls
+        .getByRole('button', { name: removing ? /^Retirar fruta/ : /^Colocar fruta/ })
+        .first()
+        .focus();
+      await page.keyboard.press(count % 2 ? 'Enter' : 'Space');
+      await expect
+        .poll(async () => (await getGameState(frame)).selectedCount)
+        .toBe(count + (removing ? -1 : 1));
+    }
+    const check = controls.getByRole('button', { name: 'Conferir' });
+    await check.focus();
+    expect(await check.evaluate((button) => getComputedStyle(button).opacity)).toBe('1');
+    await page.screenshot({ path: test.info().outputPath('check-focused.png') });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(before.level + 1);
+    // The next round keeps the keyboard inside the game.
+    await expect(controls.getByRole('button').first()).toBeFocused();
+  });

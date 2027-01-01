@@ -179,7 +179,7 @@ test('três criações permanecem separadas, permitem desfazer, borracha e exclu
   await page.goto('/settings');
   await confirmAdult(page);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportar backup' }).click();
+  await page.getByRole('button', { name: 'Exportar cópia dos dados' }).click();
   const filename = await (await download).path();
   expect(filename).toBeTruthy();
   const backup = JSON.parse(await readFile(filename!, 'utf8'));

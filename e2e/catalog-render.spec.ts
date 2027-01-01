@@ -41,7 +41,7 @@ test('all eligible games and actions remain reachable after catalog navigation a
     await expect(region.getByRole('link', { name: new RegExp('^' + action + ' ') })).toHaveCount(
       expected.length,
     );
-  for (const name of ['Biblioteca', 'Disponibilizar offline'])
+  for (const name of [/^Guardar /, 'Disponibilizar offline'])
     await expect(region.getByRole('button', { name, exact: true })).toHaveCount(expected.length);
   await page.screenshot({ path: info.outputPath('catalog.png') });
   const phases = await catalogLog.jsonValue();
@@ -90,6 +90,9 @@ test('all eligible games and actions remain reachable after catalog navigation a
   expect(await ids()).toEqual([expected.at(-1)]);
   await search.clear();
   expect(await ids()).toEqual(expected);
-  await cards.last().getByRole('button', { name: 'Biblioteca' }).focus();
-  await expect(cards.last().getByRole('button', { name: 'Biblioteca' })).toBeFocused();
+  await cards
+    .last()
+    .getByRole('button', { name: /^Guardar / })
+    .focus();
+  await expect(cards.last().getByRole('button', { name: /^Guardar / })).toBeFocused();
 });

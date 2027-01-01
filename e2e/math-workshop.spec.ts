@@ -150,7 +150,7 @@ test('a prepared workshop opens and records practice offline', async ({
   await completeOnboarding(page, 'Dez', 10);
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   const card = page.locator(`[data-game-id="${id}"]`);
-  await card.getByRole('button', { name: 'Biblioteca', exact: true }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline', exact: true }).click();
   await expect(card.getByText('Offline pronto', { exact: true })).toBeVisible();
   await context.setOffline(true);

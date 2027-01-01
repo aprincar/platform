@@ -200,7 +200,9 @@ for (const age of [5, 6]) {
         else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
         const card = (id: string) => page.locator('[data-game-id="' + id + '"]');
         for (const { id } of entries) {
-          await card(id).getByRole('button', { name: 'Biblioteca' }).click();
+          await card(id)
+            .getByRole('button', { name: /^Guardar / })
+            .click();
           await card(id).getByRole('button', { name: 'Disponibilizar offline' }).click();
           await expect(card(id).getByText('Offline pronto')).toBeVisible();
         }

@@ -10,12 +10,14 @@ import {
   hasValidChildAge,
   type LearningRecommendation,
 } from '@aprincar/learning-engine';
-import { ArrowRight, BarChart3, Gamepad2 } from 'lucide-react';
+import { ArrowRight, BarChart3, Gamepad2, Sparkles } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { AprincarMascot } from '@aprincar/ui';
-import { useAppStore } from '../app-store';
+import { isCachedNow, useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
-import { GAME_FAMILIES } from '../game-families';
+import { CatalogUnavailable } from '../components/CatalogNotices';
+import { GAME_FAMILIES, gamesInFamily } from '../game-families';
+import { missionsForAge } from '../worlds';
 
 const HOME_FAMILY_LABELS: Record<string, string> = {
   quantities: 'Números',
@@ -55,7 +57,7 @@ export function Home() {
         Promise.all(
           registry
             .filter((entry) => ids.has(entry.id) && isEligibleForProfile(entry, profile))
-            .map(async (entry) => [entry.id, await isOfflineReady(entry)] as const),
+            .map(async (entry) => [entry, await isCachedNow(entry)] as const),
         ),
       ),
     ])
@@ -64,7 +66,7 @@ export function Home() {
         const recentGameIds = sessions
           .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
           .map((session) => session.extensionId);
-        const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([id]) => id));
+        const offlineReadyIds = new Set(cached.filter(([, ready]) => ready).map(([entry]) => entry.id));
         setRecommendation({
           profile,
           offline,
@@ -81,6 +83,25 @@ export function Home() {
             isOffline: offline,
           }),
         });
+        // Refreshing a download can take minutes. Show the games first, then
+        // correct only the offline badges, without moving any card.
+        void Promise.all(
+          cached
+            .filter(([, ready]) => !ready)
+            .map(async ([entry]) => ((await isOfflineReady(entry)) ? entry.id : null)),
+        )
+          .then((ids) => {
+            const refreshed = ids.filter((id) => id !== null);
+            if (active && refreshed.length)
+              setRecommendation(
+                (previous) =>
+                  previous && {
+                    ...previous,
+                    offlineReadyIds: new Set([...(previous.offlineReadyIds ?? []), ...refreshed]),
+                  },
+              );
+          })
+          .catch(() => undefined);
       })
       .catch(() => {
         if (active) setRecommendation({ profile, offline, registry, value: null });
@@ -90,6 +111,10 @@ export function Home() {
     };
   }, [profile, registry, libraryIds, offline, isOfflineReady]);
   const fitting = registry.filter((entry) => isEligibleForProfile(entry, profile));
+  const families = GAME_FAMILIES.filter((family) => gamesInFamily(family.id, fitting).length);
+  // One suggestion a day, the same for the whole day.
+  const missions = missionsForAge(profile?.age);
+  const mission = missions[Math.floor(Date.now() / 86_400_000) % missions.length]!;
   const recommendationReady =
     recommendation?.profile === profile &&
     recommendation?.offline === offline &&
@@ -102,6 +127,7 @@ export function Home() {
       ? []
       : fitting.slice(0, 4);
   const needsAdultPlay = hasValidChildAge(profile?.age) && profile.age < 4;
+  const offScreen = needsAdultPlay || (hasValidChildAge(profile?.age) && !fitting.length);
 
   return (
     <div className="aprincar-page approved-home">
@@ -132,11 +158,11 @@ export function Home() {
           <p>Jogos educativos para um futuro com mais possibilidades.</p>
           <Button
             component={Link}
-            to={needsAdultPlay ? '/missions' : '/discover'}
+            to={offScreen ? '/missions' : '/discover'}
             className="approved-primary-cta"
             rightSection={<ArrowRight size={18} />}
           >
-            {needsAdultPlay ? 'Ver brincadeiras fora da tela' : 'Explorar jogos'}
+            {needsAdultPlay ? 'Ver brincadeiras fora da tela' : offScreen ? 'Ver missões' : 'Explorar jogos'}
           </Button>
         </div>
         <div className="approved-hero-visual">
@@ -147,31 +173,33 @@ export function Home() {
         </div>
       </section>
 
-      <section className="approved-section">
-        <div className="approved-section-head">
-          <div>
-            <span>Escolha um caminho</span>
-            <h2>Categorias em destaque</h2>
+      {families.length > 0 && (
+        <section className="approved-section">
+          <div className="approved-section-head">
+            <div>
+              <span>Escolha um caminho</span>
+              <h2>Categorias em destaque</h2>
+            </div>
+            <Button component={Link} to="/worlds" variant="subtle" className="approved-text-action">
+              Ver todas <ArrowRight size={16} />
+            </Button>
           </div>
-          <Button component={Link} to="/worlds" variant="subtle" className="approved-text-action">
-            Ver todas <ArrowRight size={16} />
-          </Button>
-        </div>
-        <div className="approved-category-grid">
-          {GAME_FAMILIES.slice(0, 4).map((family) => (
-            <Link
-              key={family.id}
-              to="/world/$worldId"
-              params={{ worldId: family.id }}
-              className={`approved-category-card category-${family.id}`}
-            >
-              <div className="approved-category-icon">{family.icon}</div>
-              <strong>{HOME_FAMILY_LABELS[family.id] ?? family.title}</strong>
-              <span>{family.summary}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+          <div className="approved-category-grid">
+            {families.slice(0, 4).map((family) => (
+              <Link
+                key={family.id}
+                to="/world/$worldId"
+                params={{ worldId: family.id }}
+                className={`approved-category-card category-${family.id}`}
+              >
+                <div className="approved-category-icon">{family.icon}</div>
+                <strong>{HOME_FAMILY_LABELS[family.id] ?? family.title}</strong>
+                <span>{family.summary}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="approved-section">
         <div className="approved-section-head">
@@ -188,11 +216,12 @@ export function Home() {
             Ver catálogo <Gamepad2 size={16} />
           </Button>
         </div>
-        {!loadingRecommendation && featured.length === 0 && (
+        {!registry.length && <CatalogUnavailable />}
+        {registry.length > 0 && !loadingRecommendation && featured.length === 0 && (
           <p>
-            {offline
+            {offline && fitting.length
               ? 'Nenhum jogo preparado para uso offline. '
-              : 'Ainda não há jogos disponíveis para este perfil. '}
+              : 'Os jogos para esta idade estão em preparação. '}
             <Link to="/missions">Explore as missões fora da tela</Link>.
           </p>
         )}
@@ -225,14 +254,28 @@ export function Home() {
         </div>
       </section>
 
-      <section className="approved-progress-banner">
+      <section className="approved-progress-banner" aria-label="Missão fora da tela">
+        <div className="approved-progress-icon">
+          <Sparkles size={28} />
+        </div>
+        <div>
+          <span>Brincar fora da tela</span>
+          <strong>{mission.title}</strong>
+          <p>{mission.prompt}</p>
+        </div>
+        <Button component={Link} to="/missions" className="approved-secondary-cta">
+          Ver missões em família
+        </Button>
+      </section>
+
+      <section className="approved-progress-banner" aria-label="Seu progresso">
         <div className="approved-progress-icon">
           <BarChart3 size={28} />
         </div>
         <div>
           <span>Seu progresso</span>
           <strong>Veja o que você já explorou</strong>
-          <p>O Aprincar acompanha evidências de aprendizagem sem transformar brincadeira em ranking.</p>
+          <p>Cada um tem seu tempo. Aqui ninguém compete.</p>
         </div>
         <Button component={Link} to="/progress" className="approved-secondary-cta">
           Ver progresso

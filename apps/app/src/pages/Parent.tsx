@@ -20,6 +20,7 @@ import { visibleSkillState } from '@aprincar/progress-engine';
 import {
   db,
   localDay,
+  playedSeconds,
   sumUsageSecondsForDay,
   type ChildProfile,
   type GameSessionRow,
@@ -55,6 +56,11 @@ import { LocalDataControls } from '../components/LocalDataControls';
 import { setParentPin, validParentPin } from '../parent-pin';
 import { useParentAuthorization } from '../parent-auth-context';
 import { ProgressState, SkillProgress, TrustBadge } from '@aprincar/ui';
+
+const formatDuration = (value: number) => {
+  const seconds = Math.max(0, Math.round(value));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+};
 
 export function Parent() {
   const authorization = useParentAuthorization();
@@ -182,7 +188,7 @@ export function Parent() {
       <section className="section-head approved-parent-header">
         <div>
           <div className="approved-kicker">Modo responsável</div>
-          <h2 style={{ fontSize: 36 }}>Painel do responsável</h2>
+          <h1 style={{ fontSize: 36 }}>Painel do responsável</h1>
           <p>Acompanhe o desenvolvimento lúdico sem transformar brincadeira em boletim ou ranking.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -331,7 +337,7 @@ export function Parent() {
                   <Text size="sm" c="dimmed">
                     Habilidades em Exploração
                   </Text>
-                  <Text fz={32} fw={900} c="violet">
+                  <Text fz={32} fw={900} c="var(--ap-purple-text)">
                     {states.length}
                   </Text>
                   <Text size="sm" c="dimmed">
@@ -436,7 +442,8 @@ export function Parent() {
                     description="0 = sem limite de tempo"
                     min={0}
                     max={300}
-                    step={15}
+                    hideControls
+                    inputMode="numeric"
                     value={dailyLimit}
                     onChange={changeLimit}
                   />
@@ -571,9 +578,7 @@ export function Parent() {
                                 </strong>
                               </Table.Td>
                               <Table.Td>{new Date(s.startedAt).toLocaleString('pt-BR')}</Table.Td>
-                              <Table.Td>
-                                {`${Math.max(0, Math.round(s.durationSeconds ?? 0))}s registrados`}
-                              </Table.Td>
+                              <Table.Td>{formatDuration(playedSeconds(s, sessions))}</Table.Td>
                               <Table.Td>{s.endedAt ? 'Encerrada' : 'Sem encerramento registrado'}</Table.Td>
                             </Table.Tr>
                           ))}
@@ -717,7 +722,7 @@ export function Parent() {
             </label>
           )}
           {ageError && (
-            <Text role="alert" c="red">
+            <Text role="alert" c="var(--ap-error)">
               {ageError}
             </Text>
           )}
@@ -800,7 +805,7 @@ export function Parent() {
             hora e o fuso no aparelho.
           </Text>
           {clockError && (
-            <Text role="alert" c="red">
+            <Text role="alert" c="var(--ap-error)">
               {clockError}
             </Text>
           )}

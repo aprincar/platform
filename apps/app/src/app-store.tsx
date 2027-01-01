@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMantineColorScheme } from '@mantine/core';
 import { db, extensionCacheAdapter, liveQuery, persistStorage, type ChildProfile } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry } from '@aprincar/extension-contracts';
@@ -100,6 +101,9 @@ export const isOfflineReady = async (entry: RegistryEntry) => {
     if (refreshAttempts.get(identity) === update) refreshAttempts.delete(identity);
   }
 };
+/** What can be played right now, without waiting for a download to refresh. */
+export const isCachedNow = async (entry: RegistryEntry) =>
+  !(await isDownloadRemoved(entry)) && Boolean(await manager.cached(entry));
 const prepareOffline = async (entry: RegistryEntry) => {
   await requestOfflineDownload(entry);
 };
@@ -226,7 +230,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     };
   }, [localLoading]);
 
-  useEffect(() => observeThemePreference(themePreference), [themePreference]);
+  // Library components follow the same theme, or they keep light surfaces
+  // behind the light text of the dark themes.
+  const { setColorScheme } = useMantineColorScheme();
+  useEffect(
+    () =>
+      observeThemePreference(themePreference, (resolved) =>
+        setColorScheme(resolved === 'light' ? 'light' : 'dark'),
+      ),
+    [themePreference, setColorScheme],
+  );
 
   const value = useMemo<AppStore>(
     () => ({

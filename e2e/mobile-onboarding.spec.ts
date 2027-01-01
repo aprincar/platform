@@ -42,7 +42,7 @@ for (const width of [320, 390, 430]) {
     await expect(heading).toBeFocused();
     await form.getByRole('button', { name: 'Voltar' }).click();
     await expect(age).toHaveValue('13');
-    await form.getByRole('button', { name: '6', exact: true }).click();
+    await form.getByRole('button', { name: '6 anos', exact: true }).click();
     await expect(age).toHaveValue('6');
     await form.getByRole('button', { name: 'Voltar' }).click();
     await expect(form.getByLabel('Nome ou apelido')).toHaveValue('Teste');

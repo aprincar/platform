@@ -19,7 +19,7 @@ test('internal pattern gap completes and retains its evidence after offline relo
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   const card = page.locator('[data-game-id="aprincar.pattern-play"]');
-  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByText('Offline pronto')).toBeVisible();
   await context.setOffline(true);

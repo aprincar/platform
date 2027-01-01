@@ -185,7 +185,7 @@ test('real A→B→A releases preserve progress and do not resurrect a removed d
     await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     for (const id of ['aprincar.counting-animals', 'aprincar.color-match']) {
       const card = page.locator(`[data-game-id="${id}"]`);
-      await card.getByRole('button', { name: 'Biblioteca' }).click();
+      await card.getByRole('button', { name: /^(Biblioteca|Guardar) ?/ }).click();
       await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
       await expect(card.getByText('Offline pronto')).toBeVisible();
     }

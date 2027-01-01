@@ -30,7 +30,7 @@ for (const [id, title, age] of games) {
     else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     const card = page.locator(`[data-game-id="${id}"]`);
     await expect(card).toBeVisible();
-    await card.getByRole('button', { name: 'Biblioteca' }).click();
+    await card.getByRole('button', { name: /^Guardar / }).click();
     await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
     await expect(card.getByText('Offline pronto')).toBeVisible();
 

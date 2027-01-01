@@ -65,7 +65,7 @@ test('changing age keeps the same profile, real play history, library and missio
   await expect(mission.getByRole('button', { name: /Missão concluída/ })).toBeVisible();
   await page.goto('/discover');
   const counting = page.locator('[data-game-id="aprincar.counting-animals"]');
-  await counting.getByRole('button', { name: 'Biblioteca' }).click();
+  await counting.getByRole('button', { name: /^Guardar / }).click();
   const { frame } = await openGame(page, 'aprincar.counting-animals', 'Conte os Bichos');
   await waitForGameInput(frame);
   const initial = await getGameState(frame);
@@ -146,7 +146,7 @@ test('cursive permission is revocable while offline and a saved game cannot bypa
   await completeOnboarding(page, 'Cursiva', 6);
   await allowCursivePractice(page);
   const card = page.locator(cursive);
-  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByRole('button', { name: 'Disponibilizar offline' })).toHaveCount(0);
   await page.goto('/library');

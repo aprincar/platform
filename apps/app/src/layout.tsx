@@ -32,6 +32,8 @@ import { useEffect, useState } from 'react';
 import { useAppStore } from './app-store';
 import { Onboarding } from './pages/Onboarding';
 import { ParentGate } from './components/ParentGate';
+import { AgeNotice } from './components/CatalogNotices';
+import { familyById } from './game-families';
 import { PwaUpdateNotice } from './components/PwaUpdateNotice';
 
 const childItems = [
@@ -42,6 +44,20 @@ const childItems = [
   ['/profile', 'Perfil', UserRound],
 ] as const;
 
+const pageTitles: Record<string, string> = {
+  '/': 'Início',
+  '/discover': 'Jogos',
+  '/worlds': 'Mundos',
+  '/progress': 'Progresso',
+  '/profile': 'Perfil',
+  '/library': 'Biblioteca',
+  '/missions': 'Missões fora da tela',
+  '/settings': 'Configurações',
+  '/parent': 'Área do responsável',
+  '/parent/offline': 'Jogos offline',
+  '/onboarding': 'Novo perfil',
+};
+
 export function RootLayout() {
   const [modalOpened, { open: openModal, close: closeModal }] = useDisclosure();
   const [newName, setNewName] = useState('');
@@ -50,8 +66,17 @@ export function RootLayout() {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const { profile, profiles, selectProfile, createProfile, initialized } = useAppStore();
+  const { profile, profiles, selectProfile, createProfile, initialized, registry } = useAppStore();
   const playing = path.startsWith('/play/');
+  const [, section, item] = path.split('/');
+  const pageTitle =
+    pageTitles[path.replace(/(.)\/$/, '$1')] ??
+    (section === 'world' ? familyById(item ?? '')?.title : undefined) ??
+    (playing ? registry.find((entry) => entry.id === item)?.name['pt-BR'] : undefined) ??
+    (path.startsWith('/parent/skills/') ? 'Habilidade' : 'Página não encontrada');
+  useEffect(() => {
+    document.title = `${pageTitle} | Aprincar`;
+  }, [pageTitle]);
   const adultRoute =
     path === '/settings' || path === '/parent' || path.startsWith('/parent/') || path === '/onboarding';
 
@@ -94,7 +119,7 @@ export function RootLayout() {
     <Menu shadow="md" width={250} position="bottom-end" radius="lg">
       <Menu.Target>
         <UnstyledButton
-          aria-label={mobile ? 'Abrir perfil e controles' : 'Menu de perfis'}
+          aria-label={`${mobile ? 'Abrir perfil e controles' : 'Menu de perfis'}: ${profile?.name ?? 'Perfil'} ${online ? 'Online' : 'Offline'}`}
           className={`profile-button ${mobile ? 'profile-button-mobile' : ''}`}
         >
           <div className="profile-avatar approved-profile-avatar" aria-hidden="true">
@@ -104,6 +129,11 @@ export function RootLayout() {
               className="approved-profile-avatar-image"
             />
           </div>
+          {mobile && (
+            <span className="profile-initial" aria-hidden="true">
+              {Array.from(profile?.name ?? '')[0]?.toLocaleUpperCase('pt-BR')}
+            </span>
+          )}
           {!mobile && (
             <div className="profile-copy">
               <Text size="sm" fw={800} lh={1.1}>
@@ -237,6 +267,7 @@ export function RootLayout() {
               value={newAge}
               onChange={setNewAge}
             />
+            <AgeNotice age={Number(newAge)} />
             <Button
               className="ap-primary"
               fullWidth
@@ -257,6 +288,10 @@ export function RootLayout() {
         radius="xl"
       >
         <ParentGate>
+          <Text mb="md">
+            Brincar com o perfil de{' '}
+            <strong>{profiles.find((item) => item.id === pendingProfile)?.name}</strong>?
+          </Text>
           <Button
             size="lg"
             onClick={async () => {

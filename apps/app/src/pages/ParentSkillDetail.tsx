@@ -111,7 +111,7 @@ export function ParentSkillDetail() {
             Voltar ao painel
           </Button>
           <div className="approved-kicker">Detalhe pedagógico</div>
-          <h2 style={{ fontSize: 32 }}>{skillTitle}</h2>
+          <h1 style={{ fontSize: 32 }}>{skillTitle}</h1>
           <p>{skillDesc}</p>
         </div>
         {current && <ProgressState state={currentState} />}
@@ -142,13 +142,21 @@ export function ParentSkillDetail() {
                   </Text>
                 ) : (
                   <>
-                    <Progress value={confidence * 100} color="violet" radius="xl" size="lg" />
+                    <Progress
+                      aria-label="Consistência nesta habilidade"
+                      value={confidence * 100}
+                      color="violet"
+                      radius="xl"
+                      size="lg"
+                    />
                     <Group justify="space-between" mt="xs">
                       <Text size="xs" c="dimmed">
                         Indicador interno de consistência: {Math.round(confidence * 100)}%
                       </Text>
                       <Text size="xs" c="dimmed">
-                        {state?.contextCount ?? 0} contextos observados
+                        {state?.contextCount === 1
+                          ? '1 contexto observado'
+                          : `${state?.contextCount ?? 0} contextos observados`}
                       </Text>
                     </Group>
                   </>
@@ -165,7 +173,7 @@ export function ParentSkillDetail() {
                 {suggestion}
               </Text>
               <Text size="xs" c="dimmed" mt="xs">
-                Conectar a habilidade digital ao mundo real reforça a aprendizagem natural.
+                Uma ideia para continuar a brincadeira longe da tela.
               </Text>
             </div>
           </div>

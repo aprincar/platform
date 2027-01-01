@@ -1,5 +1,5 @@
 import { Badge, Button, Text } from '@mantine/core';
-import { ChevronRight, CloudDownload, Play, Star } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ChevronRight, CloudDownload, Play, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { OfflineBadge, TrustBadge } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
@@ -283,6 +283,7 @@ export function GameCard({
       active = false;
     };
   }, [entry.id, entry.version, entry.integrity, entry.manifestIntegrity, availability]);
+  const saved = store.libraryIds.has(entry.id);
   const family = familyForGame(entry.id);
   const primarySkill = entry.skills[0] ? getSkill(entry.skills[0]) : undefined;
   const name = entry.name['pt-BR'] ?? entry.id.split('.').at(-1)?.replaceAll('-', ' ');
@@ -301,7 +302,7 @@ export function GameCard({
       </Link>
       <div className="approved-game-card-content">
         <div className="approved-game-card-copy">
-          <strong>{name}</strong>
+          <strong id={`game-${entry.id}`}>{name}</strong>
           {objective && <span className="sr-only">{objective}</span>}
           <span>{family?.title ?? skill}</span>
           <small className="approved-game-age">
@@ -325,14 +326,28 @@ export function GameCard({
           <OfflineBadge ready={offline} />
         </div>
         <div className="approved-game-card-buttons">
-          <Button size="compact-sm" variant="light" onClick={() => void store.addLibrary(entry)}>
-            Biblioteca
+          <Button
+            size="compact-sm"
+            variant="light"
+            aria-label={saved ? `Guardado: tirar ${name} da biblioteca` : `Guardar ${name} na biblioteca`}
+            leftSection={saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+            onClick={async () => {
+              setError('');
+              try {
+                await (saved ? store.removeLibrary(entry) : store.addLibrary(entry));
+              } catch {
+                setError('Não foi possível mudar a biblioteca. Tente novamente.');
+              }
+            }}
+          >
+            {saved ? 'Guardado' : 'Guardar'}
           </Button>
           {!offline && (
             <Button
               size="compact-sm"
               variant="subtle"
               loading={busy}
+              aria-describedby={`game-${entry.id}`}
               leftSection={<CloudDownload size={16} />}
               onClick={async () => {
                 setBusy(true);
@@ -356,7 +371,7 @@ export function GameCard({
           )}
         </div>
         {error && (
-          <Text role="status" size="xs" c="red">
+          <Text role="status" size="xs" c="var(--ap-error)">
             {error}
           </Text>
         )}

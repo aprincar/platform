@@ -197,7 +197,7 @@ for (const [gameId, title] of [
     if (gameId === 'aprincar.cursive-letters') await allowCursivePractice(page);
     else await page.getByRole('link', { name: 'Jogos', exact: true }).click();
     const card = page.locator(`[data-game-id="${gameId}"]`);
-    await card.getByRole('button', { name: 'Biblioteca' }).click();
+    await card.getByRole('button', { name: /^Guardar / }).click();
     await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
     await expect(card.getByText('Offline pronto')).toBeVisible();
     await context.setOffline(true);

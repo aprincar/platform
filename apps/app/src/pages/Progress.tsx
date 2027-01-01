@@ -1,14 +1,24 @@
-import { Progress as MantineProgress } from '@mantine/core';
 import { Brain, Clock3, Sparkles, Trophy } from 'lucide-react';
 import { db, localDay, sumUsageSecondsForDay } from '@aprincar/storage';
 import { visibleSkillState } from '@aprincar/progress-engine';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { SkillState } from '@aprincar/extension-contracts';
+import type { SkillState, SkillStateName } from '@aprincar/extension-contracts';
 import { useAppStore } from '../app-store';
-import { officialLiteracyGameIds } from '@aprincar/learning-engine';
-import { WORLDS } from '../worlds';
+import { isEligibleForProfile } from '@aprincar/learning-engine';
+import { getSkill } from '@aprincar/skill-graph';
+import { GAME_FAMILIES, gamesInFamily } from '../game-families';
 
 type ProgressView = 'skills' | 'achievements' | 'time';
+
+// Words instead of percentages: FRONTEND_V1_SPEC, section 22.
+const STAGES: Record<SkillStateName, { icon: string; label: string }> = {
+  unknown: { icon: '🌱', label: 'Descobrindo' },
+  exploring: { icon: '🌱', label: 'Descobrindo' },
+  developing: { icon: '🌿', label: 'Praticando' },
+  comfortable: { icon: '🌳', label: 'Confortável' },
+  consolidated: { icon: '✨', label: 'Já sabe muito bem' },
+};
+const tries = (count: number) => (count === 1 ? '1 tentativa' : `${count} tentativas`);
 
 export function Progress() {
   const { profile, registry } = useAppStore();
@@ -16,6 +26,7 @@ export function Progress() {
     profileId: string;
     states: SkillState[];
     rewardCount: number;
+    playedIds: Set<string>;
     sessionSeconds: number;
     todaySeconds: number;
   } | null>(null);
@@ -57,6 +68,7 @@ export function Progress() {
           profileId,
           states: states.map(visibleSkillState),
           rewardCount: rewards.length,
+          playedIds: new Set(sessions.map((row) => row.extensionId)),
           sessionSeconds: sessions.reduce(
             (sum, row) => sum + (row.source === 'sdk' ? 0 : Math.max(0, row.durationSeconds ?? 0)),
             0,
@@ -77,33 +89,27 @@ export function Progress() {
 
   const rows = useMemo(
     () =>
-      WORLDS.map((world) => {
-        const official = new Set(officialLiteracyGameIds(registry));
-        const extra =
-          world.id === 'literacy'
-            ? registry.filter((entry) => official.has(entry.id)).flatMap((entry) => entry.skills)
-            : [];
-        const skills = new Set([...world.skillIds, ...extra]);
-        const relevant = states.filter((state) => skills.has(state.skillId));
-        const hasLegacy = relevant.some(
-          (state) => state.evaluationVersion !== 3 || state.hasUnscoredEvidence,
-        );
-        const value = hasLegacy
-          ? null
-          : relevant.length
-            ? Math.round(
-                (relevant.reduce((sum, state) => sum + Math.max(0, Math.min(1, state.confidence)), 0) /
-                  relevant.length) *
-                  100,
-              )
-            : 0;
-        return { ...world, value, evidence: relevant.reduce((sum, state) => sum + state.evidenceCount, 0) };
-      }),
-    [states, registry],
+      GAME_FAMILIES.map((family) => {
+        // Ask the catalog which skills each game records. A list kept by hand
+        // misses rounds as soon as a game starts practising something new.
+        const games = gamesInFamily(family.id, registry);
+        const skills = new Set(games.flatMap((entry) => [...entry.skills, ...(entry.secondarySkills ?? [])]));
+        const practised = states.filter((state) => skills.has(state.skillId) && state.evidenceCount > 0);
+        return {
+          ...family,
+          practised,
+          fits: games.some((entry) => isEligibleForProfile(entry, profile)),
+          // Free drawing has no right answer, so it leaves no attempt to count.
+          explored: practised.length > 0 || games.some((entry) => current?.playedIds.has(entry.id)),
+          hasLegacy: practised.some((state) => state.evaluationVersion !== 3 || state.hasUnscoredEvidence),
+          evidence: practised.reduce((sum, state) => sum + state.evidenceCount, 0),
+        };
+      }).filter((row) => !registry.length || row.fits || row.explored),
+    [states, registry, profile, current],
   );
 
   const evidenceTotal = rows.reduce((sum, row) => sum + row.evidence, 0);
-  const exploredFamilies = rows.filter((row) => row.evidence > 0).length;
+  const exploredFamilies = rows.filter((row) => row.explored).length;
   const totalMinutes = Math.round(sessionSeconds / 60);
   const todayMinutes = Math.round(todaySeconds / 60);
 
@@ -186,23 +192,35 @@ export function Progress() {
                   <div>
                     <strong>{row.title}</strong>
                     <span>
-                      {row.evidence ? `${row.evidence} evidências observadas` : 'Ainda não explorado'}
+                      {row.evidence
+                        ? tries(row.evidence)
+                        : row.explored
+                          ? 'Já explorado'
+                          : 'Ainda não explorado'}
                     </span>
                   </div>
-                  {row.value === null ? (
-                    <span>Há registros sem detalhes suficientes para avaliação</span>
-                  ) : (
-                    <MantineProgress value={row.value} color={row.color} radius="xl" size="md" />
+                  {row.practised.length > 0 && (
+                    <ul className="approved-progress-skills" aria-label={`Habilidades em ${row.title}`}>
+                      {row.practised.map((state) => {
+                        const stage = STAGES[state.state];
+                        return (
+                          <li key={state.skillId}>
+                            <span>{getSkill(state.skillId)?.label['pt-BR'] ?? row.title}</span>
+                            <b>
+                              <span aria-hidden="true">{stage.icon}</span> {stage.label}
+                            </b>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
+                  {row.hasLegacy && <span>Há registros sem detalhes suficientes para avaliação</span>}
                 </div>
-                <strong className="approved-progress-value">
-                  {row.value === null ? '—' : `${row.value}%`}
-                </strong>
               </div>
             ))}
+            {!rows.length && <p>Quando você brincar, o que explorou aparece aqui.</p>}
             <p className="approved-progress-note">
-              As barras representam evidências observadas nas brincadeiras; não são nota nem certificação de
-              domínio.
+              Cada palavra mostra como foram as suas brincadeiras. Não é nota.
             </p>
           </section>
         )}
@@ -212,19 +230,19 @@ export function Progress() {
             <article className="approved-progress-summary-card blue">
               <Trophy size={28} />
               <strong>{rewardCount}</strong>
-              <span>recompensas recebidas</span>
+              <span>{rewardCount === 1 ? 'recompensa recebida' : 'recompensas recebidas'}</span>
             </article>
             <article className="approved-progress-summary-card yellow">
               <Sparkles size={28} />
               <strong>{evidenceTotal}</strong>
-              <span>evidências registradas</span>
+              <span>{evidenceTotal === 1 ? 'tentativa' : 'tentativas'}</span>
             </article>
             <article className="approved-progress-summary-card green">
               <Brain size={28} />
               <strong>
                 {exploredFamilies}/{rows.length}
               </strong>
-              <span>famílias exploradas</span>
+              <span>mundos explorados</span>
             </article>
           </section>
         )}
@@ -244,7 +262,7 @@ export function Progress() {
             <article className="approved-progress-summary-card yellow">
               <Sparkles size={28} />
               <strong>{evidenceTotal}</strong>
-              <span>interações com evidência</span>
+              <span>{evidenceTotal === 1 ? 'tentativa' : 'tentativas'}</span>
             </article>
           </section>
         )}

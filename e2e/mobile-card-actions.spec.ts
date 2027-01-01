@@ -12,7 +12,7 @@ for (const width of [320, 390, 430]) {
     const row = await actions.boundingBox();
     expect(row!.width).toBeGreaterThanOrEqual(bounds!.width - 4);
     for (const control of [
-      card.getByRole('button', { name: 'Biblioteca', exact: true }),
+      card.getByRole('button', { name: /^Guardar / }),
       card.getByRole('button', { name: 'Disponibilizar offline', exact: true }),
       card.getByRole('link', { name: 'Abrir Conte os Bichos', exact: true }),
     ]) {
@@ -31,7 +31,7 @@ for (const width of [320, 390, 430]) {
         ).toBe(true);
       }
     }
-    await card.getByRole('button', { name: 'Biblioteca', exact: true }).click();
+    await card.getByRole('button', { name: /^Guardar / }).click();
     await card.getByRole('button', { name: 'Disponibilizar offline', exact: true }).click();
     await expect(card.getByText('Offline pronto', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Perfil', exact: true }).click();

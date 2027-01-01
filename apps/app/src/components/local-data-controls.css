@@ -27,6 +27,13 @@
 .profile-removal .profile-cancel:hover {
   background: var(--ap-surface-muted);
 }
+.local-data-controls .profile-restore {
+  color: var(--ap-text);
+  border: 1px solid currentColor;
+}
+.local-data-controls .profile-restore:hover {
+  background: var(--ap-surface-muted);
+}
 .local-data-controls .profile-remove-all {
   border: 1px solid currentColor;
 }

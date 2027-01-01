@@ -1,9 +1,13 @@
 import { BookOpen, ChevronRight, LockKeyhole, Palette, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
+import { isEligibleForProfile } from '@aprincar/learning-engine';
 import { useAppStore } from '../app-store';
 
 export function More() {
-  const { profile, libraryIds } = useAppStore();
+  const { profile, registry, libraryIds } = useAppStore();
+  const saved = registry.filter(
+    (entry) => libraryIds.has(entry.id) && isEligibleForProfile(entry, profile),
+  ).length;
 
   return (
     <div className="aprincar-page approved-profile-page">
@@ -16,7 +20,7 @@ export function More() {
           <h1>{profile?.name ?? 'Perfil Aprincar'}</h1>
           <p>
             {profile?.age ? `${profile.age} anos · ` : ''}
-            {libraryIds.size} jogos na biblioteca
+            {saved === 1 ? '1 jogo' : `${saved} jogos`} na biblioteca
           </p>
         </div>
       </section>

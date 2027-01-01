@@ -67,13 +67,16 @@ export function applyThemePreference(preference: AprincarThemePreference): Aprin
   return resolved;
 }
 
-export function observeThemePreference(preference: AprincarThemePreference): () => void {
-  applyThemePreference(preference);
+export function observeThemePreference(
+  preference: AprincarThemePreference,
+  onResolved: (theme: AprincarResolvedTheme) => void = () => undefined,
+): () => void {
+  onResolved(applyThemePreference(preference));
   if (preference !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
     return () => undefined;
   }
   const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const handleChange = () => applyThemePreference('system');
+  const handleChange = () => onResolved(applyThemePreference('system'));
   media.addEventListener?.('change', handleChange);
   return () => media.removeEventListener?.('change', handleChange);
 }

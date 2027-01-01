@@ -12,7 +12,7 @@ test('installed shell and explicitly prepared game survive network loss and relo
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await page.getByRole('link', { name: 'Jogos', exact: true }).click();
   const card = page.locator('[data-game-id="aprincar.color-match"]');
-  await card.getByRole('button', { name: 'Biblioteca' }).click();
+  await card.getByRole('button', { name: /^Guardar / }).click();
   await card.getByRole('button', { name: 'Disponibilizar offline' }).click();
   await expect(card.getByText('Offline pronto')).toBeVisible();
 

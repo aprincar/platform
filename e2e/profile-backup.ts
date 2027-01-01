@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 export async function exportData(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportar backup' }).click();
+  await page.getByRole('button', { name: 'Exportar cópia dos dados' }).click();
   const file = await (await download).path();
   expect(file).toBeTruthy();
   const data = JSON.parse(await readFile(file!, 'utf8'));

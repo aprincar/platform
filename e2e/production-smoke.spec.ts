@@ -13,7 +13,7 @@ test.describe('Local smoke test', () => {
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page.getByRole('heading', { name: 'Quantos anos?' })).toBeVisible();
-    await page.getByRole('button', { name: '6', exact: true }).click();
+    await page.getByRole('button', { name: '6 anos', exact: true }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page.getByRole('heading', { name: 'O que gosta de explorar?' })).toBeVisible();

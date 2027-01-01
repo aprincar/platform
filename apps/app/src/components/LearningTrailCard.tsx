@@ -70,7 +70,10 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
     };
   }, [profile, trail, trailKey, registry, offline, isOfflineReady]);
 
-  if (!trail || !profile) return null;
+  const forAge = new Set(
+    registry.filter((entry) => isEligibleForProfile(entry, profile)).map((entry) => entry.id),
+  );
+  if (!trail || !profile || !trail.steps.some((step) => forAge.has(step.gameId))) return null;
   const progress =
     snapshot?.profile === profile && snapshot.trailKey === trailKey && snapshot.offline === offline
       ? snapshot.progress
@@ -94,11 +97,17 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
           <div className="approved-trail learning-trail-steps">
             {progress.map((item, index) => {
               const selected = next?.step.id === item.step.id;
-              let status = 'Para descobrir';
+              let status = item.explored ? 'Você já explorou' : 'Para descobrir';
               if (item.completed) status = item.review ? 'Que tal rever?' : 'Praticada';
               if (item.review && item.reviewReason === 'recent-failure') status = 'Vamos tentar de novo?';
               if (item.review && item.reviewReason === 'assisted-practice') status = 'Pratique com calma';
-              const action = selected ? (item.completed ? 'Rever' : 'Continuar') : 'Brincar';
+              const action = !selected
+                ? 'Brincar'
+                : item.completed
+                  ? 'Rever'
+                  : item.explored
+                    ? 'Continuar'
+                    : 'Começar';
               return (
                 <div key={item.step.id} className="approved-trail-step">
                   <span>{index + 1}</span>
@@ -114,7 +123,13 @@ export function LearningTrailCard({ worldId }: { worldId: string }) {
                       {action}
                     </Link>
                   ) : (
-                    <small>{offline ? 'Não preparado para uso offline' : 'Indisponível'}</small>
+                    <small>
+                      {!forAge.has(item.step.gameId)
+                        ? 'Para outra idade'
+                        : offline
+                          ? 'Não preparado para uso offline'
+                          : 'Em preparação'}
+                    </small>
                   )}
                 </div>
               );

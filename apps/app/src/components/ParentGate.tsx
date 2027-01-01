@@ -1,6 +1,6 @@
 import { Button, PasswordInput, Text } from '@mantine/core';
 import { liveQuery } from '@aprincar/storage';
-import { ParentAuthContext } from '../parent-auth-context';
+import { filePicker, ParentAuthContext } from '../parent-auth-context';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   hasParentPin,
@@ -55,7 +55,8 @@ export function ParentGate({
       error: () => setUnlocked(false),
     });
     const lock = () => {
-      if (document.visibilityState !== 'visible') setUnlocked(false);
+      if (document.visibilityState === 'visible') filePicker.open = false;
+      else if (!filePicker.open) setUnlocked(false);
     };
     document.addEventListener('visibilitychange', lock);
     return () => {

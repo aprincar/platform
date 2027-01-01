@@ -1,8 +1,7 @@
-import { Button, Group, PasswordInput, Select, Text } from '@mantine/core';
+import { Button, Group, PasswordInput, Text } from '@mantine/core';
 import { useState } from 'react';
 import { Contrast, Download, LockKeyhole, Moon, ShieldCheck, Smartphone, Sun } from 'lucide-react';
 import { useAppStore } from '../app-store';
-import { normalizeThemePreference } from '../theme';
 import { LocalDataControls } from '../components/LocalDataControls';
 import { setParentPin, validParentPin } from '../parent-pin';
 import { useParentAuthorization } from '../parent-auth-context';
@@ -35,7 +34,7 @@ export function Settings() {
           <Sun size={22} />
           <div>
             <strong>Tema da interface</strong>
-            <span>Claro é o padrão visual aprovado.</span>
+            <span>Escolha como o Aprincar aparece neste aparelho.</span>
           </div>
         </div>
         <div className="approved-theme-grid">
@@ -51,18 +50,6 @@ export function Settings() {
             </button>
           ))}
         </div>
-        <Select
-          className="sr-only"
-          aria-label="Tema visual"
-          value={themePreference}
-          onChange={(value) => void setThemePreference(normalizeThemePreference(value))}
-          data={[
-            { value: 'system', label: 'Automático (seguir o aparelho)' },
-            { value: 'light', label: 'Claro' },
-            { value: 'dark', label: 'Escuro' },
-            { value: 'contrast', label: 'Alto contraste' },
-          ]}
-        />
       </section>
 
       <section className="approved-settings-grid">
@@ -141,7 +128,7 @@ export function Settings() {
           <div className="approved-settings-title">
             <Download size={22} />
             <div>
-              <strong>Backup local</strong>
+              <strong>Cópia dos dados</strong>
               <span>Exporte perfis, evidências e progresso.</span>
             </div>
           </div>

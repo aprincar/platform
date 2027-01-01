@@ -83,6 +83,23 @@ export function applyPwaUpdate() {
   }, 10_000);
 }
 
+/** Used when a game no longer matches this version of the app. */
+export async function updateAppNow() {
+  await registration?.update().catch(() => undefined);
+  const worker = registration?.installing;
+  if (worker)
+    await new Promise<void>((resolve) => {
+      const settled = () => {
+        if (worker.state !== 'installing') resolve();
+      };
+      worker.addEventListener('statechange', settled);
+      window.setTimeout(resolve, 30_000);
+      settled();
+    });
+  markReady();
+  applyPwaUpdate();
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

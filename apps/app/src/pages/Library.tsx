@@ -6,11 +6,15 @@ import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { isEligibleForProfile } from '@aprincar/learning-engine';
 import { EmptyState } from '@aprincar/ui';
+import { CatalogUnavailable } from '../components/CatalogNotices';
 
 export function Library() {
   const { registry, profile, libraryIds, isOfflineReady } = useAppStore();
   const [offlineStatus, setOfflineStatus] = useState<Record<string, boolean>>({});
   const list = registry.filter((entry) => libraryIds.has(entry.id) && isEligibleForProfile(entry, profile));
+
+  const hidden = registry.filter((entry) => libraryIds.has(entry.id)).length - list.length;
+  const hasGames = registry.some((entry) => isEligibleForProfile(entry, profile));
 
   useEffect(() => {
     let mounted = true;
@@ -39,18 +43,31 @@ export function Library() {
         </Badge>
       </section>
 
-      {list.length === 0 ? (
+      {hidden > 0 && (
+        <p>
+          {hidden === 1
+            ? '1 jogo guardado é para outra idade e não aparece aqui.'
+            : `${hidden} jogos guardados são para outra idade e não aparecem aqui.`}
+        </p>
+      )}
+      {!registry.length ? (
+        <CatalogUnavailable />
+      ) : list.length === 0 ? (
         <EmptyState
           title="Sua biblioteca está pronta para crescer"
-          description="Escolha jogos no catálogo para guardar aqui."
+          description={
+            hasGames
+              ? 'Escolha jogos no catálogo para guardar aqui.'
+              : 'Os jogos para esta idade estão em preparação. As missões fora da tela já estão abertas.'
+          }
           action={
             <Button
               component={Link}
-              to="/discover"
+              to={hasGames ? '/discover' : '/missions'}
               className="approved-primary-cta"
               leftSection={<Gamepad2 size={17} />}
             >
-              Explorar jogos
+              {hasGames ? 'Explorar jogos' : 'Ver missões'}
             </Button>
           }
         />

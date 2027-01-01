@@ -3,13 +3,15 @@ import {
   deleteAllChildProfiles,
   deleteChildProfile,
   exportLocalProfileData,
+  InvalidProfileCopyError,
   ProfileListChangedError,
+  restoreLocalProfileData,
   type ChildProfile,
 } from '@aprincar/storage';
-import { Download, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Download, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../app-store';
-import { useParentAuthorization } from '../parent-auth-context';
+import { filePicker, useParentAuthorization } from '../parent-auth-context';
 import './local-data-controls.css';
 
 type RemovalTarget = { kind: 'one'; profile: ChildProfile } | { kind: 'all'; profiles: ChildProfile[] };
@@ -21,6 +23,19 @@ export function LocalDataControls() {
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const copyFile = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = copyFile.current;
+    const closed = () => {
+      filePicker.open = false;
+    };
+    input?.addEventListener('cancel', closed);
+    return () => {
+      input?.removeEventListener('cancel', closed);
+      closed();
+    };
+  }, []);
   const all = target?.kind === 'all';
   const required = all ? 'EXCLUIR' : target?.profile.name;
   const confirmed = !!required && confirmation === required;
@@ -52,6 +67,38 @@ export function LocalDataControls() {
     }
   };
 
+  const restoreData = async (file: File) => {
+    if (!authorization || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (file.size > 100_000_000) throw new InvalidProfileCopyError('Too large');
+      const { restored, alreadyHere } = await restoreLocalProfileData(
+        JSON.parse(await file.text()),
+        authorization,
+      );
+      setNotice(
+        [
+          restored.length && `Restaurado: ${restored.join(', ')}.`,
+          alreadyHere.length && `Já estava neste navegador e não mudou: ${alreadyHere.join(', ')}.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      // The copy is already saved. The list also follows the database by itself.
+      await refresh().catch(() => undefined);
+    } catch (cause) {
+      setError(
+        cause instanceof InvalidProfileCopyError || cause instanceof SyntaxError
+          ? 'Este arquivo não é uma cópia do Aprincar ou está danificado. Nada foi alterado.'
+          : 'Não foi possível restaurar a cópia. Nada foi alterado. Confira o espaço livre e tente novamente.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async () => {
     if (!authorization || !target || !confirmed || busy) return;
     setBusy(true);
@@ -78,7 +125,8 @@ export function LocalDataControls() {
     <Stack gap="md" className="local-data-controls">
       <Text size="sm">
         O arquivo JSON inclui os dados de todos os perfis deste navegador e não é criptografado. Guarde-o em
-        local protegido. O Aprincar não restaura esse arquivo automaticamente.
+        local protegido. O navegador pode apagar os dados depois de dias sem uso: instale o Aprincar na tela
+        de início e exporte uma cópia de vez em quando.
       </Text>
       <Button
         className="profile-export"
@@ -86,8 +134,37 @@ export function LocalDataControls() {
         disabled={!authorization || busy}
         onClick={() => void exportData()}
       >
-        Exportar backup
+        Exportar cópia dos dados
       </Button>
+      <Button
+        className="profile-restore"
+        variant="subtle"
+        leftSection={<Upload size={16} />}
+        disabled={!authorization || busy}
+        onClick={() => {
+          filePicker.open = true;
+          copyFile.current?.click();
+        }}
+      >
+        Restaurar de uma cópia
+      </Button>
+      <input
+        ref={copyFile}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        aria-label="Arquivo da cópia dos dados"
+        onChange={(event) => {
+          filePicker.open = false;
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) void restoreData(file);
+        }}
+      />
+      <Text size="sm">
+        Restaurar traz de volta os perfis que não estão neste navegador. Os que já estão aqui não mudam.
+      </Text>
+      <Text role="status">{notice}</Text>
       <Text fw={700}>Excluir perfil e seus dados</Text>
       {profiles.map((profile) => (
         <Group key={profile.id} justify="space-between" wrap="nowrap">

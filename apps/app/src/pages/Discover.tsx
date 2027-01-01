@@ -1,11 +1,12 @@
 import { Button, TextInput } from '@mantine/core';
-import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { RotateCcw, Search } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useAppStore } from '../app-store';
 import { GameCard } from '../components/GameCard';
 import { EmptyState } from '@aprincar/ui';
 import { hasValidChildAge, isEligibleForProfile } from '@aprincar/learning-engine';
 import { familyForGame } from '../game-families';
+import { CatalogUnavailable } from '../components/CatalogNotices';
 import { Link } from '@tanstack/react-router';
 
 const CatalogCard = memo(GameCard);
@@ -33,9 +34,15 @@ export function Discover() {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('all');
 
+  const fitting = useMemo(
+    () => registry.filter((entry) => isEligibleForProfile(entry, profile)),
+    [registry, profile],
+  );
+  // Older children have fewer themes. Leave out the filters that would be empty.
+  const filters = DISCOVERY_FILTERS.filter((filter) => fitting.some((entry) => filter.matches(entry.id)));
   const list = useMemo(
     () =>
-      registry.filter((entry) => {
+      fitting.filter((entry) => {
         const hay = [
           entry.id,
           entry.name?.['pt-BR'] ?? '',
@@ -49,9 +56,9 @@ export function Discover() {
         const queryOk = !q || hay.includes(q.toLowerCase());
         const activeFilter =
           DISCOVERY_FILTERS.find((filter) => filter.id === category) ?? DISCOVERY_FILTERS[0];
-        return isEligibleForProfile(entry, profile) && queryOk && activeFilter.matches(entry.id);
+        return queryOk && activeFilter.matches(entry.id);
       }),
-    [registry, profile, q, category],
+    [fitting, q, category],
   );
 
   // Paint two desktop rows (four stacked on narrow screens) first. React
@@ -66,6 +73,8 @@ export function Discover() {
   };
   const ageUnavailable = profile && !hasValidChildAge(profile.age);
   const needsAdultPlay = hasValidChildAge(profile?.age) && profile.age < 4;
+  // A search cannot help when nothing in the catalog suits this age yet.
+  const nothingYet = !ageUnavailable && !needsAdultPlay && !fitting.length;
 
   return (
     <div className="aprincar-page approved-catalog">
@@ -83,10 +92,9 @@ export function Discover() {
           onChange={(event) => setQ(event.currentTarget.value)}
           className="approved-search-input"
           aria-label="Buscar jogos"
-          rightSection={<SlidersHorizontal size={17} />}
         />
         <div className="approved-chip-row" role="group" aria-label="Filtrar jogos por categoria">
-          {DISCOVERY_FILTERS.map((filter) => (
+          {filters.map((filter) => (
             <button
               key={filter.id}
               aria-pressed={category === filter.id}
@@ -105,30 +113,36 @@ export function Discover() {
         </div>
       </section>
 
-      {list.length === 0 ? (
+      {!registry.length ? (
+        <CatalogUnavailable />
+      ) : list.length === 0 ? (
         <EmptyState
           title={
             ageUnavailable
               ? 'Peça ajuda a um responsável'
               : needsAdultPlay
                 ? 'Brincar juntos'
-                : 'Nenhum jogo encontrado'
+                : nothingYet
+                  ? 'Jogos para a sua idade em preparação'
+                  : 'Nenhum jogo encontrado'
           }
           description={
             ageUnavailable
               ? 'Para escolher brincadeiras adequadas, informe a idade na área do responsável.'
               : needsAdultPlay
                 ? 'As explorações digitais para esta idade estão em preparação. Um adulto pode escolher brincadeiras fora da tela.'
-                : 'Tente outra busca ou limpe o filtro.'
+                : nothingYet
+                  ? 'Ainda não há jogos para esta idade. As missões fora da tela já estão abertas.'
+                  : 'Tente outra busca ou limpe o filtro.'
           }
           action={
             ageUnavailable ? (
               <Button component={Link} to="/parent">
                 Área do responsável
               </Button>
-            ) : needsAdultPlay ? (
+            ) : needsAdultPlay || nothingYet ? (
               <Button component={Link} to="/missions">
-                Ver brincadeiras fora da tela
+                {nothingYet ? 'Ver missões' : 'Ver brincadeiras fora da tela'}
               </Button>
             ) : (
               <Button onClick={reset} leftSection={<RotateCcw size={16} />}>

@@ -178,7 +178,8 @@ test('Home refreshes requested downloads without treating a key as offline proof
   );
   await page.reload();
   await expect(page.locator('.approved-featured-loading')).toHaveAttribute('aria-busy', 'false');
+  // The games appear first and the requested download finishes behind them.
+  await expect.poll(async () => (await stored()).length, { timeout: 30_000 }).toBe(1);
   const keys = await stored();
-  expect(keys).toHaveLength(1);
   expect(String(keys[0])).toMatch(/^aprincar\.counting-animals@/);
 });

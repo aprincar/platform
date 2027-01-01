@@ -1,5 +1,5 @@
 import { officialNetwork } from '@aprincar/extension-registry';
-import { db, extensionCacheAdapter, offlineDownloadRevision } from '@aprincar/storage';
+import { db, extensionCacheAdapter, offlineDownloadRevision, pruneGameVersions } from '@aprincar/storage';
 import { ExtensionManager } from '@aprincar/extension-manager';
 import type { RegistryEntry, ResolvedExtension } from '@aprincar/extension-contracts';
 
@@ -45,6 +45,7 @@ function guardedManager(entry: RegistryEntry, token: string) {
           )
             throw new Error('Download request was removed or replaced');
           await db.extensionCache.put({ ...value, key });
+          await pruneGameVersions(entry.id, key);
         });
       },
     },
