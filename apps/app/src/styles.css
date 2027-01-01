@@ -4683,6 +4683,17 @@ a {
   }
 }
 
+/* Text is a few pixels wider on some systems; keep the last tab fully visible. */
+@media (max-width: 359px) {
+  .approved-progress-tabs {
+    gap: 4px;
+  }
+  .approved-progress-tabs button {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+
 /* APPROVED BOARD — canonical transparent mascot shared across surfaces */
 .approved-hero-visual .approved-mascot,
 .approved-onboarding-mobile-mascot,
