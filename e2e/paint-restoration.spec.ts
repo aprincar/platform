@@ -347,12 +347,10 @@ test('iniciar outro desenho confirma descarte e preserva o salvo anterior', asyn
   const { frame } = await openGame(page, 'aprincar.paint-free', 'Pintura Livre');
   await waitForGameInput(frame);
   const action = async (name: string) => {
-    const current = await getPaintState(frame);
-    await clickCanvasTarget(
-      page,
-      frame,
-      current.targets.find((target) => target.value === name)!,
-    );
+    const find = async () => (await getPaintState(frame)).targets.find((target) => target.value === name);
+    // The gallery lists its controls only after the saved drawings load.
+    await expect.poll(async () => Boolean(await find())).toBe(true);
+    await clickCanvasTarget(page, frame, (await find())!);
   };
   const draw = async (y: number) => {
     const current = await getPaintState(frame);
