@@ -292,7 +292,17 @@ test('context assembly is private, reversible and keeps the answer hidden until 
   await expect(panel).toHaveAttribute('data-practice', 'literacy.word.assemble-context');
   await expect(page.locator('#word-model')).toHaveText('');
   await expect(page.locator('#word-picture')).toHaveAttribute('alt', '');
-  await expect(panel).not.toContainText(/mola/i);
+  // The shuffled pieces may happen to sit in order; nothing else may spell the word.
+  const shown = await panel.evaluate((element) => {
+    const copy = element.cloneNode(true) as HTMLElement;
+    const pieces = copy.querySelector('#choices')!;
+    const labels = [...pieces.querySelectorAll('button')].map((button) => button.textContent);
+    pieces.remove();
+    return { labels, rest: copy.outerHTML };
+  });
+  expect(shown.labels).toEqual(expect.arrayContaining(['MO', 'LA']));
+  expect(shown.labels).not.toContain('MOLA');
+  expect(shown.rest).not.toMatch(/mola/i);
   await expect(page.locator('#instruction')).toContainText('fio enrolado');
   for (const size of [
     { width: 320, height: 720 },

@@ -5,6 +5,8 @@ const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
 export default defineConfig({
   testDir: './validation/cloudflare',
   timeout: 90_000,
+  // A round takes 4 to 9 seconds to advance under software rendering.
+  expect: { timeout: 15_000 },
   workers: 1,
   reporter: 'list',
   outputDir: 'test-results/cloudflare',
