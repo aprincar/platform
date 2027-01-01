@@ -113,7 +113,7 @@ function Hub() {
           <Text fw={900} fz={28}>
             Todos os jogos
           </Text>
-          <Text c="dimmed">Oficiais, curados e contribuições da comunidade.</Text>
+          <Text c="dimmed">Cada jogo mostra de onde veio.</Text>
         </div>
       </Group>
       <div className="hub-grid">

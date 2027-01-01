@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { pagePolicyPlugin } from '../../scripts/page-policy.mjs';
 
 const basePath = (process.env.VITE_BASE_PATH ?? '/').replace(/\/?$/, '/');
 
@@ -25,6 +26,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    pagePolicyPlugin('/app/index.html'),
     {
       name: 'aprincar-font-notice',
       generateBundle() {
