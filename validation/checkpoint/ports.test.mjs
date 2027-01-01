@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { resolvePolling, resolvePorts, runtimeConfigSource } from './ports.mjs';
 
 test('checkpoint runner keeps the default ports and accepts a distinct CLI pair', () => {
@@ -39,9 +43,7 @@ test('port selection rejects malformed, privileged, duplicate and extra ports', 
 test('runtime Playwright config binds both servers and App URL to the selected pair', () => {
   const source = runtimeConfigSource('/repo/aprincar', { appPort: 43173, hubPort: 43174 });
   assert.match(source, /--port=43173/);
-  assert.match(source, /port: 43173/);
   assert.match(source, /--port=43174/);
-  assert.match(source, /port: 43174/);
   assert.match(source, /url: "http:\/\/localhost:43173"/);
   assert.match(source, /url: "http:\/\/localhost:43174"/);
   assert.match(source, /cwd: "\/repo\/aprincar"/);
@@ -54,4 +56,25 @@ test('runtime Playwright config binds both servers and App URL to the selected p
   );
   assert.equal((polling.match(/CHOKIDAR_USEPOLLING/g) ?? []).length, 2);
   assert.equal((source.match(/CHOKIDAR_USEPOLLING/g) ?? []).length, 0);
+});
+
+test('each runtime server declares a URL and no inherited port, as Playwright requires', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'checkpoint-ports-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // Same shape as the repository config, without its dependencies.
+  writeFileSync(
+    join(root, 'base.mjs'),
+    'export default { use: {}, webServer: [{ port: 4173, timeout: 1 }, { port: 4174, timeout: 2 }] };',
+  );
+  const source = runtimeConfigSource(root, { appPort: 43173, hubPort: 43174 });
+  const file = join(root, 'runtime.mjs');
+  writeFileSync(file, source.replace('playwright.config.ts', 'base.mjs'));
+  const { default: config } = await import(pathToFileURL(file).href);
+  assert.deepEqual(
+    config.webServer.map(({ port, url, timeout }) => ({ port, url, timeout })),
+    [
+      { port: undefined, url: 'http://localhost:43173', timeout: 1 },
+      { port: undefined, url: 'http://localhost:43174', timeout: 2 },
+    ],
+  );
 });

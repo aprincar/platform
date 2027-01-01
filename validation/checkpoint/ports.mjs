@@ -27,6 +27,7 @@ export function runtimeConfigSource(repoRoot, { appPort, hubPort }, { polling = 
   const baseConfig = pathToFileURL(join(repoRoot, 'playwright.config.ts')).href;
   const appUrl = 'http://localhost:' + appPort;
   const hubUrl = 'http://localhost:' + hubPort;
+  // Playwright refuses a server that declares both port and url, so drop the inherited port.
   const pollingEnv = polling ? "env: { CHOKIDAR_USEPOLLING: '1' }," : '';
   return `import base from ${JSON.stringify(baseConfig)};
 
@@ -38,7 +39,7 @@ export default {
       ...base.webServer[0],
       command: 'npm --prefix apps/app run dev -- --strictPort --port=${appPort}',
       cwd: ${JSON.stringify(repoRoot)},
-      port: ${appPort},
+      port: undefined,
       url: ${JSON.stringify(appUrl)},
       ${pollingEnv}
     },
@@ -46,7 +47,7 @@ export default {
       ...base.webServer[1],
       command: 'npm --ignore-scripts --prefix apps/hub run dev -- --strictPort --port=${hubPort}',
       cwd: ${JSON.stringify(repoRoot)},
-      port: ${hubPort},
+      port: undefined,
       url: ${JSON.stringify(hubUrl)},
       ${pollingEnv}
     },
