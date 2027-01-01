@@ -23,7 +23,12 @@ export async function buildJourney(game, directory = journeyCandidates) {
   if (output.length !== 1 || output[0].type !== 'chunk') throw new Error(game.slug + ': expected one bundle');
   const code = fs.readFileSync(path.join(root, 'src/runtime/sdk-bridge.js'), 'utf8') + '\n' + output[0].code;
   if (/<\/script/i.test(code)) throw new Error(game.slug + ': unsafe script terminator');
-  const template = fs.readFileSync(path.join(root, game.template), 'utf8');
+  let template = fs.readFileSync(path.join(root, game.template), 'utf8');
+  if (game.styles) {
+    const styles = fs.readFileSync(path.join(root, game.styles), 'utf8');
+    if (/<\/style/i.test(styles)) throw new Error(game.slug + ': unsafe style terminator');
+    template = template.replace('</style>', () => styles + '</style>');
+  }
   let html = template;
   for (const [marker, value] of [['__APRINCAR_JOURNEY_TITLE__', game.name], ['/*__APRINCAR_JOURNEY_BUNDLE__*/', code]]) {
     if (html.split(marker).length !== 2) throw new Error(game.slug + ': expected one ' + marker);

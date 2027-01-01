@@ -23,6 +23,10 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
     'Escolha uma situação e um caminho para resolver. Preencha os números e confira. Depois, compare com outro caminho.',
   'aprincar.math-lab':
     'Escolha um tema e um nível. Preencha os passos do método e confira. Depois, compare com o outro método.',
+  'aprincar.reading-workshop':
+    'Escolha uma atividade. Leia, responda e toque na frase que mostra isso. Nos mapas, use as setas.',
+  'aprincar.reading-lab':
+    'Escolha um tema e um nível. Leia as fontes, marque uma resposta e confira. Depois, explique a alguém.',
   'aprincar.guided-painting':
     'Observe a pista de cada desenho. Escolha a tinta ou o símbolo igual e toque na região.',
 };

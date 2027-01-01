@@ -10,7 +10,7 @@ import { renderPreview } from '../../../../validation/review/previews.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const base = '/docs/product/drafts/oficina-leitura-espaco/';
 const allowed = new Map([
-  ...['preview.html', 'preview.css', 'preview.mjs', 'atividades.mjs'].map((name) => [
+  ...['preview.html', 'preview.css', 'preview.mjs', 'atividades.mjs', 'situacoes.mjs'].map((name) => [
     base + name,
     name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'text/javascript',
   ]),
@@ -186,7 +186,7 @@ test('keyboard, emulated touch, geometry and screenshots in five viewports', asy
       }
       if (id === 'bilhete') {
         await page.locator('#dica-bilhete').tap();
-        await page.locator('#parecer').selectOption('ordem');
+        await page.locator('#parecer').selectOption('Passos');
         await capturar('revisao');
       }
       for (const element of await page.locator(`#${id} button`).all()) {
@@ -197,7 +197,7 @@ test('keyboard, emulated touch, geometry and screenshots in five viewports', asy
     await page.locator('#genero').selectOption('conto');
     await page.locator('#achado').selectOption('um mapa rasgado');
     await page.locator('#dica-bilhete').tap();
-    await page.locator('#parecer').selectOption('final');
+    await page.locator('#parecer').selectOption('Final');
     await capturar('conto');
     await page.locator('#atividade').selectOption('cubo');
     await page.locator('#limpar-cubo').click();
@@ -256,7 +256,7 @@ test('a rota é manipulável, não atravessa barreiras e vira um bilhete para re
     'Vá 2 casas para norte.',
   ]);
   await page.locator('#dica-bilhete').tap();
-  await page.locator('#parecer').selectOption('ordem');
+  await page.locator('#parecer').selectOption('Passos');
   assert.match(await page.locator('#orientacao').innerText(), /passo/);
   await select('mapa');
   await page.locator('#desfazer').tap();
@@ -310,7 +310,7 @@ test('prévia autocontida sem rede permite nova leitura, continuação autoral e
   await page.locator('#achado').selectOption('uma chave');
   assert.match(await page.locator('#inicio-conto').innerText(), /Lia encontrou uma chave/);
   await page.locator('#dica-bilhete').click();
-  await page.locator('#parecer').selectOption('final');
+  await page.locator('#parecer').selectOption('Final');
   assert.match(await page.locator('#orientacao').innerText(), /final/);
   await page.locator('#achado').selectOption('um envelope');
   assert.equal(await page.locator('#orientacao').innerText(), '');
@@ -334,7 +334,7 @@ test('o texto ampliado preserva os alvos e o teclado sinaliza o foco', async () 
       await page.locator('#genero').selectOption('conto');
       await page.locator('#achado').selectOption('um mapa rasgado');
       await page.locator('#dica-bilhete').click();
-      await page.locator('#parecer').selectOption('final');
+      await page.locator('#parecer').selectOption('Final');
     }
     const cortadas = await page.locator('select:visible').evaluateAll((nodes) => {
       const ctx = document.createElement('canvas').getContext('2d');

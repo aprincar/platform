@@ -15,14 +15,14 @@ export function route({ add, button, report }) {
   board.setAttribute(
     'aria-label',
     `Mapa com ${mapa.altura} linhas e ${mapa.largura} colunas. A primeira linha fica ao norte. ` +
-      `Início: ${coordinates(mapa.inicio)}. Jardim: ${coordinates(mapa.jardim)}. ` +
+      `Início: ${coordinates(mapa.inicio)}. Jardim: ${coordinates(mapa.parada)}. ` +
       `Biblioteca: ${coordinates(mapa.destino)}. Barreiras: ${mapa.bloqueios.map(coordinates).join('; ')}.`,
   );
   const point = ([x, y]) => y * mapa.largura + x;
   const blocks = mapa.bloqueios.map(point);
   const landmarks = new Map([
     [point(mapa.inicio), 'Início'],
-    [point(mapa.jardim), 'Jardim'],
+    [point(mapa.parada), 'Jardim'],
     [point(mapa.destino), 'Biblioteca'],
   ]);
   const cells = Array.from({ length: 16 }, (_, i) =>
@@ -32,7 +32,7 @@ export function route({ add, button, report }) {
         ? '×'
         : i === point(mapa.inicio)
           ? 'I'
-          : i === point(mapa.jardim)
+          : i === point(mapa.parada)
             ? 'J'
             : i === point(mapa.destino)
               ? 'B'

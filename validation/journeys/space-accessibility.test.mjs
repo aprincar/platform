@@ -24,7 +24,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await map.count(), 1);
       const label = await map.getAttribute('aria-label');
       const position = ([x, y]) => `linha ${y + 1}, coluna ${x + 1}`;
-      for (const point of [mapa.inicio, mapa.jardim, mapa.destino, ...mapa.bloqueios])
+      for (const point of [mapa.inicio, mapa.parada, mapa.destino, ...mapa.bloqueios])
         assert.ok(label.includes(position(point)));
       await open('Leste');
       assert.match(await page.locator('[aria-live=polite]').first().textContent(), /Linha 4, coluna 2/);

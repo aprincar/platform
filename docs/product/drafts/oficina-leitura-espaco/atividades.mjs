@@ -39,17 +39,19 @@ export function opcoesEmOrdem(pergunta, inicio) {
   return [...pergunta.opcoes.slice(inicio), ...pergunta.opcoes.slice(0, inicio)];
 }
 
-// Coordenadas: x cresce para leste; y cresce para sul. O jardim precisa ser visitado.
+// Coordenadas: x cresce para leste; y cresce para sul. A parada precisa ser visitada.
 export const mapa = Object.freeze({
   largura: 4,
   altura: 4,
   inicio: [0, 3],
-  jardim: [1, 2],
+  parada: [1, 2],
   destino: [3, 0],
   bloqueios: [
     [0, 1],
     [2, 1],
   ],
+  nomes: { inicio: 'início', parada: 'jardim', destino: 'biblioteca' },
+  frases: { pela: 'pelo jardim', no: 'na biblioteca', ao: 'à biblioteca' },
 });
 const respostas = { objeto: 'biblioteca', dia: 'sexta-feira', material: 'papel', apoio: 'duas caixas' };
 const movimentos = { norte: [0, -1], sul: [0, 1], leste: [1, 0], oeste: [-1, 0] };
@@ -71,10 +73,11 @@ export function producaoAberta() {
 }
 
 // O mapa e a conferência usam exatamente o mesmo caminho, inclusive ao desfazer.
-export function percorrer(passos) {
-  const caminho = [[...mapa.inicio]];
-  let visitouJardim = false;
-  const resumo = (estado, mensagem, erro = null) => ({ estado, mensagem, caminho, visitouJardim, erro });
+export function percorrer(passos, planta = mapa) {
+  const caminho = [[...planta.inicio]];
+  const { pela, no, ao } = planta.frases;
+  let visitouParada = false;
+  const resumo = (estado, mensagem, erro = null) => ({ estado, mensagem, caminho, visitouParada, erro });
   if (
     !Array.isArray(passos) ||
     !passos.length ||
@@ -86,19 +89,19 @@ export function percorrer(passos) {
     const [x, y] = caminho.at(-1);
     const [dx, dy] = movimentos[passo];
     const proxima = [x + dx, y + dy];
-    const fora = proxima[0] < 0 || proxima[0] >= mapa.largura || proxima[1] < 0 || proxima[1] >= mapa.altura;
-    if (fora || mapa.bloqueios.some((b) => igual(b, proxima))) {
+    const fora =
+      proxima[0] < 0 || proxima[0] >= planta.largura || proxima[1] < 0 || proxima[1] >= planta.altura;
+    if (fora || planta.bloqueios.some((b) => igual(b, proxima))) {
       const motivo = fora ? 'fica fora do mapa' : 'está em um local bloqueado';
       return resumo('rever', `O passo ${caminho.length} ${motivo}. Escolha outra direção.`, caminho.length);
     }
     caminho.push(proxima);
-    if (igual(proxima, mapa.jardim)) visitouJardim = true;
+    if (igual(proxima, planta.parada)) visitouParada = true;
   }
-  if (!visitouJardim)
-    return resumo('rever', 'O caminho precisa passar pelo jardim antes de terminar na biblioteca.');
-  if (!igual(caminho.at(-1), mapa.destino))
-    return resumo('rever', 'Você passou pelo jardim. Ainda falta chegar à biblioteca.');
-  return resumo('correto', 'O trajeto passa pelo jardim e chega à biblioteca.');
+  if (!visitouParada) return resumo('rever', `O caminho precisa passar ${pela} antes de terminar ${no}.`);
+  if (!igual(caminho.at(-1), planta.destino))
+    return resumo('rever', `Você passou ${pela}. Ainda falta chegar ${ao}.`);
+  return resumo('correto', `O trajeto passa ${pela} e chega ${ao}.`);
 }
 
 export function verificarTrajeto(passos) {
@@ -107,8 +110,8 @@ export function verificarTrajeto(passos) {
 }
 
 // Agrupa somente movimentos consecutivos. A escolha do caminho é de quem escreve.
-export function instrucoes(passos) {
-  if (percorrer(passos).estado !== 'correto') return null;
+export function instrucoes(passos, planta = mapa) {
+  if (percorrer(passos, planta).estado !== 'correto') return null;
   const trechos = [];
   for (const direcao of passos) {
     const anterior = trechos.at(-1);

@@ -62,5 +62,15 @@
   "math.algebra.linear-equation",
   "math.fractions.decimal-measure",
   "computing.loops.trace",
-  "math.geometry.shared-edges"
+  "math.geometry.shared-edges",
+  "language.text.locate",
+  "language.text.infer",
+  "language.text.follow-instructions",
+  "math.geometry.route-map",
+  "math.geometry.cube-net",
+  "language.media.compare-sources",
+  "language.media.fact-opinion",
+  "language.media.persuasion",
+  "science.inquiry.fair-comparison",
+  "math.statistics.read-data"
 ]

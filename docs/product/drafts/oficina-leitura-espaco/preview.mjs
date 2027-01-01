@@ -11,6 +11,7 @@ import {
   verificarPlanificacao,
   facesOpostas,
 } from './atividades.mjs';
+import { revisoes } from './situacoes.mjs';
 
 const byId = (id) => document.getElementById(id);
 const atividade = byId('atividade');
@@ -71,7 +72,7 @@ byId('leitura-form').addEventListener('submit', (event) => {
 const ponto = ([x, y]) => y * mapa.largura + x;
 const casas = new Map([
   [ponto(mapa.inicio), ['I', 'Início']],
-  [ponto(mapa.jardim), ['J', 'Jardim']],
+  [ponto(mapa.parada), ['J', 'Jardim']],
   [ponto(mapa.destino), ['B', 'Biblioteca']],
   ...mapa.bloqueios.map((pos) => [ponto(pos), ['×', 'Bloqueio']]),
 ]);
@@ -125,7 +126,7 @@ function renderPassos() {
   }
   const lugar = casas.get(atual)?.[1];
   byId('posicao').textContent =
-    `${coordenadas(...posicao())}${lugar ? ' · ' + lugar : ''}. ${trajeto.visitouJardim ? 'Jardim visitado.' : ''}`;
+    `${coordenadas(...posicao())}${lugar ? ' · ' + lugar : ''}. ${trajeto.visitouParada ? 'Jardim visitado.' : ''}`;
   const feitos = passos.slice(0, caminho.length - 1);
   byId('passos').textContent = feitos.length
     ? `Movimentos (${feitos.length}/32) — ${feitos.join(', ')}.`
@@ -247,35 +248,6 @@ byId('conferir-opostas').addEventListener('click', () => {
     : par + ' ficam vizinhas ao dobrar. Imagine uma delas como chão. Qual face vira o teto?';
 });
 
-// A pessoa que lê escolhe a devolutiva. Nunca há coleta de texto nem decisão de domínio.
-const revisoes = {
-  bilhete: [
-    ['ordem', 'Passos', 'Aponte o primeiro passo que gerou dúvida. Incluam a direção e o número de casas.'],
-    [
-      'lugar',
-      'Lugares',
-      'Marquem de onde sair, por onde passar e onde parar. Testem as três pistas na maquete.',
-    ],
-    [
-      'claro',
-      'Ficou claro',
-      'Que informação mais ajudou? Proponham outro caminho e comparem os dois bilhetes.',
-    ],
-  ],
-  conto: [
-    [
-      'motivo',
-      'Motivo',
-      'Pergunte por que o objeto era importante. Incluam uma pista no começo da história.',
-    ],
-    ['final', 'Final', 'Retomem o achado no final. O que mudou depois da descoberta?'],
-    [
-      'claro',
-      'Ficou claro',
-      'Conte qual trecho mais chamou sua atenção. Inventem outro final e comparem as versões.',
-    ],
-  ],
-};
 function limparRevisao() {
   byId('revisao').hidden = true;
   byId('dica-bilhete').setAttribute('aria-expanded', 'false');
@@ -291,7 +263,7 @@ function prepararTexto() {
     `No dia da feira, ${byId('personagem').value} encontrou ${byId('achado').value} no jardim. Então…`;
   byId('parecer').replaceChildren(
     new Option('Escolha', ''),
-    ...revisoes[genero].map(([id, titulo]) => new Option(titulo, id)),
+    ...revisoes[genero].map(([titulo]) => new Option(titulo)),
   );
   limparRevisao();
 }
@@ -307,8 +279,8 @@ byId('dica-bilhete').addEventListener('click', () => {
       : 'Peça a uma pessoa que reconte a história e explique como o achado mudou o final.';
 });
 byId('parecer').addEventListener('change', () => {
-  const escolha = revisoes[byId('genero').value].find(([id]) => id === byId('parecer').value);
-  byId('orientacao').textContent = escolha?.[2] ?? '';
+  const escolha = revisoes[byId('genero').value].find(([titulo]) => titulo === byId('parecer').value);
+  byId('orientacao').textContent = escolha?.[1] ?? '';
 });
 prepararTexto();
 renderPassos();

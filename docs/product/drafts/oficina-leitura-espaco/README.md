@@ -2,6 +2,10 @@
 
 Prévia privada de atividades para revisão na faixa de 8 a 10 anos. A escola, as personagens e os textos são fictícios e originais. Não há parecer docente, vínculo curricular aprovado ou publicação no App e no catálogo infantil. Uma escolha isolada, uma pista usada ou uma marcação feita por outra pessoa não demonstram domínio.
 
+## Candidato de jogo
+
+`situacoes.mjs` amplia o conteúdo desta pasta para o candidato `reading-workshop`: seis textos com três perguntas cada, quatro bilhetes para seguir, quatro mapas, quatro malhas e um começo de história. O candidato é gerado por `npm run build:journeys -w aprincar-games-official` e só entra no catálogo com parecer ligado ao hash exato, conforme [validation/review](../../../../validation/review/README.md). Ele registra a resposta conferida, sem registrar a frase apontada, a previsão das faces, o bilhete ou a história. Quem acerta só depois de eliminar todas as opções não gera registro de acerto.
+
 ## Percurso de exploração
 
 1. Em **Leitura**, releia um trecho de _O mapa da feira de invenções_ ou _Uma ponte para o vento_. Responda a duas perguntas, aponte uma frase que sustente sua interpretação e compare explicações com outra pessoa. Em **Outro texto**, a história muda e as opções mudam de posição ao voltar.

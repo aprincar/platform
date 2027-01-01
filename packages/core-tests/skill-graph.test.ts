@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SKILLS, getSkill, visibleSkills } from '../skill-graph/src/index.ts';
 
-test('ships a unique, internally consistent 66-skill starter graph', () => {
-  assert.equal(SKILLS.length, 66);
+test('ships a unique, internally consistent 76-skill starter graph', () => {
+  assert.equal(SKILLS.length, 76);
   const context = getSkill('literacy.word.assemble-context');
   assert.equal(context?.evidenceMode, 'observational');
   assert.deepEqual(context?.prerequisites, ['literacy.word.assemble-model']);
@@ -95,9 +95,9 @@ test('every skill declared by an official game has a draft review record', async
 test('skills of an unreleased journey stay out of the family view', () => {
   const gated = SKILLS.filter((skill) => skill.requiresRelease);
   const ages = gated.map((skill) => `${skill.ageGuidance?.min}-${skill.ageGuidance?.max}`);
-  assert.equal(ages.filter((age) => age === '8-10').length, 9);
-  assert.equal(ages.filter((age) => age === '11-14').length, 6);
-  assert.equal(gated.length, 15);
+  assert.equal(ages.filter((age) => age === '8-10').length, 14);
+  assert.equal(ages.filter((age) => age === '11-14').length, 11);
+  assert.equal(gated.length, 25);
   const registry = JSON.parse(
     fs.readFileSync(new URL('../../apps/app/public/registry.json', import.meta.url), 'utf8'),
   );
@@ -137,7 +137,7 @@ test('every journey skill has a pending curriculum note and is absent from the p
       assert.ok(getSkill(row.id)?.requiresRelease, row.id);
       assert.ok(row.note.length > 20, row.id);
       for (const code of row.references) {
-        assert.match(code, /^EF\d{2}MA\d{2}$/);
+        assert.match(code, /^EF\d{2}(MA|LP)\d{2}$/);
         assert.ok(draft.sourcePages[code] > 0, 'page of ' + code);
       }
       assert.ok(!mappings.some((mapping) => mapping.skillId === row.id), row.id);

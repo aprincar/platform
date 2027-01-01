@@ -6,26 +6,43 @@
   "scope": "Relações candidatas das jornadas ainda não liberadas. Partem da etapa correspondente do Plano Diretor; quando outro código da mesma fonte descreve melhor a tarefa, a nota informa. Aguardam revisão independente e não aparecem no catálogo nem no mapeamento publicado.",
   "pageConvention": "Número de página do arquivo PDF, não número impresso. Revisão da associação depende do contexto integral e de profissional.",
   "sourcePages": {
+    "EF03LP11": 119,
     "EF03MA06": 287,
     "EF03MA07": 287,
     "EF03MA08": 287,
     "EF03MA10": 287,
+    "EF03MA12": 287,
+    "EF03MA14": 287,
+    "EF04LP15": 125,
     "EF04MA06": 291,
     "EF04MA08": 291,
     "EF04MA09": 291,
+    "EF04MA16": 293,
+    "EF04MA17": 293,
     "EF05MA02": 295,
     "EF05MA06": 295,
     "EF05MA11": 295,
+    "EF05MA16": 297,
     "EF06MA04": 301,
     "EF06MA08": 301,
     "EF06MA13": 301,
+    "EF06MA32": 305,
     "EF07MA02": 307,
     "EF07MA17": 307,
     "EF07MA18": 307,
     "EF08MA06": 313,
     "EF08MA12": 313,
     "EF08MA13": 313,
-    "EF09MA05": 317
+    "EF09MA05": 317,
+    "EF35LP01": 113,
+    "EF35LP04": 113,
+    "EF67LP03": 163,
+    "EF67LP04": 163,
+    "EF67LP07": 163,
+    "EF69LP02": 141,
+    "EF69LP03": 141,
+    "EF69LP33": 151,
+    "EF89LP06": 177
   },
   "journeys": [
     {
@@ -146,6 +163,95 @@
           "id": "math.geometry.shared-edges",
           "references": [],
           "note": "Nenhum código da etapa 43 descreve esta contagem. EF07MA19 e EF07MA25 tratam de plano cartesiano e de triângulos, que a atividade não usa."
+        }
+      ]
+    },
+    {
+      "game": "aprincar.reading-workshop",
+      "planStep": 42,
+      "skills": [
+        {
+          "id": "language.text.locate",
+          "references": [
+            "EF35LP01"
+          ],
+          "note": "Localiza informação explícita em textos de até cinco frases. Não observa leitura em voz alta nem fluência, que o código também pede."
+        },
+        {
+          "id": "language.text.infer",
+          "references": [
+            "EF35LP04",
+            "EF04LP15"
+          ],
+          "note": "Nenhum dos dois códigos está na etapa 42. EF35LP04 parece o vínculo mais próximo; EF04LP15 vale só para a pergunta sobre opinião na notícia da biblioteca."
+        },
+        {
+          "id": "language.text.follow-instructions",
+          "references": [
+            "EF03LP11",
+            "EF04MA16"
+          ],
+          "note": "Lê um bilhete com instruções e executa o percurso. EF04MA16 não está na etapa 42. Não cobre receitas nem regras de jogo."
+        },
+        {
+          "id": "math.geometry.route-map",
+          "references": [
+            "EF03MA12",
+            "EF04MA16"
+          ],
+          "note": "Cria um trajeto em malha com pontos cardeais. Não usa direita e esquerda. A maquete fica na conversa, sem registro."
+        },
+        {
+          "id": "math.geometry.cube-net",
+          "references": [
+            "EF03MA14",
+            "EF04MA17",
+            "EF05MA16"
+          ],
+          "note": "Trata somente do cubo. EF04MA17 e EF05MA16 não estão na etapa 42. EF03MA13, que está na etapa, pede associar figuras a objetos e não é observado. EF35LP07 depende do texto escrito no papel, que não é recolhido."
+        }
+      ]
+    },
+    {
+      "game": "aprincar.reading-lab",
+      "planStep": 44,
+      "skills": [
+        {
+          "id": "language.media.compare-sources",
+          "references": [
+            "EF67LP03",
+            "EF69LP03"
+          ],
+          "note": "Compara duas fontes fictícias sobre o mesmo fato. EF67LP03 não está na etapa 44 e parece o vínculo mais próximo."
+        },
+        {
+          "id": "language.media.fact-opinion",
+          "references": [
+            "EF67LP04"
+          ],
+          "note": "Distingue registro, opinião e previsão em trechos curtos. A justificativa é oral ou no papel e não é avaliada."
+        },
+        {
+          "id": "language.media.persuasion",
+          "references": [
+            "EF69LP02",
+            "EF67LP07",
+            "EF89LP06"
+          ],
+          "note": "Usa cartazes fictícios somente com texto, sem imagem nem som. EF67LP07 e EF89LP06 não estão na etapa 44. EF69LP05, que está na etapa, trata de humor e ironia em textos com imagem e não é observado."
+        },
+        {
+          "id": "science.inquiry.fair-comparison",
+          "references": [],
+          "note": "Nenhum código da etapa 44 descreve o controle de condições em uma comparação. Falta a avaliação de um docente de Ciências."
+        },
+        {
+          "id": "math.statistics.read-data",
+          "references": [
+            "EF06MA32",
+            "EF69LP33"
+          ],
+          "note": "Lê tabela com barras de dados fictícios. Os dois códigos não estão na etapa 44. Um dos níveis compara médias por dia, sem pedir a definição de média."
         }
       ]
     }

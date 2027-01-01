@@ -195,7 +195,7 @@ test('o percurso conserva visitas, indica o passo impossível e não atravessa b
   assert.match(erro.mensagem, /bloqueado/);
   assert.equal(instrucoes(['norte', 'norte']), null);
   const passos = ['leste', 'norte', 'sul', 'leste', 'leste', 'norte', 'norte', 'norte'];
-  assert.equal(percorrer(passos).visitouJardim, true);
+  assert.equal(percorrer(passos).visitouParada, true);
   assert.deepEqual(instrucoes(passos), [
     'Vá 1 casa para leste.',
     'Vá 1 casa para norte.',

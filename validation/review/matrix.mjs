@@ -22,6 +22,8 @@ const transfer = {
   'pattern-play': 'Crie uma sequência de palmas e gestos. Mostre qual trecho se repete e mude o início.',
   'prewriting-trails': 'Faça um caminho grande no ar. Mude a direção ou a curva com o gesto.',
   'print-letters': 'Trace a letra no papel com um modelo. Se quiser, tente em outro lugar sem o guia.',
+  'reading-lab': 'Escreva duas notas inventadas sobre o mesmo fato. Peça a alguém que ache a diferença.',
+  'reading-workshop': 'Escreva um bilhete com três passos. Peça a alguém que siga e diga onde teve dúvida.',
   'space-shapes-3d': 'Gire uma caixa de papel e antecipe a face que ficará escondida.',
   'write-a': 'Compare dois exemplos de A no papel. Mostre onde as linhas se encontram.',
 };
