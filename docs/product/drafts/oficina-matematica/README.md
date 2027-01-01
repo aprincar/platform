@@ -1,6 +1,6 @@
 # Oficina de Matemática — protótipo para revisão da etapa 41
 
-**Rascunho privado de 8 a 10 anos.** Todas as propostas aguardam revisão independente. A indicação de ano é uma hipótese de trabalho. Nenhum vínculo curricular ou cobertura da BNCC foi aprovado. A prévia não integra o catálogo nem o App, não registra eventos, histórico, proficiência ou recompensas e não pede dados pessoais. Os problemas não envolvem dinheiro nem compras reais.
+**Rascunho privado de 8 a 10 anos.** Todas as propostas aguardam revisão independente. A indicação de ano é uma hipótese de trabalho. Nenhum vínculo curricular ou cobertura da BNCC foi aprovado. Um candidato de jogo é gerado a partir destes arquivos (`npm run build:journeys -w aprincar-games-official`), mas só entra no catálogo com parecer ligado ao hash exato, conforme [validation/review](../../../../validation/review/README.md). A prévia em si não integra o catálogo nem o App, não registra eventos, histórico, proficiência ou recompensas e não pede dados pessoais. Os problemas não envolvem dinheiro nem compras reais.
 
 ## Situações e estratégias
 

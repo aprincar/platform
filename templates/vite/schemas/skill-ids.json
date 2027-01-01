@@ -47,5 +47,14 @@
   "computing.sequence.commands",
   "literacy.syllable.sound-match",
   "literacy.word.assemble-model",
-  "literacy.word.assemble-context"
+  "literacy.word.assemble-context",
+  "math.problem-solving.two-step",
+  "math.multiplication.groups",
+  "math.division.equal-sharing",
+  "math.patterns.constant-step",
+  "math.counting.combinations",
+  "math.fractions.number-line",
+  "math.decimals.measurement",
+  "math.percentages.benchmark",
+  "math.equality.missing-value"
 ]

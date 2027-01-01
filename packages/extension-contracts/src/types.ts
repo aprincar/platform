@@ -100,6 +100,8 @@ export interface SkillDefinition {
   prerequisites: string[];
   evidenceMode: 'assessable' | 'observational';
   ageGuidance?: AgeGuidance;
+  /** Hidden from families until an approved catalog entry declares it. */
+  requiresRelease?: boolean;
 }
 
 export interface SkillState {

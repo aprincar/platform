@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "status": "pending-review",
+  "source": "https://basenacionalcomum.mec.gov.br/images/BNCC_20dez_site.pdf",
+  "sourceVersion": "2018",
+  "scope": "Relações candidatas das jornadas ainda não liberadas, copiadas da etapa correspondente do Plano Diretor. Aguardam revisão independente e não aparecem no catálogo nem no mapeamento publicado.",
+  "journeys": [
+    {
+      "game": "aprincar.math-workshop",
+      "planStep": 41,
+      "skills": [
+        {
+          "id": "math.problem-solving.two-step",
+          "references": [
+            "EF03MA06"
+          ],
+          "note": "As situações pedem duas operações com números pequenos. Não cobrem todos os significados de adição e subtração."
+        },
+        {
+          "id": "math.multiplication.groups",
+          "references": [
+            "EF03MA07",
+            "EF04MA06"
+          ],
+          "note": "Trabalha fileiras e grupos iguais. Não demonstra domínio de outros significados da multiplicação."
+        },
+        {
+          "id": "math.division.equal-sharing",
+          "references": [
+            "EF03MA08"
+          ],
+          "note": "Explora repartição e sobra em poucos contextos. Não avalia o algoritmo da divisão."
+        },
+        {
+          "id": "math.patterns.constant-step",
+          "references": [
+            "EF03MA10"
+          ],
+          "note": "Usa apenas sequências com passo constante. A explicação da regra em palavras fica sem nota."
+        },
+        {
+          "id": "math.counting.combinations",
+          "references": [
+            "EF04MA08"
+          ],
+          "note": "Combina dois grupos pequenos de opções. Não avalia outros problemas de contagem."
+        },
+        {
+          "id": "math.fractions.number-line",
+          "references": [
+            "EF04MA09"
+          ],
+          "note": "Localiza frações de uma unidade na reta. Não cobre operações com frações."
+        },
+        {
+          "id": "math.decimals.measurement",
+          "references": [
+            "EF05MA02"
+          ],
+          "note": "Relaciona centímetros e metros em uma reta. Não cobre toda a leitura e ordenação de decimais."
+        },
+        {
+          "id": "math.percentages.benchmark",
+          "references": [
+            "EF05MA06"
+          ],
+          "note": "Usa somente 25%, 50% e 75% de quantidades inteiras."
+        },
+        {
+          "id": "math.equality.missing-value",
+          "references": [
+            "EF05MA11"
+          ],
+          "note": "Apresenta uma igualdade com um valor desconhecido. Não avalia linguagem algébrica."
+        }
+      ]
+    }
+  ]
+}

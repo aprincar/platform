@@ -513,6 +513,105 @@ export const SKILLS: SkillDefinition[] = [
     evidenceMode: 'observational',
     ageGuidance: { min: 6, max: 8 },
   },
+  {
+    id: 'math.problem-solving.two-step',
+    domain: 'math',
+    area: 'problem-solving',
+    label: { 'pt-BR': 'Problemas em duas etapas' },
+    description: { 'pt-BR': 'Resolve situações que pedem duas operações encadeadas.' },
+    prerequisites: ['math.addition.concrete', 'math.subtraction.concrete'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.multiplication.groups',
+    domain: 'math',
+    area: 'multiplication',
+    label: { 'pt-BR': 'Grupos iguais' },
+    description: { 'pt-BR': 'Calcula totais organizados em grupos ou fileiras iguais.' },
+    prerequisites: ['math.addition.concrete'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.division.equal-sharing',
+    domain: 'math',
+    area: 'division',
+    label: { 'pt-BR': 'Repartir em partes iguais' },
+    description: { 'pt-BR': 'Reparte quantidades igualmente e interpreta o que sobra.' },
+    prerequisites: ['math.multiplication.groups'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.patterns.constant-step',
+    domain: 'math',
+    area: 'patterns',
+    label: { 'pt-BR': 'Sequências com passo constante' },
+    description: { 'pt-BR': 'Descobre o passo de uma sequência numérica e a continua.' },
+    prerequisites: ['math.addition.concrete', 'math.subtraction.concrete'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.counting.combinations',
+    domain: 'math',
+    area: 'counting',
+    label: { 'pt-BR': 'Combinar opções' },
+    description: { 'pt-BR': 'Conta combinações entre dois grupos de opções.' },
+    prerequisites: ['math.multiplication.groups'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.fractions.number-line',
+    domain: 'math',
+    area: 'fractions',
+    label: { 'pt-BR': 'Frações na reta' },
+    description: { 'pt-BR': 'Localiza frações de uma unidade em uma reta dividida em partes iguais.' },
+    prerequisites: ['math.division.equal-sharing'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.decimals.measurement',
+    domain: 'math',
+    area: 'decimals',
+    label: { 'pt-BR': 'Decimais em medidas' },
+    description: { 'pt-BR': 'Relaciona centímetros a centésimos de metro em uma reta.' },
+    prerequisites: ['math.fractions.number-line'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.percentages.benchmark',
+    domain: 'math',
+    area: 'percentages',
+    label: { 'pt-BR': 'Porcentagens de referência' },
+    description: { 'pt-BR': 'Relaciona 25%, 50% e 75% a partes de um todo.' },
+    prerequisites: ['math.fractions.number-line'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
+  {
+    id: 'math.equality.missing-value',
+    domain: 'math',
+    area: 'equality',
+    label: { 'pt-BR': 'Igualdade e valor desconhecido' },
+    description: { 'pt-BR': 'Encontra um valor que mantém a igualdade entre dois lados.' },
+    prerequisites: ['math.multiplication.groups', 'math.division.equal-sharing'],
+    evidenceMode: 'assessable',
+    ageGuidance: { min: 8, max: 10 },
+    requiresRelease: true,
+  },
 ];
 
 const INDEX = new Map(SKILLS.map((skill) => [skill.id, skill]));
@@ -524,4 +623,17 @@ export function hasSkill(id: string): boolean {
 }
 export function skillsByDomain(domain: string): SkillDefinition[] {
   return SKILLS.filter((skill) => skill.domain === domain);
+}
+
+/** Skills of a journey still awaiting review stay out of the family view. */
+export function visibleSkills(
+  registry: readonly { trust: string; skills: string[]; secondarySkills?: string[] }[],
+  states: readonly { skillId: string }[] = [],
+): SkillDefinition[] {
+  const released = new Set(states.map((state) => state.skillId));
+  for (const entry of registry) {
+    if (entry.trust !== 'official') continue;
+    for (const id of [...entry.skills, ...(entry.secondarySkills ?? [])]) released.add(id);
+  }
+  return SKILLS.filter((skill) => !skill.requiresRelease || released.has(skill.id));
 }

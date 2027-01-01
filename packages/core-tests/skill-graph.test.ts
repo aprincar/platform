@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SKILLS, getSkill } from '../skill-graph/src/index.ts';
+import { SKILLS, getSkill, visibleSkills } from '../skill-graph/src/index.ts';
 
-test('ships a unique, internally consistent 51-skill starter graph', () => {
-  assert.equal(SKILLS.length, 51);
+test('ships a unique, internally consistent 60-skill starter graph', () => {
+  assert.equal(SKILLS.length, 60);
   const context = getSkill('literacy.word.assemble-context');
   assert.equal(context?.evidenceMode, 'observational');
   assert.deepEqual(context?.prerequisites, ['literacy.word.assemble-model']);
@@ -89,5 +89,54 @@ test('every skill declared by an official game has a draft review record', async
       ),
       row.id,
     );
+  }
+});
+
+test('skills of an unreleased journey stay out of the family view', () => {
+  const gated = SKILLS.filter((skill) => skill.requiresRelease);
+  assert.equal(gated.length, 9);
+  assert.ok(gated.every((skill) => skill.ageGuidance?.min === 8 && skill.ageGuidance.max === 10));
+  const registry = JSON.parse(
+    fs.readFileSync(new URL('../../apps/app/public/registry.json', import.meta.url), 'utf8'),
+  );
+  const released = new Set(
+    registry.flatMap((entry: { skills: string[]; secondarySkills?: string[] }) => [
+      ...entry.skills,
+      ...(entry.secondarySkills ?? []),
+    ]),
+  );
+  const shown = visibleSkills(registry).map((skill) => skill.id);
+  for (const skill of gated) assert.equal(shown.includes(skill.id), released.has(skill.id), skill.id);
+
+  const [id] = gated.map((skill) => skill.id) as [string];
+  const entry = { trust: 'official', skills: [id] };
+  assert.ok(visibleSkills([entry]).some((skill) => skill.id === id));
+  assert.ok(!visibleSkills([{ ...entry, trust: 'experimental' }]).some((skill) => skill.id === id));
+  // Recorded practice remains visible after a release is withdrawn.
+  assert.ok(visibleSkills([], [{ skillId: id }]).some((skill) => skill.id === id));
+});
+
+test('every journey skill has a pending curriculum note and is absent from the published mapping', async () => {
+  const { journeyGames } = await import('../../games/official/src/config/journey-games.mjs');
+  const read = (name: string) =>
+    JSON.parse(fs.readFileSync(new URL('../../content/curriculum-bncc/' + name, import.meta.url), 'utf8'));
+  const draft = read('draft-journey-review.json');
+  const mappings = read('mappings.json') as { skillId: string }[];
+  assert.equal(draft.status, 'pending-review');
+  assert.deepEqual(
+    draft.journeys.map((row: { game: string }) => row.game),
+    journeyGames.map((game: { id: string }) => game.id),
+  );
+  for (const game of journeyGames) {
+    const rows = draft.journeys.find((row: { game: string }) => row.game === game.id).skills;
+    const declared = [game.skillId, ...game.secondarySkills];
+    assert.deepEqual(rows.map((row: { id: string }) => row.id).sort(), [...declared].sort());
+    for (const row of rows) {
+      assert.ok(getSkill(row.id)?.requiresRelease, row.id);
+      assert.ok(
+        row.note.length > 20 && row.references.every((code: string) => /^EF\d{2}MA\d{2}$/.test(code)),
+      );
+      assert.ok(!mappings.some((mapping) => mapping.skillId === row.id), row.id);
+    }
   }
 });

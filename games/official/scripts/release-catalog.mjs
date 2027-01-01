@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { games } from '../src/config/games.mjs';
 import { literacyGames } from '../src/config/literacy-games.mjs';
+import { journeyGames } from '../src/config/journey-games.mjs';
 import { isReviewDate } from './literacy-recordings.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -35,8 +36,43 @@ export function readReleaseApproval() {
   return validateReleaseApproval(JSON.parse(fs.readFileSync(approvalFile, 'utf8')));
 }
 
-export function expectedOfficialGames(approval = readReleaseApproval()) {
-  return [...games, ...(approval ? literacyGames : [])];
+export const journeyApprovalDirectory = path.join(root, 'content', 'journey-releases');
+
+// Each journey is released on its own. The approval binds two named people, a
+// past date and the exact bytes that they reviewed.
+export function validateJourneyApproval(approval, game) {
+  if (!approval || approval.version !== 1 || approval.status !== 'approved' ||
+      !nonempty(approval.reviewedBy) || !nonempty(approval.technicalReviewer) ||
+      approval.reviewedBy.trim().toLowerCase() === approval.technicalReviewer.trim().toLowerCase() ||
+      !isReviewDate(approval.reviewedAt)) {
+    throw new Error('Journey release requires separate pedagogical and technical approval: ' + game.id);
+  }
+  const row = approval.artifact;
+  if (row?.id !== game.id || !hex(row.htmlSha256) || !hex(row.manifestSha256)) {
+    throw new Error('Missing approved artifact: ' + game.id);
+  }
+  return row;
+}
+
+export function readJourneyApprovals(directory = journeyApprovalDirectory) {
+  const approvals = new Map();
+  if (!fs.existsSync(directory)) return approvals;
+  for (const name of fs.readdirSync(directory)) {
+    if (!name.endsWith('.json')) continue;
+    const game = journeyGames.find(item => item.slug + '.json' === name);
+    if (!game) throw new Error('Approval for an unknown journey: ' + name);
+    const sheet = JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8'));
+    approvals.set(game.id, validateJourneyApproval(sheet, game));
+  }
+  return approvals;
+}
+
+export function expectedOfficialGames(approval = readReleaseApproval(), journeys = readJourneyApprovals()) {
+  return [
+    ...games,
+    ...(approval ? literacyGames : []),
+    ...journeyGames.filter(game => journeys.has(game.id)),
+  ];
 }
 
 export function assertOfficialCatalog(entries, expected = expectedOfficialGames()) {
@@ -65,11 +101,11 @@ export function assertArtifactApproval(actual, expected) {
   }
 }
 
-export function verifyApprovedArtifacts(directory, approval = readReleaseApproval()) {
-  if (!approval) return;
-  for (const game of literacyGames) {
-    const actual = artifactHashes(directory, game);
-    const expected = approval.get(game.id);
-    assertArtifactApproval(actual, expected);
+export function verifyApprovedArtifacts(directory, approval = readReleaseApproval(), journeys = readJourneyApprovals()) {
+  for (const game of approval ? literacyGames : []) {
+    assertArtifactApproval(artifactHashes(directory, game), approval.get(game.id));
+  }
+  for (const game of journeyGames) {
+    if (journeys.has(game.id)) assertArtifactApproval(artifactHashes(directory, game), journeys.get(game.id));
   }
 }

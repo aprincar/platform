@@ -33,7 +33,7 @@ import {
   isEligibleForProfile,
   summarizeLearningTrails,
 } from '@aprincar/learning-engine';
-import { getSkill, SKILLS } from '@aprincar/skill-graph';
+import { getSkill, visibleSkills } from '@aprincar/skill-graph';
 import {
   BarChart3,
   BookOpen,
@@ -469,7 +469,7 @@ export function Parent() {
                 </div>
               </div>
 
-              {SKILLS.map((sk) => {
+              {visibleSkills(registry, states).map((sk) => {
                 const st = states.find((s) => s.skillId === sk.id);
                 return (
                   <SkillProgress

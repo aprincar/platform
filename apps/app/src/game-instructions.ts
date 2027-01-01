@@ -19,6 +19,8 @@ export const GAME_INSTRUCTIONS: Readonly<Record<string, string>> = {
     'Escolha uma família de sílabas. Toque nas letras e nos sons para explorar.',
   'aprincar.syllable-listening': 'Toque em ouvir som. Escute até o fim e escolha a sílaba que ouviu.',
   'aprincar.word-builder': 'Observe a figura e a palavra. Escolha as sílabas em ordem e confira.',
+  'aprincar.math-workshop':
+    'Escolha uma situação e um caminho para resolver. Preencha os números e confira. Depois, compare com outro caminho.',
   'aprincar.guided-painting':
     'Observe a pista de cada desenho. Escolha a tinta ou o símbolo igual e toque na região.',
 };

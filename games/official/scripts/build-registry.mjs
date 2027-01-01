@@ -8,7 +8,7 @@ const outputDirectory = new URL('../dist/', import.meta.url).pathname;
 const baseUrl = (process.env.APRINCAR_GAMES_BASE_URL ?? '').replace(/\/$/, '');
 const approval = readReleaseApproval();
 const expected = expectedOfficialGames(approval);
-if (approval) verifyApprovedArtifacts(gamesDirectory, approval);
+verifyApprovedArtifacts(gamesDirectory, approval);
 const bySlug = new Map(expected.map(game => [game.slug, game]));
 
 // Own only the canonical registry and extension output, not draft artifacts.

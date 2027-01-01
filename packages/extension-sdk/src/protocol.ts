@@ -152,6 +152,32 @@ const GAME_TEXT_DOMAINS = new Map<string, TextDomains>([
     { traceKey: new Set(['linha', 'subida', 'montanha', 'onda', 'curva', 'espiral']) },
   ],
   ['aprincar.print-letters', { traceKey: new Set(['I', 'L', 'T', 'V', 'A', 'E']) }],
+  [
+    'aprincar.math-workshop',
+    {
+      target: new Set([
+        ...[
+          'mudas',
+          'painel',
+          'saquinhos',
+          'trilha',
+          'roteiros',
+          'mural',
+          'ciclovia',
+          'bibliotecas',
+          'fita',
+          'audios',
+          'balanca',
+          'canteiros',
+        ].flatMap((group) => [group + '-1', group + '-2']),
+        'feira-colecoes',
+        'reparticao-equipes',
+        'reta-fracao',
+        'sequencia-constante',
+        'igualdade-parcelas',
+      ]),
+    },
+  ],
   ['aprincar.cursive-letters', { traceKey: new Set(['l', 'i', 'u', 'e', 'm', 'li', 'le', 'mi']) }],
 ]);
 

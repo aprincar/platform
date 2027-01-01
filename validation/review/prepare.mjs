@@ -6,6 +6,9 @@ import { verifyCloudflarePackage } from '../../scripts/verify-cloudflare-package
 import { drafts, renderPreview } from './previews.mjs';
 import { bands, reviewMatrix } from './matrix.mjs';
 import { literacyGames } from '../../games/official/src/config/literacy-games.mjs';
+import { journeyGames } from '../../games/official/src/config/journey-games.mjs';
+import { buildJourney } from '../../games/official/scripts/build-journeys.mjs';
+import { artifactHashes } from '../../games/official/scripts/release-catalog.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const candidate = resolve(process.argv[2] ?? '.');
 const sha = git('-C', candidate, 'rev-parse', 'HEAD');
@@ -28,6 +31,10 @@ git(
   'docs/product/drafts',
   'validation/journeys',
   'games/official/src/config',
+  'games/official/src/journeys',
+  'games/official/src/runtime/sdk-bridge.js',
+  'games/official/scripts',
+  'content/curriculum-bncc/draft-journey-review.json',
   'apps/app/src/assets/fonts',
   'apps/app/public/brand',
 );
@@ -103,6 +110,26 @@ write(
   ].join('\n'),
 );
 for (const id of drafts) write(id + '.html', renderPreview(id));
+// The exact files that a journey approval would release, with a blank sheet.
+mkdirSync(join(destination, 'jornadas'));
+for (const game of journeyGames) {
+  const folder = resolve('dist/review/.journeys');
+  const built = await buildJourney(game, folder);
+  for (const [name, suffix] of [
+    ['game.html', '.html'],
+    ['manifest.json', '.manifest.json'],
+  ])
+    write('jornadas/' + game.slug + suffix, readFileSync(join(built, name)));
+  const sheet = {
+    version: 1,
+    status: 'pending',
+    reviewedBy: null,
+    technicalReviewer: null,
+    reviewedAt: null,
+    artifact: artifactHashes(folder, game),
+  };
+  write('jornadas/' + game.slug + '.release.json', JSON.stringify(sheet, null, 2) + '\n');
+}
 // Keep relative links inside the private archive, including the entry point
 // used by earlier review sheets.
 mkdirSync(join(destination, 'docs'));
@@ -125,6 +152,7 @@ for (const [name, path] of Object.entries({
   'SECURITY.md': 'SECURITY.md',
   'CHANGELOG.md': 'CHANGELOG.md',
   'LITERACY.md': 'validation/review/LITERACY.md',
+  'CURRICULO-JORNADAS.json': 'content/curriculum-bncc/draft-journey-review.json',
   'CRITERIOS.md': 'docs/product/APRINCAR_PLANO_DIRETOR_2_A_14.md',
   'REGISTRY.json': join(bundle, 'registry.json'),
 }))

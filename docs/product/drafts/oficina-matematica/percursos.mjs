@@ -1,4 +1,4 @@
-// Rascunhos locais da etapa 41. Não importar no catálogo, na jornada ou no histórico.
+// Rascunhos da etapa 41. Só chegam ao catálogo com parecer ligado ao hash do pacote (games/official/content/journey-releases).
 const banco = [];
 const solucoes = new Map();
 const inteiro = (valor) => Number.isSafeInteger(valor) && valor >= 0 && valor <= 10000;

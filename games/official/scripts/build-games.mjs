@@ -3,7 +3,8 @@ import path from 'node:path';
 import { games } from '../src/config/games.mjs';
 import { execFileSync } from 'node:child_process';
 import { literacyGames } from '../src/config/literacy-games.mjs';
-import { readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
+import { journeyGames } from '../src/config/journey-games.mjs';
+import { artifactHashes, assertArtifactApproval, readJourneyApprovals, readReleaseApproval, verifyApprovedArtifacts } from './release-catalog.mjs';
 import { loadReviewedInstructions } from './instruction-recordings.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
@@ -144,8 +145,28 @@ if (approval) {
     fs.writeFileSync(path.join(destination, 'README.md'), '# ' + game.name + '\n\nGenerated from reviewed literacy content.\n');
   }
 } else {
-  // Revoke only generated literacy snapshots, never other source directories.
-  for (const game of literacyGames) {
+  revoke(literacyGames);
+}
+
+const journeys = readJourneyApprovals();
+for (const game of journeyGames) {
+  if (!journeys.has(game.id)) continue;
+  // The bundler is only needed once a journey has been approved.
+  const { buildJourney, journeyCandidates } = await import('./build-journeys.mjs');
+  await buildJourney(game);
+  assertArtifactApproval(artifactHashes(journeyCandidates, game), journeys.get(game.id));
+  const destination = path.join(gamesDir, game.slug);
+  fs.mkdirSync(destination, { recursive: true });
+  for (const file of ['game.html', 'manifest.json']) {
+    fs.copyFileSync(path.join(journeyCandidates, game.slug, file), path.join(destination, file));
+  }
+  fs.writeFileSync(path.join(destination, 'README.md'), '# ' + game.name + '\n\nGenerated from an approved journey release.\n');
+}
+revoke(journeyGames.filter(game => !journeys.has(game.id)));
+
+// Remove only generated snapshots, never other source directories.
+function revoke(list) {
+  for (const game of list) {
     const directory = path.join(gamesDir, game.slug);
     for (const file of ['game.html', 'manifest.json', 'README.md']) fs.rmSync(path.join(directory, file), { force: true });
     if (fs.existsSync(directory) && fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);

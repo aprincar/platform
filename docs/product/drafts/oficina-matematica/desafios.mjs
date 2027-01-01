@@ -1,4 +1,4 @@
-// Conteúdo e avaliador em rascunho para revisão; não integra catálogo, build ou progresso.
+// Conteúdo e avaliador em rascunho. Só chegam ao catálogo com parecer ligado ao hash do pacote.
 export const situacoes = Object.freeze([
   Object.freeze({
     id: 'feira-colecoes',

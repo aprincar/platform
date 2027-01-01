@@ -55,6 +55,17 @@ Extraia o pacote em uma pasta vazia. Confira os hashes em `SHA256SUMS` antes de 
 
 Registre um parecer por arquivo em `previews` na cópia privada do dossiê. A prévia integrada está em `JORNADAS.html`. Todos os pareceres começam pendentes. Para repetir a verificação de abertura e interação nos dois motores, use `node --test validation/review/previews.browser.test.mjs`. Defina `APRINCAR_REVIEW_CAPTURES` com um diretório novo para guardar as capturas.
 
+## Liberação de uma jornada
+
+A pasta `jornadas/` traz o arquivo exato que a criança abriria, e não uma prévia. Hoje ela contém a Oficina de Matemática 8–10, com as 29 situações. Os vínculos candidatos com a BNCC estão em `CURRICULO-JORNADAS.json`.
+
+1. Um educador dos anos iniciais avalia `math-workshop.html` e o currículo candidato. Outra pessoa faz a revisão técnica. Os nomes não podem ser iguais.
+2. Com os dois pareceres favoráveis, preencha uma cópia de `math-workshop.release.json`: `status` como `approved`, os dois nomes e a data. Não altere os hashes.
+3. Salve a ficha em `games/official/content/journey-releases/math-workshop.json`. A build só publica se os bytes gerados tiverem os hashes aprovados. Sem ficha, a atividade fica fora do catálogo, da busca e do link direto.
+4. Qualquer mudança no texto, na interface ou no conector dos jogos altera o hash e exige novo parecer. Para retirar a atividade, remova a ficha.
+
+A aprovação de uma jornada não substitui os gates jurídicos, de aparelhos e de piloto.
+
 ## Escuta privada de alfabetização
 
 A ferramenta separa a matriz de instruções da matriz de alfabetização. O diretório de origem deve conter as 54 gravações sintéticas em WAV mono, a ficha inicial de 60 entradas exportada por recordingChecklist, a revisão pendente gerada por literacy-review-kit.mjs --export e source.json com identificação do modelo, leituras e hashes. Mantenha os arquivos fora da pasta do conteúdo de produção.
