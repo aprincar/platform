@@ -2,7 +2,9 @@
 
 O Aprincar mantém perfis, progresso, sessões, recompensas, desenhos e missões no armazenamento local do navegador. Não é necessário criar uma conta para brincar. Dados de um perfil são separados por identificador; a exportação reúne os perfis deste navegador.
 
-Na área do responsável, **Exportar backup** salva um JSON com todos os perfis, seus limites e o histórico disponível. O arquivo não é criptografado. Guarde-o em local protegido. O PIN, os bloqueios, os relógios de uso, os recibos de operações, as preferências globais e os jogos baixados ficam fora do arquivo.
+Na área do responsável, **Exportar cópia dos dados** salva um JSON com todos os perfis, seus limites e o histórico disponível. O arquivo não é criptografado. Guarde-o em local protegido. O PIN, os bloqueios, os relógios de uso, os recibos de operações, as preferências globais e os jogos baixados ficam fora do arquivo.
+
+**Restaurar de uma cópia** lê esse arquivo no próprio navegador, sem enviá-lo. O conteúdo inteiro é conferido antes de gravar. Só entram os perfis que ainda não existem aqui; os demais não mudam. Um arquivo danificado ou alterado é recusado por completo.
 
 Para excluir apenas um perfil, escolha **Excluir** na linha correspondente e digite o nome. Para remover todos os perfis deste navegador, escolha **Excluir todos os perfis**, confira a lista, digite `EXCLUIR` e escolha **Excluir definitivamente**. Se a lista mudar em outra aba antes da confirmação, a exclusão em lote será cancelada. Confira novamente os perfis antes de tentar outra vez.
 

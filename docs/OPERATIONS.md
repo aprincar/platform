@@ -6,7 +6,7 @@ O App e o Hub são aplicações estáticas. A produção publicada utiliza GitHu
 
 Abra o [beta publicado](https://aprincar.github.io/platform/) em um navegador atualizado. No Android/Chromium, use a opção de instalação do navegador quando disponível; no Safari/iOS, use Compartilhar → Adicionar à Tela de Início. Não há login obrigatório. Abra o App pelo menos uma vez conectado e prepare os jogos desejados na biblioteca ou no gerenciador offline. Confira o indicador de disponibilidade antes de viajar. A disponibilidade depende do armazenamento, do navegador e do download completo.
 
-Os perfis, sessões e evidências ficam no navegador e na origem em que foram criados. Modo privado, limpeza de dados, troca de dispositivo ou mudança de domínio podem interromper a continuidade. O backup JSON pode ser exportado no modo responsável, mas ainda não existe importação automática. O arquivo contém dados infantis e não é criptografado; mantenha-o protegido. Não recomende limpar o IndexedDB como primeiro passo de suporte.
+Os perfis, sessões e evidências ficam no navegador e na origem em que foram criados. Modo privado, limpeza de dados, troca de dispositivo ou mudança de domínio podem interromper a continuidade. Uma cópia dos dados em JSON pode ser exportada no modo responsável, e restaurada na mesma tela. Restaurar acrescenta os perfis que faltam e nunca altera os que já estão no navegador. No Safari, um site sem uso por 7 dias pode ter os dados apagados; oriente a instalar na tela de início e guardar uma cópia. O arquivo contém dados infantis e não é criptografado; mantenha-o protegido. Não recomende limpar o IndexedDB como primeiro passo de suporte.
 
 ## Diagnóstico e suporte
 
@@ -14,6 +14,7 @@ Os perfis, sessões e evidências ficam no navegador e na origem em que foram cr
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Aplicação não abre                 | Verificar conexão e URL publicada; tentar recarregar uma vez.                                                               |
 | Jogo indisponível offline          | Reconectar e confirmar download na biblioteca; conferir espaço livre.                                                       |
+| “Esta brincadeira mudou”           | Houve publicação com o App aberto. Tocar em “Atualizar o Aprincar”; perfis e progresso são preservados.                     |
 | Jogo não carrega                   | Verificar versão e integridade do catálogo; não desabilitar o sandbox.                                                      |
 | Progresso aparentemente ausente    | Conferir origem, navegador e perfil; preservar os dados existentes.                                                         |
 | Atividade auditiva indisponível    | Verificar mute e disponibilidade da gravação aprovada; não simular acerto.                                                  |
