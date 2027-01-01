@@ -6,6 +6,34 @@ import { Badge, Group, MantineProvider, Text, TextInput } from '@mantine/core';
 import { Search } from 'lucide-react';
 import { AprincarMascot, Brand, TrustBadge } from '@aprincar/ui';
 import { loadHubCatalog } from '@aprincar/extension-registry';
+const TAGS: Record<string, string> = {
+  '3d': '3D',
+  animals: 'Animais',
+  colors: 'Cores',
+  construction: 'Construção',
+  counting: 'Contagem',
+  creative: 'Criação',
+  cursive: 'Cursiva',
+  exploration: 'Exploração',
+  fruits: 'Frutas',
+  geometry: 'Formas',
+  letters: 'Letras',
+  literacy: 'Letras',
+  logic: 'Lógica',
+  math: 'Números',
+  memory: 'Memória',
+  motor: 'Coordenação',
+  numbers: 'Números',
+  paint: 'Pintura',
+  patterns: 'Padrões',
+  puzzles: 'Desafios',
+  reading: 'Leitura',
+  tracing: 'Traçado',
+  writing: 'Escrita',
+};
+const labels = (e: any): string[] => [
+  ...new Set<string>((e.tags ?? []).flatMap((tag: string) => TAGS[tag] ?? [])),
+];
 function artwork(e: any) {
   if (e.id.includes('3d')) return '🪐';
   if (e.id.includes('memory')) return '🦕🦊';
@@ -44,7 +72,13 @@ function Hub() {
   const list = useMemo(
     () =>
       registry.filter((e) => {
-        const hay = (e.id + ' ' + (e.name?.['pt-BR'] ?? '') + ' ' + (e.tags ?? []).join(' ')).toLowerCase();
+        const hay = (
+          e.id +
+          ' ' +
+          (e.name?.['pt-BR'] ?? '') +
+          ' ' +
+          [...(e.tags ?? []), ...labels(e)].join(' ')
+        ).toLowerCase();
         return (
           (!q || hay.includes(q.toLowerCase())) &&
           (filter === 'all' || (filter === '3d' ? e.id.includes('3d') : (e.tags ?? []).includes(filter)))
@@ -53,11 +87,11 @@ function Hub() {
     [registry, q, filter],
   );
   return (
-    <div className="hub-page">
+    <main className="hub-page">
       <div className="hub-top">
         <Brand />
         <Badge variant="light" color="violet" radius="xl">
-          Hub público
+          Catálogo aberto
         </Badge>
       </div>
       <section className="hub-banner">
@@ -65,10 +99,10 @@ function Hub() {
           <Text size="xs" fw={900} tt="uppercase" c="#BDB4FF">
             Comunidade Aprincar
           </Text>
-          <h1>Jogos são peças do ecossistema.</h1>
+          <h1>Jogos para aprender brincando.</h1>
           <p>
-            Experiências abertas, revisadas pelo mesmo contrato de extensões e prontas para funcionar online
-            ou offline quando preparadas no dispositivo.
+            Jogos gratuitos e de código aberto, sem anúncios. Depois de baixados no Aprincar, funcionam sem
+            internet.
           </p>
         </div>
         <div className="hub-hero-side">
@@ -82,6 +116,7 @@ function Hub() {
       <section className="hub-toolbar">
         <TextInput
           leftSection={<Search size={17} />}
+          aria-label="Buscar jogos"
           placeholder="Buscar jogos, habilidades ou temas..."
           value={q}
           onChange={(e) => setQ(e.currentTarget.value)}
@@ -100,6 +135,7 @@ function Hub() {
           ).map(([id, label]) => (
             <button
               key={id}
+              aria-pressed={filter === id}
               className={`hub-chip ${filter === id ? 'active' : ''}`}
               onClick={() => setFilter(id)}
             >
@@ -110,12 +146,15 @@ function Hub() {
       </section>
       <Group justify="space-between" mb="md">
         <div>
-          <Text fw={900} fz={28}>
+          <Text component="h2" m={0} fw={900} fz={28}>
             Todos os jogos
           </Text>
-          <Text c="dimmed">Cada jogo mostra de onde veio.</Text>
+          <Text c="var(--muted)">Cada jogo mostra de onde veio.</Text>
         </div>
       </Group>
+      {registry.length > 0 && list.length === 0 && (
+        <p role="status">Nenhum jogo encontrado. Tente outra palavra ou escolha “Todos”.</p>
+      )}
       <div className="hub-grid">
         {list.map((e) => (
           <article className="hub-card" key={e.id}>
@@ -124,16 +163,19 @@ function Hub() {
               <Group justify="space-between">
                 <TrustBadge trust={e.trust} />
                 <Badge variant="light" radius="xl">
-                  {e.ageGuidance?.min}–{e.ageGuidance?.max} anos
+                  {/* The app opens games from 4, whatever the game itself supports. */}
+                  {Math.max(4, e.ageGuidance?.min ?? 4)}–{e.ageGuidance?.max ?? 10} anos
                 </Badge>
               </Group>
               <div className="hub-title">{e.name?.['pt-BR'] ?? e.id}</div>
               <Group gap={6}>
-                {(e.tags ?? []).slice(0, 2).map((t: string) => (
-                  <Badge key={t} variant="outline" radius="xl">
-                    {t}
-                  </Badge>
-                ))}
+                {labels(e)
+                  .slice(0, 2)
+                  .map((t) => (
+                    <Badge key={t} variant="default" radius="xl">
+                      {t}
+                    </Badge>
+                  ))}
               </Group>
               <div className="hub-actions">
                 <a href={appUrl(e.id)}>
@@ -144,7 +186,7 @@ function Hub() {
           </article>
         ))}
       </div>
-    </div>
+    </main>
   );
 }
 ReactDOM.createRoot(document.getElementById('root')!).render(
