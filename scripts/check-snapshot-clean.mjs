@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 const paths = [
   'games/official/games',
   'apps/app/public/registry.json',
+  'apps/app/public/guided.json',
   'apps/app/public/extensions',
   'apps/hub/public/registry.json',
   'apps/hub/public/extensions',

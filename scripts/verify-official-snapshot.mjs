@@ -7,6 +7,7 @@ import {
   assertOfficialCatalog,
   verifyApprovedArtifacts,
 } from '../games/official/scripts/release-catalog.mjs';
+import { verifyGuidedPlay } from '../games/official/scripts/guided-play.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const surfaces = [path.join(root, 'apps', 'app', 'public'), path.join(root, 'apps', 'hub', 'public')];
@@ -22,6 +23,7 @@ const errors = [];
 const registries = surfaces.map((surface) => json(path.join(surface, 'registry.json')));
 for (const registry of registries) assertOfficialCatalog(registry);
 for (const surface of surfaces) verifyApprovedArtifacts(path.join(surface, 'extensions'));
+verifyGuidedPlay(path.join(surfaces[0], 'guided.json'));
 
 function normalized(entries) {
   return entries.map((entry) => ({

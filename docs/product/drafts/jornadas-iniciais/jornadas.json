@@ -14,22 +14,26 @@
         {
           "id": "rimas-1",
           "setting": "brinquedos",
-          "invitation": "O adulto diz bola, mola e gato e pergunta qual palavra brinca com bola pelo som final.",
+          "invitation": "Diga bola, mola e gato. Pergunte qual palavra termina parecido com bola.",
           "observableAction": "Indica ou diz uma escolha; pode pedir repetição."
         },
         {
           "id": "rimas-2",
           "setting": "roupas",
-          "invitation": "O adulto apresenta mão, pão e meia numa conversa sobre um passeio.",
+          "invitation": "Conversem sobre um passeio e diga mão, pão e meia. Qual delas brinca com mão?",
           "observableAction": "Escolhe ou propõe uma palavra para brincar com mão.",
-          "support": { "modelar": "Diga mão e pão devagar. Repita o final de cada uma e faça uma pausa." }
+          "support": {
+            "modelar": "Diga mão e pão devagar. Repita o final de cada uma e faça uma pausa."
+          }
         },
         {
           "id": "rimas-3",
           "setting": "personagens",
-          "invitation": "O adulto inventa um sapo e propõe sapato, papo e casa, convidando a comparar sons.",
+          "invitation": "Inventem um sapo de história. Diga sapato, papo e casa e comparem os sons com sapo.",
           "observableAction": "Escolhe uma palavra e pode explicar com suas palavras.",
-          "support": { "modelar": "Diga sapo e papo devagar. Repita o final de cada uma e faça uma pausa." }
+          "support": {
+            "modelar": "Diga sapo e papo devagar. Repita o final de cada uma e faça uma pausa."
+          }
         }
       ],
       "transferMissionId": "J45-01",
@@ -48,7 +52,8 @@
         "modelar": "Diga bola e mola devagar. Repita o final de cada uma e faça uma pausa.",
         "experimentar": "Ofereça duas palavras e repita quantas vezes a criança pedir. Ela pode apontar ou responder com um gesto.",
         "transferir": "Troquem de assunto e procurem outra dupla com finais parecidos. Aceitem palavras inventadas."
-      }
+      },
+      "participation": "Vale brincar com ritmo visual, com sinais ou com palavras da língua de sinais. É uma brincadeira diferente da rima falada."
     },
     {
       "id": "historias",
@@ -60,19 +65,19 @@
         {
           "id": "historias-1",
           "setting": "horta",
-          "invitation": "O adulto conta: uma semente foi plantada e recebeu água; o que pode acontecer depois?",
+          "invitation": "Conte que uma semente foi plantada e recebeu água. O que pode acontecer depois?",
           "observableAction": "Escolhe ou propõe uma continuação."
         },
         {
           "id": "historias-2",
           "setting": "passeio",
-          "invitation": "Na história, um personagem esqueceu o chapéu; é oferecida uma pausa para decidir o próximo passo.",
+          "invitation": "Conte que um personagem esqueceu o chapéu. Faça uma pausa para a criança decidir o que ele faz.",
           "observableAction": "Indica, conta ou dramatiza uma continuação."
         },
         {
           "id": "historias-3",
           "setting": "chuva",
-          "invitation": "Dois personagens querem brincar e começa a chover; o adulto convida a imaginar outra brincadeira.",
+          "invitation": "Conte que dois amigos queriam brincar e começou a chover. Que outra brincadeira eles podem fazer?",
           "observableAction": "Propõe alternativa por fala, gesto, desenho ou comunicação assistiva."
         }
       ],
@@ -92,7 +97,8 @@
         "modelar": "Conte uma cena curta e mostre com as mãos uma ação da personagem.",
         "experimentar": "Pare antes do desfecho. Convide a criança a indicar, contar ou encenar o que pode acontecer.",
         "transferir": "Mudem o lugar da história e inventem outro final. Pergunte o que mudou."
-      }
+      },
+      "participation": "Vale responder com fala, gesto, desenho ou outro recurso de comunicação. Nenhum final de história está errado."
     },
     {
       "id": "movimento",
@@ -104,19 +110,19 @@
         {
           "id": "movimento-1",
           "setting": "almofadas",
-          "invitation": "O adulto convida a colocar uma almofada grande ao lado de uma caixa.",
+          "invitation": "Convide a criança a colocar uma almofada grande ao lado de uma caixa.",
           "observableAction": "Posiciona, aponta ou orienta o adulto."
         },
         {
           "id": "movimento-2",
           "setting": "teatro",
-          "invitation": "Um personagem pode ficar atrás de uma caixa ou ao lado dela.",
+          "invitation": "Escolham um brinquedo grande. Ele vai ficar atrás da caixa ou ao lado dela?",
           "observableAction": "Indica ou representa uma posição."
         },
         {
           "id": "movimento-3",
           "setting": "caminhos",
-          "invitation": "Num espaço livre, o adulto combina passar ao redor de uma almofada.",
+          "invitation": "Num espaço livre, combinem de passar ao redor de uma almofada.",
           "observableAction": "Escolhe um trajeto ou orienta o movimento de um objeto."
         }
       ],
@@ -136,7 +142,8 @@
         "modelar": "Coloque um livro ao lado de uma caixa e mostre o espaço entre eles.",
         "experimentar": "Deixe a criança orientar onde você coloca um objeto. Aceite olhar, gesto ou fala.",
         "transferir": "Troquem de posição e voltem a indicar onde está o objeto em relação à caixa."
-      }
+      },
+      "participation": "A criança pode apontar, orientar você ou mover um objeto. Não precisa andar nem ser rápida."
     },
     {
       "id": "classificacao",
@@ -148,19 +155,19 @@
         {
           "id": "classificacao-1",
           "setting": "panos",
-          "invitation": "Agrupar panos grandes por textura, mantendo mais de um critério possível.",
+          "invitation": "Juntem panos grandes que parecem iguais ao toque. Pode haver mais de um jeito de juntar.",
           "observableAction": "Forma grupos ou descreve seu critério."
         },
         {
           "id": "classificacao-2",
           "setting": "tampas-grandes",
-          "invitation": "Agrupar discos grandes seguros por tamanho.",
+          "invitation": "Juntem tampas ou pratos de plástico grandes por tamanho.",
           "observableAction": "Indica ou organiza grupos de tamanhos."
         },
         {
           "id": "classificacao-3",
           "setting": "brinquedos",
-          "invitation": "Separar brinquedos grandes que rolam daqueles que não rolam.",
+          "invitation": "Separem os brinquedos grandes que rolam dos que não rolam.",
           "observableAction": "Experimenta ou indica agrupamentos."
         }
       ],
@@ -180,7 +187,8 @@
         "modelar": "Aproxime dois objetos grandes e mostre algo que têm em comum, como a forma.",
         "experimentar": "Convide a criança a indicar o que fica junto. Espere a escolha antes de nomear a característica.",
         "transferir": "Misturem os objetos e procurem outra maneira de reunir as mesmas peças."
-      }
+      },
+      "participation": "Descreva os objetos e deixe tocar. A cor não precisa ser a única pista."
     },
     {
       "id": "quantidades",
@@ -192,19 +200,19 @@
         {
           "id": "quantidades-1",
           "setting": "camas",
-          "invitation": "Preparar um lugar de descanso para cada um de três brinquedos grandes.",
+          "invitation": "Preparem um lugar de descanso para cada um de três brinquedos grandes.",
           "observableAction": "Associa um lugar a cada brinquedo."
         },
         {
           "id": "quantidades-2",
           "setting": "cartoes",
-          "invitation": "Associar até quatro cartões grandes a quatro caixas.",
+          "invitation": "Coloquem um cartão grande em cada caixa, com até quatro caixas.",
           "observableAction": "Distribui ou orienta a distribuição."
         },
         {
           "id": "quantidades-3",
           "setting": "desenhos",
-          "invitation": "O adulto mostra duas coleções desenhadas pequenas e convida a comparar.",
+          "invitation": "Desenhe dois grupos com poucas bolinhas. Qual tem mais? Ou são iguais?",
           "observableAction": "Aponta, pareia ou explica qual tem mais ou se são iguais."
         }
       ],
@@ -224,7 +232,8 @@
         "modelar": "Aponte um objeto por vez, contando em voz alta. Pare e repita o total ao final.",
         "experimentar": "Convide a criança a separar um objeto grande para cada lugar. Ela pode orientar sua mão por gestos.",
         "transferir": "Mude a distância entre os objetos e pergunte se é preciso acrescentar ou retirar algum. Confiram juntos."
-      }
+      },
+      "participation": "Use peças grandes, descreva o que há e dê tempo. Não é preciso contar em voz alta."
     },
     {
       "id": "decodificacao",
@@ -236,19 +245,19 @@
         {
           "id": "decodificacao-1",
           "setting": "placa",
-          "invitation": "Numa história de visita à biblioteca fictícia, reconhecer a palavra LER em uma placa com texto.",
+          "invitation": "Inventem uma visita à biblioteca. Escreva uma placa com a palavra LER e procurem essa palavra.",
           "observableAction": "Seleciona LER entre palavras impressas após ouvir o contexto."
         },
         {
           "id": "decodificacao-2",
           "setting": "bilhete",
-          "invitation": "Um bilhete fictício diz VEM; comparar VEM e VAI na situação narrada.",
+          "invitation": "Escreva um bilhete com a palavra VEM. Comparem VEM e VAI: o que cada bilhete pede?",
           "observableAction": "Escolhe a palavra que corresponde ao bilhete lido junto."
         },
         {
           "id": "decodificacao-3",
           "setting": "lista",
-          "invitation": "Numa lista curta para uma brincadeira fictícia, localizar PATO entre PATO e MATO.",
+          "invitation": "Escreva PATO e MATO numa lista para brincar. Onde está PATO?",
           "observableAction": "Aponta a palavra e pode explicar a letra inicial."
         }
       ],
@@ -268,7 +277,8 @@
         "modelar": "Leia o bilhete junto com a criança e acompanhe as letras com o dedo. Mostre a palavra inteira novamente.",
         "experimentar": "Deixe a criança procurar uma palavra e mostrar que parte da escrita usou para decidir. Releiam a frase.",
         "transferir": "Escrevam a palavra em outro bilhete, em nova posição. Conversem sobre o que a mensagem pede agora."
-      }
+      },
+      "participation": "Escreva com letras grandes e leia junto. A imagem sozinha não mostra se a criança leu."
     },
     {
       "id": "operacoes",
@@ -280,19 +290,19 @@
         {
           "id": "operacoes-1",
           "setting": "caixas",
-          "invitation": "Havia 3 blocos; chegam mais 2. Construir a coleção e indicar o total.",
+          "invitation": "Separem 3 blocos grandes e juntem mais 2. Quantos são agora?",
           "observableAction": "Junta objetos e comunica o total ou como contou."
         },
         {
           "id": "operacoes-2",
           "setting": "jardim",
-          "invitation": "Havia 5 folhas de papel; 2 são retiradas. Representar as que restam.",
+          "invitation": "Separem 5 folhas de papel e tirem 2. Quantas ficaram?",
           "observableAction": "Retira ou orienta a retirada e indica o restante."
         },
         {
           "id": "operacoes-3",
           "setting": "biblioteca",
-          "invitation": "Numa cesta havia 4 cartões; são colocados mais 3. Comparar com outra coleção.",
+          "invitation": "Coloquem 4 cartões numa cesta e depois mais 3. Comparem com outro grupo de cartões.",
           "observableAction": "Representa a junção e compara quantidades."
         }
       ],
@@ -312,7 +322,8 @@
         "modelar": "Represente a quantidade inicial com folhas grandes. Mostre a mudança e descreva o que ficou.",
         "experimentar": "Peça à criança que represente a mudança ou conduza o adulto. Depois, confiram a quantidade final.",
         "transferir": "Inventem outra história com as mesmas quantidades e invertam a ação. Mostrem como recuperar o começo."
-      }
+      },
+      "participation": "Vale contar, formar pares, desenhar ou pedir que você anote. Não há tempo certo nem um único jeito."
     },
     {
       "id": "padroes",
@@ -324,19 +335,19 @@
         {
           "id": "padroes-1",
           "setting": "tecidos",
-          "invitation": "Organizar sequência quadrado-círculo-quadrado-círculo com formas táteis.",
+          "invitation": "Recortem formas grandes e montem: quadrado, círculo, quadrado, círculo. O que vem depois?",
           "observableAction": "Completa ou explica uma continuação possível."
         },
         {
           "id": "padroes-2",
           "setting": "movimentos",
-          "invitation": "Alternar gesto de mãos e gesto de cabeça em sequência apresentada visualmente.",
+          "invitation": "Façam um gesto com as mãos e outro com a cabeça, um de cada vez. Continuem a sequência.",
           "observableAction": "Continua com gestos, símbolos ou orientação ao adulto."
         },
         {
           "id": "padroes-3",
           "setting": "formas",
-          "invitation": "Comparar duas sequências de formas e propor como continuar uma delas.",
+          "invitation": "Montem duas sequências de formas. Comparem as duas e continuem uma delas.",
           "observableAction": "Produz uma continuação e descreve a regra."
         }
       ],
@@ -356,7 +367,8 @@
         "modelar": "Repita um grupo de gestos duas vezes, com uma pausa entre os grupos.",
         "experimentar": "Convide a criança a indicar o trecho que se repete e completar a sequência.",
         "transferir": "Representem a mesma regra com marcas no papel. Deixem um espaço no meio para o outro completar."
-      }
+      },
+      "participation": "A sequência pode ser para ver, tocar ou fazer com gestos. Não depende de ouvir nem de um movimento específico."
     },
     {
       "id": "espaco",
@@ -368,19 +380,19 @@
         {
           "id": "espaco-1",
           "setting": "quarto",
-          "invitation": "Numa planta fictícia simples, encontrar um caminho entre porta e janela.",
+          "invitation": "Desenhe uma casa vista de cima, com porta e janela. Achem um caminho entre as duas.",
           "observableAction": "Traça, aponta ou descreve um caminho válido."
         },
         {
           "id": "espaco-2",
           "setting": "jardim",
-          "invitation": "Orientar um brinquedo de uma árvore de papel até um banco, sem obstáculos reais.",
+          "invitation": "Façam uma árvore de papel e um banco. Levem um brinquedo de um até o outro.",
           "observableAction": "Descreve o trajeto ou move o brinquedo."
         },
         {
           "id": "espaco-3",
           "setting": "construcoes",
-          "invitation": "Comparar contornos de um triângulo e de um quadrado feitos de papel.",
+          "invitation": "Recortem um triângulo e um quadrado grandes. O que muda no contorno de cada um?",
           "observableAction": "Escolhe e descreve uma diferença observável."
         }
       ],
@@ -400,7 +412,8 @@
         "modelar": "Desenhe um ponto de partida e um de chegada. Mostre no papel um deslocamento de cada vez.",
         "experimentar": "A criança orienta o caminho com palavras ou gestos. Trace apenas os passos que ela indicar.",
         "transferir": "Troquem o ponto de chegada e comparem dois caminhos possíveis. Conversem sobre como conferir cada trajeto."
-      }
+      },
+      "participation": "Vale explicar com palavras, toque ou gestos, e fazer o desenho maior. Não é preciso imaginar a figura girando."
     },
     {
       "id": "criacao",
@@ -412,19 +425,19 @@
         {
           "id": "criacao-1",
           "setting": "personagem",
-          "invitation": "Inventar um personagem para uma história compartilhada.",
+          "invitation": "Inventem juntos um personagem para uma história.",
           "observableAction": "Cria por desenho, relato, gesto ou escolha de materiais."
         },
         {
           "id": "criacao-2",
           "setting": "cenario",
-          "invitation": "Construir um cenário com papel grande e caixas seguras.",
+          "invitation": "Montem um cenário com papel grande e caixas.",
           "observableAction": "Combina materiais ou orienta outra pessoa."
         },
         {
           "id": "criacao-3",
           "setting": "final",
-          "invitation": "Propor um final diferente para uma narrativa curta.",
+          "invitation": "Conte uma história curta e inventem outro final.",
           "observableAction": "Conta, dramatiza, aponta ou registra uma ideia."
         }
       ],
@@ -444,7 +457,8 @@
         "modelar": "Mostre duas formas de representar a mesma ideia, por exemplo, com um gesto e um desenho.",
         "experimentar": "Convide a criança a escolher como quer expressar uma ideia. Ela pode orientar outra pessoa a desenhar.",
         "transferir": "Mudem o material e contem o que decidiram manter ou transformar na nova criação."
-      }
+      },
+      "participation": "A criança participa mesmo sem mostrar ou guardar o que criou. Adapte cor, tamanho e material ao que for confortável."
     }
   ],
   "physicalMissions": [
@@ -452,7 +466,7 @@
       "id": "J45-01",
       "ageBand": "4-5",
       "title": "Palavras que brincam",
-      "steps": "O adulto diz gato e pato e convida a brincar com o final das palavras; aceite outra palavra e a escolha de parar.",
+      "steps": "Diga gato e pato e brinquem com o final das palavras. Aceite outra palavra e a escolha de parar.",
       "observation": "Participação voluntária; observar estratégias e apoio solicitado, sem nota nem diagnóstico.",
       "safety": "Adulto seleciona materiais grandes e seguros, supervisiona e aceita parar.",
       "review": {

@@ -9,6 +9,11 @@ import { literacyGames } from '../../games/official/src/config/literacy-games.mj
 import { journeyGames } from '../../games/official/src/config/journey-games.mjs';
 import { buildJourney } from '../../games/official/scripts/build-journeys.mjs';
 import { artifactHashes } from '../../games/official/scripts/release-catalog.mjs';
+import {
+  guidedCollections,
+  pendingGuidedSheet,
+  renderCollection,
+} from '../../games/official/scripts/guided-play.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const candidate = resolve(process.argv[2] ?? '.');
 const sha = git('-C', candidate, 'rev-parse', 'HEAD');
@@ -132,6 +137,14 @@ for (const game of journeyGames) {
     artifact: artifactHashes(folder, game),
   };
   write('jornadas/' + game.slug + '.release.json', JSON.stringify(sheet, null, 2) + '\n');
+}
+mkdirSync(join(destination, 'familia'));
+for (const collection of guidedCollections) {
+  write('familia/' + collection.slug + '.json', renderCollection(collection));
+  write(
+    'familia/' + collection.slug + '.release.json',
+    JSON.stringify(pendingGuidedSheet(collection), null, 2) + '\n',
+  );
 }
 // Keep relative links inside the private archive, including the entry point
 // used by earlier review sheets.

@@ -198,7 +198,7 @@ window.AprincarVectorArt = (() => {
         graphics.lineStyle(19 * s, 0xe6a915, 1); graphics.beginPath(); graphics.arc(x + 7 * s, y - 8 * s, 29 * s, 1.05, 2.75); graphics.strokePath();
         graphics.lineStyle(13 * s, 0xffdf36, 1); graphics.beginPath(); graphics.arc(x + 7 * s, y - 9 * s, 28 * s, 1.05, 2.75); graphics.strokePath();
         graphics.lineStyle(4 * s, 0xfff19a, 0.8); graphics.beginPath(); graphics.arc(x + 4 * s, y - 12 * s, 25 * s, 1.18, 2.45); graphics.strokePath();
-        graphics.fillStyle(0x713f12,1); graphics.fillCircle(x-17*s,y+13*s,3*s); graphics.fillCircle(x+24*s,y-18*s,4*s);
+        graphics.fillStyle(0x713f12,1); graphics.fillCircle(x-20*s,y+2*s,4*s); graphics.fillCircle(x+21*s,y+16*s,3*s);
       } else if (type === 'orange' || type === 'laranja') {
         shadow(); leaf(8,-21,-0.2);
         graphics.fillStyle(0xe96c10,1); graphics.fillCircle(x,y,21*s);

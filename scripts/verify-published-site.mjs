@@ -3,10 +3,18 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { approvedGuidedPlay } from '../games/official/scripts/guided-play.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-export async function verifyPublishedSite({ site, sha, registryBytes, readManifest, request = fetch }) {
+export async function verifyPublishedSite({
+  site,
+  sha,
+  registryBytes,
+  guidedBytes,
+  readManifest,
+  request = fetch,
+}) {
   const base = new URL(site.endsWith('/') ? site : site + '/');
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
     throw new Error('Expected an HTTPS site base URL without credentials or query');
@@ -66,6 +74,10 @@ export async function verifyPublishedSite({ site, sha, registryBytes, readManife
       throw new Error('Published registry mismatch: ' + file);
     }
   }
+  const guided = await get('app/guided.json', 'application/json');
+  if (!Buffer.from(await guided.arrayBuffer()).equals(guidedBytes)) {
+    throw new Error('Published guided play mismatch');
+  }
   for (const entry of registry) {
     const manifest = await get(entry.manifestUrl, 'application/json');
     if (!Buffer.from(await manifest.arrayBuffer()).equals(readManifest(entry))) {
@@ -102,6 +114,7 @@ async function main() {
     site,
     sha,
     registryBytes,
+    guidedBytes: Buffer.from(approvedGuidedPlay()),
     readManifest: (entry) =>
       fs.readFileSync(path.join(directory, entry.manifestUrl.slice(base.pathname.length))),
   });

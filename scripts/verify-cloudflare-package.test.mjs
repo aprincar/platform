@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
+import { approvedGuidedPlay } from '../games/official/scripts/guided-play.mjs';
 import { expectedOfficialGames } from '../games/official/scripts/release-catalog.mjs';
 import { verifyCloudflarePackage, verifyServedAsset } from './verify-cloudflare-package.mjs';
 
@@ -43,10 +44,14 @@ test('native package verifies matching catalog, manifests and bytes before any u
     write('production-sha.txt', sha);
     const registry = JSON.stringify(entries);
     for (const prefix of ['', 'app/', 'hub/']) write(prefix + 'registry.json', registry);
+    write('app/guided.json', approvedGuidedPlay());
     write('app/index.html', '<h1>App</h1>');
     write('hub/index.html', '<h1>Hub</h1>');
     assert.equal(verifyCloudflarePackage(directory, sha).length, entries.length);
     assert.throws(() => verifyCloudflarePackage(directory, 'b'.repeat(40)), /checkout/);
+    write('app/guided.json', '{"version":1,"collections":[{}]}');
+    assert.throws(() => verifyCloudflarePackage(directory, sha), /Guided play differs/);
+    write('app/guided.json', approvedGuidedPlay());
     write('hub/registry.json', '[]');
     assert.throws(() => verifyCloudflarePackage(directory, sha), /drift/);
     write('hub/registry.json', registry);

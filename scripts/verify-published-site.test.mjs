@@ -24,6 +24,7 @@ function fixture(overrides = {}) {
     site,
     sha,
     registryBytes,
+    guidedBytes: Buffer.from('{"version":1,"collections":[]}'),
     readManifest: () => manifest,
     request: async (url) => {
       const parsed = new URL(url);
@@ -36,6 +37,9 @@ function fixture(overrides = {}) {
       }
       if (file === 'app/' || file === 'hub/') {
         return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });
+      }
+      if (file === 'app/guided.json') {
+        return new Response(overrides.guidedMismatch ? '[]' : '{"version":1,"collections":[]}');
       }
       if (file.endsWith('registry.json')) {
         return new Response(overrides.registryMismatch ? '[]' : registryBytes);
@@ -57,6 +61,7 @@ test('read-only smoke checks SHA, registries, manifests and game hashes', async 
 
 test('read-only smoke rejects drift and mixed deployments', async () => {
   await assert.rejects(verifyPublishedSite(fixture({ registryMismatch: true })), /registry mismatch/);
+  await assert.rejects(verifyPublishedSite(fixture({ guidedMismatch: true })), /guided play mismatch/);
   await assert.rejects(verifyPublishedSite(fixture({ manifestMismatch: true })), /manifest mismatch/);
   await assert.rejects(verifyPublishedSite(fixture({ gameMismatch: true })), /game hash mismatch/);
   await assert.rejects(verifyPublishedSite(fixture({ changedSha: true })), /SHA mismatch/);

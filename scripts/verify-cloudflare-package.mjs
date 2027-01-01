@@ -5,6 +5,7 @@ import {
   assertOfficialCatalog,
   verifyApprovedArtifacts,
 } from '../games/official/scripts/release-catalog.mjs';
+import { verifyGuidedPlay } from '../games/official/scripts/guided-play.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -20,6 +21,7 @@ export function verifyCloudflarePackage(directory, sha) {
   const registry = JSON.parse(registryBytes);
   assertOfficialCatalog(registry);
   verifyApprovedArtifacts(path.join(directory, 'extensions'));
+  verifyGuidedPlay(path.join(directory, 'app', 'guided.json'));
   for (const entry of registry) {
     const slug = entry.entryUrl?.match(/^\/extensions\/([a-z0-9-]+)\/game\.html$/)?.[1];
     if (!slug || entry.manifestUrl !== '/extensions/' + slug + '/manifest.json') {

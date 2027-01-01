@@ -40,8 +40,9 @@
     nextRound() {
       this.clearRound();
       this.counterBadge?.remove();
-      this.compactControls?.remove();
-      this.compactReady = false;
+      const keyboardInRound = Boolean(this.controls?.contains(document.activeElement));
+      this.controls?.remove();
+      this.controlsReady = false;
       this.levelText.setText(`Fase ${this.level}`);
 
       const seed = (Date.now() % 100000) + this.level * 97;
@@ -315,11 +316,11 @@
         this.checkCollection();
       });
 
-      if (this.compactPages) {
-        this.makeCompactControls(basketContainer, remove, check);
-        this.compactReady = true;
-        this.renderCompact();
-      }
+      this.makeControls(basketContainer, remove, check);
+      this.controlsReady = true;
+      this.renderControls();
+      // A solved round replaces every button. Do not send the keyboard back to the page.
+      if (keyboardInRound) this.controlButtons.values().next().value?.focus();
 
       const state = {
         mode: 'counting',
@@ -351,17 +352,30 @@
     }
 
     visibleTargets() {
-      if (!this.compactReady) return this.testTargets;
+      if (!this.controlsReady || !this.compactPages) return this.testTargets;
       return this.testTargets.filter(target => !target.value.startsWith?.('fruit-') || this.visibleFruit.has(target.value));
     }
 
-    makeCompactControls(basketContainer, remove, check) {
-      this.compactControls = document.createElement('div');
-      this.compactControls.setAttribute('aria-label', 'Controles da cesta');
-      document.body.append(this.compactControls);
-      this.compactButtons = new Map();
-      this.compactActions = { remove, check, basketContainer };
+    // The fruits are painted on a canvas. Native buttons over them give the
+    // keyboard and assistive technology the same actions as a touch.
+    makeControls(basketContainer, remove, check) {
+      this.controls = document.createElement('div');
+      this.controls.setAttribute('role', 'group');
+      this.controls.setAttribute('aria-label', 'Controles da cesta');
+      document.body.append(this.controls);
+      this.controlButtons = new Map();
+      this.controlActions = { remove, check, basketContainer };
+      if (!this.controlCleanupRegistered) {
+        this.controlCleanupRegistered = true;
+        const cleanup = () => { this.controls?.remove(); this.controlCleanupRegistered = false; };
+        this.events.once('shutdown', cleanup);
+        this.events.once('destroy', cleanup);
+      }
       this.compactArrows = [];
+      if (this.compactPages) this.makeCompactPages();
+    }
+
+    makeCompactPages() {
       this.compactPageLabels = {};
       for (const collection of ['bank', 'basket']) {
         const area = this.compactAreas[collection];
@@ -384,7 +398,6 @@
             const key = collection === 'bank' ? 'bankPage' : 'basketPage';
             const count = collection === 'bank' ? this.fruits.length - this.basket.length : this.basket.length;
             this[key] = Phaser.Math.Clamp(this[key] + direction, 0, Math.max(0, Math.ceil(count / 2) - 1));
-            this.renderCompact();
             this.publishFruits('page');
           };
           box.on('pointerup', pointer => { if (!isCancelled(pointer)) turn(); });
@@ -392,15 +405,9 @@
           this.compactArrows.push({ key: `${collection}-${direction}`, x, y, label, turn, box, text, collection, direction });
         }
       }
-      if (!this.compactCleanupRegistered) {
-        this.compactCleanupRegistered = true;
-        const cleanup = () => { this.compactControls?.remove(); this.compactCleanupRegistered = false; };
-        this.events.once('shutdown', cleanup);
-        this.events.once('destroy', cleanup);
-      }
     }
 
-    renderCompact() {
+    layoutCompactPages() {
       const groups = { bank: this.fruits.filter(f => f.container.getData('picked') !== true), basket: this.basket };
       this.visibleFruit = new Set();
       for (const collection of ['bank', 'basket']) {
@@ -426,12 +433,18 @@
           target.x = fruit.container.x; target.y = fruit.container.y; target.w = 48; target.h = 48;
         }
       }
+      return groups;
+    }
+
+    renderControls() {
+      const groups = this.compactPages ? this.layoutCompactPages() : null;
       const entries = [];
-      for (const fruit of this.fruits.filter(f => this.visibleFruit.has(f.id))) {
+      for (const fruit of this.fruits.filter(f => !groups || this.visibleFruit.has(f.id))) {
         const picked = fruit.container.getData('picked') === true;
-        entries.push({ key: fruit.id, x: fruit.container.x, y: fruit.container.y, w: 48, h: 48,
+        const size = groups ? 48 : fruit.hitSize * fruit.container.scaleX;
+        entries.push({ key: fruit.id, x: fruit.container.x, y: fruit.container.y, w: size, h: size,
           label: `${picked ? 'Retirar' : 'Colocar'} fruta ${Number(fruit.id.split('-')[1])}`,
-          activate: () => { if (!this.locked) this.toggleFruit(fruit, this.compactActions.basketContainer); } });
+          activate: () => { if (!this.locked) this.toggleFruit(fruit, this.controlActions.basketContainer); } });
       }
       for (const arrow of this.compactArrows) {
         const page = arrow.collection === 'bank' ? this.bankPage : this.basketPage;
@@ -441,23 +454,23 @@
         entries.push({ key: arrow.key, x: arrow.x, y: arrow.y, w: 48, h: 48,
           label: `${arrow.label}, página ${page + 1} de ${pages}`, activate: arrow.turn, disabled });
       }
-      for (const [label, control] of [['Retirar', this.compactActions.remove], ['Conferir', this.compactActions.check]]) {
+      for (const [label, control] of [['Retirar', this.controlActions.remove], ['Conferir', this.controlActions.check]]) {
         const target = this.testTargets.find(t => t.kind === 'action' && t.value === label);
         entries.push({ key: label, ...target, label, activate: () => control.emit('pointerup') });
       }
       const canvas = this.game.canvas.getBoundingClientRect();
       const sx = canvas.width / this.scale.width, sy = canvas.height / this.scale.height;
       const keys = new Set(entries.map(e => e.key));
-      for (const [key, button] of this.compactButtons) if (!keys.has(key)) { button.remove(); this.compactButtons.delete(key); }
+      for (const [key, button] of this.controlButtons) if (!keys.has(key)) { button.remove(); this.controlButtons.delete(key); }
       for (const entry of entries) {
-        let button = this.compactButtons.get(entry.key);
+        let button = this.controlButtons.get(entry.key);
         if (!button) {
           button = document.createElement('button'); button.type = 'button';
           button.style.cssText = 'position:fixed;z-index:5;opacity:0;pointer-events:none;background:transparent;border:0;outline:3px solid #14213f;outline-offset:-3px;';
           button.addEventListener('focus', () => { button.style.opacity = '1'; });
           button.addEventListener('blur', () => { button.style.opacity = '0'; });
           button.addEventListener('click', () => button.activate());
-          this.compactControls.append(button); this.compactButtons.set(entry.key, button);
+          this.controls.append(button); this.controlButtons.set(entry.key, button);
         }
         button.activate = () => { if (!entry.disabled) entry.activate(); };
         button.setAttribute('aria-label', entry.label);
@@ -500,7 +513,7 @@
 
     onViewportResize() {
       if (this.counterBadge?.isConnected) this.positionCounter();
-      if (this.compactReady) this.renderCompact();
+      if (this.controlsReady) this.renderControls();
     }
 
     checkCollection() {
@@ -558,13 +571,7 @@
     }
 
     syncBasket() {
-      if (this.compactPages) {
-        this.selected = this.basket.length;
-        this.counterBadge.textContent = 'Na cesta: ' + this.selected;
-        if (this.compactReady) this.renderCompact();
-        return;
-      }
-      this.basket.forEach((fruit, index) => {
+      if (!this.compactPages) this.basket.forEach((fruit, index) => {
         const slot = this.basketSlots[index];
         fruit.container.x = slot.x;
         fruit.container.y = slot.y;
@@ -576,6 +583,7 @@
       });
       this.selected = this.basket.length;
       this.counterBadge.textContent = 'Na cesta: ' + this.selected;
+      if (this.controlsReady) this.renderControls();
     }
 
     fruitSnapshot() {
@@ -592,7 +600,7 @@
     }
 
     publishFruits(lastGesture) {
-      if (this.compactReady) this.renderCompact();
+      if (this.controlsReady) this.renderControls();
       for (const fruit of this.fruits) {
         for (const target of this.testTargets) {
           if (
