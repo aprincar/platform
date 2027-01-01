@@ -20,6 +20,8 @@ export type TrailReviewReason = 'recent-failure' | 'assisted-practice' | 'schedu
 export interface TrailStepProgress {
   step: TrailStep;
   completed: boolean;
+  /** The child played this game, even if this step's skill was not practised yet. */
+  explored: boolean;
   available: boolean;
   review: boolean;
   reviewReason?: TrailReviewReason;
@@ -196,6 +198,7 @@ type StepPractice = Pick<TrailStepProgress, 'completed' | 'reviewReason' | 'revi
 export interface TrailEvidenceSummary {
   profileId: string;
   byStep: ReadonlyMap<string, StepPractice>;
+  playedGames: ReadonlySet<string>;
 }
 export type TrailEvidence = readonly EvidenceEvent[] | TrailEvidenceSummary;
 const stepKey = (step: Pick<TrailStep, 'gameId' | 'skillId'>) => JSON.stringify([step.gameId, step.skillId]);
@@ -206,6 +209,7 @@ const stepKey = (step: Pick<TrailStep, 'gameId' | 'skillId'>) => JSON.stringify(
  */
 export function createTrailEvidenceCollector(profileId: string, nowMs: number) {
   const steps = new Map<string, { completed: boolean; sessions: Map<string, SessionOutcome> }>();
+  const playedGames = new Set<string>();
   return {
     add(events: readonly EvidenceEvent[]) {
       for (const event of events) {
@@ -217,6 +221,7 @@ export function createTrailEvidenceCollector(profileId: string, nowMs: number) {
           time > nowMs
         )
           continue;
+        playedGames.add(event.gameId);
         const key = stepKey(event);
         let step = steps.get(key);
         if (!step) {
@@ -232,7 +237,7 @@ export function createTrailEvidenceCollector(profileId: string, nowMs: number) {
       for (const [key, step] of steps) {
         byStep.set(key, { completed: step.completed, ...(step.completed ? reviewFor(step.sessions) : {}) });
       }
-      return { profileId, byStep };
+      return { profileId, byStep, playedGames };
     },
   };
 }
@@ -256,6 +261,11 @@ export function getTrailProgress(
             Number.isFinite(Date.parse(event.occurredAt)) &&
             Date.parse(event.occurredAt) <= nowMs,
         );
+  const playedGames = !summary
+    ? new Set(relevant.map((event) => event.gameId))
+    : summary.profileId === profileId
+      ? summary.playedGames
+      : new Set<string>();
   return trail.steps.map((step) => {
     let schedule: StepPractice = { completed: false };
     if (summary) {
@@ -272,6 +282,7 @@ export function getTrailProgress(
     }
     return {
       step,
+      explored: playedGames.has(step.gameId),
       available: availableGameIds.has(step.gameId),
       review: schedule.reviewDueAt !== undefined && schedule.reviewDueAt <= nowMs,
       ...schedule,

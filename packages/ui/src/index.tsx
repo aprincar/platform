@@ -162,7 +162,7 @@ export function TrustBadge({ trust }: { trust: string }) {
 export function OfflineBadge({ ready }: { ready: boolean }) {
   return (
     <Badge leftSection={<CloudOff size={12} />} color={ready ? 'teal' : 'gray'} radius="xl" variant="light">
-      {ready ? 'Offline pronto' : 'Online'}
+      {ready ? 'Offline pronto' : 'Precisa de internet'}
     </Badge>
   );
 }
@@ -517,6 +517,7 @@ export function AvatarPicker({
         <button
           key={item}
           type="button"
+          aria-pressed={value === item}
           className={`avatar-choice ${value === item ? 'selected' : ''}`}
           onClick={() => onChange(item)}
           aria-label={`Avatar ${item}`}
@@ -531,18 +532,20 @@ export function AvatarPicker({
 export function AgePicker({
   value,
   onChange,
-  options = [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  options = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
 }: {
   value: number;
   onChange: (age: number) => void;
   options?: number[];
 }) {
   return (
-    <div className="age-shortcuts">
+    <div className="age-shortcuts" role="group" aria-label="Escolher a idade">
       {options.map((age) => (
         <button
           key={age}
           type="button"
+          aria-pressed={value === age}
+          aria-label={`${age} anos`}
           className={value === age ? 'selected' : ''}
           onClick={() => onChange(age)}
         >
@@ -577,6 +580,7 @@ export function InterestPicker({
         <button
           key={id}
           type="button"
+          aria-pressed={selected.includes(id)}
           className={`onboarding-choice ${selected.includes(id) ? 'selected' : ''}`}
           onClick={() => onToggle(id)}
         >
@@ -610,11 +614,17 @@ export function SkillProgress({
   onClick?: () => void;
 }) {
   return (
-    <div className="skill-row" onClick={onClick}>
+    <div className="skill-row">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Text fw={850} fz="md">
-          {label}
-        </Text>
+        {onClick ? (
+          <button type="button" className="skill-row-open" onClick={onClick}>
+            {label}
+          </button>
+        ) : (
+          <Text fw={850} fz="md">
+            {label}
+          </Text>
+        )}
         <ProgressState state={state} />
       </div>
       {description && (
@@ -623,7 +633,13 @@ export function SkillProgress({
         </Text>
       )}
       {confidenceAvailable ? (
-        <Progress value={Math.round(confidence * 100)} color="violet" radius="xl" mt={8} />
+        <Progress
+          aria-label={`Consistência em ${label}`}
+          value={Math.round(confidence * 100)}
+          color="violet"
+          radius="xl"
+          mt={8}
+        />
       ) : (
         <Text size="xs" c="dimmed" mt={8}>
           Há registros sem detalhes suficientes para avaliação.
@@ -718,26 +734,30 @@ export function GameLoading({ title = 'Preparando a brincadeira…' }: { title?:
 
 export function GameError({
   message = 'Não foi possível carregar esta brincadeira.',
+  retryLabel = 'Tentar novamente',
+  busy = false,
   onRetry,
   onExit,
 }: {
   message?: string;
+  retryLabel?: string;
+  busy?: boolean;
   onRetry?: () => void;
   onExit?: () => void;
 }) {
   return (
-    <div className="game-runtime-message">
+    <div className="game-runtime-message" role="alert">
       <h3>💫 Quase lá!</h3>
       <p>{message}</p>
       <Group justify="center" mt="md">
         {onRetry && (
-          <Button className="ap-primary" onClick={onRetry}>
-            Tentar novamente
+          <Button className="ap-primary" onClick={onRetry} loading={busy}>
+            {retryLabel}
           </Button>
         )}
         {onExit && (
           <Button variant="subtle" color="gray" onClick={onExit}>
-            Voltar ao início
+            Sair do jogo
           </Button>
         )}
       </Group>

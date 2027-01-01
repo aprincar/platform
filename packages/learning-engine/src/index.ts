@@ -149,7 +149,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
       ) {
         score += 30;
         focusMatch = true;
-        reasons.push('Desenvolve habilidade em foco');
+        reasons.push('Para praticar o que a família escolheu');
       }
 
       const st = skillStateMap.get(skillId);
@@ -165,7 +165,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
         if (!playedThisGameForSkill && (st.state === 'developing' || st.state === 'exploring')) {
           score += 18;
           contextDiversity = true;
-          reasons.push('Novo contexto para a mesma habilidade');
+          reasons.push('Um jeito novo de praticar');
         }
       } else {
         // Habilidade ainda não iniciada (Descoberta)
@@ -180,7 +180,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
       if (interests.has(tag)) {
         score += 15;
         interestMatch = true;
-        reasons.push('Combina com os interesses da criança');
+        reasons.push('Combina com o que você gosta');
         break;
       }
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, WORLDS } from '../../apps/app/src/worlds.ts';
+import { MISSIONS, WORLDS, missionsForAge } from '../../apps/app/src/worlds.ts';
 
 test('offline mission catalog has unique stable IDs and valid worlds', () => {
   assert.equal(MISSIONS.length, 11);
@@ -12,4 +12,12 @@ test('offline mission catalog has unique stable IDs and valid worlds', () => {
   }
   assert.equal(MISSIONS.filter((mission) => mission.worldId === 'quantities').length, 3);
   assert.equal(MISSIONS.filter((mission) => mission.worldId === 'logic').length, 3);
+});
+
+test('two and three year olds get only missions without reading, syllables or small loose objects', () => {
+  assert.deepEqual(
+    missionsForAge(2).map((mission) => mission.id),
+    ['mission-quantities-3', 'mission-logic-2', 'mission-spatial-2'],
+  );
+  assert.equal(missionsForAge(4).length, MISSIONS.length);
 });

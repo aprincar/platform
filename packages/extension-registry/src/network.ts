@@ -19,6 +19,8 @@ async function readResource(url: string, kind: Resource, signal?: AbortSignal, e
   const response = await fetch(url, {
     signal,
     redirect: 'error',
+    // These addresses have no version. An old copy would fail the new integrity.
+    cache: 'no-cache',
     mode: external ? 'cors' : 'same-origin',
     credentials: external ? 'omit' : 'same-origin',
     referrerPolicy: 'no-referrer',

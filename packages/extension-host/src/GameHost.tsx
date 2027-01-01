@@ -25,6 +25,7 @@ export function GameHost({
   services,
   title,
   muted = false,
+  wrapUp = 0,
   onRequestExit,
   grantedPermissions = EMPTY_PERMISSIONS,
 }: {
@@ -33,6 +34,8 @@ export function GameHost({
   services: GameHostServices;
   title?: string;
   muted?: boolean;
+  /** Each new number asks the game to keep unsaved work before the host closes it. */
+  wrapUp?: number;
   onRequestExit?: () => void;
   grantedPermissions?: readonly Permission[];
 }) {
@@ -50,6 +53,10 @@ export function GameHost({
     mutedRef.current = muted;
     portRef.current?.postMessage({ type: 'host.audio', muted });
   }, [muted]);
+
+  useEffect(() => {
+    if (wrapUp) ref.current?.contentWindow?.postMessage({ type: 'APRINCAR_WRAP_UP' }, '*');
+  }, [wrapUp]);
 
   // StrictMode replays the initial effect cleanup. WebKit can already
   // have delivered srcdoc's only load event by then, leaving a closed port.

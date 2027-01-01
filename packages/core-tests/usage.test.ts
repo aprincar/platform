@@ -67,6 +67,10 @@ test('detects wall-clock discontinuity without treating ordinary elapsed time as
     usageClockDiscontinuity(previous, { wall: previous.wall - 86_400_000, monotonic: 4000 }),
     true,
   );
+  const noon = { wall: new Date('2026-12-26T12:00:00').getTime(), monotonic: 1000 };
+  // A laptop closed for an hour resumes the same page on the same day.
+  assert.equal(usageClockDiscontinuity(noon, { wall: noon.wall + 3_600_000, monotonic: 2000 }), false);
+  assert.equal(usageClockDiscontinuity(noon, { wall: noon.wall - 3_600_000, monotonic: 2000 }), true);
   assert.equal(usageClockDiscontinuity(previous, { wall: NaN, monotonic: 4000 }), true);
   assert.equal(usageClockRollback(previous.wall, previous.wall - 200_000), true);
   assert.equal(usageClockRollback(previous.wall, previous.wall + 86_400_000), false);
@@ -87,4 +91,24 @@ test('detects wall-clock discontinuity without treating ordinary elapsed time as
     false,
   );
   assert.equal(usageClockRollback(afterMidnight, nearMidnight), true);
+});
+
+test('a visit shows the time on screen, not the seconds recorded at the last reload', async () => {
+  const { playedSeconds } = await import('../storage/src/usage.ts');
+  const at = (seconds: number) => new Date(Date.parse('2026-12-26T12:00:00Z') + seconds * 1000).toISOString();
+  const game = { extensionId: 'a', durationSeconds: 0 };
+  const first = { ...game, startedAt: at(0), source: 'sdk' as const };
+  const second = { ...game, startedAt: at(100), source: 'sdk' as const };
+  const rows = [
+    second,
+    first,
+    { ...game, startedAt: at(-1), durationSeconds: 30, source: 'host' as const },
+    { ...game, startedAt: at(50), durationSeconds: 20, source: 'host' as const },
+    { ...game, startedAt: at(98), durationSeconds: 7, source: 'host' as const },
+    { ...game, extensionId: 'b', startedAt: at(10), durationSeconds: 99, source: 'host' as const },
+  ];
+  assert.equal(playedSeconds(first, rows), 50);
+  assert.equal(playedSeconds(second, rows), 7);
+  // Visits from versions without host segments keep what was recorded.
+  assert.equal(playedSeconds({ ...first, durationSeconds: 12 }, [first]), 12);
 });

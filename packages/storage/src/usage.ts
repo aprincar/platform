@@ -1,5 +1,6 @@
 export interface UsageSession {
   startedAt: string;
+  endedAt?: string;
   durationSeconds?: number;
   source?: 'host' | 'sdk';
 }
@@ -41,9 +42,37 @@ export function sumUsageSecondsForDay(sessions: UsageSession[], day: string): nu
   return total / 1000;
 }
 
+/** Time on screen for one game visit, from the host segments recorded during it. */
+export function playedSeconds<T extends UsageSession & { extensionId: string }>(visit: T, sessions: T[]) {
+  const visits = sessions
+    .filter((row) => row.source !== 'host' && row.extensionId === visit.extensionId)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  // The host starts counting before the game opens its own session, and a slow
+  // device can take a while. Time before the previous visit ended is not ours.
+  const from = (row: T, index: number) => {
+    const at = Date.parse(row.startedAt);
+    const previousEnd = Date.parse(visits[index - 1]?.endedAt ?? '');
+    if (index > 0 && !Number.isFinite(previousEnd)) return at - 10_000;
+    return Math.max(at - 60_000, previousEnd || 0);
+  };
+  const index = visits.findIndex((row) => row.startedAt === visit.startedAt);
+  if (index < 0) return visit.durationSeconds ?? 0;
+  const start = from(visit, index);
+  const next = visits[index + 1];
+  const end = next ? from(next, index + 1) : Infinity;
+  const segments = sessions.filter((row) => {
+    const at = Date.parse(row.startedAt);
+    return row.source === 'host' && row.extensionId === visit.extensionId && at >= start && at < end;
+  });
+  if (!segments.length) return visit.durationSeconds ?? 0;
+  return segments.reduce((sum, row) => sum + Math.max(0, row.durationSeconds ?? 0), 0);
+}
+
 // The wall clock may change while a game is open. A monotonic clock lets the
 // host detect a large discontinuity without treating normal elapsed time or a
 // local midnight as an adjustment. Across restarts only rollback is detectable.
+// Moving forward within the same day looks exactly like a suspended device, so
+// it must not block the game. It can only bring the next day's time closer.
 export const USAGE_CLOCK_TOLERANCE_MS = 120_000;
 export interface UsageClockState {
   lastWall: number;
@@ -57,8 +86,8 @@ export function usageClockDiscontinuity(previous: ClockSample, next: ClockSample
   if (![previous.wall, previous.monotonic, next.wall, next.monotonic].every(Number.isFinite)) return true;
   const elapsed = next.monotonic - previous.monotonic;
   const dayChanged = localDay(new Date(previous.wall)) !== localDay(new Date(next.wall));
-  const tolerance = dayChanged ? 2_000 : USAGE_CLOCK_TOLERANCE_MS;
-  return elapsed < 0 || Math.abs(next.wall - previous.wall - elapsed) > tolerance;
+  const drift = next.wall - previous.wall - elapsed;
+  return elapsed < 0 || (dayChanged ? Math.abs(drift) > 2_000 : drift < -USAGE_CLOCK_TOLERANCE_MS);
 }
 export function usageClockRollback(lastWall: number, now: number): boolean {
   if (!Number.isFinite(lastWall) || !Number.isFinite(now) || now >= lastWall) return false;

@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 export { liveQuery } from 'dexie';
+import { readProfileCopy } from './restore.ts';
 import type {
   EvidenceEvent,
   ResolvedExtension,
@@ -109,6 +110,14 @@ export const offlineDownloadRevision = (
   entry: Pick<RegistryEntry, 'version' | 'integrity' | 'manifestIntegrity'>,
 ) => JSON.stringify([entry.version, entry.integrity, entry.manifestIntegrity ?? null]);
 
+/** Keeps the version just saved and the one before it. Older ones only use space. */
+export async function pruneGameVersions(id: string, currentKey: string) {
+  const older = (await db.extensionCache.where('manifest.id').equals(id).toArray())
+    .filter((row) => row.key !== currentKey)
+    .sort((a, b) => b.resolvedAt.localeCompare(a.resolvedAt));
+  await db.extensionCache.bulkDelete(older.slice(1).map((row) => row.key));
+}
+
 export const extensionCacheAdapter = {
   async get(key: string) {
     const row = await db.extensionCache.get(key);
@@ -135,6 +144,7 @@ export const extensionCacheAdapter = {
       )
         return;
       await db.extensionCache.put({ ...value, key });
+      await pruneGameVersions(value.manifest.id, key);
     });
   },
   async remove(key: string) {
@@ -247,6 +257,30 @@ export async function exportLocalProfileData(authorization: string) {
   );
 }
 
+/**
+ * Adds the children of an exported copy that this browser does not have.
+ * A child already here is never changed, and a failure writes nothing.
+ */
+export async function restoreLocalProfileData(data: unknown, authorization: string) {
+  const { profiles, rows, limits } = readProfileCopy(data);
+  return db.transaction('rw', [...profileStores, db.settings], async () => {
+    await checkAuthorization(authorization);
+    const present = new Set(await db.profiles.toCollection().primaryKeys());
+    const names = (known: boolean) =>
+      profiles.filter((row) => present.has(row.id as string) === known).map((row) => row.name as string);
+    for (const [name, list] of [['profiles', profiles] as const, ...Object.entries(rows)])
+      await db
+        .table(name)
+        .bulkAdd(
+          list.filter((row) => !present.has((name === 'profiles' ? row.id : row.profileId) as string)),
+        );
+    for (const [profileId, value] of limits)
+      if (!present.has(profileId)) await db.settings.put({ key: `dailyLimit:${profileId}`, value });
+    return { restored: names(false), alreadyHere: names(true) };
+  });
+}
+
+export { InvalidProfileCopyError } from './restore.ts';
 export * from './usage.ts';
 
 export { visitProfileEvidence, readSkillHistory, type HistoryRequest } from './evidence.ts';

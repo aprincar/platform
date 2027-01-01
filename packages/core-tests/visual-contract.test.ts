@@ -44,7 +44,7 @@ test('design system exposes light dark automatic and contrast themes', () => {
     styles = read('../../apps/app/src/styles.css');
   assert.match(theme, /AprincarThemePreference = 'system' \| 'light' \| 'dark' \| 'contrast'/);
   assert.match(theme, /prefers-color-scheme: dark/);
-  assert.match(settings, /Automático \(seguir o aparelho\)/);
+  assert.match(settings, /label: 'Automático'/);
   assert.match(settings, /Alto contraste/);
   assert.match(styles, /data-aprincar-theme='dark'/);
   assert.match(styles, /:focus-visible/);
