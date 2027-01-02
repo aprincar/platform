@@ -113,7 +113,7 @@ export function Discover() {
         </div>
       </section>
 
-      {fitting.length > 0 && <AgeNotice age={profile!.age!} />}
+      {fitting.length > 0 && <AgeNotice profile={profile!} />}
       {!registry.length ? (
         <CatalogUnavailable />
       ) : list.length === 0 ? (

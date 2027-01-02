@@ -77,14 +77,15 @@ export function Parent() {
     dailyLimit: number;
     clockIssue: boolean;
   } | null>(null);
-  const [limitDraft, setLimitDraft] = useState<{ profileId: string; value: number | string } | null>(null);
+  const [limitDraft, setLimitDraft] = useState<number | string | null>(null);
+  const [limitNotice, setLimitNotice] = useState('');
   const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
   const states = current?.states ?? [];
   const sessions = current?.sessions ?? [];
   const dailyLimit = current?.dailyLimit ?? 0;
-  const draft = limitDraft?.profileId === profile?.id ? limitDraft : null;
-  const limitMissing = draft !== null && !(Math.round(Number(draft.value)) > 0);
+  const limitValue = Number(limitDraft);
+  const limitValid = Number.isInteger(limitValue) && limitValue >= 1 && limitValue <= 300;
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
     () =>
@@ -130,6 +131,8 @@ export function Parent() {
     const profileId = profile.id;
     let active = true;
     setFailedProfileId(null);
+    setLimitDraft(null);
+    setLimitNotice('');
     void db
       .transaction('r', [db.skillStates, db.settings, db.sessions, db.evidence], async () => {
         const [states, limit, sessions, evidence, clock] = await Promise.all([
@@ -159,20 +162,24 @@ export function Parent() {
     };
   }, [profile?.id]);
 
-  const changeLimit = async (val: number | string, unlimited = false) => {
+  // Saved by a button: a number half typed or half erased must never become the limit.
+  const saveLimit = async (minutes: number) => {
     if (!profile || !current) return;
     const profileId = profile.id;
-    const n = unlimited ? 0 : Math.min(300, Math.round(Number(val)));
-    setLimitDraft(unlimited ? null : { profileId, value: val });
-    // Clearing the field to type another number must not remove the limit.
-    if (!unlimited && !(n > 0)) return;
-    setSnapshot((previous) =>
-      previous?.profileId === profileId ? { ...previous, dailyLimit: n } : previous,
-    );
-    await db.transaction('rw', [db.profiles, db.settings], async () => {
-      if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
-      await db.settings.put({ key: `dailyLimit:${profileId}`, value: n });
-    });
+    setLimitNotice('');
+    try {
+      await db.transaction('rw', [db.profiles, db.settings], async () => {
+        if (!(await db.profiles.get(profileId))) throw new Error('Profile no longer exists');
+        await db.settings.put({ key: `dailyLimit:${profileId}`, value: minutes });
+      });
+      setSnapshot((previous) =>
+        previous?.profileId === profileId ? { ...previous, dailyLimit: minutes } : previous,
+      );
+      setLimitDraft(null);
+      setLimitNotice(minutes ? 'Limite salvo.' : 'Limite retirado.');
+    } catch {
+      setLimitNotice('Não foi possível salvar o limite. Tente novamente.');
+    }
   };
 
   const handleCreateNewProfile = async () => {
@@ -445,27 +452,43 @@ export function Parent() {
                   </Text>
                   <NumberInput
                     label="Limite diário (minutos)"
-                    description={dailyLimit ? undefined : 'Hoje não há limite de tempo.'}
+                    description={
+                      dailyLimit
+                        ? `Limite atual: ${dailyLimit} ${dailyLimit === 1 ? 'minuto' : 'minutos'}.`
+                        : 'Hoje não há limite de tempo.'
+                    }
+                    error={
+                      limitDraft !== null && limitDraft !== '' && !limitValid && 'Use de 1 a 300 minutos.'
+                    }
                     placeholder="Sem limite"
+                    allowDecimal={false}
                     allowNegative={false}
-                    min={0}
-                    max={300}
+                    clampBehavior="none"
                     hideControls
                     inputMode="numeric"
-                    value={draft?.value ?? (dailyLimit || '')}
-                    onChange={(value) => void changeLimit(value)}
+                    value={limitDraft ?? (dailyLimit || '')}
+                    onChange={(value) => {
+                      setLimitDraft(value);
+                      setLimitNotice('');
+                    }}
                   />
-                  {limitMissing && dailyLimit > 0 && (
-                    <>
-                      <Text role="status" size="sm" mt="sm">
-                        O limite de {dailyLimit} {dailyLimit === 1 ? 'minuto' : 'minutos'} continua valendo.
-                        Informe outro tempo ou retire o limite.
-                      </Text>
-                      <Button variant="light" size="md" mt="sm" onClick={() => void changeLimit(0, true)}>
+                  <Group mt="sm" gap="sm">
+                    <Button
+                      className="ap-primary"
+                      disabled={limitDraft === null || !limitValid}
+                      onClick={() => void saveLimit(limitValue)}
+                    >
+                      Salvar limite
+                    </Button>
+                    {dailyLimit > 0 && (
+                      <Button variant="light" size="md" onClick={() => void saveLimit(0)}>
                         Retirar o limite diário
                       </Button>
-                    </>
-                  )}
+                    )}
+                  </Group>
+                  <Text role="status" size="sm" mt="sm">
+                    {limitNotice}
+                  </Text>
                 </div>
 
                 <div
@@ -725,7 +748,12 @@ export function Parent() {
               setAgeError('');
             }}
           />
-          <AgeNotice age={Number(profileAge)} />
+          <AgeNotice
+            profile={{
+              age: Number(profileAge),
+              cursiveReadyAge: cursiveReady ? Number(profileAge) : undefined,
+            }}
+          />
           {canConsiderCursive(Number(profileAge)) && (
             <label className="profile-cursive-choice">
               <input
@@ -901,7 +929,7 @@ export function Parent() {
             value={newChildAge}
             onChange={setNewChildAge}
           />
-          <AgeNotice age={Number(newChildAge)} />
+          <AgeNotice profile={{ age: Number(newChildAge) }} />
           <Button
             className="ap-primary"
             fullWidth

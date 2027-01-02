@@ -170,7 +170,7 @@ export function Onboarding() {
                 radius="lg"
               />
               <AgePicker value={Number(age)} onChange={setAge} />
-              <AgeNotice age={Number(age)} />
+              <AgeNotice profile={{ age: Number(age) }} />
             </section>
           )}
           {step === 2 && (

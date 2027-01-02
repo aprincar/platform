@@ -267,7 +267,7 @@ export function RootLayout() {
               value={newAge}
               onChange={setNewAge}
             />
-            <AgeNotice age={Number(newAge)} />
+            <AgeNotice profile={{ age: Number(newAge) }} />
             <Button
               className="ap-primary"
               fullWidth

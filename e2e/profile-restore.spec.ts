@@ -27,6 +27,8 @@ test('a family moves real progress to another browser without touching who is th
   await page.goto('/parent');
   await confirmAdult(page);
   await page.getByLabel('Limite diário (minutos)').fill('45');
+  await page.getByRole('button', { name: 'Salvar limite' }).click();
+  await expect(page.getByText('Limite salvo.')).toBeVisible();
   await page.goto('/settings');
   await confirmAdult(page);
   const original = await exportData(page);

@@ -26,7 +26,9 @@ test.describe('Parent Mode, Screen Time and PIN Protection', () => {
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByText('Painel do responsável')).toBeVisible();
     await expect(page.getByText('Tempo de tela & Limites')).toBeVisible();
-    await page.getByLabel('Limite diário (minutos)').fill('30');
+    await page.getByLabel('Limite diário (minutos)').fill('25');
+    await page.getByRole('button', { name: 'Salvar limite' }).click();
+    await expect(page.getByText('Limite salvo.')).toBeVisible();
     for (const route of ['/settings', '/parent/offline', '/parent/skills/math.counting.1-10']) {
       await page.goto(route);
       await expect(page.getByLabel('PIN do responsável')).toBeVisible();

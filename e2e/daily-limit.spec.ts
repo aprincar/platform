@@ -6,6 +6,8 @@ test('daily limit stops a running game rather than only checking at entry', asyn
   await page.goto('/parent');
   await confirmAdult(page);
   await page.getByLabel('Limite diário (minutos)').fill('1');
+  await page.getByRole('button', { name: 'Salvar limite' }).click();
+  await expect(page.getByText('Limite salvo.')).toBeVisible();
 
   // Seed a completed session using the same IndexedDB schema, leaving two
   // seconds of quota. No production data or clock manipulation is required.
@@ -123,20 +125,28 @@ test('the daily limit keeps the drawing the child had not saved yet', async ({ p
   expect(saved).toEqual([2]);
 });
 
-test('clearing the limit to type another one never removes it', async ({ page }) => {
+test('a limit half typed or erased is never saved', async ({ page }) => {
   await completeOnboarding(page, 'Nina');
   const open = async () => {
     await page.goto('/parent');
     await confirmAdult(page);
     return page.getByLabel('Limite diário (minutos)');
   };
+  const save = page.getByRole('button', { name: 'Salvar limite' });
   let field = await open();
   await field.fill('45');
-  await field.fill('');
-  await expect(page.getByText('O limite de 45 minutos continua valendo.')).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Limite atual: 45 minutos.')).toBeVisible();
+  await field.press('End');
+  await field.press('Backspace');
+  await expect(field).toHaveValue('4');
+  await expect(page.getByText('Limite atual: 45 minutos.')).toBeVisible();
   field = await open();
   await expect(field).toHaveValue('45');
-  await field.fill('');
+  for (const value of ['', '0', '301']) {
+    await field.fill(value);
+    await expect(save).toBeDisabled();
+  }
   await page.getByRole('button', { name: 'Retirar o limite diário' }).click();
   await expect(page.getByText('Hoje não há limite de tempo.')).toBeVisible();
   field = await open();

@@ -35,9 +35,10 @@ export function NoGamesForAge() {
 }
 
 /** Says what the app has for this age, before the profile exists and above a short list of games. */
-export function AgeNotice({ age }: { age: number }) {
+export function AgeNotice({ profile }: { profile: { age?: number; cursiveReadyAge?: number } }) {
+  const { age } = profile;
   const { registry } = useAppStore();
-  const count = registry.filter((entry) => isEligibleForProfile(entry, { age })).length;
+  const count = registry.filter((entry) => isEligibleForProfile(entry, profile)).length;
   if (!hasValidChildAge(age) || !registry.length || count > 3) return null;
   return (
     <Text role="status" size="sm" mt="sm">
