@@ -6,6 +6,7 @@ import {
   getGameState,
   waitForGameInput,
   clickCanvasTarget,
+  strokeSteps,
 } from './helpers';
 type Point = { x: number; y: number };
 test.use({ hasTouch: true });
@@ -17,7 +18,8 @@ async function draw(page: Page, frame: Frame, points: Point[], touch: boolean) {
   if (!touch) {
     await page.mouse.move(x(points[0]!), y(points[0]!));
     await page.mouse.down();
-    for (const p of points.slice(1)) await page.mouse.move(x(p), y(p), { steps: 4 });
+    for (let i = 1; i < points.length; i++)
+      await page.mouse.move(x(points[i]!), y(points[i]!), { steps: strokeSteps(points[i - 1]!, points[i]!) });
     await page.mouse.up();
     return;
   }
@@ -30,8 +32,9 @@ async function draw(page: Page, frame: Frame, points: Point[], touch: boolean) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!,
         b = points[i]!;
-      for (let step = 1; step <= 4; step++) {
-        const t = step / 4;
+      const steps = strokeSteps(a, b);
+      for (let step = 1; step <= steps; step++) {
+        const t = step / steps;
         await session.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [
@@ -734,7 +737,8 @@ for (const game of [
       );
       await attempt('Faça um traço no caminho.', 1, 'inconclusive');
       const a = guide[0]![0]!,
-        b = guide[0]![1]!;
+        // The trail is a curve of six points per drawn segment; the letters here start with a straight one.
+        b = guide[0]![game[0] === 'aprincar.prewriting-trails' ? 6 : 1]!;
       await draw(page, frame, [a, { x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.2 }], touch);
       // The first fifth of the initial cursive segment is less than
       // five percent of the full model. Keep the original gesture fixture.

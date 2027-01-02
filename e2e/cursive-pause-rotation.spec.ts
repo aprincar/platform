@@ -5,6 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
+  strokeSteps,
 } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
@@ -57,8 +58,12 @@ async function completeThree(page: Page, frame: Frame, browserName: string) {
       for (let i = 1; i < path.length; i++) {
         const a = path[i - 1]!,
           b = path[i]!;
-        for (let step = 1; step <= 4; step++) {
-          const point = toPage({ x: a.x + ((b.x - a.x) * step) / 4, y: a.y + ((b.y - a.y) * step) / 4 });
+        const steps = strokeSteps(a, b);
+        for (let step = 1; step <= steps; step++) {
+          const point = toPage({
+            x: a.x + ((b.x - a.x) * step) / steps,
+            y: a.y + ((b.y - a.y) * step) / steps,
+          });
           if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
           else await page.mouse.move(point.x, point.y);
         }

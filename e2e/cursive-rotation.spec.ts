@@ -5,6 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
+  strokeSteps,
 } from './helpers';
 
 test('a completed cursive stroke survives viewport rotation', async ({ page }, info) => {
@@ -106,7 +107,12 @@ test('rotation cancels only the active stroke and a later trace can still be ass
   });
   await page.mouse.move(toPage(guide[0]!).x, toPage(guide[0]!).y);
   await page.mouse.down();
-  for (const point of guide.slice(1)) await page.mouse.move(toPage(point).x, toPage(point).y, { steps: 4 });
+  let last = toPage(guide[0]!);
+  for (const point of guide.slice(1)) {
+    const next = toPage(point);
+    await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next) });
+    last = next;
+  }
   await page.mouse.up();
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
   const check = state.targets.find((target) => target.kind === 'action' && target.value === 'Conferir')!;
@@ -137,11 +143,13 @@ test('both portions of a cursive path remain valid across rotation', async ({ pa
       y: canvas.y + (point.y * canvas.height) / state.viewport!.height,
     });
     const initial = screen(points[0]!);
+    let last = initial;
     await page.mouse.move(initial.x, initial.y);
     await page.mouse.down();
     for (const point of points.slice(1)) {
       const next = screen(point);
-      await page.mouse.move(next.x, next.y, { steps: 4 });
+      await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next) });
+      last = next;
     }
     await page.mouse.up();
   };

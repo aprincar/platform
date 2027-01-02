@@ -5,6 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
+  strokeSteps,
 } from './helpers';
 
 type Point = { x: number; y: number };
@@ -96,8 +97,9 @@ for (const [id, title] of [
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1]!,
             b = path[i]!;
-          for (let j = 1; j <= 4; j++)
-            await move({ x: a.x + ((b.x - a.x) * j) / 4, y: a.y + ((b.y - a.y) * j) / 4 });
+          const steps = strokeSteps(a, b);
+          for (let j = 1; j <= steps; j++)
+            await move({ x: a.x + ((b.x - a.x) * j) / steps, y: a.y + ((b.y - a.y) * j) / steps });
         }
         await end();
         await expect(frame.getByRole('status')).toContainText('Traço registrado');

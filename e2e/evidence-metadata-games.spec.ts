@@ -6,6 +6,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
+  strokeSteps,
 } from './helpers';
 
 for (const [id, title] of [
@@ -29,11 +30,13 @@ for (const [id, title] of [
     });
     for (const path of paths) {
       const first = map(path[0]!);
+      let last = first;
       await page.mouse.move(first.x, first.y);
       await page.mouse.down();
       for (const point of path.slice(1)) {
         const next = map(point);
-        await page.mouse.move(next.x, next.y, { steps: 4 });
+        await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next) });
+        last = next;
       }
       await page.mouse.up();
     }

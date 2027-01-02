@@ -190,6 +190,11 @@ export async function dragCanvasTarget(page: Page, frame: Frame, from: GameTarge
   await page.mouse.up();
 }
 
+/** Short pieces of a curve need no points in between; long straight ones do. */
+export function strokeSteps(from: { x: number; y: number }, to: { x: number; y: number }, most = 4) {
+  return Math.min(most, Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 12)));
+}
+
 export async function drawCanvasStroke(page: Page, frame: Frame, points: Array<{ x: number; y: number }>) {
   expect(points.length).toBeGreaterThan(1);
   const [first, ...rest] = points;
@@ -201,12 +206,10 @@ export async function drawCanvasStroke(page: Page, frame: Frame, points: Array<{
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
 
-  // Short pieces of a curve need no points in between; long straight ones do.
   let last = start;
   for (const point of rest) {
     const next = transform(point);
-    const steps = Math.min(5, Math.max(1, Math.ceil(Math.hypot(next.x - last.x, next.y - last.y) / 12)));
-    await page.mouse.move(next.x, next.y, { steps });
+    await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next, 5) });
     last = next;
   }
 
