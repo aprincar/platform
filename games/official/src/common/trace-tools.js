@@ -39,6 +39,16 @@
     });
   }
 
+  // Phaser cuts a circle into a hundred points on every frame. Ten sides look round at this size.
+  function drawJoint(graphics, x, y, radius) {
+    for (let side = 0; side < 10; side += 1) {
+      const from = side * Math.PI / 5, to = (side + 1) * Math.PI / 5;
+      graphics.fillTriangle(x, y,
+        x + radius * Math.cos(from), y + radius * Math.sin(from),
+        x + radius * Math.cos(to), y + radius * Math.sin(to));
+    }
+  }
+
   function drawGuide(graphics, paths, bounds, color, alpha = 0.28, width = 12) {
     const pixels = toPixels(paths, bounds);
     // The board is white. A solid tint keeps the joints from showing as darker marks.
@@ -54,7 +64,7 @@
         graphics.lineTo(stroke[index].x, stroke[index].y);
       }
       graphics.strokePath();
-      for (const { x, y } of stroke) graphics.fillCircle(x, y, width / 2);
+      for (const { x, y } of stroke) drawJoint(graphics, x, y, width / 2);
     }
     return pixels;
   }
@@ -226,13 +236,21 @@
     let previous = null;
     let pointerId = null;
     let actionPointer = null;
+    // Solid ink with round joints: short pieces of a curve would otherwise leave notches.
+    const inkWidth = layout.portrait ? 10 : 9;
+    const drawInk = (x1, y1, x2, y2) => {
+      ink.lineStyle(inkWidth, C.blue, 1);
+      ink.fillStyle(C.blue, 1);
+      ink.lineBetween(x1, y1, x2, y2);
+      drawJoint(ink, x1, y1, inkWidth / 2);
+      drawJoint(ink, x2, y2, inkWidth / 2);
+    };
     const redrawInk = () => {
       ink.clear();
-      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
       for (const stroke of scene.strokes) {
         for (let index = 1; index < stroke.length; index += 1) {
           const a = stroke[index - 1], b = stroke[index];
-          ink.lineBetween(
+          drawInk(
             drawingBounds.left + a.x * drawingBounds.width,
             drawingBounds.top + a.y * drawingBounds.height,
             drawingBounds.left + b.x * drawingBounds.width,
@@ -261,8 +279,7 @@
     zone.on('pointermove', (pointer) => {
       if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
       appendPoint(current, normalizePoint(pointer, drawingBounds));
-      ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
-      ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
+      drawInk(previous.x, previous.y, pointer.x, pointer.y);
       previous = { x: pointer.x, y: pointer.y };
     });
 

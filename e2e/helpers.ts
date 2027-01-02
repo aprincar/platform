@@ -201,9 +201,13 @@ export async function drawCanvasStroke(page: Page, frame: Frame, points: Array<{
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
 
+  // Short pieces of a curve need no points in between; long straight ones do.
+  let last = start;
   for (const point of rest) {
     const next = transform(point);
-    await page.mouse.move(next.x, next.y, { steps: 5 });
+    const steps = Math.min(5, Math.max(1, Math.ceil(Math.hypot(next.x - last.x, next.y - last.y) / 12)));
+    await page.mouse.move(next.x, next.y, { steps });
+    last = next;
   }
 
   await page.mouse.up();
