@@ -68,7 +68,6 @@
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const side = !layout.portrait;
       const actualHeight = stage.bottom - stage.top;
-      this.compactPages = side && actualHeight < 130;
       this.bankPage = 0;
       this.basketPage = 0;
       const gap = 8;
@@ -154,6 +153,9 @@
         gapY: side ? 4 : 8
       });
 
+      // Two fruits at a time when a row of them would be too small for a finger.
+      const cell = fruitGrid.points[0];
+      this.compactPages = side && (actualHeight < 130 || Math.min(cell.width, cell.height) < 50);
       this.compactAreas = { bank: { left: fruitArea.left, width: fruitArea.width }, basket: { left: this.basketBounds.left, width: basketWidth }, y: stage.bottom - 25 };
       const slotCols = Math.min(5, count);
       const slotRows = Math.ceil(count / slotCols);
