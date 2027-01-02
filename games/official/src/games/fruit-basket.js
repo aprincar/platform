@@ -524,7 +524,7 @@
       return this.submitResult(ok, {
         selected: this.selected,
         target: this.challenge.answer
-      });
+      }, { retryMessage: 'Conte de novo as frutas da cesta.' });
     }
 
     recordEvidence(ok, metadata = {}) {

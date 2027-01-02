@@ -66,7 +66,7 @@ test('ages two and three keep digital games blocked while physical missions rema
   await createProfile(page, '3');
   await page.goto('/discover');
   await expect(page.locator('[data-game-id]')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Ver brincadeiras fora da tela' }).click();
+  await page.getByRole('link', { name: 'Brincar fora da tela' }).click();
   await expect(page).toHaveURL(/\/missions$/);
   await page.goto('/play/aprincar.color-match');
   await expect(page.locator('iframe')).toHaveCount(0);

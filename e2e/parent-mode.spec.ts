@@ -38,4 +38,22 @@ test.describe('Parent Mode, Screen Time and PIN Protection', () => {
       await expect(page.getByText('PIN incorreto. Tente novamente.')).toBeVisible();
     }
   });
+
+  test('an unknown skill has no page and states fit a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await completeOnboarding(page, 'Teste');
+    await page.goto('/parent');
+    await confirmAdult(page);
+    await page.getByRole('button', { name: 'Habilidades' }).click();
+    const states = page.locator('.skill-row .progress-state-badge .mantine-Badge-label');
+    await expect(states.first()).toBeVisible();
+    expect(
+      await states.evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth + 1).length),
+    ).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.evaluate(() => {
+      history.pushState(null, '', '/parent/skills/nada');
+    });
+    await expect(page.getByText('Não encontramos esta página')).toBeVisible();
+  });
 });

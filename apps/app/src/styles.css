@@ -1098,6 +1098,9 @@ a {
   padding: 12px 0;
   border-bottom: 1px solid var(--ap-border);
 }
+.skill-row .progress-state-badge {
+  flex-shrink: 0;
+}
 .skill-row:last-child {
   border-bottom: 0;
 }

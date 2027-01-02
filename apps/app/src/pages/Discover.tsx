@@ -143,7 +143,7 @@ export function Discover() {
               </Button>
             ) : needsAdultPlay || nothingYet ? (
               <Button component={Link} to="/missions">
-                {nothingYet ? 'Ver missões' : 'Ver brincadeiras fora da tela'}
+                {nothingYet ? 'Ver missões' : 'Brincar fora da tela'}
               </Button>
             ) : (
               <Button onClick={reset} leftSection={<RotateCcw size={16} />}>

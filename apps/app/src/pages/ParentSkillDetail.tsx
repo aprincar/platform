@@ -8,6 +8,7 @@ import type { SkillState } from '@aprincar/extension-contracts';
 import { getSkill } from '@aprincar/skill-graph';
 import { ProgressState, SkillEvidenceList } from '@aprincar/ui';
 import { useAppStore } from '../app-store';
+import { NotFound } from './NotFound';
 
 export function ParentSkillDetail() {
   const { skillId } = useParams({ from: '/parent/skills/$skillId' });
@@ -92,6 +93,9 @@ export function ParentSkillDetail() {
     'logic.patterns.ab': 'Monte uma sequência de garfo, colher, garfo, colher na mesa.',
     'creativity.visual-expression': 'Desenhe livremente no papel com tintas guache ou lápis de cor.',
   };
+
+  // Records of an older or removed skill still deserve their page.
+  if (!skill && current && !current.state && current.history.evidence.length === 0) return <NotFound />;
 
   const suggestion =
     offscreenSuggestions[skillId] ?? 'Explore atividades práticas e conversas em família no dia a dia.';

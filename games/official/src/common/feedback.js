@@ -5,6 +5,8 @@ window.AprincarFeedback = (() => {
       // Sound
       if (window.AprincarAudio) window.AprincarAudio.success();
 
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
       // Confetti & Starburst
       const colors = [0xfbbf24, 0xf43f5e, 0x2563eb, 0x22c55e, 0x8b5cf6, 0xfb923c];
       for (let i = 0; i < 24; i++) {
@@ -41,7 +43,7 @@ window.AprincarFeedback = (() => {
 
     softErrorFeedback(scene, object) {
       if (window.AprincarAudio) window.AprincarAudio.softError();
-      if (!object) return;
+      if (!object || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
       const origX = object.x;
       scene.tweens.add({
