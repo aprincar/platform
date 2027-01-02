@@ -52,6 +52,19 @@ const useMemoryHistory = Boolean(
   (globalThis as typeof globalThis & { __APRINCAR_E2E_MEMORY__?: boolean }).__APRINCAR_E2E_MEMORY__,
 );
 
+// A game opened by its address has no page behind it: Back would leave without asking and lose a drawing.
+if (!useMemoryHistory && window.history.state?.__TSR_index === undefined) {
+  const { pathname, href } = window.location;
+  if (pathname.startsWith(`${import.meta.env.BASE_URL}play/`)) {
+    const entry = (index: number) => {
+      const key = Math.random().toString(36).slice(2, 9);
+      return { key, __TSR_key: key, __TSR_index: index };
+    };
+    window.history.replaceState(entry(0), '', import.meta.env.BASE_URL);
+    window.history.pushState(entry(1), '', href);
+  }
+}
+
 export const router = createRouter({
   basepath: import.meta.env.BASE_URL,
   defaultErrorComponent: PageError,

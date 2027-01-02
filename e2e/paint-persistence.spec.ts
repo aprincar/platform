@@ -175,6 +175,27 @@ for (const way of ['button', 'device Back'] as const) {
   });
 }
 
+test('a painting opened by its address is kept and Back asks first', async ({ page }) => {
+  await completeOnboarding(page, 'Teste', 5);
+  await page.goto('/play/aprincar.paint-free');
+  const iframe = page.locator('iframe[title="Pintura Livre"]');
+  await expect(iframe).toBeVisible();
+  const frame = (await (await iframe.elementHandle())!.contentFrame())!;
+  await waitForGameInput(frame);
+  await mark(frame);
+  await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+  await expect(page).toHaveURL(/\/play\//);
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  const again = await openPainting(page);
+  await expect.poll(async () => (await getGameState(again)).paintStrokeCount).toBe(1);
+});
+
 for (const gap of [0, 30, 50])
   test(`a double tap on the device Back with ${gap} ms between keeps the drawing and asks first`, async ({
     page,
