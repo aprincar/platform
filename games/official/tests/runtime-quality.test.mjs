@@ -90,7 +90,7 @@ test('new writing progression shares path-based tracing and remains touch-first'
   assert.match(traceToolsSource, /function assessTrace/);
   for (const source of [prewriting, printLettersSource, cursiveSource]) {
     assert.match(source, /draw-zone/);
-    // Each game judges nearness and shape together; the shared tool never accepts one without the other.
+    // Each game judges nearness and shape together. What that accepts is tested in trace-quality.
     assert.match(source, /TRACE\.judgeTrace\(this, paths, tolerance, threshold, \{/);
     const follows = source === cursiveSource ? 'followsPath' : source === prewriting ? 'followsTrail' : 'followsLines';
     assert.match(source, new RegExp('follows: .*TRACE\\.' + follows));

@@ -63,6 +63,7 @@ window.AprincarFeedback = (() => {
       hint.lineStyle(4, 0xfbbf24, 0.85);
       hint.strokeRoundedRect(target.x - target.w / 2 - 6, target.y - target.h / 2 - 6, target.w + 12, target.h + 12, 12);
       scene.roundGroup.add(hint);
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return hint;
       
       scene.tweens.add({
         targets: hint,

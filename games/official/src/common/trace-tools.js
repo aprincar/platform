@@ -309,7 +309,7 @@
       const cancelled = outside || pointer.wasCanceled || pointer.x < 0 || pointer.y < 0 ||
         pointer.x > layout.width || pointer.y > layout.height;
       if (cancelled) {
-        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        scene.strokes.splice(scene.strokes.indexOf(current), 1);
         redrawInk();
         if (!scene.strokes.length) caption?.setVisible(true);
         scene.statusText.setText('Continue o desenho.');
@@ -348,7 +348,7 @@
       scene.detachTraceInput = null;
       if (current && resizing) {
         // An unfinished gesture belongs to the old coordinate system.
-        scene.strokes = scene.strokes.filter(stroke => stroke !== current);
+        scene.strokes.splice(scene.strokes.indexOf(current), 1);
         scene.input.resetPointers();
         scene.statusText.setText('Continue o desenho.');
       }
@@ -638,8 +638,9 @@
         const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
         return { x: point.x, y: point.y, dx: (to.x - from.x) / length, dy: (to.y - from.y) / length };
       }));
-      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
-      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      // The middle of the area, not the average point: a part drawn twice must not pull it aside.
+      const middle = values => (Math.min(...values) + Math.max(...values)) / 2;
+      const x = middle(points.map(p => p.x)), y = middle(points.map(p => p.y));
       return points.map(p => ({ ...p, x: p.x - x, y: p.y - y }));
     };
     const from = oriented(a), to = oriented(b);
@@ -691,23 +692,30 @@
   }
 
   // Ink refused before may still be on the board. Judge the whole board, then only what is new.
+  // Ask to clear it when something there is wrong, not when a good trace is still incomplete.
   function judgeTrace(scene, paths, tolerance, threshold, { follows, hint, message, prepare = strokes => strokes }) {
+    const guideLength = totalLength(paths.map(path => path.map(([x, y]) => ({ x, y }))));
     const judge = (strokes) => {
       const ink = prepare(strokes);
       const verdict = assessTrace(ink, paths, tolerance, threshold);
-      if (verdict.score < threshold) return { ...verdict, matched: false };
+      if (verdict.score < threshold) {
+        const wrong = verdict.outcome === 'retry' && (verdict.precision < threshold || totalLength(ink) >= guideLength);
+        return { ...verdict, matched: false, wrong };
+      }
       return follows(ink, paths)
         ? { ...verdict, matched: true }
-        : { ...verdict, matched: false, outcome: 'retry', retryMessage: hint };
+        : { ...verdict, matched: false, wrong: true, outcome: 'retry', retryMessage: hint };
     };
-    const refused = scene.refusedInk?.strokes === scene.strokes ? scene.refusedInk.count : 0;
+    const earlier = scene.checkedInk?.strokes === scene.strokes ? scene.checkedInk : { count: 0, wrong: false };
     let verdict = judge(scene.strokes);
-    if (!verdict.matched && refused && scene.strokes.length > refused) {
-      const fresh = judge(scene.strokes.slice(refused));
+    if (!verdict.matched && earlier.count && scene.strokes.length > earlier.count) {
+      const fresh = judge(scene.strokes.slice(earlier.count));
       if (fresh.matched) verdict = fresh;
     }
-    if (!verdict.matched) verdict.retryMessage = refused ? 'Toque em Limpar e tente de novo.' : message ?? verdict.retryMessage;
-    scene.refusedInk = { strokes: scene.strokes, count: verdict.matched ? 0 : scene.strokes.length };
+    if (!verdict.matched) {
+      verdict.retryMessage = earlier.wrong ? 'Toque em Limpar e tente de novo.' : message ?? verdict.retryMessage;
+    }
+    scene.checkedInk = { strokes: scene.strokes, count: scene.strokes.length, wrong: earlier.wrong || Boolean(verdict.wrong) };
     return verdict;
   }
 
@@ -718,13 +726,13 @@
   // Describe only geometric observations, never handwriting ability or stroke order.
   function assessTrace(strokes, paths, tolerance, threshold) {
     const { score, precision, hasInk, insufficient } = traceMetrics(strokes, paths, tolerance);
-    if (score >= threshold) return { score, outcome: 'matched' };
+    if (score >= threshold) return { score, precision, outcome: 'matched' };
     const retryMessage = !hasInk
       ? 'Faça um traço no caminho.'
       : precision < threshold
         ? 'Trace mais perto da linha.'
         : 'Tente completar o caminho.';
-    return { score, retryMessage, outcome: !hasInk || insufficient ? 'inconclusive' : 'retry' };
+    return { score, precision, retryMessage, outcome: !hasInk || insufficient ? 'inconclusive' : 'retry' };
   }
 
   window.AprincarTraceTools = {

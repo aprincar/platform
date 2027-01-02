@@ -159,11 +159,11 @@ test('print letters and trails accept children\'s habits and refuse other shapes
     return assessTrace(strokes, paths[key], 0.165 - level * 0.01, threshold).score >= threshold && follows(strokes, paths[key]);
   };
   // The hand sways about twice along each stroke, with a little jitter.
-  const shake = (stroke) => stroke.map(({ x, y }, i) => {
+  const shake = (stroke, sway = 0.03) => stroke.map(({ x, y }, i) => {
     const along = i / stroke.length * Math.PI * 2;
     return {
-      x: 0.5 + (x - 0.5) * 1.05 + 0.02 + 0.03 * Math.sin(along * 2) + 0.006 * Math.sin(along * 15),
-      y: 0.5 + (y - 0.5) * 1.05 - 0.02 + 0.03 * Math.sin(along * 1.7 + 1) + 0.006 * Math.sin(along * 18)
+      x: 0.5 + (x - 0.5) * 1.05 + 0.02 + sway * Math.sin(along * 2) + 0.006 * Math.sin(along * 15),
+      y: 0.5 + (y - 0.5) * 1.05 - 0.02 + sway * Math.sin(along * 1.7 + 1) + 0.006 * Math.sin(along * 18)
     };
   });
   const letters = read('print-letters.js'), letter = judge(letters, followsLines);
@@ -172,7 +172,7 @@ test('print letters and trails accept children\'s habits and refuse other shapes
   for (const [paths, accepts] of [[letters, letter], [trails, trail]]) for (const key of Object.keys(paths)) {
     const ink = paths[key].map((path) => line(...path));
     assert.ok(accepts(key, ink), key);
-    assert.ok(accepts(key, ink.map(shake)), key + ' shaky');
+    assert.ok(accepts(key, ink.map((stroke) => shake(stroke))), key + ' shaky');
     assert.ok(accepts(key, ink.map((stroke) => [...stroke].reverse()).reverse()), key + ' backwards, last stroke first');
   }
 
@@ -185,13 +185,28 @@ test('print letters and trails accept children\'s habits and refuse other shapes
     ['down and up', 'I', [line([0.5, 0.18], [0.5, 0.82], [0.5, 0.2])]],
     ['a short false start', 'L', [line([0.4, 0.2], [0.4, 0.38]), line(...letters.L[0])]]
   ]) assert.ok(letter(key, strokes), `${key}: ${name}`);
-  assert.ok(trail('linha', [line([0.12, 0.5], [0.9, 0.5], [0.12, 0.5])]), 'a trail there and back');
+  // Going over part of a line again is common at 4 or 5.
+  for (const [name, key, strokes] of [
+    ['leg twice', 'L', [line([0.34, 0.18], [0.34, 0.8], [0.34, 0.18], [0.34, 0.8], [0.76, 0.8])]],
+    ['foot twice', 'L', [line([0.34, 0.18], [0.34, 0.8], [0.76, 0.8], [0.34, 0.8])]],
+    ['bar twice', 'T', [line([0.22, 0.2], [0.78, 0.2], [0.22, 0.2]), line([0.5, 0.2], [0.5, 0.82])]],
+    ['leg twice', 'V', [line([0.2, 0.2], [0.5, 0.82], [0.8, 0.2], [0.5, 0.82])]]
+  ]) for (const ink of [strokes, strokes.map((stroke) => shake(stroke, 0.02))]) assert.ok(letter(key, ink), `${key}: ${name}`);
+  for (const key of Object.keys(trails)) for (const part of [0.35, 0.5, 1]) {
+    const [path] = trails[key];
+    const back = [...path, ...[...path].reverse().slice(0, Math.floor(path.length * part))];
+    assert.ok(trail(key, [line(...back)]), `${key} and ${part} of the way back`);
+  }
+  // A shakier hand, last stroke first: only trying every order recognises it.
+  assert.ok(letter('E', [...e].reverse().map((stroke) => shake(stroke, 0.045))), 'E: shakier, out of order');
 
   // All of these were once told "Muito bem!".
   const box = (l, t, r, b) => [line([l, t], [r, t], [r, b], [l, b], [l, t])];
   const wave = (l, r, t, b, peaks) => [line(...Array.from({ length: peaks * 2 + 1 }, (_, i) => [l + (r - l) * i / (peaks * 2), i % 2 ? t : b]))];
   for (const [key, shape] of [
     ['I', letters.T.map((path) => line(...path))],
+    // Beside the line all along, but never in its direction.
+    ['I', [line([0.3, 0.54], [0.35, 0.22], [0.4, 0.54], [0.45, 0.22])]],
     ['L', [line([0.5, 0.14], [0.78, 0.82], [0.2, 0.82], [0.5, 0.14])]],
     ['L', e],
     ['T', box(0.33, 0.24, 0.62, 0.62)]
@@ -209,17 +224,37 @@ test('print letters and trails accept children\'s habits and refuse other shapes
 test('ink refused before does not count against a right letter drawn over it', () => {
   const { judgeTrace, followsLines } = context.window.AprincarTraceTools;
   const paths = [[[0.5, 0.18], [0.5, 0.82]]];
-  const down = (x) => Array.from({ length: 21 }, (_, i) => ({ x, y: 0.18 + i * 0.032 }));
+  const down = (x, to = 0.82) => Array.from({ length: 21 }, (_, i) => ({ x, y: 0.18 + i * (to - 0.18) / 20 }));
   const across = Array.from({ length: 21 }, (_, i) => ({ x: 0.22 + i * 0.028, y: 0.2 }));
-  const scene = { strokes: [down(0.5), across] };
-  const judge = () => judgeTrace(scene, paths, 0.165, 0.68, { follows: followsLines, hint: 'dica' });
+  const clear = 'Toque em Limpar e tente de novo.';
+  const board = (...strokes) => {
+    const scene = { strokes };
+    return [scene, () => judgeTrace(scene, paths, 0.165, 0.68, { follows: followsLines, hint: 'dica' })];
+  };
+  let [scene, judge] = board(down(0.5), across);
   assert.equal(judge().retryMessage, 'dica');
   const again = judge();
   assert.equal(again.matched, false);
-  assert.equal(again.retryMessage, 'Toque em Limpar e tente de novo.');
+  assert.equal(again.retryMessage, clear);
+  // More wrong ink is still wrong.
+  scene.strokes.push(across);
+  assert.equal(judge().matched, false);
   scene.strokes.push(down(0.51));
   assert.equal(judge().matched, true);
+
   // Clearing the board starts over.
-  scene.strokes = [across];
-  assert.notEqual(judge().retryMessage, 'Toque em Limpar e tente de novo.');
+  [scene, judge] = board(down(0.5), across);
+  judge();
+  scene.strokes = [down(0.5), across];
+  assert.equal(judge().retryMessage, 'dica');
+
+  // The right shape far from the guide is not a right trace.
+  [scene, judge] = board(down(0.9));
+  assert.equal(judge().matched, false);
+
+  // A good trace that is only incomplete is never told to start over.
+  [scene, judge] = board(down(0.5, 0.35));
+  for (let check = 0; check < 3; check++) assert.equal(judge().retryMessage, 'Tente completar o caminho.');
+  [scene, judge] = board();
+  for (let check = 0; check < 2; check++) assert.equal(judge().retryMessage, 'Faça um traço no caminho.');
 });

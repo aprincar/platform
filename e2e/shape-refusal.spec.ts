@@ -38,7 +38,16 @@ test('a T is not an I, and the right letter over it is accepted without clearing
   await check(frame);
   await expect(feedback).toContainText('Toque em Limpar e tente de novo.');
   expect((await getGameState(frame)).level).toBe(1);
+  // A stroke that slips off the game is dropped, and what was refused is still set aside.
+  const canvas = (await frame.locator('canvas').boundingBox())!;
+  await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.4, { steps: 4 });
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
+  await page.mouse.move(canvas.x + canvas.width * 0.3, 4, { steps: 4 });
+  await page.mouse.up();
   for (const stroke of await guides(frame)) await drawCanvasStroke(page, frame, stroke);
+  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(3);
   await check(frame);
   await expect.poll(async () => (await getGameState(frame)).level).toBe(2);
 });
