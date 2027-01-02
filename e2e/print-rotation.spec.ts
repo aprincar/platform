@@ -96,16 +96,24 @@ test('rotation cancels only the active stroke and a later trace can still be ass
     x: canvas.x + (point.x * canvas.width) / state.viewport!.width,
     y: canvas.y + (point.y * canvas.height) / state.viewport!.height,
   });
-  await page.mouse.move(toPage(guide[0]!).x, toPage(guide[0]!).y);
-  await page.mouse.down();
-  for (const point of guide.slice(1)) await page.mouse.move(toPage(point).x, toPage(point).y, { steps: 4 });
-  await page.mouse.up();
-  await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(2);
   const check = state.targets.find((target) => target.kind === 'action' && target.value === 'Conferir')!;
-  await page.mouse.click(
-    canvas.x + (check.x! * canvas.width) / state.viewport!.width,
-    canvas.y + (check.y! * canvas.height) / state.viewport!.height,
-  );
+  const traceAndCheck = async (strokes: number) => {
+    await page.mouse.move(toPage(guide[0]!).x, toPage(guide[0]!).y);
+    await page.mouse.down();
+    for (const point of guide.slice(1)) await page.mouse.move(toPage(point).x, toPage(point).y, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(strokes);
+    await page.mouse.click(
+      canvas.x + (check.x! * canvas.width) / state.viewport!.width,
+      canvas.y + (check.y! * canvas.height) / state.viewport!.height,
+    );
+  };
+  // The line kept from before the rotation crosses the I: on the board, this is another letter.
+  await traceAndCheck(2);
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Siga só as linhas da letra.');
+  await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('failure');
+  // What was refused does not count against the right letter.
+  await traceAndCheck(3);
   await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
   expect(errors).toEqual([]);
 });

@@ -629,6 +629,88 @@
     return arrange(ink, []);
   }
 
+  // Average gap between two drawings in any order, counting lines that run in different directions.
+  // Unlike pathDistance, going over the same line twice costs nothing.
+  function lineGap(a, b) {
+    const oriented = strokes => {
+      const points = strokes.flatMap(stroke => stroke.map((point, index) => {
+        const from = stroke[Math.max(0, index - 1)], to = stroke[Math.min(stroke.length - 1, index + 1)];
+        const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+        return { x: point.x, y: point.y, dx: (to.x - from.x) / length, dy: (to.y - from.y) / length };
+      }));
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      return points.map(p => ({ ...p, x: p.x - x, y: p.y - y }));
+    };
+    const from = oriented(a), to = oriented(b);
+    const gap = (points, others) => points.reduce((sum, p) => sum + others.reduce((best, q) =>
+      Math.min(best, Math.hypot(p.x - q.x, p.y - q.y) + 0.15 * (1 - Math.abs(p.dx * q.dx + p.dy * q.dy))), Infinity), 0) / points.length;
+    return Math.max(gap(from, to), gap(to, from));
+  }
+
+  const lengthOf = stroke => segments([stroke]).reduce((sum, line) => sum + line.length, 0);
+  const longStrokes = strokes => (strokes || []).filter(stroke => lengthOf(stroke) > 0.12);
+  const totalLength = strokes => strokes.reduce((sum, stroke) => sum + lengthOf(stroke), 0);
+
+  // A trail is one line. Going back over it is fine at this age.
+  function followsTrail(strokes, paths) {
+    const guide = paths.map(path => path.map(([x, y]) => ({ x, y })));
+    const drawn = longStrokes(strokes);
+    if (!drawn.length) return false;
+    const step = totalLength(guide) / 64;
+    return followsPath(strokes, paths, 0.06) || lineGap(spaced(drawn, step), spaced(guide, step)) <= 0.05;
+  }
+
+  // Print letters are made of straight lines, drawn in any order and direction. Here an extra line
+  // matters: it turns an I into a T. Only a short false start is set aside.
+  function followsLines(strokes, paths) {
+    const guide = paths.flatMap(path => path.slice(1).map(([x, y], index) =>
+      [{ x: path[index][0], y: path[index][1] }, { x, y }]));
+    const total = totalLength(guide), step = total / 64;
+    const lines = spaced(guide, step);
+    const drawn = longStrokes(strokes);
+    const kept = drawn.filter(stroke => lengthOf(stroke) > total * 0.2);
+    const middle = points => ({
+      x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+      y: points.reduce((sum, p) => sum + p.y, 0) / points.length
+    });
+    const model = middle(lines.flat());
+    return (kept.length === drawn.length ? [drawn] : [drawn, kept]).some(choice => {
+      if (!choice.length) return false;
+      const ink = spaced(choice, Math.max(step, totalLength(choice) / 96));
+      if (lineGap(ink, lines) <= 0.05) return true;
+      const points = ink.flat(), centre = middle(points);
+      const apart = (p, q) => Math.hypot(p.x - centre.x - q.x + model.x, p.y - centre.y - q.y + model.y);
+      const arrange = (rest, done) => rest.length
+        ? rest.some((line, index) => [line, [...line].reverse()].some(turned =>
+          (done.length || apart(points[0], turned[0]) < 0.25) &&
+          arrange(rest.filter((_, other) => other !== index), [...done, ...turned])))
+        : apart(points[points.length - 1], done[done.length - 1]) < 0.25 && pathDistance(points, done) <= 0.06;
+      return arrange(lines, []);
+    });
+  }
+
+  // Ink refused before may still be on the board. Judge the whole board, then only what is new.
+  function judgeTrace(scene, paths, tolerance, threshold, { follows, hint, message, prepare = strokes => strokes }) {
+    const judge = (strokes) => {
+      const ink = prepare(strokes);
+      const verdict = assessTrace(ink, paths, tolerance, threshold);
+      if (verdict.score < threshold) return { ...verdict, matched: false };
+      return follows(ink, paths)
+        ? { ...verdict, matched: true }
+        : { ...verdict, matched: false, outcome: 'retry', retryMessage: hint };
+    };
+    const refused = scene.refusedInk?.strokes === scene.strokes ? scene.refusedInk.count : 0;
+    let verdict = judge(scene.strokes);
+    if (!verdict.matched && refused && scene.strokes.length > refused) {
+      const fresh = judge(scene.strokes.slice(refused));
+      if (fresh.matched) verdict = fresh;
+    }
+    if (!verdict.matched) verdict.retryMessage = refused ? 'Toque em Limpar e tente de novo.' : message ?? verdict.retryMessage;
+    scene.refusedInk = { strokes: scene.strokes, count: verdict.matched ? 0 : scene.strokes.length };
+    return verdict;
+  }
+
   function coverage(strokes, paths, tolerance = 0.13) {
     return traceMetrics(strokes, paths, tolerance).score;
   }
@@ -659,6 +741,9 @@
     appendPoint,
     coverage,
     followsPath,
+    followsTrail,
+    followsLines,
+    judgeTrace,
     assessTrace
   };
 })();
