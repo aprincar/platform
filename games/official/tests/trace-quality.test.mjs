@@ -367,6 +367,17 @@ test('each tracing game accepts how children really trace', () => {
         H: [line([[left, t], [left, b]]), line([[right, t], [right, b]]), line([[left, (t + b) / 2], [right, (t + b) / 2]])],
         zigzag: [line(Array.from({ length: 8 }, (_, i) => [i % 2 ? left : right, t + (b - t) * i / 7]))]
       })) if (judge(paths, index, wrong).matched) accepted.push(`${key} as ${name}`);
+      // Going over the right part again must not hide a line that does not belong.
+      const extra = {
+        V: [[0.2, 0.2], [0.8, 0.2]], L: [[0.34, 0.5], [0.76, 0.5]], T: [[0.22, 0.82], [0.78, 0.82]],
+        linha: [[0.5, 0.25], [0.5, 0.75]], subida: [[0.3, 0.28], [0.7, 0.68]], curva: [[0.16, 0.3], [0.84, 0.3]]
+      }[key];
+      if (extra) for (const times of [1, 2, 3, 5]) for (const turn of [null, 0, 2, 4]) {
+        const strokes = [...Array.from({ length: times }, () => ink).flat(), line(extra)];
+        if (judge(paths, index, turn === null ? strokes : strokes.map((stroke) => shake(stroke, turn))).matched) {
+          accepted.push(`${key} ${times} times and another line`);
+        }
+      }
     });
   }
   assert.deepEqual(refused, []);

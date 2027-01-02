@@ -11,9 +11,11 @@
     E: [[[0.30, 0.18], [0.30, 0.82]], [[0.30, 0.20], [0.76, 0.20]], [[0.30, 0.50], [0.66, 0.50]], [[0.30, 0.80], [0.76, 0.80]]]
   };
 
-  // Copies may be offset or smaller. Preserve aspect, discontinuities,
-  // retracing and stroke order. Never enlarge a short mark into a letter.
-  function centerCopy(strokes, paths) {
+  // Copies may be offset or smaller. Preserve discontinuities, retracing and
+  // stroke order. Never enlarge a short mark into a letter.
+  // `aspect` is how much wider than tall a board unit is. The model is square,
+  // so a faithful copy on a wide board looks narrow in board units.
+  function centerCopy(strokes, paths, aspect = 1) {
     let left = 1, right = 0, top = 1, bottom = 0;
     for (const stroke of strokes) for (const { x, y } of stroke) {
       left = Math.min(left, x); right = Math.max(right, x);
@@ -26,9 +28,17 @@
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     return strokes.map(stroke => stroke.map(({ x, y }) => ({
-      x: cx + (x - (left + right) / 2) * scale,
+      x: cx + (x - (left + right) / 2) * scale * aspect,
       y: cy + (y - (top + bottom) / 2) * scale
     })));
+  }
+
+  // With the proportions of the model, as wide as the board invites, or in between.
+  // An I has no width to compare: read it at its widest, or a narrow T would pass.
+  function copyReadings(strokes, paths, aspect) {
+    const narrow = paths.flat().every(([x]) => Math.abs(x - paths[0][0][0]) < 0.05);
+    return (narrow ? [Math.max(aspect, 1)] : [aspect, Math.sqrt(aspect), 1])
+      .map(value => centerCopy(strokes, paths, value));
   }
 
   class PrintLettersScene extends window.AprincarBaseScene {
@@ -183,7 +193,10 @@
         const { score, matched, outcome, retryMessage } = TRACE.judgeTrace(this, paths, tolerance, threshold, {
           follows: TRACE.followsLines,
           hint: 'Siga só as linhas da letra.',
-          ...(copy && { prepare: strokes => centerCopy(strokes, paths), message: 'Olhe o modelo e faça igual.' })
+          ...(copy && {
+            prepare: strokes => copyReadings(strokes, paths, drawingBounds.width / drawingBounds.height),
+            message: 'Olhe o modelo e faça igual.'
+          })
         });
         await this.submitResult(matched, {
           assessment: outcome,

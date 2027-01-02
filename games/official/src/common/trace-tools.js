@@ -670,10 +670,24 @@
   const choicesOf = (strokes) => [0, 0.12]
     .map(least => (strokes || []).filter(stroke => lengthOf(stroke) > least))
     .filter((choice, index, all) => choice.length && choice.length !== all[index - 1]?.length);
+  // Going over the right part again must not dilute a wrong line: the ink away from the guide
+  // counts by its own length, not as a share of everything drawn.
+  const strays = (ink, guide) => {
+    const lines = segments(guide);
+    return segments(ink).reduce((sum, { a, b, length }) => {
+      const steps = Math.max(1, Math.ceil(length / 0.02));
+      let away = 0;
+      for (let i = 0; i < steps; i += 1) {
+        const t = (i + 0.5) / steps, point = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        if (lines.every(line => distanceToSegment(point, line.a, line.b) > 0.1)) away += length / steps;
+      }
+      return sum + away;
+    }, 0) > 0.15 * totalLength(guide);
+  };
   // Up to six times or so: denser hatching has no direction left to compare.
   const goesOver = (ink, guide, limit = 0.05) => {
     const step = totalLength(guide) / 64;
-    return totalLength(ink) <= 7 * totalLength(guide) && lineGap(spaced(ink, Math.max(step, totalLength(ink) / 192)), spaced(guide, step)) <= limit;
+    return !strays(ink, guide) && totalLength(ink) <= 7 * totalLength(guide) && lineGap(spaced(ink, Math.max(step, totalLength(ink) / 192)), spaced(guide, step)) <= limit;
   };
 
   // A trail is one line. Going back over it is fine at this age; a second line is not.
@@ -718,9 +732,12 @@
 
   // Ink refused before may still be on the board. Judge the whole board, then only what is new.
   // Ask to clear it when something there is wrong, not when a good trace is still incomplete.
-  function judgeTrace(scene, paths, tolerance, threshold, { follows, hint, message, prepare = strokes => strokes }) {
+  function judgeTrace(scene, paths, tolerance, threshold, { follows, hint, message, prepare = strokes => [strokes] }) {
     const judge = (strokes) => {
-      const ink = prepare(strokes);
+      const verdicts = prepare(strokes).map(judgeInk);
+      return verdicts.find(verdict => verdict.matched) ?? verdicts[0];
+    };
+    const judgeInk = (ink) => {
       // Tracing a line twice or three times covers it just as well: the shape is checked on its own.
       const { precision, covered = 0, hasInk, insufficient } = traceMetrics(ink, paths, tolerance);
       const score = Math.min(precision, covered);

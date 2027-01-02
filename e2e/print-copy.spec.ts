@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { completeOnboarding, openGame, waitForGameInput, getGameState } from './helpers';
+import { completeOnboarding, drawCanvasStroke, getGameState, openGame, waitForGameInput } from './helpers';
 
 test('four-year-olds only see guided print practice', async ({ page }) => {
   await completeOnboarding(page, 'Teste', 4);
@@ -89,4 +89,46 @@ test('copy uses a separate model, preserves ink on rotation and records only the
     assistance: 'guided',
     metadata: { traceKey: 'I', assessment: 'matched' },
   });
+});
+
+test('a copy as square as the model is right on a phone on its side', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 340 });
+  await completeOnboarding(page, 'Teste', 5);
+  const { frame } = await openGame(page, 'aprincar.print-letters', 'Letras de Forma');
+  await waitForGameInput(frame);
+  await frame.getByRole('button', { name: 'Copiar' }).press('Enter');
+  const letters: Record<string, [number, number][][]> = {
+    I: [
+      [
+        [0.5, 0.18],
+        [0.5, 0.82],
+      ],
+    ],
+    L: [
+      [
+        [0.34, 0.18],
+        [0.34, 0.8],
+        [0.76, 0.8],
+      ],
+    ],
+  };
+  for (const [index, [letter, strokes]] of Object.entries(letters).entries()) {
+    await expect.poll(async () => (await getGameState(frame)).level).toBe(index + 1);
+    await waitForGameInput(frame);
+    const { challenge, drawingBounds: board } = (await getGameState(frame)) as any;
+    expect(challenge).toMatchObject({ answer: letter, copy: true });
+    expect(board.width / board.height).toBeGreaterThan(2);
+    const side = board.height * 0.9;
+    for (const stroke of strokes)
+      await drawCanvasStroke(
+        page,
+        frame,
+        stroke.map(([x, y]) => ({
+          x: board.left + board.width / 2 + (x - 0.5) * side,
+          y: board.top + board.height / 2 + (y - 0.5) * side,
+        })),
+      );
+    await frame.getByRole('button', { name: 'Conferir' }).press('Enter');
+    await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
+  }
 });
