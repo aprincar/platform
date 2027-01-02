@@ -19,6 +19,22 @@ export interface GameHostServices {
 
 const EMPTY_PERMISSIONS: readonly Permission[] = [];
 
+// Scrolls what surrounds the frame until this part of it can be seen.
+function revealInFrame(frame: HTMLElement, top: unknown, bottom: unknown) {
+  if (!Number.isFinite(top) || !Number.isFinite(bottom)) return;
+  const margin = 8;
+  for (let box = frame.parentElement; box; box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY))
+      continue;
+    const view = box.getBoundingClientRect();
+    const origin = frame.getBoundingClientRect().top;
+    const below = origin + Number(bottom) + margin - view.bottom;
+    const above = view.top - (origin + Number(top) - margin);
+    if (above > 0) box.scrollTop -= above;
+    else if (below > 0) box.scrollTop += Math.min(below, -above);
+  }
+}
+
 export function GameHost({
   html,
   manifest,
@@ -88,6 +104,10 @@ export function GameHost({
         // Never route it to persistence or navigate without host confirmation.
         if (message?.type === 'APRINCAR_REQUEST_EXIT') {
           if (active && document.activeElement === frame) onRequestExitRef.current?.();
+          return;
+        }
+        if (message?.type === 'APRINCAR_FOCUS') {
+          if (active && document.activeElement === frame) revealInFrame(frame, message.top, message.bottom);
           return;
         }
         if (!isGameMessage(message)) return;

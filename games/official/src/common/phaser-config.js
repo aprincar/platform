@@ -21,7 +21,9 @@ window.createAprincarPhaserConfig = function createAprincarPhaserConfig(sceneCla
     scale,
     input: {
       activePointers: 3,
-      touch: true
+      touch: true,
+      // No game uses the wheel; under zoom it must reach the page and scroll it.
+      mouse: { preventDefaultWheel: false }
     },
     render: {
       antialias: true,

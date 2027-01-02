@@ -3918,13 +3918,53 @@ html:has(.game-runtime) {
   padding: 24px 16px;
   text-align: center;
 }
-/* A phone this short is a page under 400% zoom: let the game keep a usable height and scroll. */
-@media (max-width: 400px) and (max-height: 320px) {
+/* A phone on its side: the controls move to the left and the game gets the whole height. */
+@media (orientation: landscape) and (max-height: 359px) and (min-width: 600px),
+  (orientation: landscape) and (max-height: 319px) and (min-width: 401px) and (pointer: coarse) {
+  .approved-game-runtime:has(.approved-game-shell-header--controls) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 1fr);
+    overflow-y: auto;
+  }
+  .approved-game-shell-header--controls {
+    width: calc(80px + env(safe-area-inset-left));
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 4px 8px max(4px, env(safe-area-inset-left));
+    border-right: 1px solid var(--ap-border);
+    border-bottom: 0;
+  }
+  .approved-game-shell-header--controls .approved-game-shell-title {
+    order: 1;
+    width: 100%;
+    text-align: center;
+  }
+  .approved-game-shell-header--controls .approved-game-shell-title strong {
+    font-size: 0.6875rem;
+  }
+  .approved-game-shell-header--controls .approved-game-shell-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .approved-game-shell-header--controls ~ .approved-game-body {
+    padding: 0;
+  }
+  .approved-game-shell-header--controls ~ .approved-game-body .approved-game-surface {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+/* This small, or with a mouse, is a page under zoom: the game keeps the height of a phone and scrolls. */
+@media (max-width: 400px) and (max-height: 320px),
+  (max-width: 599px) and (max-height: 319px) and (pointer: fine) {
   .approved-game-surface {
     overflow-y: auto;
   }
   .approved-game-surface iframe {
-    height: 460px !important;
+    height: 510px !important;
   }
 }
 /* Whole words on the narrowest phones. */
@@ -3938,6 +3978,9 @@ html:has(.game-runtime) {
   }
   .mantine-Button-root:has(~ .approved-primary-cta) {
     flex-shrink: 0;
+  }
+  .approved-primary-cta .mantine-Button-inner {
+    min-height: 36px;
   }
   .approved-primary-cta .mantine-Button-label {
     height: auto;

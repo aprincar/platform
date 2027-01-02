@@ -174,6 +174,8 @@ test('symbol matching accepts a touch drag, with canceled drag neutral', async (
   await completeOnboarding(page, 'Teste', 5);
   const { frame } = await openGame(page, 'aprincar.color-match', 'Mundo das Cores');
   await frame.getByRole('button', { name: 'Usar formas' }).click();
+  await expect.poll(async () => (await getGameState(frame)).variant).toBe('symbols');
+  await waitForGameInput(frame);
   const state = await getGameState(frame);
   const source = state.targets.find((t) => t.kind === 'drag-source')!;
   const target = state.targets.find((t) => t.kind === 'drop-zone' && t.value === state.challenge.answer)!;

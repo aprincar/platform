@@ -26,6 +26,13 @@ const exitBridge = `<script>(() => {
     exitTarget = active instanceof HTMLElement && active !== document.body ? active : undefined;
     port.postMessage({ type: 'APRINCAR_REQUEST_EXIT' });
   });
+  // Focus inside an opaque frame does not scroll the page around it. Only
+  // keyboard focus is told, so nothing moves under a finger.
+  window.addEventListener('focusin', event => {
+    if (!event.isTrusted || !port || !(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
+    const { top, bottom } = event.target.getBoundingClientRect();
+    port.postMessage({ type: 'APRINCAR_FOCUS', top, bottom });
+  });
 })();</script>`;
 
 export function buildSandboxDocument(
