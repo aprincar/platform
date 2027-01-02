@@ -90,6 +90,10 @@ for (const viewport of [
       await expect(frame.locator('.aprincar-game-feedback')).toContainText('Desenho mudou em outro acesso.');
       await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(2);
       await page.setViewportSize(viewport);
+      // The board is rebuilt after turning. Until then the button is still the old one.
+      await expect
+        .poll(async () => (await getGameState(frame)).viewport)
+        .toMatchObject({ width: viewport.width, portrait: true });
       await expect(copy).toBeVisible();
       await copy.focus();
     }
