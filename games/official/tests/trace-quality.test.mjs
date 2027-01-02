@@ -258,3 +258,27 @@ test('ink refused before does not count against a right letter drawn over it', (
   [scene, judge] = board();
   for (let check = 0; check < 2; check++) assert.equal(judge().retryMessage, 'Faça um traço no caminho.');
 });
+
+test('lifting the finger every centimetre is still one trace', () => {
+  const { smoothPaths, judgeTrace, followsPath, followsTrail, followsLines } = context.window.AprincarTraceTools;
+  for (const [file, follows] of [['print-letters.js', followsLines], ['prewriting-trails.js', followsTrail], ['cursive-letters.js', followsPath]]) {
+    const source = fs.readFileSync(new URL('../src/games/' + file, import.meta.url), 'utf8');
+    const shapes = Object.entries(vm.runInNewContext('(' + source.match(/const PATHS = (\{[\s\S]*?\n  \});/)[1] + ')'));
+    for (const [level, [key, shape]] of shapes.entries()) {
+      const paths = file === 'print-letters.js' ? shape : smoothPaths(shape);
+      const pieces = paths.flatMap((path) => {
+        const dense = path.flatMap(([x, y], i) => {
+          const [px, py] = path[i - 1] ?? [x, y];
+          const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 0.01));
+          return Array.from({ length: steps }, (_, step) => ({ x: px + (x - px) * (step + 1) / steps, y: py + (y - py) * (step + 1) / steps }));
+        });
+        return Array.from({ length: Math.ceil((dense.length - 1) / 9) }, (_, i) => dense.slice(i * 9, i * 9 + 10));
+      });
+      for (const strokes of [pieces, [...pieces].reverse()]) {
+        const verdict = judgeTrace({ strokes }, paths, 0.165 - level * 0.01, Math.min(0.86, 0.68 + level * 0.025), { follows, hint: '' });
+        // The dot of an i comes last when written, so that one is only tried in order.
+        if (strokes === pieces || paths.length === 1 || file === 'print-letters.js') assert.ok(verdict.matched, `${file} ${key} ${strokes === pieces ? 'in order' : 'from the end'}`);
+      }
+    }
+  }
+});

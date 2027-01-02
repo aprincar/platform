@@ -183,7 +183,7 @@
         const { score, matched, outcome, retryMessage } = TRACE.judgeTrace(this, paths, tolerance, threshold, {
           follows: TRACE.followsLines,
           hint: 'Siga só as linhas da letra.',
-          ...(copy && { prepare: strokes => centerCopy(strokes, paths), message: 'Olhe o modelo e complete a letra.' })
+          ...(copy && { prepare: strokes => centerCopy(strokes, paths), message: 'Olhe o modelo e faça igual.' })
         });
         await this.submitResult(matched, {
           assessment: outcome,

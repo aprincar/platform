@@ -651,15 +651,25 @@
 
   const lengthOf = stroke => segments([stroke]).reduce((sum, line) => sum + line.length, 0);
   const longStrokes = strokes => (strokes || []).filter(stroke => lengthOf(stroke) > 0.12);
+  const marksOf = strokes => (strokes || []).filter(stroke => lengthOf(stroke) > 0);
+  // Small children often lift the finger every centimetre. Pieces that touch are one stroke.
+  const joined = strokes => strokes.reduce((chains, stroke) => {
+    const last = chains[chains.length - 1];
+    const touch = (p, q) => p && q && Math.hypot(p.x - q.x, p.y - q.y) <= 0.06;
+    if (last && touch(last[last.length - 1], stroke[0])) chains[chains.length - 1] = [...last, ...stroke];
+    else if (last && touch(stroke[stroke.length - 1], last[0])) chains[chains.length - 1] = [...stroke, ...last];
+    else chains.push(stroke);
+    return chains;
+  }, []);
   const totalLength = strokes => strokes.reduce((sum, stroke) => sum + lengthOf(stroke), 0);
 
   // A trail is one line. Going back over it is fine at this age.
   function followsTrail(strokes, paths) {
     const guide = paths.map(path => path.map(([x, y]) => ({ x, y })));
-    const drawn = longStrokes(strokes);
-    if (!drawn.length) return false;
-    const step = totalLength(guide) / 64;
-    return followsPath(strokes, paths, 0.06) || lineGap(spaced(drawn, step), spaced(guide, step)) <= 0.05;
+    const marks = marksOf(strokes), step = totalLength(guide) / 64;
+    if (!marks.length) return false;
+    return followsPath(strokes, paths, 0.06) ||
+      [marks, longStrokes(marks)].some(ink => ink.length && lineGap(spaced(ink, step), spaced(guide, step)) <= 0.05);
   }
 
   // Print letters are made of straight lines, drawn in any order and direction. Here an extra line
@@ -669,7 +679,9 @@
       [{ x: path[index][0], y: path[index][1] }, { x, y }]));
     const total = totalLength(guide), step = total / 64;
     const lines = spaced(guide, step);
-    const drawn = longStrokes(strokes);
+    const marks = marksOf(strokes);
+    if (marks.length && lineGap(spaced(marks, step), lines) <= 0.05) return true;
+    const drawn = longStrokes(marks);
     const kept = drawn.filter(stroke => lengthOf(stroke) > total * 0.2);
     const middle = points => ({
       x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
@@ -702,7 +714,7 @@
         const wrong = verdict.outcome === 'retry' && (verdict.precision < threshold || totalLength(ink) >= guideLength);
         return { ...verdict, matched: false, wrong };
       }
-      return follows(ink, paths)
+      return follows(ink, paths) || follows(joined(ink), paths)
         ? { ...verdict, matched: true }
         : { ...verdict, matched: false, wrong: true, outcome: 'retry', retryMessage: hint };
     };
