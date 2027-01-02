@@ -11,8 +11,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cloudflare-native-build-${{ github.ref }}
-  cancel-in-progress: true
+  # Never interrupt a publication.
+  group: cloudflare-native-build-${{ github.event_name == 'workflow_dispatch' && 'deploy' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 jobs:
   package:
     runs-on: ubuntu-latest
