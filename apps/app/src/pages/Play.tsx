@@ -1,6 +1,14 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
-import { Link, Navigate, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  Navigate,
+  useBlocker,
+  useNavigate,
+  useParams,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
 import { hasValidChildAge, isEligibleForProfile, resolveLearningTrail } from '@aprincar/learning-engine';
@@ -375,10 +383,23 @@ function PlayRuntime() {
   // The device's Back button asks first, like the one on the screen. Pressing it again leaves,
   // but not within the same second: a double tap would not give the game time to keep the drawing.
   const playing = Boolean(resolved && services && profile && trackingReady && !limitReached && !error);
+  const { history: routerHistory } = useRouter();
+  const returning = useRef(0);
+  useEffect(() => () => window.clearTimeout(returning.current), []);
+  // Two Backs at the same instant leave the address one page behind the game on the screen.
+  const keepAddress = () => {
+    window.clearTimeout(returning.current);
+    returning.current = window.setTimeout(() => {
+      const behind = routerHistory.location.state.__TSR_index - Number(window.history.state?.__TSR_index);
+      if (behind > 0 && !leaving.current) window.history.go(behind);
+    }, 300);
+  };
   useBlocker({
-    shouldBlockFn: () => {
-      if (leaving.current || !playing) return false;
-      if (exitDialogOpen) return performance.now() - askedAt.current < 1000;
+    shouldBlockFn: ({ current, next }) => {
+      if (leaving.current || !playing || current.pathname === next.pathname) return false;
+      if (exitDialogOpen && performance.now() - askedAt.current >= 1000) return false;
+      keepAddress();
+      if (exitDialogOpen) return true;
       if (helpOpen) closeHelp();
       askToLeave();
       return true;

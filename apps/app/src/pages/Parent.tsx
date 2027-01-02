@@ -77,7 +77,7 @@ export function Parent() {
     dailyLimit: number;
     clockIssue: boolean;
   } | null>(null);
-  const [limitDraft, setLimitDraft] = useState<number | string | null>(null);
+  const [limitDraft, setLimitDraft] = useState<string | null>(null);
   const [limitNotice, setLimitNotice] = useState('');
   const [failedProfileId, setFailedProfileId] = useState<string | null>(null);
   const current = snapshot?.profileId === profile?.id ? snapshot : null;
@@ -85,7 +85,7 @@ export function Parent() {
   const sessions = current?.sessions ?? [];
   const dailyLimit = current?.dailyLimit ?? 0;
   const limitValue = Number(limitDraft);
-  const limitValid = Number.isInteger(limitValue) && limitValue >= 1 && limitValue <= 300;
+  const limitValid = /^\d+$/.test(limitDraft ?? '') && limitValue >= 1 && limitValue <= 300;
   const usedMinutesToday = Math.round(sumUsageSecondsForDay(sessions, localDay()) / 60);
   const trailSummaries = useMemo(
     () =>
@@ -424,7 +424,6 @@ export function Parent() {
                           state={s.state}
                           evidenceCount={s.evidenceCount}
                           contextCount={s.contextCount}
-                          confidence={s.confidence}
                           confidenceAvailable={s.evaluationVersion === 3 && !s.hasUnscoredEvidence}
                           description={skillDef?.description['pt-BR']}
                           onClick={() =>
@@ -450,7 +449,7 @@ export function Parent() {
                   <Text size="sm" c="dimmed" mb="md">
                     Defina um limite diário de uso para {profile?.name ?? 'a criança'} neste aparelho.
                   </Text>
-                  <NumberInput
+                  <TextInput
                     label="Limite diário (minutos)"
                     description={
                       dailyLimit
@@ -458,17 +457,16 @@ export function Parent() {
                         : 'Hoje não há limite de tempo.'
                     }
                     error={
-                      limitDraft !== null && limitDraft !== '' && !limitValid && 'Use de 1 a 300 minutos.'
+                      limitDraft !== null &&
+                      limitDraft !== '' &&
+                      !limitValid &&
+                      'Use um número inteiro de 1 a 300 minutos.'
                     }
                     placeholder="Sem limite"
-                    allowDecimal={false}
-                    allowNegative={false}
-                    clampBehavior="none"
-                    hideControls
                     inputMode="numeric"
-                    value={limitDraft ?? (dailyLimit || '')}
-                    onChange={(value) => {
-                      setLimitDraft(value);
+                    value={limitDraft ?? (dailyLimit ? String(dailyLimit) : '')}
+                    onChange={(event) => {
+                      setLimitDraft(event.currentTarget.value.trim());
                       setLimitNotice('');
                     }}
                   />
@@ -527,7 +525,6 @@ export function Parent() {
                     state={st?.state ?? 'unknown'}
                     evidenceCount={st?.evidenceCount ?? 0}
                     contextCount={st?.contextCount ?? 0}
-                    confidence={st?.confidence ?? 0}
                     confidenceAvailable={!st || (st.evaluationVersion === 3 && !st.hasUnscoredEvidence)}
                     description={sk.description['pt-BR']}
                     onClick={() => navigate({ to: '/parent/skills/$skillId', params: { skillId: sk.id } })}

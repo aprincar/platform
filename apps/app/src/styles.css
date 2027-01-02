@@ -3836,6 +3836,12 @@ html:has(.game-runtime) {
 .approved-game-runtime {
   background: var(--ap-bg);
 }
+.approved-game-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .approved-game-shell-header {
   min-height: 62px;
   display: grid;

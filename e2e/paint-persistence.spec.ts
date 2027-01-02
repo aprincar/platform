@@ -175,28 +175,31 @@ for (const way of ['button', 'device Back'] as const) {
   });
 }
 
-test('a double tap on the device Back keeps the drawing and asks first', async ({ page }) => {
-  await completeOnboarding(page, 'Teste', 5);
-  await page.goto('/discover');
-  await page.getByRole('link', { name: 'Jogar Pintura Livre' }).click();
-  const iframe = page.locator('iframe[title="Pintura Livre"]');
-  await expect(iframe).toBeVisible();
-  const frame = (await (await iframe.elementHandle())!.contentFrame())!;
-  await waitForGameInput(frame);
-  await mark(frame);
-  await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
-  await page.evaluate(async () => {
-    history.back();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    history.back();
+for (const gap of [0, 30, 50])
+  test(`a double tap on the device Back with ${gap} ms between keeps the drawing and asks first`, async ({
+    page,
+  }) => {
+    await completeOnboarding(page, 'Teste', 5);
+    await page.goto('/discover');
+    await page.getByRole('link', { name: 'Jogar Pintura Livre' }).click();
+    const iframe = page.locator('iframe[title="Pintura Livre"]');
+    await expect(iframe).toBeVisible();
+    const frame = (await (await iframe.elementHandle())!.contentFrame())!;
+    await waitForGameInput(frame);
+    await mark(frame);
+    await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
+    await page.evaluate(async (gap) => {
+      history.back();
+      if (gap) await new Promise((resolve) => setTimeout(resolve, gap));
+      history.back();
+    }, gap);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+    await expect(page).toHaveURL(/\/play\//);
+    // After that second, Back leaves as before.
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/discover/);
+    const again = await openPainting(page);
+    await expect.poll(async () => (await getGameState(again)).paintStrokeCount).toBe(1);
   });
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
-  await expect(page).toHaveURL(/\/play\//);
-  // After that second, Back leaves as before.
-  await page.waitForTimeout(1000);
-  await page.evaluate(() => history.back());
-  await expect(page).toHaveURL(/discover/);
-  const again = await openPainting(page);
-  await expect.poll(async () => (await getGameState(again)).paintStrokeCount).toBe(1);
-});

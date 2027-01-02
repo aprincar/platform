@@ -143,7 +143,7 @@ test('a limit half typed or erased is never saved', async ({ page }) => {
   await expect(page.getByText('Limite atual: 45 minutos.')).toBeVisible();
   field = await open();
   await expect(field).toHaveValue('45');
-  for (const value of ['', '0', '301']) {
+  for (const value of ['', '0', '301', '12.5', '12,5', '1e2']) {
     await field.fill(value);
     await expect(save).toBeDisabled();
   }

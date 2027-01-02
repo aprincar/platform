@@ -1,7 +1,7 @@
 // Pintura Livre — Estúdio de Pintura
 (() => {
   const { C } = window.AprincarConstants;
-  const PAINT_COLORS = [C.blue, C.coral, C.leaf, C.sun, C.purple, C.orange, 0x14213f];
+  const PAINT_COLORS = [C.blue, C.coral, C.leaf, C.sun, C.purple, 0xea580c, 0x14213f];
   const COLOR_NAMES = ['azul', 'coral', 'verde', 'amarela', 'roxa', 'laranja', 'escura'];
   const CONFLICT_MESSAGE = 'Desenho mudou em outro acesso.';
   // Only this explicit host rejection proves the write did not commit.

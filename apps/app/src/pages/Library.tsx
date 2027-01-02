@@ -36,7 +36,7 @@ export function Library() {
         <div>
           <span className="approved-kicker">Sua coleção</span>
           <h1>Biblioteca</h1>
-          <p>Jogos favoritos e atividades preparadas para voltar a brincar rapidamente.</p>
+          <p>Os jogos que você guardou para voltar a brincar rapidamente.</p>
         </div>
         <Badge size="lg" color="teal" variant="light" leftSection={<CloudOff size={14} />}>
           {offlineReadyCount} de {list.length} offline
