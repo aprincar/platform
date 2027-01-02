@@ -79,10 +79,11 @@ function PlayRuntime() {
   const leaving = useRef(false);
   const leaveGame = async () => {
     leaving.current = true;
+    // The game gives its place to the next page, so Back does not open it again.
     const trail = resolveLearningTrail(trailWorld, registry);
     if (trail?.steps.some((step) => step.gameId === gameId)) {
-      await navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
-    } else await navigate({ to: '/' });
+      await navigate({ to: '/world/$worldId', params: { worldId: trail.worldId }, replace: true });
+    } else await navigate({ to: '/', replace: true });
     // The dialog's trigger disappears with the game. Restore a keyboard
     // starting point on the destination without displacing a new user focus.
     if (document.activeElement === document.body) {

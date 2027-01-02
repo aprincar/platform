@@ -3913,6 +3913,38 @@ html:has(.game-runtime) {
   width: 100% !important;
   height: 100% !important;
 }
+.approved-game-runtime .game-runtime-message {
+  margin: 0 auto;
+  padding: 24px 16px;
+  text-align: center;
+}
+/* A phone this short is a page under 400% zoom: let the game keep a usable height and scroll. */
+@media (max-width: 400px) and (max-height: 320px) {
+  .approved-game-surface {
+    overflow-y: auto;
+  }
+  .approved-game-surface iframe {
+    height: 460px !important;
+  }
+}
+/* Whole words on the narrowest phones. */
+@media (max-width: 340px) {
+  .approved-primary-cta.mantine-Button-root,
+  .approved-primary-cta ~ .mantine-Button-root,
+  .mantine-Button-root:has(~ .approved-primary-cta) {
+    height: auto;
+    min-height: 48px;
+    padding: 6px 12px;
+  }
+  .mantine-Button-root:has(~ .approved-primary-cta) {
+    flex-shrink: 0;
+  }
+  .approved-primary-cta .mantine-Button-label {
+    height: auto;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
 .approved-game-limit {
   min-height: 0;
   display: flex;

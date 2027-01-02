@@ -613,7 +613,15 @@ export function SkillProgress({
 }) {
   return (
     <div className="skill-row">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '4px 12px',
+        }}
+      >
         {onClick ? (
           <button type="button" className="skill-row-open" onClick={onClick}>
             {label}
