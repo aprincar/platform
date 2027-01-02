@@ -46,6 +46,13 @@
 
       if (this.mobileFirst) {
         this.scale.on('resize', () => {
+          // When a phone turns, Phaser refreshes with the size it knew before, then
+          // records the new one and never notices the difference. Use it right away.
+          const { parentSize, gameSize } = this.scale;
+          if (Math.abs(parentSize.width - gameSize.width) >= 1 || Math.abs(parentSize.height - gameSize.height) >= 1) {
+            this.scale.refresh();
+            return;
+          }
           this.layoutChrome();
           if (!this.roundPauseOpen && typeof this.onViewportResize === 'function') this.onViewportResize();
         });

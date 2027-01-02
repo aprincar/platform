@@ -39,17 +39,24 @@
 
     nextRound() {
       this.clearRound();
+      const seed = (Date.now() % 100000) + this.level * 97;
+      const rng = createSeededRandom(seed);
+      this.challenge = generateBasketChallenge({ rng, seed, level: this.level });
+      this.bankPage = 0;
+      this.basketPage = 0;
+      this.renderBasket();
+    }
+
+    // `kept` is the collection in progress when the screen turned.
+    renderBasket(kept) {
       this.counterBadge?.remove();
-      const keyboardInRound = Boolean(this.controls?.contains(document.activeElement));
+      const focused = this.controls?.contains(document.activeElement)
+        ? [...this.controlButtons].find(([, button]) => button === document.activeElement)?.[0] : null;
       this.controls?.remove();
       this.controlsReady = false;
       this.levelText.setText(`Fase ${this.level}`);
 
-      const seed = (Date.now() % 100000) + this.level * 97;
-      const rng = createSeededRandom(seed);
-      this.challenge = generateBasketChallenge({ rng, seed, level: this.level });
-
-      const layout = this.layout;
+      const layout = this.renderedLayout = this.layout;
       const stage = layout.stage;
 
       this.selected = 0;
@@ -68,8 +75,6 @@
       const buttonHeight = Math.max(layout.touchTarget, 58);
       const side = !layout.portrait;
       const actualHeight = stage.bottom - stage.top;
-      this.bankPage = 0;
-      this.basketPage = 0;
       const gap = 8;
       const actionColumn = Math.min(132, Math.max(104, stage.width * 0.17));
       const bankWidth = Math.floor((stage.width - actionColumn - gap * 2) * 0.54);
@@ -269,8 +274,10 @@
 
       // The initial collection is genuine: the same fruit pieces can be moved
       // or taken back, not merely a number painted onto an empty basket.
-      for (const fruit of this.fruits.slice(0, this.challenge.startCount)) this.placeFruit(fruit);
-      this.moves = { added: 0, removed: 0 };
+      const collected = kept ? kept.ids.map(id => this.fruits.find(fruit => fruit.id === id))
+        : this.fruits.slice(0, this.challenge.startCount);
+      for (const fruit of collected) this.placeFruit(fruit);
+      this.moves = kept?.moves ?? { added: 0, removed: 0 };
       for (const fruit of this.fruits) {
         for (const target of this.testTargets) {
           if (target.value === fruit.id) {
@@ -322,9 +329,10 @@
       this.controlsReady = true;
       this.renderControls();
       // A solved round replaces every button. Do not send the keyboard back to the page.
-      if (keyboardInRound) this.controlButtons.values().next().value?.focus();
+      if (focused) (kept && this.controlButtons.get(focused) || this.controlButtons.values().next().value)?.focus({ preventScroll: true });
 
       const state = {
+        ...(kept ? window.__APRINCAR_GAME_STATE__ : {}),
         mode: 'counting',
         variant: 'fruit',
         familyId: 'quantities',
@@ -514,8 +522,22 @@
     }
 
     onViewportResize() {
-      if (this.counterBadge?.isConnected) this.positionCounter();
-      if (this.controlsReady) this.renderControls();
+      if (!this.challenge || !this.roundGroup || !this.controlsReady) return;
+      if (this.renderedLayout.width === this.layout.width && this.renderedLayout.height === this.layout.height) {
+        this.positionCounter();
+        this.renderControls();
+        return;
+      }
+      // Same round on a new screen: keep the fruits collected, the moves, the
+      // attempts, a pending answer and its message. Only a drag in progress ends.
+      const kept = { ids: this.basket.map(fruit => fruit.id), moves: this.moves };
+      for (const event of ['dragstart', 'drag', 'dragend']) this.input.off(event);
+      this.tweens.killTweensOf(this.roundGroup.list);
+      this.roundGroup.destroy(true);
+      this.roundGroup = this.add.container(0, 0);
+      this.testTargets = [];
+      this.layout = window.AprincarLayout.metrics(this);
+      this.renderBasket(kept);
     }
 
     checkCollection() {
