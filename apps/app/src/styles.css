@@ -1146,6 +1146,10 @@ a {
   min-height: 100svh;
   background: #f5f7fb;
 }
+/* Pulling the page down while drawing must not reload it. */
+html:has(.game-runtime) {
+  overscroll-behavior: none;
+}
 .game-runtime {
   width: 100%;
   height: 100vh;

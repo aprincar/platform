@@ -93,8 +93,10 @@ function PlayRuntime() {
   const [wrapUp, setWrapUp] = useState(0);
   const paintSaved = useRef<(() => void) | null>(null);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  const askedAt = useRef(0);
   // Opening the dialog already asks the game to keep unsaved work.
   const askToLeave = () => {
+    askedAt.current = performance.now();
     setExitDialogOpen(true);
     setWrapUp((request) => request + 1);
   };
@@ -370,11 +372,13 @@ function PlayRuntime() {
 
   const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
 
-  // The device's Back button asks first, like the one on the screen. Pressing it again leaves.
+  // The device's Back button asks first, like the one on the screen. Pressing it again leaves,
+  // but not within the same second: a double tap would not give the game time to keep the drawing.
   const playing = Boolean(resolved && services && profile && trackingReady && !limitReached && !error);
   useBlocker({
     shouldBlockFn: () => {
-      if (leaving.current || !playing || exitDialogOpen) return false;
+      if (leaving.current || !playing) return false;
+      if (exitDialogOpen) return performance.now() - askedAt.current < 1000;
       if (helpOpen) closeHelp();
       askToLeave();
       return true;

@@ -161,6 +161,8 @@ for (const way of ['button', 'device Back'] as const) {
     if (way === 'button') await dialog.getByRole('button', { name: 'Sair e voltar' }).click();
     else {
       await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+      // A second Back in the same second counts as a double tap and stays.
+      await page.waitForTimeout(1000);
       await page.evaluate(() => history.back());
     }
     await expect(page.locator('iframe')).toHaveCount(0);
@@ -172,3 +174,29 @@ for (const way of ['button', 'device Back'] as const) {
     expect((await paintState(again)).paintCount).toBe(1);
   });
 }
+
+test('a double tap on the device Back keeps the drawing and asks first', async ({ page }) => {
+  await completeOnboarding(page, 'Teste', 5);
+  await page.goto('/discover');
+  await page.getByRole('link', { name: 'Jogar Pintura Livre' }).click();
+  const iframe = page.locator('iframe[title="Pintura Livre"]');
+  await expect(iframe).toBeVisible();
+  const frame = (await (await iframe.elementHandle())!.contentFrame())!;
+  await waitForGameInput(frame);
+  await mark(frame);
+  await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
+  await page.evaluate(async () => {
+    history.back();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    history.back();
+  });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+  await expect(page).toHaveURL(/\/play\//);
+  // After that second, Back leaves as before.
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/discover/);
+  const again = await openPainting(page);
+  await expect.poll(async () => (await getGameState(again)).paintStrokeCount).toBe(1);
+});

@@ -56,6 +56,28 @@ test('an adult changing the active child in another tab ends play instead of tra
   }
 });
 
+test('removing the playing child in another tab returns home even with the exit question open', async ({
+  page,
+  context,
+}) => {
+  await completeOnboarding(page, 'Ana', 5);
+  await addProfile(page, 'Bia');
+  const child = await context.newPage();
+  await child.goto('/');
+  await expect(menu(child)).toContainText('Bia');
+  const { frame, iframe } = await openGame(child, 'aprincar.counting-animals', 'Conte os Bichos');
+  await waitForGameInput(frame);
+  await child.evaluate(() => history.back());
+  await expect(child.getByRole('dialog', { name: 'Quer sair do jogo agora?' })).toBeVisible();
+  await page.bringToFront();
+  await removeProfile(page, 'Bia');
+  await child.bringToFront();
+  await expect(iframe).toHaveCount(0);
+  await expect(menu(child)).toContainText('Ana');
+  await expect(child).toHaveURL(/\/$/);
+  await expect(child.getByRole('dialog')).toHaveCount(0);
+});
+
 test('a removed profile vanishes from the other tab and cancels its pending switch', async ({
   page,
   context,
