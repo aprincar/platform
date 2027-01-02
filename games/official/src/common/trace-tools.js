@@ -238,11 +238,11 @@
     let actionPointer = null;
     // Solid ink with round joints: short pieces of a curve would otherwise leave notches.
     const inkWidth = layout.portrait ? 10 : 9;
-    const drawInk = (x1, y1, x2, y2) => {
+    const drawInk = (x1, y1, x2, y2, first) => {
       ink.lineStyle(inkWidth, C.blue, 1);
       ink.fillStyle(C.blue, 1);
       ink.lineBetween(x1, y1, x2, y2);
-      drawJoint(ink, x1, y1, inkWidth / 2);
+      if (first) drawJoint(ink, x1, y1, inkWidth / 2);
       drawJoint(ink, x2, y2, inkWidth / 2);
     };
     const redrawInk = () => {
@@ -254,7 +254,8 @@
             drawingBounds.left + a.x * drawingBounds.width,
             drawingBounds.top + a.y * drawingBounds.height,
             drawingBounds.left + b.x * drawingBounds.width,
-            drawingBounds.top + b.y * drawingBounds.height
+            drawingBounds.top + b.y * drawingBounds.height,
+            index === 1
           );
         }
       }
@@ -279,7 +280,7 @@
     zone.on('pointermove', (pointer) => {
       if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
       appendPoint(current, normalizePoint(pointer, drawingBounds));
-      drawInk(previous.x, previous.y, pointer.x, pointer.y);
+      drawInk(previous.x, previous.y, pointer.x, pointer.y, current.length === 2);
       previous = { x: pointer.x, y: pointer.y };
     });
 
