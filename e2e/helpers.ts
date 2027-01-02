@@ -192,8 +192,8 @@ export async function dragCanvasTarget(page: Page, frame: Frame, from: GameTarge
 
 type StrokePoint = { x: number; y: number };
 
-/** Points that carry the shape: none of the others is over 2 px away from the line between them. */
-function outline(points: StrokePoint[]): StrokePoint[] {
+/** Points that carry the shape: none of the others is further than this from the line between them. */
+function outline(points: StrokePoint[], slack: number): StrokePoint[] {
   const a = points[0]!;
   const b = points.at(-1)!;
   const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -206,17 +206,26 @@ function outline(points: StrokePoint[]): StrokePoint[] {
     const distance = Math.hypot(p.x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t);
     if (distance > far) [far, index] = [distance, i];
   }
-  if (far <= 2) return [a, b];
-  return [...outline(points.slice(0, index + 1)).slice(0, -1), ...outline(points.slice(index))];
+  if (far <= slack) return [a, b];
+  return [...outline(points.slice(0, index + 1), slack).slice(0, -1), ...outline(points.slice(index), slack)];
 }
 
-/** Guides are dense curves. Follow the same line with the few stops a finger makes. */
+/**
+ * Guides are dense curves. Follow the same line with the few stops a finger makes:
+ * 2 px off and 40 px apart on a phone, and in proportion on larger boards.
+ */
 export function strokeRoute(points: StrokePoint[]): StrokePoint[] {
-  const stops = outline(points);
+  const spread = (axis: 'x' | 'y') =>
+    Math.max(...points.map((p) => p[axis])) - Math.min(...points.map((p) => p[axis]));
+  const scale = Math.max(1, Math.hypot(spread('x'), spread('y')) / 300);
+  const stops = outline(points, 2 * scale);
   return stops.flatMap((to, i) => {
     if (i === 0) return [to];
     const from = stops[i - 1]!;
-    const steps = Math.min(6, Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 40)));
+    const steps = Math.min(
+      6,
+      Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (40 * scale))),
+    );
     return Array.from({ length: steps }, (_, step) => ({
       x: from.x + ((to.x - from.x) * (step + 1)) / steps,
       y: from.y + ((to.y - from.y) * (step + 1)) / steps,
