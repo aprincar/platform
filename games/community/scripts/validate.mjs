@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+// Same rule as loadsRemoteCode in the App. Each piece is read once, so a hostile file cannot make it slow.
+const pieces = (html, start, end) =>
+  html.split(start).slice(1).map((piece) => piece.split(end, 1)[0].replace(/\s+/g, ''));
 const root = process.env.APRINCAR_GAMES_DIR
   ? path.resolve(process.env.APRINCAR_GAMES_DIR)
   : new URL('../games/', import.meta.url).pathname;
@@ -69,8 +72,8 @@ for (const dir of list) {
   )
     errors.push(`${name}: non-offline games must declare network in optionalPermissions`);
   if (
-    /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
-    /import\s*\([^)]*(?:https?:)?\/\//i.test(html) ||
+    pieces(html, /<script/i, '>').some((tag) => /src=["']?(?:https?:)?\/\//i.test(tag)) ||
+    pieces(html, /import\s*\(/i, ')').some((source) => source.includes('//')) ||
     /eval\s*\(/.test(html)
   )
     errors.push(`${name}: remote/dynamic executable code forbidden`);

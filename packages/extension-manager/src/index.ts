@@ -3,6 +3,7 @@ import type {
   RegistryEntry,
   ResolvedExtension,
 } from '../../extension-contracts/src/types.ts';
+import { loadsRemoteCode } from '../../extension-contracts/src/remote-code.ts';
 import { validateExtensionManifest } from '../../extension-contracts/src/validate.ts';
 
 export interface ExtensionCache {
@@ -52,7 +53,7 @@ export class ExtensionManager {
     if (!cached) return null;
     const validation = validateExtensionManifest(cached.manifest);
     if (!validation.ok || !validation.manifest || !matchesRegistry(validation.manifest, entry)) return null;
-    if (typeof cached.html !== 'string' || hasRemoteCode(cached.html)) return null;
+    if (typeof cached.html !== 'string' || loadsRemoteCode(cached.html)) return null;
     if (
       entry.manifestIntegrity !== undefined &&
       (!/^[a-f0-9]{64}$/.test(entry.manifestIntegrity) ||
@@ -161,7 +162,7 @@ export class ExtensionManager {
       throw new Error(`Invalid extension manifest: ${validation.errors.join('; ')}`);
     if (!matchesRegistry(validation.manifest, entry))
       throw new Error('Registry entry does not match extension manifest identity or skills');
-    if (hasRemoteCode(html)) throw new Error('Remote executable code is forbidden');
+    if (loadsRemoteCode(html)) throw new Error('Remote executable code is forbidden');
     if (entry.integrity) {
       const actual = await sha256(html);
       if (actual !== entry.integrity) throw new Error('Extension integrity mismatch');
@@ -209,12 +210,5 @@ function matchesRegistry(manifest: ExtensionManifest, entry: RegistryEntry): boo
     Array.isArray(entry.skills) &&
     same(manifest.contributes.skills, entry.skills) &&
     same(manifest.contributes.secondarySkills ?? [], entry.secondarySkills ?? [])
-  );
-}
-
-function hasRemoteCode(html: string): boolean {
-  return (
-    /<script[^>]+src\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
-    /import\s*\([^)]*(?:https?:)?\/\//i.test(html)
   );
 }
