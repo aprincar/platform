@@ -61,9 +61,14 @@ function evaluate(slug: string, symbol: string, guide: Guide, level: number, str
       y: tools.clamp(y, 0, 1),
     })),
   );
-  const result = tools.assessTrace(bounded, guide, tolerance, threshold);
-  assert.equal(result.outcome === 'matched', result.score >= threshold);
-  return { accepted: result.score >= threshold, inconclusive: result.outcome === 'inconclusive' };
+  // The same decision the child gets in the game.
+  const follows = { 'print-letters': tools.followsLines, 'prewriting-trails': tools.followsTrail }[slug];
+  const result = tools.judgeTrace({ strokes: bounded }, guide, tolerance, threshold, {
+    follows: follows ?? tools.followsCursive,
+    hint: 'shape',
+  });
+  assert.equal(result.outcome === 'matched', result.matched);
+  return { accepted: result.matched, inconclusive: result.outcome === 'inconclusive' };
 }
 
 for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters', 'write-a']) {
@@ -97,18 +102,21 @@ for (const slug of ['prewriting-trails', 'print-letters', 'cursive-letters', 'wr
           for (const [label, count] of Object.entries({ positive: 12, negative: 15, ambiguous: 6 }))
             assert.equal(corpus.filter((s) => s.label === label).length, count);
           for (const [i, sample] of corpus.entries()) {
+            // Guided games compare the shape itself, so going over it many times is fine.
+            // The atelier only has the length of the ink to refuse a dense scribble.
+            const label = sample.reason === 'retraced' && slug !== 'write-a' ? 'positive' : sample.label;
             const signature = JSON.stringify(sample.strokes);
             assert.ok(!seen.has(signature), 'duplicate fixture');
             seen.add(signature);
             const { accepted, inconclusive } = evaluate(slug, symbol, guide, level, sample.strokes);
-            totals[sample.label]++;
-            if (sample.label === 'negative' && accepted) totals.fp++;
-            if (sample.label === 'positive' && !accepted) totals.fn++;
-            if (sample.label === 'ambiguous') {
+            totals[label]++;
+            if (label === 'negative' && accepted) totals.fp++;
+            if (label === 'positive' && !accepted) totals.fn++;
+            if (label === 'ambiguous') {
               if (accepted) totals.ambiguousAccepted++;
               if (inconclusive) totals.inconclusive++;
             }
-            if (accepted !== (sample.label === 'positive') || (sample.label === 'ambiguous' && !inconclusive))
+            if (accepted !== (label === 'positive') || (label === 'ambiguous' && !inconclusive))
               errors.push('component ' + (c + 1) + ' sample ' + (i + 1) + ' ' + sample.reason);
           }
         }

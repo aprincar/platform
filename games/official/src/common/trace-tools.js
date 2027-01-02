@@ -557,6 +557,8 @@
     return {
       score: Math.min(...componentRecall, ...support, precision, efficiency),
       precision,
+      // How much of the guide was traced, however many times.
+      covered: Math.min(...componentRecall, ...lengths.map((length, i) => length <= dotRadius ? 1 : Math.min(1, 2 * travel[i] / length))),
       hasInk: true,
       insufficient: tracedLength < guideLength * 0.05
     };
@@ -608,7 +610,7 @@
   // path as well. A shaky hand averages under 0.04 of the board; another letter, over 0.055, except
   // pairs as alike as li and le. Up to three strokes may come in any order and direction.
   // A false start left on the board does not count against the letter.
-  function followsPath(strokes, paths, limit = 0.05) {
+  function followsPath(strokes, paths, limit = 0.05, extras = true) {
     const length = stroke => segments([stroke]).reduce((sum, line) => sum + line.length, 0);
     const main = list => list.filter(stroke => length(stroke) > 0.12);
     const guide = main(paths.map(path => path.map(([x, y]) => ({ x, y }))));
@@ -619,11 +621,11 @@
     const ink = pieces(drawn);
     const reversed = stroke => [...stroke].reverse();
     if (ink.length > 3) {
-      const choices = [ink, ...(ink.length > 12 ? [] : ink.map((_, skipped) => ink.filter((_, index) => index !== skipped)))];
+      const choices = [ink, ...(!extras || ink.length > 12 ? [] : ink.map((_, skipped) => ink.filter((_, index) => index !== skipped)))];
       return choices.some(choice =>
         [choice.flat(), reversed(choice.flat())].some(points => pathDistance(points, model) <= limit));
     }
-    const arrange = (rest, points) => (points.length > 0 && pathDistance(points, model) <= limit) ||
+    const arrange = (rest, points) => (points.length > 0 && (extras || !rest.length) && pathDistance(points, model) <= limit) ||
       rest.some((stroke, index) => [stroke, reversed(stroke)].some(turned =>
         arrange(rest.filter((_, other) => other !== index), [...points, ...turned])));
     return arrange(ink, []);
@@ -650,8 +652,6 @@
   }
 
   const lengthOf = stroke => segments([stroke]).reduce((sum, line) => sum + line.length, 0);
-  const longStrokes = strokes => (strokes || []).filter(stroke => lengthOf(stroke) > 0.12);
-  const marksOf = strokes => (strokes || []).filter(stroke => lengthOf(stroke) > 0);
   // Small children often lift the finger every centimetre. Pieces that touch are one stroke.
   const joined = strokes => strokes.reduce((chains, stroke) => {
     const last = chains[chains.length - 1];
@@ -663,35 +663,48 @@
   }, []);
   const totalLength = strokes => strokes.reduce((sum, stroke) => sum + lengthOf(stroke), 0);
 
-  // A trail is one line. Going back over it is fine at this age.
+  // Ink much longer than the guide went over it again or wandered around it: then only lineGap decides.
+  const wanders = (strokes, guide, most = 1.5) => totalLength(strokes) > most * totalLength(guide);
+  const guideOf = paths => paths.map(path => path.map(([x, y]) => ({ x, y })));
+  // Everything drawn, then without accidental touches.
+  const choicesOf = (strokes) => [0, 0.12]
+    .map(least => (strokes || []).filter(stroke => lengthOf(stroke) > least))
+    .filter((choice, index, all) => choice.length && choice.length !== all[index - 1]?.length);
+  // Up to six times or so: denser hatching has no direction left to compare.
+  const goesOver = (ink, guide, limit = 0.05) => {
+    const step = totalLength(guide) / 64;
+    return totalLength(ink) <= 7 * totalLength(guide) && lineGap(spaced(ink, Math.max(step, totalLength(ink) / 192)), spaced(guide, step)) <= limit;
+  };
+
+  // A trail is one line. Going back over it is fine at this age; a second line is not.
   function followsTrail(strokes, paths) {
-    const guide = paths.map(path => path.map(([x, y]) => ({ x, y })));
-    const marks = marksOf(strokes), step = totalLength(guide) / 64;
-    if (!marks.length) return false;
-    return followsPath(strokes, paths, 0.06) ||
-      [marks, longStrokes(marks)].some(ink => ink.length && lineGap(spaced(ink, step), spaced(guide, step)) <= 0.05);
+    const guide = guideOf(paths);
+    return choicesOf(strokes).some(ink => goesOver(ink, guide) ||
+      (!wanders(ink, guide) && followsPath(ink, paths, 0.06, false)));
+  }
+
+  // A cursive letter may also be gone over again.
+  function followsCursive(strokes, paths) {
+    const guide = guideOf(paths);
+    return (!wanders(strokes, guide, 2.2) && followsPath(strokes, paths)) || choicesOf(strokes).some(ink => goesOver(ink, guide, 0.04));
   }
 
   // Print letters are made of straight lines, drawn in any order and direction. Here an extra line
-  // matters: it turns an I into a T. Only a short false start is set aside.
+  // matters: it turns an I into a T. Only accidental touches are set aside.
   function followsLines(strokes, paths) {
     const guide = paths.flatMap(path => path.slice(1).map(([x, y], index) =>
       [{ x: path[index][0], y: path[index][1] }, { x, y }]));
-    const total = totalLength(guide), step = total / 64;
+    const step = totalLength(guide) / 64;
     const lines = spaced(guide, step);
-    const marks = marksOf(strokes);
-    if (marks.length && lineGap(spaced(marks, step), lines) <= 0.05) return true;
-    const drawn = longStrokes(marks);
-    const kept = drawn.filter(stroke => lengthOf(stroke) > total * 0.2);
     const middle = points => ({
       x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
       y: points.reduce((sum, p) => sum + p.y, 0) / points.length
     });
     const model = middle(lines.flat());
-    return (kept.length === drawn.length ? [drawn] : [drawn, kept]).some(choice => {
-      if (!choice.length) return false;
+    return choicesOf(strokes).some(choice => {
+      if (goesOver(choice, guide)) return true;
+      if (wanders(choice, guide)) return false;
       const ink = spaced(choice, Math.max(step, totalLength(choice) / 96));
-      if (lineGap(ink, lines) <= 0.05) return true;
       const points = ink.flat(), centre = middle(points);
       const apart = (p, q) => Math.hypot(p.x - centre.x - q.x + model.x, p.y - centre.y - q.y + model.y);
       const arrange = (rest, done) => rest.length
@@ -706,17 +719,21 @@
   // Ink refused before may still be on the board. Judge the whole board, then only what is new.
   // Ask to clear it when something there is wrong, not when a good trace is still incomplete.
   function judgeTrace(scene, paths, tolerance, threshold, { follows, hint, message, prepare = strokes => strokes }) {
-    const guideLength = totalLength(paths.map(path => path.map(([x, y]) => ({ x, y }))));
     const judge = (strokes) => {
       const ink = prepare(strokes);
-      const verdict = assessTrace(ink, paths, tolerance, threshold);
-      if (verdict.score < threshold) {
-        const wrong = verdict.outcome === 'retry' && (verdict.precision < threshold || totalLength(ink) >= guideLength);
-        return { ...verdict, matched: false, wrong };
-      }
-      return follows(ink, paths) || follows(joined(ink), paths)
-        ? { ...verdict, matched: true }
-        : { ...verdict, matched: false, wrong: true, outcome: 'retry', retryMessage: hint };
+      // Tracing a line twice or three times covers it just as well: the shape is checked on its own.
+      const { precision, covered = 0, hasInk, insufficient } = traceMetrics(ink, paths, tolerance);
+      const score = Math.min(precision, covered);
+      const refuse = (retryMessage, wrong) => ({
+        score, matched: false, wrong, retryMessage, outcome: !hasInk || insufficient ? 'inconclusive' : 'retry'
+      });
+      if (!hasInk) return refuse('Faça um traço no caminho.', false);
+      if (precision < threshold) return refuse('Trace mais perto da linha.', !insufficient);
+      if (covered < threshold) return refuse('Tente completar o caminho.', false);
+      const whole = joined(ink);
+      return follows(ink, paths) || (whole.length < ink.length && follows(whole, paths))
+        ? { score, matched: true, outcome: 'matched' }
+        : refuse(hint, true);
     };
     const earlier = scene.checkedInk?.strokes === scene.strokes ? scene.checkedInk : { count: 0, wrong: false };
     let verdict = judge(scene.strokes);
@@ -727,7 +744,7 @@
     if (!verdict.matched) {
       verdict.retryMessage = earlier.wrong ? 'Toque em Limpar e tente de novo.' : message ?? verdict.retryMessage;
     }
-    scene.checkedInk = { strokes: scene.strokes, count: scene.strokes.length, wrong: earlier.wrong || Boolean(verdict.wrong) };
+    scene.checkedInk = { strokes: scene.strokes, count: scene.strokes.length, wrong: Boolean(verdict.wrong) };
     return verdict;
   }
 
@@ -761,6 +778,7 @@
     appendPoint,
     coverage,
     followsPath,
+    followsCursive,
     followsTrail,
     followsLines,
     judgeTrace,

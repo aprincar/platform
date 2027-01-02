@@ -123,7 +123,7 @@
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
         const { score, matched, retryMessage, outcome } = TRACE.judgeTrace(this, paths, tolerance, threshold, {
-          follows: (strokes) => TRACE.followsPath(strokes, paths),
+          follows: TRACE.followsCursive,
           hint: 'Siga a linha da bolinha até o fim.'
         });
         await this.submitResult(matched, {

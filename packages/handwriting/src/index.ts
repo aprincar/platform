@@ -185,6 +185,24 @@ function nearFraction(from: Segment[], to: Segment[], tolerance: number, travel?
   return total ? close / total : 0;
 }
 
+const RETRACE_DISTANCE = 0.045;
+
+function meanDistance(from: Segment[], to: Segment[]): number {
+  let total = 0,
+    sum = 0;
+  for (const { a, b, length } of from) {
+    // Long straight pieces are sampled along their length.
+    const count = Math.max(1, Math.ceil(length / 0.05));
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+      sum += (Math.min(...to.map((line) => distanceToSegment(p, line))) * length) / count;
+    }
+    total += length;
+  }
+  return total ? sum / total : Infinity;
+}
+
 function scoreSymbol(
   symbol: string,
   strokes: Point[][],
@@ -207,10 +225,12 @@ function scoreSymbol(
   const precision = nearFraction(drawn, guide, tolerance, travel);
   // Each component needs actual travel, even when the pen is lifted.
   // A cloud of nearly stationary marks can otherwise cover every guide sample.
+  // Going over a line three times stays on it; a scribble as long wanders around it.
+  const allowance = meanDistance(drawn, guide) <= RETRACE_DISTANCE ? 2.7 : 1.8;
   const support = template.map((path, i) => {
     const length = lengthOf(path);
     const ratio = travel[i]! / length;
-    return ratio ? Math.min(1, 2 * ratio, 1.8 / ratio) : 0;
+    return ratio ? Math.min(1, 2 * ratio, allowance / ratio) : 0;
   });
   const componentRecall = Math.min(
     ...template.map((path) => nearFraction(lineSegments([path]), drawn, tolerance)),
@@ -219,7 +239,7 @@ function scoreSymbol(
   // or a dense scribble just because it crosses the guide.
   const drawnLength = drawn.reduce((sum, segment) => sum + segment.length, 0);
   const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
-  const efficiency = Math.min(1, (1.8 * guideLength) / drawnLength);
+  const efficiency = Math.min(1, (allowance * guideLength) / drawnLength);
   return Math.min(precision, componentRecall, efficiency, ...support);
 }
 

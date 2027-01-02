@@ -250,7 +250,14 @@ test('ink refused before does not count against a right letter drawn over it', (
 
   // The right shape far from the guide is not a right trace.
   [scene, judge] = board(down(0.9));
-  assert.equal(judge().matched, false);
+  assert.equal(judge().retryMessage, 'Trace mais perto da linha.');
+  assert.equal(judge().retryMessage, clear);
+
+  // What is recorded is about the whole board, unless the new ink alone is right.
+  [scene, judge] = board(down(0.5, 0.45));
+  const before = judge().score;
+  scene.strokes.push(down(0.5, 0.25));
+  assert.ok(judge().score >= before);
 
   // A good trace that is only incomplete is never told to start over.
   [scene, judge] = board(down(0.5, 0.35));
@@ -281,4 +288,87 @@ test('lifting the finger every centimetre is still one trace', () => {
       }
     }
   }
+});
+
+// Every habit, on every shape, the first, second and third time around. Add new habits here.
+test('each tracing game accepts how children really trace', () => {
+  const tools = context.window.AprincarTraceTools;
+  const line = (points, step = 0.012) => points.flatMap(([x, y], i) => {
+    const [px, py] = points[i - 1] ?? [x, y];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / step));
+    return Array.from({ length: steps }, (_, n) => ({ x: px + (x - px) * (n + 1) / steps, y: py + (y - py) * (n + 1) / steps }));
+  });
+  const shake = (stroke, turn, size = 0.015) => stroke.map(({ x, y }, i) => {
+    // One sway for every three quarters of the board, whatever the length of the stroke.
+    const along = i * 0.1 + turn;
+    return { x: x + size * Math.sin(along), y: y + size * Math.sin(along * 0.8 + 1) };
+  });
+  const back = (stroke) => [...stroke].reverse();
+  const pieces = (stroke, size, gap = 0) => {
+    const cut = [];
+    for (let i = 0; i < stroke.length - 1; i += size + gap) cut.push(stroke.slice(i, i + size + 1));
+    return cut.filter((piece) => piece.length > 1);
+  };
+  const habits = {
+    once: (ink) => ink,
+    twice: (ink) => ink.flatMap((s) => [s, s]),
+    'there and back': (ink) => ink.map((s) => [...s, ...back(s)]),
+    'three times': (ink) => ink.flatMap((s) => [s, back(s), s]),
+    'three times without lifting': (ink) => ink.map((s) => [...s, ...back(s), ...s]),
+    'one line three times': (ink) => ink.map((s, i) => i ? s : [...s, ...back(s), ...s]),
+    'partly back': (ink) => ink.map((s) => [...s, ...back(s).slice(0, Math.floor(s.length * 0.4))]),
+    'in pieces': (ink) => ink.flatMap((s) => pieces(s, 6)),
+    'in pieces with gaps': (ink) => ink.flatMap((s) => pieces(s, 7, 3)),
+    'from the end': (ink) => ink.map(back).reverse(),
+    'in halves': (ink) => ink.flatMap((s) => [s.slice(0, (s.length >> 1) + 1), s.slice(s.length >> 1)]),
+    'with an accidental touch': (ink) => [...ink, [{ x: 0.1, y: 0.9 }, { x: 0.105, y: 0.905 }]],
+    'after a false start': (ink) => [ink[0].slice(0, Math.floor(ink[0].length * 0.15)).map((p) => ({ x: p.x + 0.05, y: p.y })), ...ink]
+  };
+  const refused = [], accepted = [];
+  for (const [file, follows] of [['print-letters.js', tools.followsLines], ['prewriting-trails.js', tools.followsTrail], ['cursive-letters.js', tools.followsCursive]]) {
+    const source = fs.readFileSync(new URL('../src/games/' + file, import.meta.url), 'utf8');
+    const shapes = Object.entries(vm.runInNewContext('(' + source.match(/const PATHS = (\{[\s\S]*?\n  \});/)[1] + ')'))
+      .map(([key, shape]) => [key, file === 'print-letters.js' ? shape : tools.smoothPaths(shape)]);
+    const judge = (paths, phase, strokes) => {
+      return tools.judgeTrace({ strokes }, paths, Math.max(0.085, 0.165 - phase * 0.01), Math.min(0.86, 0.68 + phase * 0.025), { follows, hint: 'shape' });
+    };
+    shapes.forEach(([key, paths], index) => {
+      const ink = paths.map((path) => line(path));
+      for (const [habit, draw] of Object.entries(habits)) for (const [lap, turn] of [[0, null], [0, 0], [1, 2], [2, 4]]) {
+        const strokes = draw(ink).map((stroke) => turn === null ? stroke : shake(stroke, turn));
+        if (!judge(paths, index + lap * shapes.length, strokes).matched) refused.push(`${key} ${habit}, lap ${lap + 1}, ${turn === null ? 'exact' : 'shaky'}`);
+      }
+      // A very shaky hand that also lifts all the time.
+      for (const turn of [0, 1, 2, 3, 4, 5]) {
+        const strokes = ink.flatMap((s) => pieces(s, 6)).map((piece, i) => shake(piece, turn + i * 1.7, 0.03));
+        if (!judge(paths, index, strokes).matched) refused.push(`${key} in very shaky pieces`);
+      }
+      // As large as the shape itself, so that staying near is not what tells them apart.
+      const all = paths.flat(), xs = all.map(([x]) => x), ys = all.map(([, y]) => y);
+      const [top, bottom] = [Math.min(...ys), Math.max(...ys)], middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const half = Math.max(0.14, (Math.max(...xs) - Math.min(...xs)) / 2), [left, right] = [middle - half, middle + half];
+      const [t, b] = bottom - top < 0.2 ? [top - 0.14, bottom + 0.14] : [top, bottom];
+      // Hatching over the line stays near it and covers it, but does not trace it.
+      const hatch = (width, step) => paths.map((path) => {
+        const dense = line(path, step);
+        return line(dense.map((p, i) => {
+          const from = dense[Math.max(0, i - 1)], to = dense[Math.min(dense.length - 1, i + 1)];
+          const side = (i % 2 ? width : -width) / (Math.hypot(to.x - from.x, to.y - from.y) || 1);
+          return [p.x - side * (to.y - from.y), p.y + side * (to.x - from.x)];
+        }));
+      });
+      for (const width of [0.045, 0.08]) for (const step of [0.04, 0.01]) {
+        if (judge(paths, index, hatch(width, step)).matched) accepted.push(`${key} as hatching ${width} ${step}`);
+      }
+      for (const [name, wrong] of Object.entries({
+        circle: [line(Array.from({ length: 41 }, (_, i) => [middle + half * Math.cos(i * Math.PI / 20), (t + b) / 2 + (b - t) / 2 * Math.sin(i * Math.PI / 20)]))],
+        rectangle: [line([[left, t], [right, t], [right, b], [left, b], [left, t]])],
+        cross: [line([[left, (t + b) / 2], [right, (t + b) / 2]]), line([[middle, t], [middle, b]])],
+        H: [line([[left, t], [left, b]]), line([[right, t], [right, b]]), line([[left, (t + b) / 2], [right, (t + b) / 2]])],
+        zigzag: [line(Array.from({ length: 8 }, (_, i) => [i % 2 ? left : right, t + (b - t) * i / 7]))]
+      })) if (judge(paths, index, wrong).matched) accepted.push(`${key} as ${name}`);
+    });
+  }
+  assert.deepEqual(refused, []);
+  assert.deepEqual(accepted, []);
 });

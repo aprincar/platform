@@ -292,3 +292,25 @@ test('rejects zigzag A and repeatedly retraced V', () => {
   assert.equal(assessHandwriting({ symbol: 'A', strokes: zigzag }).outcome, 'retry');
   assert.equal(assessHandwriting({ symbol: 'V', strokes: [repeated] }).outcome, 'retry');
 });
+
+test('a letter gone over three times is accepted, and a scribble as long is not', () => {
+  const line = (points: { x: number; y: number }[]) =>
+    points.flatMap((p, i) => {
+      const from = points[i - 1] ?? p;
+      return Array.from({ length: i ? 40 : 1 }, (_, n) => {
+        const t = i ? (n + 1) / 40 : 1;
+        const sway = 0.012 * Math.sin((i * 40 + n) * 0.17);
+        return { x: from.x + (p.x - from.x) * t + sway, y: from.y + (p.y - from.y) * t + sway / 2 };
+      });
+    });
+  const ink = A.strokes.map(line);
+  const back = ink.map((stroke) => [...stroke].reverse());
+  const three = ink.map((stroke, i) => [...stroke, ...back[i]!, ...stroke]);
+  const first = ink.map((stroke, i) => (i ? stroke : three[0]!));
+  for (const strokes of [three, first, ink.flatMap((stroke, i) => [stroke, back[i]!, stroke])])
+    assert.equal(assessHandwriting({ symbol: 'A', strokes }).outcome, 'matched');
+  const scribble = ink.map((stroke) =>
+    stroke.map(({ x, y }, i) => ({ x: x + (i % 2 ? 0.06 : -0.06), y: y + (i % 2 ? 0.03 : -0.03) })),
+  );
+  assert.equal(assessHandwriting({ symbol: 'A', strokes: scribble }).outcome, 'retry');
+});

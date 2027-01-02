@@ -92,7 +92,7 @@ test('new writing progression shares path-based tracing and remains touch-first'
     assert.match(source, /draw-zone/);
     // Each game judges nearness and shape together. What that accepts is tested in trace-quality.
     assert.match(source, /TRACE\.judgeTrace\(this, paths, tolerance, threshold, \{/);
-    const follows = source === cursiveSource ? 'followsPath' : source === prewriting ? 'followsTrail' : 'followsLines';
+    const follows = source === cursiveSource ? 'followsCursive' : source === prewriting ? 'followsTrail' : 'followsLines';
     assert.match(source, new RegExp('follows: .*TRACE\\.' + follows));
     assert.match(source, /submitResult\(matched,/);
     assert.match(source, /\{ retryMessage \}\)/);
