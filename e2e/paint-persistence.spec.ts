@@ -133,3 +133,42 @@ test('a profile switch and an edit cannot transfer another child’s saved drawi
     ).toEqual({ version: 1, ids: [id] });
   }
 });
+
+for (const way of ['button', 'device Back'] as const) {
+  test(`leaving by the ${way} keeps a drawing that was not saved`, async ({ page }) => {
+    await completeOnboarding(page, 'Teste', 5);
+    await page.goto('/discover');
+    await page.getByRole('link', { name: 'Jogar Pintura Livre' }).click();
+    const iframe = page.locator('iframe[title="Pintura Livre"]');
+    await expect(iframe).toBeVisible();
+    const frame = (await (await iframe.elementHandle())!.contentFrame())!;
+    await waitForGameInput(frame);
+    await mark(frame);
+    await expect.poll(async () => (await getGameState(frame)).paintStrokeCount).toBe(1);
+    const dialog = page.getByRole('dialog');
+    if (way === 'button') {
+      await page.getByRole('button', { name: 'Sair do jogo' }).click();
+      // Staying is possible, and the drawing goes on from where it was.
+      await dialog.getByRole('button', { name: 'Continuar jogando' }).click();
+      await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+      await mark(frame);
+      await page.getByRole('button', { name: 'Sair do jogo' }).click();
+    } else {
+      await page.evaluate(() => history.back());
+    }
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/play\//);
+    if (way === 'button') await dialog.getByRole('button', { name: 'Sair e voltar' }).click();
+    else {
+      await expect.poll(async () => (await paintState(frame)).paintSaved).toBe(true);
+      await page.evaluate(() => history.back());
+    }
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(page).toHaveURL(way === 'button' ? /\/$/ : /discover/);
+    const again = await openPainting(page);
+    await expect
+      .poll(async () => (await getGameState(again)).paintStrokeCount)
+      .toBe(way === 'button' ? 2 : 1);
+    expect((await paintState(again)).paintCount).toBe(1);
+  });
+}

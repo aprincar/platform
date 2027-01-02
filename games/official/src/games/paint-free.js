@@ -192,8 +192,14 @@
       const wrapUp = event => {
         if (event.source === window.parent && event.data?.type === 'APRINCAR_WRAP_UP') void this.keepUnsavedPainting();
       };
+      // On a phone, leaving for another app may be the last thing this page sees.
+      const hidden = () => { if (document.hidden) void this.keepUnsavedPainting(); };
       window.addEventListener('message', wrapUp);
-      this.events.once('destroy', () => window.removeEventListener('message', wrapUp));
+      document.addEventListener('visibilitychange', hidden);
+      this.events.once('destroy', () => {
+        window.removeEventListener('message', wrapUp);
+        document.removeEventListener('visibilitychange', hidden);
+      });
       try {
         await this.restorePaintGallery();
         this.onViewportResize();
@@ -240,7 +246,7 @@
       this.loadPainting(saved);
     }
 
-    // The host closes the game when the day's time ends. Keep the drawing first.
+    // The child may be about to leave, or the day's time ended. Keep the drawing first.
     async keepUnsavedPainting() {
       if (this.locked) return;
       // A stroke still under the finger or the keyboard also counts.
@@ -250,11 +256,18 @@
       this.locked = true;
       this.statusText.setText('Guardando seu desenho…');
       try {
-        await this.storePainting(this.paintConflict === true);
+        try {
+          await this.storePainting(this.paintConflict === true);
+        } catch (error) {
+          // Another tab changed the same drawing. Keep both.
+          if (error?.message !== CONFLICT_ERROR) throw error;
+          await this.storePainting(true);
+        }
+        this.announcePaint('Seu desenho está guardado.');
+        this.updateState({ paintSaved: true, paintId: this.paintId });
       } catch (error) {
-        // Another tab changed the same drawing. Keep both.
-        if (error?.message === CONFLICT_ERROR) await this.storePainting(true).catch(() => undefined);
-        else console.warn('Could not keep the drawing before closing', error);
+        this.announcePaint('Não foi possível guardar o desenho.');
+        console.warn('Could not keep the drawing before closing', error);
       } finally { this.locked = false; }
     }
 

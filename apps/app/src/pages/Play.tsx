@@ -1,6 +1,6 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { ArrowLeft, CircleHelp, Gamepad2, Volume2, VolumeX } from 'lucide-react';
-import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameHost } from '@aprincar/extension-host';
 import { hasValidChildAge, isEligibleForProfile, resolveLearningTrail } from '@aprincar/learning-engine';
@@ -67,7 +67,9 @@ function PlayRuntime() {
   const navigate = useNavigate();
   const { trailWorld } = useSearch({ from: '/play/$gameId' });
   const { registry, profile } = useAppStore();
+  const leaving = useRef(false);
   const leaveGame = async () => {
+    leaving.current = true;
     const trail = resolveLearningTrail(trailWorld, registry);
     if (trail?.steps.some((step) => step.gameId === gameId)) {
       await navigate({ to: '/world/$worldId', params: { worldId: trail.worldId } });
@@ -90,6 +92,11 @@ function PlayRuntime() {
   const [wrapUp, setWrapUp] = useState(0);
   const paintSaved = useRef<(() => void) | null>(null);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  // Opening the dialog already asks the game to keep unsaved work.
+  const askToLeave = () => {
+    setExitDialogOpen(true);
+    setWrapUp((request) => request + 1);
+  };
   const [helpOpen, setHelpOpen] = useState(false);
   const [speechStatus, setSpeechStatus] = useState('');
   const instruction = GAME_INSTRUCTIONS[gameId];
@@ -362,12 +369,24 @@ function PlayRuntime() {
 
   const gameName = entry?.name?.['pt-BR'] ?? 'Jogo Aprincar';
 
+  // The device's Back button asks first, like the one on the screen. Pressing it again leaves.
+  const playing = Boolean(resolved && services && profile && trackingReady && !limitReached && !error);
+  useBlocker({
+    shouldBlockFn: () => {
+      if (leaving.current || !playing || exitDialogOpen) return false;
+      if (helpOpen) closeHelp();
+      askToLeave();
+      return true;
+    },
+    enableBeforeUnload: false,
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || exitDialogOpen || helpOpen || limitReached)
         return;
       if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
-      setExitDialogOpen(true);
+      askToLeave();
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
@@ -410,12 +429,7 @@ function PlayRuntime() {
   return (
     <div className="game-runtime approved-game-runtime">
       <header className="approved-game-shell-header approved-game-shell-header--controls">
-        <button
-          type="button"
-          onClick={() => setExitDialogOpen(true)}
-          className="approved-game-back"
-          aria-label="Sair do jogo"
-        >
+        <button type="button" onClick={askToLeave} className="approved-game-back" aria-label="Sair do jogo">
           <ArrowLeft size={20} />
         </button>
 
@@ -491,7 +505,7 @@ function PlayRuntime() {
               message={
                 !hasValidChildAge(profile.age)
                   ? 'Falta informar a idade deste perfil. Peça ajuda a um responsável.'
-                  : 'Esta brincadeira ainda não está disponível para este perfil.' +
+                  : 'Esta brincadeira não está disponível para este perfil.' +
                     (registry.some((item) => isEligibleForProfile(item, profile))
                       ? ' Que tal escolher outra?'
                       : '')
@@ -510,7 +524,7 @@ function PlayRuntime() {
               title={gameName}
               muted={muted}
               wrapUp={wrapUp}
-              onRequestExit={() => setExitDialogOpen(true)}
+              onRequestExit={askToLeave}
             />
           </div>
         )}
