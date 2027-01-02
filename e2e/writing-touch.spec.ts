@@ -915,7 +915,7 @@ test('Ateliê keeps free exploration separate from a guided retry through rotati
   await tap(page, frame, 'Limpar', touch);
   await tap(page, frame, 'Conferir', touch);
   await expect(feedback).toHaveAttribute('data-result', 'inconclusive');
-  await expect(feedback).toHaveText('Continue o traço e confira.');
+  await expect(feedback).toHaveText('Desenhe a letra primeiro.');
   await page.screenshot({ path: test.info().outputPath('inconclusive.png'), scale: 'css' });
   expect(await requests()).not.toContain('reward.request');
 });

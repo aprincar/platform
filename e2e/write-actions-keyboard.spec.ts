@@ -84,7 +84,7 @@ test('writing actions are keyboard reachable, preserve focus on rotation and wor
     .toBeLessThan(2);
   await expect(check).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(frame.getByRole('status')).toContainText('Continue o traço e confira.');
+  await expect(frame.getByRole('status')).toContainText('Desenhe a letra primeiro.');
   await expect.poll(async () => (await getGameState(frame)).inputReady).toBe(true);
   await mode.focus();
   await page.keyboard.press('Enter');

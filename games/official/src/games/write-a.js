@@ -465,10 +465,16 @@
             symbol: this.challenge.answer,
             guideAlpha
           }, {
-            retryMessage: assessment === 'inconclusive'
-              ? 'Continue o traço e confira.'
-              : reminders[this.challenge.answer]
+            retryMessage: !this.strokes.length
+              ? 'Desenhe a letra primeiro.'
+              : assessment === 'inconclusive'
+                ? 'Continue o traço e confira.'
+                // Ink refused before is still there: writing over it cannot help.
+                : this.refusedInk === this.strokes
+                  ? 'Toque em Limpar e tente de novo.'
+                  : reminders[this.challenge.answer]
           });
+          if (assessment === 'retry') this.refusedInk = this.strokes;
         } catch (error) {
           this.pendingEvaluation = false;
           if (this.locked) {

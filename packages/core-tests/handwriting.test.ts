@@ -314,3 +314,63 @@ test('a letter gone over three times is accepted, and a scribble as long is not'
   );
   assert.equal(assessHandwriting({ symbol: 'A', strokes: scribble }).outcome, 'retry');
 });
+
+test('a small mark from a resting hand does not change the letter', () => {
+  const shrink = (strokes: { x: number; y: number }[][]) =>
+    strokes.map((stroke) => stroke.map(({ x, y }) => ({ x: 0.25 + x * 0.5, y: 0.2 + y * 0.5 })));
+  const letter = shrink(A.strokes);
+  const corner = [
+    { x: 0.04, y: 0.95 },
+    { x: 0.08, y: 0.93 },
+  ];
+  const edge = [
+    { x: 0.95, y: 0.04 },
+    { x: 0.95, y: 0.1 },
+  ];
+  for (const strokes of [letter, [corner, ...letter], [...letter, edge], [corner, ...letter, edge]])
+    assert.equal(assessHandwriting({ symbol: 'A', strokes }).outcome, 'matched');
+  // Without its bar the letter stays unfinished, and marks alone are not a letter.
+  assert.equal(assessHandwriting({ symbol: 'A', strokes: [letter[0]!, corner] }).outcome, 'retry');
+  assert.equal(assessHandwriting({ symbol: 'A', strokes: [corner] }).outcome, 'inconclusive');
+  // A real second line is not a mark.
+  const v = shrink([
+    [
+      { x: 0.12, y: 0.12 },
+      { x: 0.5, y: 0.9 },
+      { x: 0.88, y: 0.12 },
+    ],
+  ]);
+  const line = [
+    { x: 0.1, y: 0.95 },
+    { x: 0.3, y: 0.95 },
+  ];
+  assert.equal(assessHandwriting({ symbol: 'V', strokes: v }).outcome, 'matched');
+  assert.equal(assessHandwriting({ symbol: 'V', strokes: [...v, line] }).outcome, 'retry');
+});
+
+test('ink almost three times as long as the letter must stay on it', () => {
+  // As long as a letter gone over two or three times, but waving around the line.
+  const wave = (strokes: { x: number; y: number }[][], size: number, turns: number) =>
+    strokes.map((stroke) =>
+      stroke.slice(1).flatMap((to, i) => {
+        const from = stroke[i]!;
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const length = Math.hypot(dx, dy);
+        return Array.from({ length: 61 }, (_, n) => {
+          const t = n / 60;
+          const off = size * Math.sin(t * length * turns * 2 * Math.PI);
+          return { x: from.x + dx * t - (dy / length) * off, y: from.y + dy * t + (dx / length) * off };
+        });
+      }),
+    );
+  const long = (strokes: { x: number; y: number }[][]) =>
+    strokes.reduce(
+      (sum, s) => sum + s.slice(1).reduce((t, p, i) => t + Math.hypot(p.x - s[i]!.x, p.y - s[i]!.y), 0),
+      0,
+    );
+  const strokes = wave(A.strokes, 0.08, 8);
+  const ratio = long(strokes) / long(A.strokes);
+  assert.ok(ratio > 2.6 && ratio < 3, String(ratio));
+  assert.equal(assessHandwriting({ symbol: 'A', strokes }).outcome, 'retry');
+});

@@ -28,12 +28,25 @@ export function assessHandwriting(input: HandwritingInput): {
   result: HandwritingResult;
 } {
   if (!input || typeof input.symbol !== 'string' || !Array.isArray(input.strokes)) return empty();
+  const symbol = input.symbol.trim().toUpperCase();
   const strokes = input.strokes
     .filter((stroke) => Array.isArray(stroke) && stroke.length >= 2)
     .map((stroke) => stroke.map((p) => ({ x: p?.x, y: p?.y })));
-  const points = strokes.flat();
-  if (points.length < 3 || points.some((p) => !validPoint(p))) return empty();
+  if (strokes.flat().some((p) => !validPoint(p))) return empty();
+  const all = assessStrokes(symbol, strokes);
+  if (all.outcome === 'matched') return all;
+  // A hand resting on the board leaves a small mark that would change the size of the letter.
+  const letter = strokes.filter((stroke) => lengthOf(stroke) > ACCIDENTAL_MARK);
+  if (letter.length === strokes.length) return all;
+  const clean = assessStrokes(symbol, letter);
+  return clean.outcome === 'matched' ? clean : all;
+}
 
+const ACCIDENTAL_MARK = 0.12;
+
+function assessStrokes(symbol: string, strokes: Point[][]): ReturnType<typeof assessHandwriting> {
+  const points = strokes.flat();
+  if (points.length < 3) return empty();
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const width = Math.max(...xs) - Math.min(...xs);
@@ -43,7 +56,6 @@ export function assessHandwriting(input: HandwritingInput): {
   const coverage = clamp((width * height) / 0.34, 0, 1);
   const pathLength = strokes.reduce((total, stroke) => total + lengthOf(stroke), 0);
   const pathScore = clamp(pathLength / 1.45, 0, 1);
-  const symbol = input.symbol.trim().toUpperCase();
   const structure = scoreSymbol(symbol, strokes, Math.min(...xs), Math.min(...ys), width, height);
   const shape = clamp(structure * 0.72 + pathScore * 0.28, 0, 1);
   const confidence = clamp(structure * 0.62 + coverage * 0.2 + pathScore * 0.18, 0, 1);

@@ -34,5 +34,5 @@ test('writing actions announce pending assessment and retain focus through rotat
   await frame.evaluate(() => (window as any).__release());
   await expect(check).not.toHaveAttribute('aria-disabled', 'true');
   await expect(check).toBeFocused();
-  await expect(frame.getByRole('status')).toContainText('Continue o traço e confira.');
+  await expect(frame.getByRole('status')).toContainText('Desenhe a letra primeiro.');
 });
