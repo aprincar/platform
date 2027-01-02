@@ -72,6 +72,8 @@ for (const size of [
   { width: 800, height: 280 },
   { width: 640, height: 300 },
   { width: 844, height: 340 },
+  { width: 740, height: 352 },
+  { width: 932, height: 430 },
   { width: 568, height: 320 },
   { width: 480, height: 270 },
 ])

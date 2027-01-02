@@ -340,7 +340,8 @@
 
       // On a short landscape stage, stack the answers in a separate side
       // panel so neither the animals nor their hit targets sit beneath them.
-      const compactLandscape = layout.landscape && stage.bottom - stage.top < 190;
+      // Below 254 px two rows of animals and a row of answers do not fit.
+      const compactLandscape = layout.landscape && stage.bottom - stage.top < 254;
       const compactGap = 8;
       const choiceHeight = compactLandscape ? 48 : Math.max(layout.touchTarget, 58);
       const choicePanelWidth = compactLandscape ? 112 : 0;
