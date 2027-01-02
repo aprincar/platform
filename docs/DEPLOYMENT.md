@@ -7,6 +7,6 @@ Run `npm ci` and `npm run build:games` first. The games are build outputs and ar
 - App build: `npm run build -w @aprincar/app` -> `apps/app/dist`
 - Hub build: `npm run build -w @aprincar/hub` -> `apps/hub/dist`
 
-Game registries may be hosted independently. Configure `VITE_APRINCAR_REGISTRY_URLS` as a comma-separated list of registry URLs. Remote registries must contain absolute `manifestUrl` and `entryUrl` values. The official/community registry build scripts accept `APRINCAR_GAMES_BASE_URL` to generate those URLs.
+The App only opens the games built with it. During development, the Hub can also list other HTTPS registries set in `VITE_APRINCAR_REGISTRY_URLS`, a comma-separated list; the security policy of the built site blocks them. `APRINCAR_GAMES_BASE_URL` sets the address used when the registries are generated.
 
-The App ships an official starter mirror for offline bootstrap; production registries can update independently without rebuilding game source into React.
+Every game ships with the App build, so publishing a new game means publishing the App again.
