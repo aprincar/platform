@@ -251,9 +251,9 @@ test('a rota é manipulável, não atravessa barreiras e vira um bilhete para re
   await page.locator('#usar-rota').tap();
   assert.equal(await page.locator('#atividade').inputValue(), 'bilhete');
   assert.deepEqual(await page.locator('#roteiro li').allTextContents(), [
-    'Vá 1 casa para norte.',
-    'Vá 3 casas para leste.',
-    'Vá 2 casas para norte.',
+    'Vá 1 casa para o norte.',
+    'Vá 3 casas para o leste.',
+    'Vá 2 casas para o norte.',
   ]);
   await page.locator('#dica-bilhete').tap();
   await page.locator('#parecer').selectOption('Passos');

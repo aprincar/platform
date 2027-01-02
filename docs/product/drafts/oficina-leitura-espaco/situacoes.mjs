@@ -423,6 +423,8 @@ export function seguirBilhete(bilhete, passos) {
   const diferente = passos.findIndex((passo, i) => passo !== bilhete.passos[i]);
   if (diferente === 0)
     return { certo: false, mensagem: 'O primeiro passo é diferente do bilhete. Releia o começo.' };
+  if (diferente > 0 && diferente >= bilhete.passos.length)
+    return { certo: false, mensagem: 'O bilhete já acabou. Há passos a mais no seu caminho.' };
   if (diferente > 0)
     return {
       certo: false,

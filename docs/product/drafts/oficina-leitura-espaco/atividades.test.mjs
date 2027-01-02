@@ -13,6 +13,7 @@ import {
   verificarPlanificacao,
   verificarTrajeto,
 } from './atividades.mjs';
+import { bilhetes, seguirBilhete } from './situacoes.mjs';
 
 test('texto original contém informações localizáveis e alternativas não aceitam valores arbitrários', () => {
   assert.match(historia.texto, /caderno azul está na biblioteca/);
@@ -197,11 +198,11 @@ test('o percurso conserva visitas, indica o passo impossível e não atravessa b
   const passos = ['leste', 'norte', 'sul', 'leste', 'leste', 'norte', 'norte', 'norte'];
   assert.equal(percorrer(passos).visitouParada, true);
   assert.deepEqual(instrucoes(passos), [
-    'Vá 1 casa para leste.',
-    'Vá 1 casa para norte.',
-    'Vá 1 casa para sul.',
-    'Vá 2 casas para leste.',
-    'Vá 3 casas para norte.',
+    'Vá 1 casa para o leste.',
+    'Vá 1 casa para o norte.',
+    'Vá 1 casa para o sul.',
+    'Vá 2 casas para o leste.',
+    'Vá 3 casas para o norte.',
   ]);
   assert.equal(instrucoes(passos.slice(0, -1)), null);
   assert.equal(percorrer(['oeste']).erro, 1);
@@ -249,4 +250,13 @@ test('as onze malhas cabem em cinco por cinco e dão três pares de faces oposta
   ]);
   assert.equal(verificarPlanificacao(Array(6)).estado, 'inconclusivo');
   assert.equal(verificarPlanificacao([...cruz.slice(0, 5), Array(2)]).estado, 'inconclusivo');
+});
+
+test('andar além do fim do bilhete é dito assim, sem mandar reler uma parte que não existe', () => {
+  for (const bilhete of bilhetes) {
+    assert.equal(seguirBilhete(bilhete, bilhete.passos).certo, true);
+    const resposta = seguirBilhete(bilhete, [...bilhete.passos, 'norte']);
+    assert.equal(resposta.certo, false);
+    assert.match(resposta.mensagem, /já acabou/);
+  }
 });

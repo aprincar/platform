@@ -119,7 +119,7 @@ export function instrucoes(passos, planta = mapa) {
     else trechos.push({ direcao, casas: 1 });
   }
   return trechos.map(
-    ({ direcao, casas }) => `Vá ${casas} ${casas === 1 ? 'casa' : 'casas'} para ${direcao}.`,
+    ({ direcao, casas }) => `Vá ${casas} ${casas === 1 ? 'casa' : 'casas'} para o ${direcao}.`,
   );
 }
 
