@@ -69,7 +69,7 @@ A pasta `jornadas/` traz o arquivo exato que a criança abriria, e não uma pré
 
 A ficha fica em um repositório público. Use o nome com que cada pessoa aceita ser citada e guarde o parecer completo e o consentimento no canal privado. O programa confere que há dois nomes e os bytes exatos; não confere a identidade de quem assinou. Atualizar as ferramentas de build também pode mudar os hashes. Quando isso acontece, a build para e a atividade precisa de nova conferência.
 
-Para ensaiar a liberação sem aprovar nada, rode `node scripts/rehearse-release.mjs`. Ele assina com nomes fictícios em uma cópia temporária, troca as vozes da alfabetização por tons, monta o pacote e roda os testes.
+Para ensaiar a liberação sem aprovar nada, rode `node scripts/rehearse-release.mjs`. Ele assina com nomes fictícios em uma cópia temporária, troca as vozes da alfabetização por tons, monta o pacote e roda os testes. Com nomes de testes no fim do comando, também abre o App com esse catálogo: `node scripts/rehearse-release.mjs age- child-pages`.
 
 A aprovação de uma jornada não substitui os gates jurídicos, de aparelhos e de piloto.
 

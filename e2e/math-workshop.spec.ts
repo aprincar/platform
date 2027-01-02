@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { completeOnboarding, openGame } from './helpers';
-import { journeyEvidence, journeyProgress, simulateApproval } from './journeys';
+import { journeyEvidence, journeyProgress, simulateApproval, withoutApproval } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -8,7 +8,11 @@ const id = 'aprincar.math-workshop';
 const title = 'Oficina de Matemática';
 const evidence = (page: Page) => journeyEvidence(page, id);
 
-test('without an approval the workshop is absent from discovery and from a direct link', async ({ page }) => {
+test('without an approval the workshop is absent from discovery and from a direct link', async ({
+  page,
+  request,
+}) => {
+  await withoutApproval(id, page, request);
   await completeOnboarding(page, 'Nove', 9);
   await page.goto('/discover');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

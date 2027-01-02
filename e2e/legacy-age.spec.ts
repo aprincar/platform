@@ -132,6 +132,6 @@ test('an open game closes when an adult corrects the age in another tab', async 
   await expect(adult.getByText('Informe a idade deste perfil')).toHaveCount(0);
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(
-    page.getByText('Esta brincadeira ainda não está disponível para este perfil.', { exact: true }),
+    page.getByText('Esta brincadeira não está disponível para este perfil.', { exact: true }),
   ).toBeVisible();
 });

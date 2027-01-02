@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { guidedCollections, renderCollection } from '../games/official/scripts/guided-play.mjs';
 import { completeOnboarding } from './helpers';
+import { withoutReleases } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -12,11 +14,16 @@ const approve = (page: Page) =>
     }),
   );
 
-test('no card led by an adult appears before its review is signed', async ({ page }) => {
+test('no card led by an adult appears before its review is signed', async ({ page, request }) => {
+  const published = await (await request.get('/guided.json')).json();
+  expect(published.collections.map((item: { id: string }) => item.id)).toEqual(
+    guidedCollections
+      .filter((item) => existsSync(`games/official/content/guided-releases/${item.slug}.json`))
+      .map((item) => item.slug),
+  );
+  await withoutReleases(page);
   await completeOnboarding(page, 'Teste', 3);
-  const response = page.waitForResponse('**/guided.json');
   await page.goto('/missions');
-  expect(await (await response).json()).toEqual({ version: 1, collections: [] });
   await expect(page.getByRole('heading', { name: 'Missões fora da tela' })).toBeVisible();
   await expect(page.getByText('Para o adulto ler')).toHaveCount(0);
 });

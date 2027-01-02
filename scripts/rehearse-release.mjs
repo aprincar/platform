@@ -2,6 +2,8 @@
 // tones in place of the recorded voices, then
 // builds and tests the result. It proves that a real approval can be published.
 // Nothing leaves the copy, and no sheet is ever written to this checkout.
+// Arguments go to Playwright, which then tests the App with that catalog:
+//   node scripts/rehearse-release.mjs age- child-pages journeys
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
@@ -141,6 +143,8 @@ try {
   run('npm', 'run', 'test');
   run('npm', 'run', 'test', '-w', 'games/official');
   run('node', '--test', 'scripts/verify-cloudflare-package.test.mjs', 'validation/review/matrix.test.mjs');
+  const browserTests = process.argv.slice(2);
+  if (browserTests.length) run('npx', 'playwright', 'test', ...browserTests);
   // The next review starts from a catalog that already has signed activities.
   run('node', 'validation/review/prepare.mjs');
   console.log(`Release rehearsal OK: ${ids.length} games and ${collections.length} card collections`);

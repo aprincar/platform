@@ -8,6 +8,7 @@ import {
   openGame,
   waitForGameInput,
 } from './helpers';
+import { withoutReleases } from './journeys';
 
 const ageField = (page: Page) => page.getByRole('textbox', { name: 'Idade do perfil' });
 const edit = (page: Page) => page.getByRole('button', { name: 'Idade e atividades' });
@@ -58,6 +59,7 @@ test('changing age keeps the same profile, real play history, library and missio
   page,
   context,
 }) => {
+  await withoutReleases(page);
   await completeOnboarding(page, 'Histórico', 7);
   await page.goto('/missions');
   const mission = page.locator('[data-mission-id]').first();
@@ -97,7 +99,7 @@ test('changing age keeps the same profile, real play history, library and missio
   await expect(child.getByRole('link', { name: 'Explore as missões fora da tela' })).toBeVisible();
   await expect(child.locator('a[href^="/play/"]')).toHaveCount(0);
   await child.goto('/play/aprincar.counting-animals');
-  await expect(child.getByText(/Esta brincadeira ainda não está disponível/)).toBeVisible();
+  await expect(child.getByText(/Esta brincadeira não está disponível/)).toBeVisible();
   await expect(child.locator('iframe')).toHaveCount(0);
   const { profiles, ...history } = before;
   expect(await records(page)).toEqual({ ...history, profiles: [{ ...(profiles[0] as object), age: 11 }] });
@@ -135,7 +137,7 @@ test('cursive requires explicit adult readiness even within the age range', asyn
   await expect(page.locator('[data-game-id="aprincar.print-letters"]')).toBeVisible();
   await expect(page.locator(cursive)).toHaveCount(0);
   await page.goto('/play/aprincar.cursive-letters');
-  await expect(page.getByText(/Esta brincadeira ainda não está disponível/)).toBeVisible();
+  await expect(page.getByText(/Esta brincadeira não está disponível/)).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
 });
 
@@ -163,7 +165,7 @@ test('cursive permission is revocable while offline and a saved game cannot bypa
   await readiness.uncheck();
   await save(other).click();
   await expect(game).toHaveCount(0);
-  await expect(page.getByText(/Esta brincadeira ainda não está disponível/)).toBeVisible();
+  await expect(page.getByText(/Esta brincadeira não está disponível/)).toBeVisible();
   await page.goBack();
   await expect(page.getByText('0 de 0 offline')).toBeVisible();
   await expect(card).toHaveCount(0);

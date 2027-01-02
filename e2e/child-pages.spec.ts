@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, confirmAdult, getGameState, openGame, waitForGameInput } from './helpers';
+import { withoutReleases } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -27,6 +28,7 @@ test('a counting round without touching the animals shows up as explored', async
 });
 
 test('a teenager is told games are on the way instead of being sent to clear filters', async ({ page }) => {
+  await withoutReleases(page);
   await completeOnboarding(page, 'Teste', 13);
   await expect(page.getByText('Os jogos para esta idade estão em preparação.')).toBeVisible();
   await expect(page.locator('.approved-home-hero').getByRole('link')).toHaveText('Ver missões');
@@ -38,6 +40,7 @@ test('a teenager is told games are on the way instead of being sent to clear fil
 });
 
 test('older children only see filters that lead to a game', async ({ page }) => {
+  await withoutReleases(page);
   await completeOnboarding(page, 'Teste', 9);
   await page.goto('/discover');
   const filters = page.getByRole('group', { name: 'Filtrar jogos por categoria' }).getByRole('button');

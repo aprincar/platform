@@ -9,7 +9,7 @@ test('native App and Hub deep links and offline games', async ({ page, context }
   });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await page.goto('/hub/');
-  await expect(page.getByRole('heading', { name: 'Jogos são peças do ecossistema.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jogos para aprender brincando.' })).toBeVisible();
   const registryResponse = await page.request.get('/registry.json');
   expect(registryResponse.ok()).toBe(true);
   const publishedRegistry = (await registryResponse.json()) as { id: string }[];

@@ -1,13 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, openGame } from './helpers';
-import { journeyEvidence, journeyProgress, simulateApproval } from './journeys';
+import { journeyEvidence, journeyProgress, simulateApproval, withoutApproval } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
 const id = 'aprincar.math-lab';
 const title = 'Laboratório de Matemática e Lógica';
 
-test('without an approval the lab is absent from discovery and from a direct link', async ({ page }) => {
+test('without an approval the lab is absent from discovery and from a direct link', async ({
+  page,
+  request,
+}) => {
+  await withoutApproval(id, page, request);
   await completeOnboarding(page, 'Doze', 12);
   await page.goto('/discover');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

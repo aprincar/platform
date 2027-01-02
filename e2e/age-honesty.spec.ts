@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, confirmAdult } from './helpers';
+import { withoutReleases } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
 test('a teenager is told what exists today and never lands on an empty world', async ({ page }) => {
+  await withoutReleases(page);
   await completeOnboarding(page, 'Teste', 12);
   await expect(page.getByRole('link', { name: 'Ver missões', exact: true })).toBeVisible();
   await expect(page.getByText('Categorias em destaque')).toHaveCount(0);
@@ -35,6 +37,7 @@ test('a teenager is told what exists today and never lands on an empty world', a
 });
 
 test('an age with few games is told that more are on the way', async ({ page }) => {
+  await withoutReleases(page);
   await completeOnboarding(page, 'Teste', 10);
   await page.goto('/discover');
   await expect(page.getByText('Por enquanto há 1 jogo para esta idade.')).toBeVisible();
@@ -50,6 +53,7 @@ test('an age with few games is told that more are on the way', async ({ page }) 
 });
 
 test('the first setup says what an age receives before the profile exists', async ({ page }) => {
+  await withoutReleases(page);
   await page.goto('/');
   await page.getByLabel('Nome ou apelido').fill('Teste');
   await page.getByRole('button', { name: 'Continuar' }).click();

@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
 import { completeOnboarding, openGame } from './helpers';
-import { journeyEvidence, journeyProgress, simulateApproval } from './journeys';
+import { journeyEvidence, journeyProgress, simulateApproval, withoutApproval } from './journeys';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -19,6 +19,7 @@ for (const { id, title, age, outside } of [
     page,
     request,
   }, testInfo) => {
+    await withoutApproval(id, page, request);
     await completeOnboarding(page, 'Fechado', age);
     const absent = async (target: Page, released: boolean) => {
       await target.goto('/discover');
@@ -149,10 +150,10 @@ test('maps, notes, nets and a story work offline and with the keyboard', async (
     await press(frame, 'Conferir');
     await expect(frame.getByRole('heading', { name: 'Seu caminho em passos' })).toBeVisible();
     await expect(frame.getByRole('listitem')).toHaveText([
-      'Vá 1 casa para leste.',
-      'Vá 1 casa para norte.',
-      'Vá 2 casas para leste.',
-      'Vá 2 casas para norte.',
+      'Vá 1 casa para o leste.',
+      'Vá 1 casa para o norte.',
+      'Vá 2 casas para o leste.',
+      'Vá 2 casas para o norte.',
     ]);
     await press(frame, 'Lugares');
     await expect(frame.getByText('Testem as três pistas', { exact: false })).toBeVisible();

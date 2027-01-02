@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 
@@ -20,8 +20,9 @@ export async function simulateApproval(
   const html = readFileSync(join(directory, 'game.html'), 'utf8');
   const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'));
   const base = '/extensions/' + game.slug;
-  const registry = await (await request.get('/registry.json')).json();
-  expect(registry.some((entry: { id: string }) => entry.id === id)).toBe(false);
+  // Once the real sheet is signed, the catalog already lists it. Use this candidate in its place.
+  const published = (await (await request.get('/registry.json')).json()) as Array<{ id: string }>;
+  const registry: Array<Record<string, unknown>> = published.filter((entry) => entry.id !== id);
   registry.push({
     id,
     version: manifest.version,
@@ -45,6 +46,28 @@ export async function simulateApproval(
     route.fulfill({ contentType: 'text/html', body: html }),
   );
   await page.route('**' + base + '/manifest.json', (route) => route.fulfill({ json: manifest }));
+}
+
+/** The catalog before any sheet is signed, whatever has been approved since. */
+export async function withoutReleases(page: Page) {
+  const { games } = await import('../games/official/src/config/games.mjs');
+  const ids = new Set(games.map((game: { id: string }) => game.id));
+  await page.context().route('**/registry.json', async (route) => {
+    const response = await route.fetch();
+    const entries = (await response.json()) as Array<{ id: string }>;
+    await route.fulfill({ response, json: entries.filter((entry) => ids.has(entry.id)) });
+  });
+  await page
+    .context()
+    .route('**/guided.json', (route) => route.fulfill({ json: { version: 1, collections: [] } }));
+}
+
+/** A journey is published if, and only if, its signed sheet exists. The page then receives the catalog without it. */
+export async function withoutApproval(id: string, page: Page, request: APIRequestContext) {
+  const sheet = `games/official/content/journey-releases/${id.replace('aprincar.', '')}.json`;
+  const published = (await (await request.get('/registry.json')).json()) as Array<{ id: string }>;
+  expect(published.some((entry) => entry.id === id)).toBe(existsSync(sheet));
+  await withoutReleases(page);
 }
 
 export const journeyEvidence = (page: Page, id: string) =>

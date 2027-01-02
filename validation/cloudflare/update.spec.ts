@@ -61,7 +61,7 @@ test('service worker update and rollback preserve local practice and prepared ga
 
     // Keep an out-of-scope tab alive to observe activation without a controlled client.
     await neutral.goto('/hub/');
-    await expect(neutral.getByRole('heading', { name: 'Jogos são peças do ecossistema.' })).toBeVisible();
+    await expect(neutral.getByRole('heading', { name: 'Jogos para aprender brincando.' })).toBeVisible();
 
     for (const revision of ['candidate', 'baseline']) {
       await switchRevision(revision);
