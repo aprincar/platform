@@ -562,6 +562,73 @@
     };
   }
 
+  // Equally spaced points along the strokes, each keeping its own direction.
+  function spaced(strokes, step) {
+    return strokes.map(stroke => {
+      const points = [stroke[0]];
+      let left = step;
+      for (const { a, b, length } of segments([stroke])) {
+        let at = left;
+        for (; at <= length; at += step) {
+          points.push({ x: a.x + (b.x - a.x) * at / length, y: a.y + (b.y - a.y) * at / length });
+        }
+        left = at - length;
+      }
+      return points;
+    });
+  }
+
+  // Average distance between two drawings followed side by side from start to end.
+  function pathDistance(a, b) {
+    const centre = (points) => {
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      return points.map(p => ({ x: p.x - x, y: p.y - y }));
+    };
+    const from = centre(a), to = centre(b);
+    // For each point of b: the lowest sum of distances so far, and how many it adds up.
+    const sums = new Float64Array(to.length).fill(Infinity), counts = new Float64Array(to.length);
+    for (let i = 0; i < from.length; i += 1) {
+      let diagonal = i ? Infinity : 0, diagonalCount = 0;
+      for (let j = 0; j < to.length; j += 1) {
+        let sum = diagonal, count = diagonalCount;
+        if (sums[j] < sum) { sum = sums[j]; count = counts[j]; }
+        if (j && sums[j - 1] < sum) { sum = sums[j - 1]; count = counts[j - 1]; }
+        diagonal = sums[j];
+        diagonalCount = counts[j];
+        const dx = from[i].x - to[j].x, dy = from[i].y - to[j].y;
+        sums[j] = sum + Math.sqrt(dx * dx + dy * dy);
+        counts[j] = count + 1;
+      }
+    }
+    return sums[to.length - 1] / counts[to.length - 1];
+  }
+
+  // Staying near the guide is not enough for a letter: a circle stays near an l. Follow the whole
+  // path as well. A shaky hand averages under 0.04 of the board; another letter, over 0.055, except
+  // pairs as alike as li and le. Up to three strokes may come in any order and direction.
+  // A false start left on the board does not count against the letter.
+  function followsPath(strokes, paths, limit = 0.05) {
+    const length = stroke => segments([stroke]).reduce((sum, line) => sum + line.length, 0);
+    const main = list => list.filter(stroke => length(stroke) > 0.12);
+    const guide = main(paths.map(path => path.map(([x, y]) => ({ x, y }))));
+    const drawn = main(strokes || []);
+    if (!guide.length || !drawn.length) return false;
+    const pieces = list => spaced(list, list.reduce((sum, stroke) => sum + length(stroke), 0) / 64);
+    const model = pieces(guide).flat();
+    const ink = pieces(drawn);
+    const reversed = stroke => [...stroke].reverse();
+    if (ink.length > 3) {
+      const choices = [ink, ...(ink.length > 12 ? [] : ink.map((_, skipped) => ink.filter((_, index) => index !== skipped)))];
+      return choices.some(choice =>
+        [choice.flat(), reversed(choice.flat())].some(points => pathDistance(points, model) <= limit));
+    }
+    const arrange = (rest, points) => (points.length > 0 && pathDistance(points, model) <= limit) ||
+      rest.some((stroke, index) => [stroke, reversed(stroke)].some(turned =>
+        arrange(rest.filter((_, other) => other !== index), [...points, ...turned])));
+    return arrange(ink, []);
+  }
+
   function coverage(strokes, paths, tolerance = 0.13) {
     return traceMetrics(strokes, paths, tolerance).score;
   }
@@ -591,6 +658,7 @@
     configureTraceActions,
     appendPoint,
     coverage,
+    followsPath,
     assessTrace
   };
 })();

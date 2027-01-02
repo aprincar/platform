@@ -5,6 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
+  drawCanvasStroke,
   strokeRoute,
 } from './helpers';
 
@@ -157,4 +158,28 @@ test('both portions of a cursive path remain valid across rotation', async ({ pa
     canvas.y + (check.y! * canvas.height) / state.viewport!.height,
   );
   await expect.poll(async () => (await getGameState(frame)).lastResult).toBe('success');
+});
+
+test('a circle near the guide is not accepted as the letter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await completeOnboarding(page, 'Teste', 6);
+  await allowCursivePractice(page);
+  const { frame } = await openGame(page, 'aprincar.cursive-letters', 'Oficina de Cursiva');
+  await waitForGameInput(frame);
+  const guide = await frame.evaluate(
+    () => (window as any).__APRINCAR_GAME_STATE__.guidePoints[0] as { x: number; y: number }[],
+  );
+  const [left, right] = [Math.min(...guide.map((p) => p.x)), Math.max(...guide.map((p) => p.x))];
+  const [top, bottom] = [Math.min(...guide.map((p) => p.y)), Math.max(...guide.map((p) => p.y))];
+  await drawCanvasStroke(
+    page,
+    frame,
+    Array.from({ length: 41 }, (_, i) => ({
+      x: (left + right) / 2 + ((right - left) / 2) * Math.cos((i * Math.PI) / 20),
+      y: (top + bottom) / 2 + ((bottom - top) / 2) * Math.sin((i * Math.PI) / 20),
+    })),
+  );
+  await frame.getByRole('button', { name: 'Conferir' }).press('Enter');
+  await expect(frame.locator('.aprincar-game-feedback')).toContainText('Siga a linha da bolinha até o fim.');
+  expect((await getGameState(frame)).level).toBe(1);
 });

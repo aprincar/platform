@@ -123,13 +123,15 @@
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
         const { score, retryMessage, outcome } = TRACE.assessTrace(this.strokes, paths, tolerance, threshold);
-        await this.submitResult(score >= threshold, {
-          assessment: outcome,
+        const near = score >= threshold;
+        const matched = near && TRACE.followsPath(this.strokes, paths);
+        await this.submitResult(matched, {
+          assessment: near && !matched ? 'retry' : outcome,
           traceKey: key,
           coverage: Number(score.toFixed(3)),
           threshold,
           tolerance
-        }, { retryMessage });
+        }, { retryMessage: near ? 'Siga a linha da bolinha até o fim.' : retryMessage });
       });
 
       window.__APRINCAR_GAME_STATE__ = {

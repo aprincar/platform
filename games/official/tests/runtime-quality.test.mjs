@@ -91,8 +91,15 @@ test('new writing progression shares path-based tracing and remains touch-first'
   for (const source of [prewriting, printLettersSource, cursiveSource]) {
     assert.match(source, /draw-zone/);
     assert.match(source, /TRACE\.assessTrace\(this\.strokes, paths, tolerance, threshold\)/);
-    assert.match(source, /submitResult\(score >= threshold/);
-    assert.match(source, /\{ retryMessage \}\)/);
+    if (source === cursiveSource) {
+      assert.match(source, /near = score >= threshold;/);
+      assert.match(source, /matched = near && TRACE\.followsPath\(this\.strokes, paths\)/);
+      assert.match(source, /submitResult\(matched,/);
+      assert.match(source, /: retryMessage \}\)/);
+    } else {
+      assert.match(source, /submitResult\(score >= threshold/);
+      assert.match(source, /\{ retryMessage \}\)/);
+    }
     assert.match(source, source === prewriting ? /inputReady:\s*!this\.locked/ : /inputReady:\s*true/);
   }
 });

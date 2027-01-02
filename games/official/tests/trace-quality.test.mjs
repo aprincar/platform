@@ -91,3 +91,56 @@ test('checking a dense drawing on the longest curved guide stays cheap', () => {
   assert.equal(assessTrace(Array(30).fill(drawn).flat(), paths, 0.1, 0.8).outcome, 'retry');
   assert.ok(distances < 600_000, String(distances));
 });
+
+test('cursive accepts shaky, split or reversed letters and refuses other shapes', () => {
+  const { smoothPaths, assessTrace, followsPath } = context.window.AprincarTraceTools;
+  const source = fs.readFileSync(new URL('../src/games/cursive-letters.js', import.meta.url), 'utf8');
+  const letters = vm.runInNewContext('(' + source.match(/const PATHS = (\{[\s\S]*?\n  \});/)[1] + ')');
+  const paths = Object.fromEntries(Object.entries(letters).map(([key, value]) => [key, smoothPaths(value)]));
+  const ink = (key, change = (p) => p) => paths[key].map((path, at) => {
+    const points = [];
+    path.forEach(([x, y], i) => {
+      const [px, py] = path[i - 1] ?? [x, y];
+      for (let step = i ? 1 : 4; step <= 4; step++) points.push({ x: px + (x - px) * step / 4, y: py + (y - py) * step / 4 });
+    });
+    return points.map((point, i) => change(point, i, at));
+  });
+  const keys = Object.keys(paths);
+  const accepts = (key, strokes) => {
+    const level = keys.indexOf(key);
+    const tolerance = 0.165 - level * 0.01, threshold = Math.min(0.86, 0.68 + level * 0.025);
+    return assessTrace(strokes, paths[key], tolerance, threshold).score >= threshold && followsPath(strokes, paths[key]);
+  };
+  for (const key of keys) {
+    assert.ok(accepts(key, ink(key)), key);
+    // About 15px of sway and 3px of jitter on a phone, larger and off to one side.
+    const shaky = ink(key, ({ x, y }, i) => ({
+      x: 0.5 + (x - 0.5) * 1.06 + 0.03 + 0.035 * Math.sin(i / 7) + 0.008 * Math.sin(i * 0.9),
+      y: 0.5 + (y - 0.5) * 1.06 - 0.02 + 0.035 * Math.sin(i / 9 + 1) + 0.008 * Math.sin(i * 1.1)
+    }));
+    assert.ok(accepts(key, shaky), key + ' shaky');
+    const [body, ...rest] = ink(key), middle = Math.floor(body.length / 2);
+    const halves = [body.slice(middle).reverse(), body.slice(0, middle + 1), ...rest];
+    assert.ok(accepts(key, halves), key + ' in two strokes, second half first and backwards');
+    const quarters = [0, 1, 2, 3].map((n) => body.slice(Math.floor(body.length * n / 4), Math.floor(body.length * (n + 1) / 4) + 1));
+    assert.ok(accepts(key, [...quarters, ...rest]), key + ' in four strokes');
+    const falseStart = body.slice(0, Math.floor(body.length / 5)).map(({ x, y }) => ({ x: x + 0.04, y }));
+    assert.ok(accepts(key, [falseStart, body, ...rest]), key + ' after a false start');
+    assert.ok(accepts(key, [falseStart, ...quarters, ...rest]), key + ' in four strokes after a false start');
+
+    const all = body.concat(...rest);
+    const [left, right] = [Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x))];
+    const [top, bottom] = [Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y))];
+    const circle = Array.from({ length: 41 }, (_, i) => ({
+      x: (left + right) / 2 + (right - left) / 2 * Math.cos(i * Math.PI / 20),
+      y: (top + bottom) / 2 + (bottom - top) / 2 * Math.sin(i * Math.PI / 20)
+    }));
+    assert.ok(!accepts(key, [circle]), key + ' as a circle');
+    for (const peaks of [2, 3, 4, 5]) {
+      const zigzag = Array.from({ length: peaks * 2 + 1 }, (_, i) => ({ x: left + (right - left) * i / (peaks * 2), y: i % 2 ? top : bottom }));
+      assert.ok(!accepts(key, [zigzag]), `${key} as a zigzag of ${peaks}`);
+    }
+    // li and le differ only in a small loop; telling them apart needs an adult.
+    for (const other of keys) if (other !== key && key + other !== 'leli') assert.ok(!accepts(key, ink(other)), `${key} as ${other}`);
+  }
+});
