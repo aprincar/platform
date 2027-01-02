@@ -1,5 +1,10 @@
 // TapOrDragController and Input Gestures Primitive for Aprincar Games
 (() => {
+  // Phaser dispatches pointerup and dragend for native touchcancel too.
+  // Programmatic controls can emit pointerup without a native pointer.
+  const isCancelled = pointer => Boolean(pointer?.wasCanceled) ||
+    ['touchcancel', 'pointercancel'].includes(pointer?.event?.type);
+
   class TapOrDragController {
     /**
      * @param {Phaser.Scene} scene
@@ -62,7 +67,7 @@
 
       this.handlePointerUp = (pointer) => {
         if (this.isDragging) return;
-        if (this.isDown && !this.gestureHandled && this.onTap) {
+        if (this.isDown && !this.gestureHandled && !isCancelled(pointer) && this.onTap) {
           this.onTap(pointer, this.gameObject);
         }
         this.isDown = false;
@@ -87,6 +92,7 @@
   }
 
   window.AprincarInputGestures = {
+    isCancelled,
     TapOrDragController,
     attachTapOrDrag(scene, gameObject, options) {
       return new TapOrDragController(scene, gameObject, options);

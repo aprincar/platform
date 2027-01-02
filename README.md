@@ -32,7 +32,7 @@ O catálogo de jogos oficiais está entrando em uma sprint própria de **hardeni
 
 Abra **https://aprincar.github.io/platform/**.
 
-O beta foi desenhado para funcionar no navegador e manter a experiência principal local-first. Problemas de navegação, instalação, progresso, runtime ou jogos oficiais devem ser reportados nas [issues deste repositório](https://github.com/aprincar/platform/issues).
+O beta foi desenhado para funcionar no navegador e manter a experiência principal local-first. Problemas de navegação, instalação, progresso, runtime ou jogos oficiais devem seguir as orientações de [suporte](SUPPORT.md). Nunca envie dados infantis reais em uma issue pública.
 
 ### Quero rodar localmente
 
@@ -73,7 +73,7 @@ npm run check:content
 npm run check:production
 ```
 
-O build regenera o catálogo oficial localmente. Ao editar jogos, execute `npm run build:games` para atualizar o catálogo e os snapshots antes de testar no App ou Hub. O sandbox, SDK e manifest permanecem independentes do React. Veja [o plano de migração](docs/MONOREPO_MIGRATION.md).
+Os bundles oficiais são artefatos gerados e ignorados pelo Git; a fonte única fica em `games/official/src` e `games/official/config`. `npm run dev` e `npm run dev:hub` geram os jogos automaticamente antes de iniciar o Vite. Ao editar jogos e testar em um servidor já aberto, execute `npm run build:games` para regenerar o catálogo e os bundles do App/Hub. O sandbox, SDK e manifest permanecem independentes do React. Veja [o plano de migração](docs/MONOREPO_MIGRATION.md).
 
 ## O que existe neste repositório
 
@@ -123,7 +123,7 @@ A documentação canônica da organização está em [aprincar/.github](https://
 
 A V1 usa domínios de versão independentes:
 
-- **Platform/package SemVer:** `1.0.0`
+- **Platform/package SemVer:** `1.1.0`, candidato ainda não publicado. A entrega 2–14 está em **NO-GO**; veja [o que falta](docs/product/MISSAO_PRODUCAO.md)
 - **Extension Manifest Schema:** `manifestVersion: 1`
 - **SDK wire protocol:** `PROTOCOL_VERSION = 1`
 

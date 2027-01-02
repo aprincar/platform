@@ -1,0 +1,74 @@
+[
+  {
+    "id": "BJ-01",
+    "title": "Cores perto de nós",
+    "steps": "Disponha dois panos grandes de cores distintas. Convide a criança a escolher um e colocar outro pano semelhante ao lado. Troquem os lugares e conversem sobre o que escolheram.",
+    "observation": "Escolhas, gestos e interesse por semelhanças."
+  },
+  {
+    "id": "BJ-02",
+    "title": "Pares de meias",
+    "steps": "Separe dois pares de meias limpas e grandes. Mostre uma meia e procurem juntos uma parecida. Deixe a criança experimentar sem corrigir apressadamente.",
+    "observation": "Tentativas de encontrar semelhanças e necessidade de ajuda."
+  },
+  {
+    "id": "BJ-03",
+    "title": "Esconde e aparece",
+    "steps": "Esconda parcialmente um brinquedo grande sob um pano. Convide a criança a descobri-lo e, se quiser, a esconder outro.",
+    "observation": "Participação na troca e exploração da permanência do objeto."
+  },
+  {
+    "id": "BJ-04",
+    "title": "Histórias com objetos",
+    "steps": "Escolha dois brinquedos grandes e inventem uma história curta. Faça uma pausa para que a criança indique, por gesto ou palavra, o que acontece depois.",
+    "observation": "Formas de participação, gestos e comunicação espontânea."
+  },
+  {
+    "id": "BJ-05",
+    "title": "Sons do ambiente",
+    "steps": "Parem para escutar os sons da casa, como um relógio, uma voz ou a chuva. Diga o nome do som e convide a criança a apontar de onde ele vem. Fique longe de portas, baldes e banheiras, e não aproxime fones ou sons altos do ouvido.",
+    "observation": "Atenção e reação ao som. A ausência de reação não é teste auditivo."
+  },
+  {
+    "id": "BJ-06",
+    "title": "Movimento com panos",
+    "steps": "Com um pano leve e grande, façam movimentos lentos para cima, para baixo e para os lados. Segure uma ponta o tempo todo e mantenha o pano longe do rosto e do pescoço. Guarde o pano ao terminar. A criança escolhe quando repetir ou parar.",
+    "observation": "Iniciativas e preferências de movimento, sem exigir imitação."
+  },
+  {
+    "id": "BJ-07",
+    "title": "Dentro e fora",
+    "steps": "Ofereça uma caixa estável e brinquedos grandes. Coloquem objetos dentro e tirem novamente, conversando sobre as ações.",
+    "observation": "Manipulação e escolhas de posição."
+  },
+  {
+    "id": "BJ-08",
+    "title": "Perto e longe",
+    "steps": "No chão, coloque um brinquedo grande próximo e depois mais afastado, sempre acessível e sem obstáculos. Convide a criança a apontar ou se aproximar.",
+    "observation": "Gestos e exploração do espaço, sem avaliar locomoção."
+  },
+  {
+    "id": "BJ-09",
+    "title": "Grandes marcas",
+    "steps": "Sobre papel grande, ofereça giz de cera grosso adequado à idade e acompanhe a exploração livre. A criança pode parar ou trocar de cor.",
+    "observation": "Marcas e escolhas voluntárias, sem classificar traçado ou escrita."
+  },
+  {
+    "id": "BJ-10",
+    "title": "Massa e formas",
+    "steps": "Use massa de modelar pronta, com indicação para a idade na embalagem. Massa caseira leva muito sal e farinha de trigo: não serve para quem põe na boca nem para quem tem alergia. Apertem, dividam e juntem pedaços grandes. Massa não é comida. Pare se a criança a levar à boca.",
+    "observation": "Exploração tátil e movimentos escolhidos."
+  },
+  {
+    "id": "BJ-11",
+    "title": "Palmas e silêncio",
+    "steps": "Faça uma palma e uma pausa, convidando a criança a participar se quiser. Alterne com gestos silenciosos e aceite outros ritmos.",
+    "observation": "Participação na interação, sem medir ritmo ou atenção."
+  },
+  {
+    "id": "BJ-12",
+    "title": "Organizar juntos",
+    "steps": "Ofereça dois recipientes estáveis e objetos grandes de dois tipos. Proponha guardar cada tipo junto e aceite outras formas de organização.",
+    "observation": "Escolhas, manipulação e comunicação durante a tarefa."
+  }
+]

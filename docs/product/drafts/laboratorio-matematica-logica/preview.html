@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Laboratório de Matemática e Lógica — prévia interna</title>
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body>
+    <main>
+      <p class="notice">
+        Prévia interna para revisão. Conteúdo não aprovado; não salva respostas nem mede aprendizagem.
+      </p>
+      <header>
+        <p class="eyebrow">Laboratório de Matemática e Lógica</p>
+        <h1>Investigue, calcule e confira</h1>
+        <p>
+          Escolha uma situação e explore uma estratégia. Se preferir, use papel para organizar suas ideias.
+        </p>
+      </header>
+      <label for="situation">Escolha uma situação <span>(anos propostos, ainda não revisados)</span></label>
+      <select id="situation"></select>
+      <label for="variant">Versão do desafio</label>
+      <select id="variant">
+        <option value="1">Primeiro conjunto</option>
+        <option value="2">Segundo conjunto</option>
+        <option value="3">Terceiro conjunto</option>
+      </select>
+      <section aria-labelledby="challenge-title">
+        <p class="progress" id="context"></p>
+        <h2 id="challenge-title">Situação</h2>
+        <p id="prompt"></p>
+        <div id="diagram" hidden></div>
+        <form id="challenge-form" novalidate>
+          <fieldset>
+            <legend>Como você quer resolver?</legend>
+            <div id="strategies"></div>
+          </fieldset>
+          <div id="fields" class="fields"></div>
+          <label for="answer">Qual é sua resposta final?</label>
+          <input
+            type="text"
+            inputmode="numeric"
+            id="answer"
+            autocomplete="off"
+            aria-describedby="number-hint"
+          />
+          <p id="number-hint">Nesta prévia, informe números inteiros não negativos.</p>
+          <p id="feedback" role="status" aria-live="polite"></p>
+          <div class="actions">
+            <button type="submit">Conferir passos e resposta</button
+            ><button type="reset">Limpar respostas</button>
+          </div>
+        </form>
+        <details>
+          <summary>Pensei de outra maneira</summary>
+          <p>
+            Outra estratégia pode ser válida. Esta prévia não a verifica automaticamente; você pode explicá-la
+            a uma pessoa.
+          </p>
+        </details>
+      </section>
+      <p class="footnote">
+        Uma resposta isolada não demonstra domínio. As situações, os anos propostos e a acessibilidade ainda
+        precisam de revisão.
+      </p>
+    </main>
+    <script type="module" src="./preview.mjs"></script>
+  </body>
+</html>

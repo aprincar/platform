@@ -1,3 +1,5 @@
+> **Documento histórico, substituído.** Descreve a primeira versão de 2026. O veredito vigente é **NO-GO**: veja [MISSAO_PRODUCAO.md](../docs/product/MISSAO_PRODUCAO.md).
+
 # APRINCAR — PRODUCTION GO DECLARATION & RELEASE TRACEABILITY
 
 **Timestamp:** 2026-08-30T14:30:00Z  

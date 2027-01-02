@@ -1,0 +1,95 @@
+.local-data-controls,
+.profile-removal {
+  --remove-text: var(--mantine-color-red-9);
+  color: var(--ap-text);
+  overflow-wrap: anywhere;
+}
+
+:root[data-aprincar-theme='dark'] :is(.local-data-controls, .profile-removal) {
+  --remove-text: var(--mantine-color-red-3);
+}
+:root[data-aprincar-theme='contrast'] :is(.local-data-controls, .profile-removal) {
+  --remove-text: var(--ap-action-bg);
+}
+
+.local-data-controls .profile-export {
+  background: var(--ap-action-bg);
+  color: var(--ap-action-text);
+  font-weight: 700;
+}
+.local-data-controls .profile-export:hover {
+  box-shadow: var(--ap-shadow-soft);
+}
+.local-data-controls .profile-remove {
+  color: var(--remove-text);
+}
+.local-data-controls .profile-remove:hover,
+.profile-removal .profile-cancel:hover {
+  background: var(--ap-surface-muted);
+}
+.local-data-controls .profile-restore {
+  color: var(--ap-text);
+  border: 1px solid currentColor;
+}
+.local-data-controls .profile-restore:hover {
+  background: var(--ap-surface-muted);
+}
+.local-data-controls .profile-remove-all {
+  border: 1px solid currentColor;
+}
+.local-data-controls .profile-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-removal {
+  border: 1px solid var(--ap-border);
+}
+.profile-removal,
+.profile-removal .mantine-Modal-header {
+  background: var(--ap-surface);
+  color: var(--ap-text);
+}
+.profile-removal .mantine-Modal-title {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.profile-removal .mantine-Modal-close,
+.profile-removal .profile-cancel {
+  color: var(--ap-text);
+  min-width: var(--ap-touch-target);
+  min-height: var(--ap-touch-target);
+}
+.profile-removal .mantine-Modal-close:hover {
+  background: var(--ap-surface-muted);
+}
+.profile-removal input {
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  min-height: var(--ap-touch-target);
+  border-color: var(--ap-muted);
+}
+.profile-removal input:focus {
+  outline: 3px solid var(--ap-focus);
+  outline-offset: 3px;
+}
+.profile-removal .profile-confirm:not(:disabled) {
+  background: var(--remove-text);
+  color: var(--ap-surface);
+}
+:is(.profile-removal, .local-data-controls) button {
+  height: auto;
+  min-height: var(--ap-touch-target);
+  padding-block: 8px;
+  white-space: normal;
+}
+:is(.profile-removal, .local-data-controls) .mantine-Button-label {
+  white-space: normal;
+  line-height: 1.4;
+}
+@media (max-width: 440px) {
+  .profile-removal .mantine-Button-root {
+    width: 100%;
+  }
+}

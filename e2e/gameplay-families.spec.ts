@@ -134,7 +134,7 @@ test.describe('Semantic gameplay for every official game family', () => {
     await waitForGameInput(frame);
     const initial = await getGameState(frame);
     const cards = initial.challenge.cards ?? [];
-    expect(cards.length).toBeGreaterThanOrEqual(6);
+    expect(cards).toHaveLength(4);
 
     const first = cards[0]!;
     const mismatch = cards.find((card) => card.pairId !== first.pairId);
@@ -147,7 +147,9 @@ test.describe('Semantic gameplay for every official game family', () => {
     await clickCanvasTarget(page, frame, targetFor(first.id)!);
     await page.waitForTimeout(250);
     await clickCanvasTarget(page, frame, targetFor(mismatch!.id)!);
-    await expect.poll(async () => (await getGameState(frame)).lastResult, { timeout: 10000 }).toBe('failure');
+    await expect
+      .poll(async () => (await getGameState(frame)).lastResult, { timeout: 10000 })
+      .toBe('observed');
     await waitForGameInput(frame);
 
     const pairs = new Map<string, string[]>();

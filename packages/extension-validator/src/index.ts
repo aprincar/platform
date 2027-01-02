@@ -1,4 +1,8 @@
-import { validateExtensionManifest, type ExtensionManifest } from '@aprincar/extension-contracts';
+import {
+  loadsRemoteCode,
+  validateExtensionManifest,
+  type ExtensionManifest,
+} from '@aprincar/extension-contracts';
 import { hasSkill } from '@aprincar/skill-graph';
 export function validateGamePackage(manifest: unknown, html: string) {
   const base = validateExtensionManifest(manifest);
@@ -9,11 +13,7 @@ export function validateGamePackage(manifest: unknown, html: string) {
       ...(base.manifest.contributes.secondarySkills ?? []),
     ])
       if (!hasSkill(skill)) errors.push(`unknown skill: ${skill}`);
-    if (
-      /<script[^>]+src=["']https?:\/\//i.test(html) ||
-      /import\s*\([^)]*https?:\/\//i.test(html) ||
-      /eval\s*\(/.test(html)
-    )
+    if (loadsRemoteCode(html) || /eval\s*\(/.test(html))
       errors.push('remote or dynamic executable code is forbidden');
   }
   return { ok: errors.length === 0, errors, manifest: base.manifest as ExtensionManifest | undefined };

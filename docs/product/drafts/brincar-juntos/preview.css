@@ -1,0 +1,45 @@
+@import url('../oficina-matematica/preview.css');
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.card {
+  border: 1px solid #cbdcf4;
+  border-radius: 16px;
+  background: #fff;
+  padding: 4px 16px;
+  overflow-wrap: anywhere;
+}
+.card summary {
+  gap: 8px;
+}
+.card-number {
+  color: #425572;
+  font-size: 0.9rem;
+}
+.card-content {
+  padding-bottom: 12px;
+}
+.card-content h3 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+}
+.observation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin-top: 12px;
+  font-weight: 400;
+}
+.observation input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: #2563eb;
+}
+.card-number {
+  flex: none;
+  white-space: nowrap;
+}

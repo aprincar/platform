@@ -1,3 +1,6 @@
 * @aprincar/maintainers
 /packages/extension-* @aprincar/platform-maintainers
 /packages/skill-graph/ @aprincar/pedagogy-reviewers
+/games/official/content/journey-releases/ @aprincar/pedagogy-reviewers @aprincar/maintainers
+/games/official/content/guided-releases/ @aprincar/pedagogy-reviewers @aprincar/maintainers
+/games/official/content/literacy-release.json @aprincar/pedagogy-reviewers @aprincar/maintainers

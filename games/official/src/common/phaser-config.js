@@ -5,7 +5,7 @@ window.createAprincarPhaserConfig = function createAprincarPhaserConfig(sceneCla
     ? {
         mode: Phaser.Scale.RESIZE,
         width: Math.max(320, window.innerWidth || 390),
-        height: Math.max(480, window.innerHeight || 844),
+        height: Math.max(1, window.innerHeight || 844),
       }
     : {
         mode: Phaser.Scale.FIT,
@@ -21,7 +21,9 @@ window.createAprincarPhaserConfig = function createAprincarPhaserConfig(sceneCla
     scale,
     input: {
       activePointers: 3,
-      touch: true
+      touch: true,
+      // No game uses the wheel; under zoom it must reach the page and scroll it.
+      mouse: { preventDefaultWheel: false }
     },
     render: {
       antialias: true,

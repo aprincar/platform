@@ -1,0 +1,58 @@
+@import url('../oficina-matematica/preview.css');
+
+select {
+  display: block;
+  width: min(100%, 420px);
+  min-height: 52px;
+  margin: 8px 0 20px;
+  padding: 10px 14px;
+  border: 2px solid #8fa7cc;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+}
+select:focus-visible {
+  outline: 3px solid #245cf6;
+  outline-offset: 3px;
+}
+.source {
+  padding: 16px;
+  margin: 12px 0;
+  border-left: 4px solid #2563eb;
+  border-radius: 4px 12px 12px 4px;
+  background: #eff6ff;
+  overflow-wrap: anywhere;
+}
+.source h3 {
+  color: #1745a5;
+  font-size: 0.95rem;
+  margin: 0 0 8px;
+}
+.source p {
+  margin: 0;
+}
+.reflection {
+  border-top: 1px solid #dce8f7;
+  margin-top: 24px;
+  padding-top: 8px;
+}
+.reflection h3 {
+  font-size: 1.1rem;
+}
+.reflection ul {
+  padding-left: 24px;
+}
+.reflection li {
+  margin: 8px 0;
+}
+.limits {
+  border-left: 4px solid #d69e24;
+  padding: 8px 12px;
+  background: #fff8e7;
+}
+#feedback:not(:empty) {
+  border-radius: 12px;
+  padding: 12px;
+  background: #eaf2ff;
+}

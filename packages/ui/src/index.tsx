@@ -1,5 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { Badge, Button, Group, Progress, Text, UnstyledButton } from '@mantine/core';
+import {
+  useLayoutEffect,
+  useRef,
+  useTransition,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { Badge, Button, Group, Modal, Progress, Text, UnstyledButton } from '@mantine/core';
 import {
   ArrowLeft,
   Check,
@@ -22,98 +29,86 @@ import {
 } from 'lucide-react';
 
 export const APRINCAR_COLORS = {
-  bg: '#F7F7FB',
+  bg: '#F8FBFF',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF1F7',
-  text: '#20263A',
-  muted: '#6B7280',
-  border: '#DEE3EE',
-  blue: '#4F6EF7',
-  blueStrong: '#3B55D9',
-  sun: '#FFC83D',
-  yellow: '#FFC83D',
-  orange: '#FF9F43',
-  leaf: '#2FC98F',
-  coral: '#FF6B6B',
-  purple: '#8B6FF7',
-  purpleSoft: '#F1EEFF',
-  navy: '#17213D',
-  dark: '#111827',
+  surfaceMuted: '#EFF6FF',
+  text: '#0F172A',
+  muted: '#64748B',
+  border: '#DCE8F7',
+  blue: '#2563EB',
+  blueStrong: '#1D4ED8',
+  secondary: '#0EA5E9',
+  sun: '#FBBF24',
+  yellow: '#FBBF24',
+  orange: '#F59E0B',
+  leaf: '#10B981',
+  coral: '#EF4444',
+  purple: '#7C3AED',
+  purpleSoft: '#F3E8FF',
+  navy: '#0F172A',
+  dark: '#07142E',
 } as const;
 
 export function BrandMark({ size = 46, style }: { size?: number; style?: CSSProperties }) {
   return (
-    <svg
+    <img
+      src={`${import.meta.env.BASE_URL}brand/logo-symbol-approved-v5.svg`}
       width={size}
-      height={size}
-      viewBox="0 0 64 64"
+      height={Math.round(size * (195 / 220))}
       aria-hidden="true"
-      style={style}
-      data-aprincar-brand="portal-v4"
-    >
-      <g id="aprincar-portal">
-        <path
-          d="M12.8 48.6 26.1 16.2c2.1-5.1 9.3-5.1 11.4 0l13.7 32.4c2.3 5.5-1.7 11.4-7.7 11.4H20.6c-6 0-10.1-5.9-7.8-11.4Z"
-          fill={APRINCAR_COLORS.blue}
-        />
-        <path
-          d="M27.1 28.3c0-1.4 1.6-2.2 2.8-1.5l13.2 8.3a1.8 1.8 0 0 1 0 3L30 46.3a1.8 1.8 0 0 1-2.8-1.5V28.3Z"
-          fill="#FFFFFF"
-        />
-        <circle cx="47.2" cy="15.5" r="6.3" fill={APRINCAR_COLORS.sun} />
-        <path
-          d="m14 18.2 2.3 4.3 4.4 2.2-4.4 2.2-2.3 4.3-2.2-4.3-4.4-2.2 4.4-2.2 2.2-4.3Z"
-          fill={APRINCAR_COLORS.coral}
-        />
-      </g>
-    </svg>
+      style={{ objectFit: 'contain', ...style }}
+      data-aprincar-brand="approved-v5"
+      className="aprincar-brand-mark"
+    />
   );
 }
 
-const letters = [
-  ['A', APRINCAR_COLORS.navy],
-  ['p', APRINCAR_COLORS.navy],
-  ['r', APRINCAR_COLORS.navy],
-  ['i', APRINCAR_COLORS.blue],
-  ['n', APRINCAR_COLORS.blue],
-  ['c', APRINCAR_COLORS.blue],
-  ['a', APRINCAR_COLORS.blue],
-  ['r', APRINCAR_COLORS.blue],
-] as const;
+// The application publishes the resolved theme on the root. Keep exactly one
+// logo in the DOM so host styles cannot reveal both variants (including Hub).
+function subscribeBrandTheme(notify: () => void) {
+  if (typeof document === 'undefined') return () => undefined;
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-aprincar-theme'],
+  });
+  return () => observer.disconnect();
+}
+
+function useLightBrandInk() {
+  return useSyncExternalStore(
+    subscribeBrandTheme,
+    () => {
+      const theme =
+        typeof document === 'undefined' ? undefined : document.documentElement.dataset.aprincarTheme;
+      return theme === 'dark' || theme === 'contrast' || theme === 'night';
+    },
+    () => false,
+  );
+}
 
 export function Brand({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
+  const width = compact ? 162 : 205;
+  const useLightInk = useLightBrandInk();
+  const asset =
+    light || useLightInk ? 'logo-horizontal-approved-dark-v6.svg' : 'logo-horizontal-approved-v6.svg';
   return (
-    <Group gap={9} wrap="nowrap" className="aprincar-brand" data-aprincar-brand="portal-v4">
-      <BrandMark size={compact ? 38 : 48} />
-      <div className="aprincar-brand-copy">
-        <span
-          aria-label="Aprincar"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'baseline',
-            fontFamily: 'ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif',
-            fontSize: compact ? 23 : 29,
-            fontWeight: 950,
-            lineHeight: 1,
-            letterSpacing: '-0.05em',
-          }}
-        >
-          {letters.map(([letter, color], index) => (
-            <span
-              key={`${letter}-${index}`}
-              className="aprincar-wordmark-letter"
-              style={{ color: light ? '#fff' : color }}
-              aria-hidden="true"
-            >
-              {letter}
-            </span>
-          ))}
-        </span>
-        {!compact && (
-          <Text size="xs" c={light ? 'gray.2' : 'dimmed'} mt={3} fw={650}>
-            Aprender acontece brincando.
-          </Text>
-        )}
+    <Group
+      gap={0}
+      wrap="nowrap"
+      className="aprincar-brand"
+      data-aprincar-brand="approved-v5"
+      style={{ width: `var(--aprincar-brand-width, ${width}px)`, minWidth: 0, maxWidth: '100%' }}
+    >
+      <div className="aprincar-brand-static" style={{ width: '100%', minWidth: 0 }}>
+        <img
+          src={`${import.meta.env.BASE_URL}brand/${asset}`}
+          width={width}
+          height={Math.round(width * (195 / 745))}
+          alt="Aprincar"
+          className="aprincar-brand-logo"
+          style={{ display: 'block', width: '100%', height: 'auto', objectFit: 'contain' }}
+        />
       </div>
     </Group>
   );
@@ -122,90 +117,21 @@ export function Brand({ compact = false, light = false }: { compact?: boolean; l
 export function AprincarMascot({
   size = 240,
   className,
-  withPencil = true,
 }: {
   size?: number;
   className?: string;
   withPencil?: boolean;
 }) {
   return (
-    <svg
-      viewBox="0 0 260 270"
+    <img
+      src={`${import.meta.env.BASE_URL}brand/mascot-approved-v5.webp`}
       width={size}
-      height={Math.round(size * 1.04)}
+      height={Math.round(size * 1.78)}
       className={className}
-      aria-hidden="true"
-      data-aprincar-brand="portal-v4"
-    >
-      <g id="aprincar-portal-mascot">
-        <ellipse cx="130" cy="244" rx="70" ry="12" fill={APRINCAR_COLORS.navy} opacity=".1" />
-        <path
-          d="M62 142c0-58 26-101 68-101s68 43 68 101v35c0 39-29 67-68 67s-68-28-68-67v-35Z"
-          fill={APRINCAR_COLORS.blue}
-        />
-        <path
-          d="M82 143c0-35 19-60 48-60s48 25 48 60v23c0 30-19 49-48 49s-48-19-48-49v-23Z"
-          fill="#FFFFFF"
-          opacity=".96"
-        />
-        <circle cx="109" cy="127" r="7" fill={APRINCAR_COLORS.navy} />
-        <circle cx="151" cy="127" r="7" fill={APRINCAR_COLORS.navy} />
-        <circle cx="111.5" cy="124.5" r="2.1" fill="#FFFFFF" />
-        <circle cx="153.5" cy="124.5" r="2.1" fill="#FFFFFF" />
-        <path
-          d="M112 148c12 12 24 12 36 0"
-          fill="none"
-          stroke={APRINCAR_COLORS.navy}
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M115 167c0-3 3.3-4.8 5.9-3.2l22.2 13.8a3.8 3.8 0 0 1 0 6.4l-22.2 13.8c-2.6 1.6-5.9-.2-5.9-3.2V167Z"
-          fill={APRINCAR_COLORS.blue}
-        />
-        <circle cx="174" cy="48" r="13" fill={APRINCAR_COLORS.sun} />
-        <path
-          d="m79 53 4.2 7.6 7.6 4.2-7.6 4.2-4.2 7.6-4.2-7.6-7.6-4.2 7.6-4.2 4.2-7.6Z"
-          fill={APRINCAR_COLORS.coral}
-        />
-        <path
-          d="M62 155c-19 2-31 11-39 26"
-          fill="none"
-          stroke={APRINCAR_COLORS.coral}
-          strokeWidth="13"
-          strokeLinecap="round"
-        />
-        <path
-          d="M198 155c19 2 31 11 39 26"
-          fill="none"
-          stroke={APRINCAR_COLORS.leaf}
-          strokeWidth="13"
-          strokeLinecap="round"
-        />
-        <path
-          d="M100 232c-6 10-14 17-25 21"
-          fill="none"
-          stroke={APRINCAR_COLORS.navy}
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        <path
-          d="M160 232c6 10 14 17 25 21"
-          fill="none"
-          stroke={APRINCAR_COLORS.navy}
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        {withPencil && (
-          <g transform="translate(211 108) rotate(18)">
-            <rect x="0" y="0" width="13" height="76" rx="6.5" fill={APRINCAR_COLORS.sun} />
-            <rect x="0" y="0" width="13" height="17" rx="6.5" fill={APRINCAR_COLORS.coral} />
-            <path d="M0 76h13L6.5 89Z" fill="#E7B887" />
-            <path d="m4 84 2.5 5 2.5-5Z" fill={APRINCAR_COLORS.navy} />
-          </g>
-        )}
-      </g>
-    </svg>
+      alt="Mascote Aprincar: menino sorrindo e acenando"
+      data-aprincar-brand="approved-v5"
+      style={{ objectFit: 'contain' }}
+    />
   );
 }
 
@@ -236,7 +162,7 @@ export function TrustBadge({ trust }: { trust: string }) {
 export function OfflineBadge({ ready }: { ready: boolean }) {
   return (
     <Badge leftSection={<CloudOff size={12} />} color={ready ? 'teal' : 'gray'} radius="xl" variant="light">
-      {ready ? 'Offline pronto' : 'Online'}
+      {ready ? 'Offline pronto' : 'Precisa de internet'}
     </Badge>
   );
 }
@@ -390,6 +316,7 @@ export function MissionCard({
   prompt,
   category = 'Casa',
   completed = false,
+  disabled = false,
   onComplete,
   onNext,
 }: {
@@ -398,6 +325,7 @@ export function MissionCard({
   prompt: string;
   category?: string;
   completed?: boolean;
+  disabled?: boolean;
   onComplete?: () => void;
   onNext?: () => void;
 }) {
@@ -414,6 +342,8 @@ export function MissionCard({
           className={completed ? 'ap-secondary' : 'ap-primary'}
           leftSection={completed ? <Check size={16} /> : <Star size={16} />}
           onClick={onComplete}
+          disabled={disabled}
+          aria-pressed={completed}
         >
           {completed ? 'Missão concluída! ✨' : 'Fizemos! 🎉'}
         </Button>
@@ -587,6 +517,7 @@ export function AvatarPicker({
         <button
           key={item}
           type="button"
+          aria-pressed={value === item}
           className={`avatar-choice ${value === item ? 'selected' : ''}`}
           onClick={() => onChange(item)}
           aria-label={`Avatar ${item}`}
@@ -601,18 +532,20 @@ export function AvatarPicker({
 export function AgePicker({
   value,
   onChange,
-  options = [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  options = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
 }: {
   value: number;
   onChange: (age: number) => void;
   options?: number[];
 }) {
   return (
-    <div className="age-shortcuts">
+    <div className="age-shortcuts" role="group" aria-label="Escolher a idade">
       {options.map((age) => (
         <button
           key={age}
           type="button"
+          aria-pressed={value === age}
+          aria-label={`${age} anos`}
           className={value === age ? 'selected' : ''}
           onClick={() => onChange(age)}
         >
@@ -647,6 +580,7 @@ export function InterestPicker({
         <button
           key={id}
           type="button"
+          aria-pressed={selected.includes(id)}
           className={`onboarding-choice ${selected.includes(id) ? 'selected' : ''}`}
           onClick={() => onToggle(id)}
         >
@@ -663,7 +597,7 @@ export function SkillProgress({
   state,
   evidenceCount = 0,
   contextCount = 0,
-  confidence = 0,
+  confidenceAvailable = true,
   description,
   offScreenActivity,
   onClick,
@@ -672,17 +606,31 @@ export function SkillProgress({
   state: 'unknown' | 'exploring' | 'developing' | 'comfortable' | 'consolidated';
   evidenceCount?: number;
   contextCount?: number;
-  confidence?: number;
+  confidenceAvailable?: boolean;
   description?: string;
   offScreenActivity?: string;
   onClick?: () => void;
 }) {
   return (
-    <div className="skill-row" onClick={onClick}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Text fw={850} fz="md">
-          {label}
-        </Text>
+    <div className="skill-row">
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '4px 12px',
+        }}
+      >
+        {onClick ? (
+          <button type="button" className="skill-row-open" onClick={onClick}>
+            {label}
+          </button>
+        ) : (
+          <Text fw={850} fz="md">
+            {label}
+          </Text>
+        )}
         <ProgressState state={state} />
       </div>
       {description && (
@@ -690,7 +638,11 @@ export function SkillProgress({
           {description}
         </Text>
       )}
-      <Progress value={Math.round(confidence * 100)} color="violet" radius="xl" mt={8} />
+      {!confidenceAvailable && (
+        <Text size="xs" c="dimmed" mt={8}>
+          Há registros sem detalhes suficientes para avaliação.
+        </Text>
+      )}
       <div
         style={{
           display: 'flex',
@@ -723,7 +675,7 @@ export function SkillEvidenceList({
     gameTitle?: string;
     date: string;
     result: string;
-    independent: boolean;
+    independent: boolean | null;
   }>;
 }) {
   return (
@@ -734,8 +686,20 @@ export function SkillEvidenceList({
             <strong>{ev.gameTitle ?? 'Atividade Aprincar'}</strong>
             <small>{ev.date}</small>
           </div>
-          <Badge size="sm" color={ev.result === 'success' ? 'teal' : 'blue'} variant="light">
-            {ev.result === 'success' ? 'Concluiu' : 'Explorou'}
+          <Badge
+            size="sm"
+            color={ev.result === 'success' ? 'teal' : ev.result === 'failure' ? 'gray' : 'blue'}
+            variant="light"
+          >
+            {ev.result === 'success'
+              ? ev.independent === true
+                ? 'Acertou sem ajuda'
+                : ev.independent === false
+                  ? 'Acertou com apoio'
+                  : 'Acertou'
+              : ev.result === 'failure'
+                ? 'Tentativa incorreta'
+                : 'Explorou'}
           </Badge>
         </div>
       ))}
@@ -768,26 +732,30 @@ export function GameLoading({ title = 'Preparando a brincadeira…' }: { title?:
 
 export function GameError({
   message = 'Não foi possível carregar esta brincadeira.',
+  retryLabel = 'Tentar novamente',
+  busy = false,
   onRetry,
   onExit,
 }: {
   message?: string;
+  retryLabel?: string;
+  busy?: boolean;
   onRetry?: () => void;
   onExit?: () => void;
 }) {
   return (
-    <div className="game-runtime-message">
+    <div className="game-runtime-message" role="alert">
       <h3>💫 Quase lá!</h3>
       <p>{message}</p>
       <Group justify="center" mt="md">
         {onRetry && (
-          <Button className="ap-primary" onClick={onRetry}>
-            Tentar novamente
+          <Button className="ap-primary" onClick={onRetry} loading={busy}>
+            {retryLabel}
           </Button>
         )}
         {onExit && (
           <Button variant="subtle" color="gray" onClick={onExit}>
-            Voltar ao início
+            Sair do jogo
           </Button>
         )}
       </Group>
@@ -801,25 +769,69 @@ export function GameExitDialog({
   onCancel,
 }: {
   opened: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
-  if (!opened) return null;
-
+  const [leaving, startLeaving] = useTransition();
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // An exit request from the sandbox arrives through a MessagePort.
+    // Capture the opener before the dialog autofocus runs. A passive
+    // effect can already see the cancel button instead of the iframe.
+    const active = document.activeElement;
+    opener.current = opened && active instanceof HTMLElement ? active : null;
+  }, [opened]);
+  const cancel = () => {
+    if (leaving) return;
+    const target = opener.current;
+    onCancel();
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  };
+  const confirm = (button: HTMLButtonElement) => {
+    if (leaving) return;
+    startLeaving(async () => {
+      // Publish the locked, live status before tearing down the iframe and
+      // mounting the next route. A navigation in the click handler replaces
+      // the dialog before a single status frame can reach the child.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => window.setTimeout(resolve, 0));
+      });
+      if (button.isConnected) await onConfirm();
+    });
+  };
   return (
-    <div className="game-exit-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="exit-title">
-      <div className="game-exit-dialog-box">
-        <h3 id="exit-title">Quer sair do jogo agora?</h3>
-        <p>Tudo o que você conquistou já foi salvo no seu espaço.</p>
-        <Group justify="flex-end" mt="lg">
-          <Button variant="subtle" color="gray" onClick={onCancel}>
-            Continuar jogando
-          </Button>
-          <Button className="ap-primary" onClick={onConfirm}>
-            Sair e voltar
-          </Button>
-        </Group>
-      </div>
-    </div>
+    <Modal
+      opened={opened}
+      onClose={cancel}
+      returnFocus={false}
+      closeOnEscape={!leaving}
+      centered
+      title="Quer sair do jogo agora?"
+      withCloseButton={false}
+      closeOnClickOutside={false}
+      radius="xl"
+      overlayProps={{ backgroundOpacity: 0.72 }}
+      transitionProps={{ duration: 0 }}
+    >
+      <Text role="status" style={{ display: 'grid' }}>
+        <span style={{ gridArea: '1 / 1', visibility: leaving ? 'hidden' : undefined }}>
+          Você pode voltar a brincar quando quiser.
+        </span>
+        {leaving && <span style={{ gridArea: '1 / 1' }}>Saindo do jogo…</span>}
+      </Text>
+      <Group justify="flex-end" mt="lg">
+        <Button mih={44} variant="subtle" color="gray" onClick={cancel} disabled={leaving} data-autofocus>
+          Continuar jogando
+        </Button>
+        <Button
+          mih={44}
+          className="ap-primary"
+          aria-disabled={leaving}
+          onClick={(event) => confirm(event.currentTarget)}
+        >
+          Sair e voltar
+        </Button>
+      </Group>
+    </Modal>
   );
 }

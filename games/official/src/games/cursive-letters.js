@@ -2,39 +2,65 @@
   const { C } = window.AprincarConstants;
   const CFG = window.APRINCAR_GAME_CONFIG;
   const TRACE = window.AprincarTraceTools;
+  // School cursive in one movement: loops turn left, and a repeated point is where the pen turns back.
   const PATHS = {
-    l: [[[0.30,0.76],[0.34,0.54],[0.38,0.28],[0.48,0.14],[0.58,0.24],[0.56,0.46],[0.48,0.68],[0.56,0.78],[0.72,0.70]]],
-    i: [[[0.28,0.62],[0.34,0.46],[0.38,0.72],[0.48,0.78],[0.62,0.68]], [[0.36,0.30],[0.36,0.28]]],
-    u: [[[0.22,0.48],[0.24,0.70],[0.34,0.78],[0.46,0.72],[0.52,0.50],[0.52,0.72],[0.62,0.78],[0.76,0.66]]],
-    e: [[[0.20,0.62],[0.36,0.54],[0.56,0.54],[0.48,0.42],[0.30,0.44],[0.26,0.62],[0.38,0.76],[0.58,0.76],[0.76,0.64]]],
-    m: [[[0.14,0.70],[0.22,0.48],[0.30,0.72],[0.38,0.48],[0.46,0.72],[0.54,0.48],[0.64,0.72],[0.80,0.64]]],
-    li: [[[0.14,0.76],[0.18,0.48],[0.24,0.18],[0.34,0.14],[0.40,0.28],[0.34,0.56],[0.30,0.72],[0.42,0.78],[0.54,0.68],[0.58,0.50],[0.60,0.72],[0.72,0.78],[0.84,0.66]], [[0.58,0.34],[0.58,0.32]]],
-    le: [[[0.12,0.76],[0.18,0.42],[0.24,0.18],[0.34,0.14],[0.40,0.30],[0.34,0.58],[0.30,0.72],[0.42,0.78],[0.52,0.66],[0.62,0.56],[0.76,0.56],[0.68,0.44],[0.54,0.46],[0.50,0.62],[0.62,0.76],[0.82,0.66]]],
-    mi: [[[0.10,0.70],[0.18,0.48],[0.26,0.72],[0.34,0.48],[0.42,0.72],[0.50,0.48],[0.58,0.72],[0.68,0.66],[0.72,0.50],[0.74,0.72],[0.84,0.78],[0.90,0.68]], [[0.72,0.34],[0.72,0.32]]]
+    l: [[[0.18,0.74],[0.367,0.62],[0.54,0.42],[0.626,0.24],[0.569,0.13],[0.454,0.2],[0.403,0.42],[0.418,0.64],[0.511,0.77],[0.641,0.76],[0.756,0.64]]],
+    i: [[[0.22,0.66],[0.352,0.56],[0.444,0.42],[0.444,0.42],[0.431,0.6],[0.471,0.75],[0.59,0.77],[0.708,0.64]], [[0.464,0.27],[0.464,0.25]]],
+    u: [[[0.14,0.66],[0.226,0.56],[0.284,0.42],[0.284,0.42],[0.277,0.6],[0.342,0.76],[0.457,0.74],[0.543,0.6],[0.572,0.42],[0.572,0.42],[0.565,0.6],[0.615,0.75],[0.702,0.76],[0.802,0.64]]],
+    e: [[[0.16,0.68],[0.368,0.64],[0.56,0.55],[0.624,0.45],[0.512,0.38],[0.352,0.46],[0.32,0.62],[0.432,0.76],[0.624,0.77],[0.8,0.64]]],
+    m: [[[0.08,0.68],[0.129,0.51],[0.211,0.45],[0.252,0.56],[0.252,0.77],[0.252,0.77],[0.277,0.58],[0.359,0.45],[0.433,0.47],[0.465,0.58],[0.465,0.77],[0.465,0.77],[0.49,0.58],[0.572,0.45],[0.646,0.47],[0.679,0.6],[0.703,0.74],[0.777,0.77],[0.9,0.64]]],
+    li: [[[0.08,0.74],[0.215,0.62],[0.34,0.42],[0.402,0.24],[0.361,0.13],[0.278,0.2],[0.241,0.42],[0.252,0.64],[0.319,0.77],[0.413,0.76],[0.52,0.66],[0.62,0.56],[0.69,0.42],[0.69,0.42],[0.68,0.6],[0.71,0.75],[0.8,0.77],[0.89,0.64]], [[0.705,0.27],[0.705,0.25]]],
+    le: [[[0.08,0.74],[0.215,0.62],[0.34,0.42],[0.402,0.24],[0.361,0.13],[0.278,0.2],[0.241,0.42],[0.252,0.64],[0.319,0.77],[0.413,0.76],[0.5,0.68],[0.63,0.64],[0.75,0.55],[0.79,0.45],[0.72,0.38],[0.62,0.46],[0.6,0.62],[0.67,0.76],[0.79,0.77],[0.9,0.64]]],
+    mi: [[[0.05,0.68],[0.084,0.51],[0.14,0.45],[0.168,0.56],[0.168,0.77],[0.168,0.77],[0.184,0.58],[0.24,0.45],[0.291,0.47],[0.313,0.58],[0.313,0.77],[0.313,0.77],[0.33,0.58],[0.386,0.45],[0.436,0.47],[0.459,0.6],[0.476,0.74],[0.526,0.77],[0.61,0.66],[0.694,0.56],[0.753,0.42],[0.753,0.42],[0.744,0.6],[0.77,0.75],[0.845,0.77],[0.921,0.64]], [[0.765,0.27],[0.765,0.25]]]
   };
 
   class CursiveLettersScene extends window.AprincarBaseScene {
+    updateState(values) {
+      super.updateState(values);
+      const unavailable = this.locked || this.roundPauseOpen || this.traceActionIsDrawing?.();
+      for (const button of this.traceActionButtons ?? []) {
+        if (unavailable) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
+
+    configureTraceActions(actions) {
+      TRACE.configureTraceActions(this, actions);
+    }
+
+    // Include inconclusive checks, which bypass recordEvidence.
+    recordOutcome(result, metadata, options) {
+      const skillId = ['li', 'le', 'mi'].includes(this.challenge.answer)
+        ? 'writing.cursive.join'
+        : CFG.skillId;
+      return super.recordOutcome(result, metadata, { ...options, skillId });
+    }
+
     nextRound() {
+      this.detachTraceInput?.();
       this.clearRound();
+      this.strokes = [];
       this.levelText.setText(`Fase ${this.level}`);
       const entries = CFG.answers || Object.keys(PATHS);
       const key = entries[(this.level - 1) % entries.length];
-      const paths = PATHS[key];
-      const layout = this.layout;
-      const stage = layout.stage;
-      const buttonHeight = Math.max(layout.touchTarget, 58);
-      const drawingBounds = {
-        left: stage.left,
-        top: stage.top + 8,
-        width: stage.width,
-        height: Math.max(220, stage.height - buttonHeight - 28)
-      };
       this.challenge = {
         answer: key,
         difficulty: Math.min(0.9, 0.28 + this.level * 0.08)
       };
       this.promptText.setText(`Acompanhe o movimento da cursiva: ${key}`);
 
+      this.renderTraceRound();
+    }
+
+    onViewportResize() {
+      TRACE.resizeTraceBoard(this);
+    }
+
+    renderTraceRound(previousState = { inputReady: true }) {
+      const key = this.challenge.answer;
+      const paths = TRACE.smoothPaths(PATHS[key]);
+      const layout = this.layout;
+      const { drawingBounds, actions } = TRACE.writingLayout(layout);
       const background = this.add.graphics();
       background.fillStyle(0xffffff, 1);
       background.fillRoundedRect(
@@ -63,17 +89,8 @@
         guideAlpha,
         layout.portrait ? 14 : 12
       );
-      const start = guidePixels[0]?.[0];
-      if (start) {
-        const marker = this.add.circle(start.x, start.y, 10, C.leaf, 0.95);
-        const markerText = this.add.text(start.x + 16, start.y - 11, 'início', {
-          fontFamily: window.AprincarConstants.FONT,
-          fontSize: layout.portrait ? '12px' : '13px',
-          fontStyle: 'bold',
-          color: '#166534'
-        });
-        this.roundGroup.add([marker, markerText]);
-      }
+      this.roundGroup.add([background, guide]);
+      const caption = TRACE.drawStartCue(this, guidePixels, drawingBounds, 'início');
 
       const zone = this.add.rectangle(
         drawingBounds.left + drawingBounds.width / 2,
@@ -85,7 +102,7 @@
       ).setInteractive();
 
       const ink = this.add.graphics();
-      this.roundGroup.add([background, guide, zone, ink]);
+      this.roundGroup.add([zone, ink]);
       this.target(
         'cursive-zone',
         drawingBounds.left + drawingBounds.width / 2,
@@ -95,84 +112,36 @@
         'draw-zone'
       );
 
-      this.strokes = [];
-      let current = null;
-      let previous = null;
+      this.traceActionGeometry = actions;
+      const [clearAction, checkAction] = actions;
+      const clear = this.addCardButton(clearAction.x, clearAction.y, clearAction.width, clearAction.height,
+        'Limpar', '__clear__', C.white, 'action');
+      const check = this.addCardButton(checkAction.x, checkAction.y, checkAction.width, checkAction.height,
+        'Conferir', '__check__', C.sun, 'action');
 
-      zone.on('pointerdown', (pointer) => {
-        if (this.locked) return;
-        current = [];
-        previous = { x: pointer.x, y: pointer.y };
-        this.strokes.push(current);
-        current.push(TRACE.normalizePoint(pointer, drawingBounds));
-        this.updateState({ strokeCount: this.strokes.length, lastGesture: 'draw' });
-      });
-
-      zone.on('pointermove', (pointer) => {
-        if (this.locked || !pointer.isDown || !current || !previous) return;
-        current.push(TRACE.normalizePoint(pointer, drawingBounds));
-        ink.lineStyle(layout.portrait ? 10 : 9, C.blue, 0.92);
-        ink.lineBetween(previous.x, previous.y, pointer.x, pointer.y);
-        previous = { x: pointer.x, y: pointer.y };
-      });
-
-      this.input.on('pointerup', () => {
-        current = null;
-        previous = null;
-        this.updateState({ strokeCount: this.strokes.length, inputReady: true });
-      });
-
-      const actionWidth = Math.min((stage.width - 12) / 2, 220);
-      const buttonY = stage.bottom - buttonHeight / 2 - 2;
-      const clear = this.addCardButton(
-        stage.centerX - actionWidth / 2 - 6,
-        buttonY,
-        actionWidth,
-        buttonHeight,
-        'Limpar',
-        '__clear__',
-        C.white,
-        'action'
-      );
-      const check = this.addCardButton(
-        stage.centerX + actionWidth / 2 + 6,
-        buttonY,
-        actionWidth,
-        buttonHeight,
-        'Conferir',
-        '__check__',
-        C.sun,
-        'action'
-      );
-
-      clear.removeAllListeners('pointerup');
-      clear.on('pointerup', () => {
-        if (this.locked) return;
-        ink.clear();
-        this.strokes = [];
-        this.updateState({ strokeCount: 0, lastGesture: 'clear' });
-      });
-
-      check.removeAllListeners('pointerup');
-      check.on('pointerup', async () => {
-        if (this.locked) return;
+      TRACE.bindTraceInput(this, { zone, ink, caption, drawingBounds, clear, check }, async () => {
         const tolerance = Math.max(0.085, 0.165 - (this.level - 1) * 0.01);
-        const score = TRACE.coverage(this.strokes, paths, tolerance);
         const threshold = Math.min(0.86, 0.68 + (this.level - 1) * 0.025);
-        await this.submitResult(score >= threshold, {
+        const { score, matched, retryMessage, outcome } = TRACE.judgeTrace(this, paths, tolerance, threshold, {
+          follows: TRACE.followsCursive,
+          hint: 'Siga a linha da bolinha até o fim.'
+        });
+        await this.submitResult(matched, {
+          assessment: outcome,
           traceKey: key,
           coverage: Number(score.toFixed(3)),
           threshold,
           tolerance
-        });
+        }, { retryMessage });
       });
 
       window.__APRINCAR_GAME_STATE__ = {
+        ...previousState,
         mode: CFG.mode,
         variant: 'cursive',
         familyId: 'literacy',
         objective: CFG.objective,
-        level: this.level,
+        level: this.roundPauseOpen ? previousState.level : this.level,
         challenge: this.challenge,
         targets: this.testTargets,
         drawingBounds,
@@ -182,8 +151,9 @@
           height: layout.height,
           portrait: layout.portrait
         },
-        strokeCount: 0,
-        inputReady: true
+        attempts: this.attempts,
+        strokeCount: this.strokes.length,
+        inputReady: !this.locked && previousState.inputReady
       };
     }
   }

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Oficina de Matemática — prévia interna</title>
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">Prévia privada em revisão. Não salva respostas nem mede aprendizagem.</p>
+      <header>
+        <p class="eyebrow">Oficina de Matemática</p>
+        <h1>Explorando ideias matemáticas</h1>
+        <p>Escolha uma situação para explorar. Você pode usar papel ou objetos para pensar.</p>
+      </header>
+      <label for="situation">Escolha uma situação</label>
+      <select id="situation"></select>
+      <section aria-labelledby="problem-title">
+        <div id="variant" hidden>
+          <p id="context"></p>
+          <button type="button" id="alternate">Mudar os números</button>
+        </div>
+        <p id="progress" class="progress">Etapa 1 de 2 · Planejar</p>
+        <h2 id="problem-title" tabindex="-1">Uma exposição de plantas</h2>
+        <p id="problem"></p>
+        <div id="ruler" role="img" hidden>
+          <div id="marks" aria-hidden="true"></div>
+          <div id="limits" aria-hidden="true"><span id="start"></span><span id="end"></span></div>
+        </div>
+        <form id="form" novalidate>
+          <fieldset id="strategy-fields">
+            <legend>Como você quer resolver?</legend>
+            <div id="strategies"></div>
+          </fieldset>
+          <div id="plan-fields"></div>
+          <div id="answer-area" hidden></div>
+          <p id="feedback" role="status" aria-live="polite"></p>
+          <div id="comparison" hidden>
+            <h3 id="compare-title" tabindex="-1">Compare os caminhos</h3>
+            <p id="compare"></p>
+            <button type="button" id="other">Tentar outro caminho</button>
+            <h3>Experimente também</h3>
+            <p id="transfer"></p>
+          </div>
+          <div class="actions">
+            <button type="submit" id="submit">Continuar</button
+            ><button type="button" id="back" hidden>Voltar à estratégia</button
+            ><button type="button" id="restart" hidden>Começar novamente</button>
+          </div>
+        </form>
+        <details id="support" hidden>
+          <summary>O que ajuda a começar?</summary>
+          <p id="readiness"></p>
+        </details>
+        <details>
+          <summary>Pensei de outra maneira</summary>
+          <p>
+            Existem outras estratégias. Converse sobre a sua com uma pessoa de confiança. Esta prévia ainda
+            não consegue analisá-la.
+          </p>
+        </details>
+      </section>
+      <p class="footnote">
+        Uma resposta isolada não demonstra domínio. Esta atividade ainda precisa de revisão pedagógica e de
+        acessibilidade.
+      </p>
+    </main>
+  </body>
+</html>

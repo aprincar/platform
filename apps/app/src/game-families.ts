@@ -1,10 +1,11 @@
+import type { RegistryEntry } from '@aprincar/extension-contracts';
+
 export interface GameFamily {
   id: string;
   title: string;
   icon: string;
   color: string;
   summary: string;
-  objective: string;
   gameIds: string[];
 }
 
@@ -15,8 +16,13 @@ export const GAME_FAMILIES: GameFamily[] = [
     icon: '123',
     color: '#F59E0B',
     summary: 'Conte, compare e use quantidades em brincadeiras diferentes.',
-    objective: 'Perceber quantidade e relacionar contagem com uma ação concreta.',
-    gameIds: ['aprincar.counting-animals', 'aprincar.fruit-basket', 'aprincar.block-tower'],
+    gameIds: [
+      'aprincar.counting-animals',
+      'aprincar.fruit-basket',
+      'aprincar.block-tower',
+      'aprincar.math-workshop',
+      'aprincar.math-lab',
+    ],
   },
   {
     id: 'literacy',
@@ -24,22 +30,25 @@ export const GAME_FAMILIES: GameFamily[] = [
     icon: 'Aa',
     color: '#4F6EF7',
     summary: 'Reconheça letras e avance de caminhos de pré-escrita até letras de forma e cursiva.',
-    objective: 'Reconhecer letras e desenvolver controle gráfico da pré-escrita à cursiva.',
     gameIds: [
       'aprincar.letter-hunt',
       'aprincar.prewriting-trails',
       'aprincar.print-letters',
       'aprincar.write-a',
       'aprincar.cursive-letters',
+      'aprincar.letter-sound-explorer',
+      'aprincar.syllable-listening',
+      'aprincar.word-builder',
+      'aprincar.reading-workshop',
+      'aprincar.reading-lab',
     ],
   },
   {
     id: 'logic',
     title: 'Lógica e Memória',
-    icon: '◌',
+    icon: '●○',
     color: '#8B6FF7',
     summary: 'Observe sequências, lembre posições e descubra o que vem depois.',
-    objective: 'Exercitar previsão, memória de trabalho e reconhecimento de padrões.',
     gameIds: ['aprincar.pattern-play', 'aprincar.memory-animals'],
   },
   {
@@ -48,7 +57,6 @@ export const GAME_FAMILIES: GameFamily[] = [
     icon: '✦',
     color: '#2FC98F',
     summary: 'Combine cores e use o desenho para criar livremente.',
-    objective: 'Explorar percepção visual, classificação e expressão gráfica.',
     gameIds: ['aprincar.color-match', 'aprincar.guided-painting', 'aprincar.paint-free'],
   },
   {
@@ -57,7 +65,6 @@ export const GAME_FAMILIES: GameFamily[] = [
     icon: '◇',
     color: '#FF6B6B',
     summary: 'Gire, observe e reconheça formas em três dimensões.',
-    objective: 'Desenvolver reconhecimento de sólidos e raciocínio espacial.',
     gameIds: ['aprincar.space-shapes-3d'],
   },
 ];
@@ -68,4 +75,9 @@ export function familyById(id: string) {
 
 export function familyForGame(gameId: string) {
   return GAME_FAMILIES.find((family) => family.gameIds.includes(gameId));
+}
+
+/** The games of a family, in its own order. Pass only the games this child can open. */
+export function gamesInFamily(id: string, games: readonly RegistryEntry[]) {
+  return (familyById(id)?.gameIds ?? []).flatMap((gameId) => games.find((game) => game.id === gameId) ?? []);
 }

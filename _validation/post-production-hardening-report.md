@@ -1,3 +1,5 @@
+> **Documento histórico, substituído.** Descreve a primeira versão de 2026. O veredito vigente é **NO-GO**: veja [MISSAO_PRODUCAO.md](../docs/product/MISSAO_PRODUCAO.md).
+
 # APRINCAR — POST-PRODUCTION HARDENING & GOVERNANCE REPORT
 
 ## Auditoria, Correção, Proteção, Validação e Rastreabilidade do Ecossistema

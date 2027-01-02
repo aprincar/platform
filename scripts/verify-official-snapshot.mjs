@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import {
+  assertOfficialCatalog,
+  verifyApprovedArtifacts,
+} from '../games/official/scripts/release-catalog.mjs';
+import { verifyGuidedPlay } from '../games/official/scripts/guided-play.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const surfaces = [path.join(root, 'apps', 'app', 'public'), path.join(root, 'apps', 'hub', 'public')];
@@ -16,6 +21,9 @@ const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const errors = [];
 const registries = surfaces.map((surface) => json(path.join(surface, 'registry.json')));
+for (const registry of registries) assertOfficialCatalog(registry);
+for (const surface of surfaces) verifyApprovedArtifacts(path.join(surface, 'extensions'));
+verifyGuidedPlay(path.join(surfaces[0], 'guided.json'));
 
 function normalized(entries) {
   return entries.map((entry) => ({
@@ -47,6 +55,11 @@ for (let index = 0; index < surfaces.length; index += 1) {
     const actual = sha(path.join(dir, 'game.html'));
     const integrity = json(path.join(dir, 'integrity.json'));
     const manifest = json(path.join(dir, 'manifest.json'));
+    const manifestHash = crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
+    if (entry.manifestIntegrity !== manifestHash)
+      errors.push(`${entry.id}: registry manifest integrity mismatch`);
+    if (integrity.manifestSha256 !== manifestHash)
+      errors.push(`${entry.id}: integrity.json manifest mismatch`);
     if (entry.integrity !== actual) errors.push(`${entry.id}: registry integrity does not match game.html`);
     if (integrity.sha256 !== actual) errors.push(`${entry.id}: integrity.json does not match game.html`);
     if (manifest.id !== entry.id || manifest.version !== entry.version)

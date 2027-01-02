@@ -27,7 +27,7 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   organization: 'aprincar',
   productionEnvironment: {
-    status: 'PRODUCTION_GO',
+    status: 'NO_GO',
     portalUrl: 'https://aprincar.github.io/platform/',
     appUrl: 'https://aprincar.github.io/platform/app/',
     hubUrl: 'https://aprincar.github.io/platform/hub/',

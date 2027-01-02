@@ -176,10 +176,12 @@ function hostPrelude(options = {}) {
     '    const channel = new MessageChannel();',
     '    channel.port1.onmessage = (event) => {',
     '      const message = event.data;',
-    '      host.events.push({ type: message && message.type, payload: message && message.payload || null });',
+    '      host.events.push({ type: message && message.type, requestId: message && message.requestId || null, payload: message && message.payload || null });',
     '      if (!message || !message.requestId) return;',
     '      const payload = message.payload || {};',
-    '      if (message.type === "storage.set") { host.storage[payload.key] = payload.value; respond(channel.port1, message, { stored: true }); return; }',
+    '      if (message.type === "storage.set") { host.storage[payload.key] = payload.value; respond(channel.port1, message, { saved: true }); return; }',
+    '      if (message.type === "storage.advanceLevel") { const nextLevel = Math.max(host.storage[payload.key]?.nextLevel || 1, payload.nextLevel); host.storage[payload.key] = { nextLevel }; respond(channel.port1, message, { saved: true, nextLevel }); return; }',
+    '      if (message.type === "storage.paintCommit") { const ids = [...(host.storage["paint:index"]?.ids || [])]; let revision; if (payload.action === "save") { revision = crypto.randomUUID(); host.storage["paint:" + payload.id] = {...payload.value, revision}; if (!ids.includes(payload.id)) ids.push(payload.id); } else { delete host.storage["paint:" + payload.id]; const i = ids.indexOf(payload.id); if (i >= 0) ids.splice(i, 1); } host.storage["paint:index"] = { version: 1, ids }; respond(channel.port1, message, { saved: true, ids, ...(revision ? { revision } : {}) }); return; }',
     '      if (message.type === "storage.get") { respond(channel.port1, message, host.storage[payload.key] ?? null); return; }',
     '      if (message.type === "storage.remove") { delete host.storage[payload.key]; respond(channel.port1, message, { removed: true }); return; }',
     '      if (message.type === "capability.request") {',
@@ -187,8 +189,8 @@ function hostPrelude(options = {}) {
     '        respond(channel.port1, message, { granted: true }); return;',
     '      }',
     '      if (message.type === "session.start") { respond(channel.port1, message, { sessionId: "browser-quality-session" }); return; }',
-    '      if (message.type === "evidence.submit") { respond(channel.port1, message, { accepted: true }); return; }',
-    '      if (message.type === "reward.request") { respond(channel.port1, message, { granted: true }); return; }',
+    '      if (message.type === "evidence.submit") { ' + (options.evidenceResponse === false ? 'return;' : options.evidenceResponse === 'reject' ? 'channel.port1.postMessage({type:"host.response",requestId:message.requestId,ok:false,error:"Synthetic evidence rejection"}); return;' : 'respond(channel.port1, message, { accepted: true, evidenceId: message.requestId }); return;') + ' }',
+    '      if (message.type === "reward.request") { ' + (options.rewardResponse === false ? 'return;' : options.rewardResponse === 'reject' ? 'channel.port1.postMessage({ type: "host.response", requestId: message.requestId, ok: false, error: "Reward unavailable" }); return;' : 'respond(channel.port1, message, { granted: true }); return;') + ' }',
     '      respond(channel.port1, message, {});',
     '    };',
     '    channel.port1.start();',
@@ -218,7 +220,10 @@ async function launchChrome() {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aprincar-browser-quality-'));
   const args = [
     '--headless=new',
-    '--no-sandbox',
+    // Use software GL in the isolated, loopback-only game harness.
+    // Recent Chromium releases no longer supply a software WebGL fallback by default.
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
     '--disable-dev-shm-usage',
     '--disable-background-networking',
     '--disable-default-apps',
@@ -324,11 +329,50 @@ export async function startBrowserHarness() {
   async function openGame(slug, options = {}) {
     const page = await createPage(chrome.debugPort, hostPrelude(options), options.viewport);
     const client = page.client;
+    if (options.captureScene) {
+      await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        Object.defineProperty(window, 'createAprincarPhaserConfig', {
+          configurable: true,
+          set(factory) {
+            Object.defineProperty(window, 'createAprincarPhaserConfig', { configurable: true, writable: true,
+              value(sceneClass, ...args) {
+                const create = sceneClass.prototype.create;
+                sceneClass.prototype.create = function (...values) {
+                  window.__HEADER_TEST_SCENE__ = this;
+                  return create.apply(this, values);
+                };
+                return factory(sceneClass, ...args);
+              }
+            });
+          }
+        });
+      ` });
+    }
     if (options.touch === true) {
       await client.send('Emulation.setTouchEmulationEnabled', {
         enabled: true,
         maxTouchPoints: 5,
       });
+    }
+    if (options.holdInitialRender) {
+      // Test-only fixture: delay the first frame after round targets exist.
+      // Phaser queues interactive objects until its next pre-update.
+      await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        (() => {
+          const original = window.requestAnimationFrame.bind(window);
+          let released = false;
+          window.requestAnimationFrame = (callback) => original((time) => {
+            const state = window.__APRINCAR_GAME_STATE__;
+            if (!released && state?.targets?.length) {
+              window.__APRINCAR_INITIAL_RENDER_PROBE__ = { readyBeforeRender: state.inputReady };
+              released = true;
+              setTimeout(() => original(callback), 250);
+              return;
+            }
+            callback(time);
+          });
+        })()
+      ` });
     }
     const url = server.baseUrl + '/games/' + slug + '/game.html';
     await client.send('Page.navigate', { url });

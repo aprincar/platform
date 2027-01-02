@@ -1,3 +1,5 @@
+> **Documento histórico, substituído.** Descreve a primeira versão de 2026. O veredito vigente é **NO-GO**: veja [MISSAO_PRODUCAO.md](../docs/product/MISSAO_PRODUCAO.md).
+
 # APRINCAR — RELATÓRIO FINAL DE VALIDAÇÃO DO FRONTEND V1
 
 ## Reformulação Mobile-First & Offline-First com Identidade Visual Oficial

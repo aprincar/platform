@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Oficina de leitura e espaço — prévia interna</title>
+    <link rel="stylesheet" href="../oficina-matematica/preview.css" />
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <p class="notice">Prévia interna sem aprovação. As respostas não são salvas nem medem aprendizagem.</p>
+      <header>
+        <p class="eyebrow">Oficina de leitura e espaço</p>
+        <h1>Leia, imagine e explore</h1>
+        <p>Use papel e objetos para testar suas ideias com alguém.</p>
+      </header>
+      <label for="atividade">Escolha uma atividade</label>
+      <select id="atividade">
+        <option value="historia">Leitura</option>
+        <option value="mapa">Trajeto</option>
+        <option value="cubo">Cubo</option>
+        <option value="bilhete">Escrita</option>
+      </select>
+      <section id="historia" aria-labelledby="historia-titulo">
+        <h2 tabindex="-1" id="historia-titulo"></h2>
+        <p id="historia-texto" class="trecho"></p>
+        <form id="leitura-form">
+          <div id="perguntas"></div>
+          <div class="actions">
+            <button type="submit">Conferir escolhas</button>
+            <button type="button" id="outra-leitura">Outro texto</button>
+          </div>
+        </form>
+        <p class="resultado" id="leitura-status" role="status"></p>
+        <h3>Explique sua ideia</h3>
+        <p id="justificativa"></p>
+        <p>Converse com alguém e mostre a frase em que você se apoiou. Ouça outra explicação.</p>
+      </section>
+      <section id="mapa" aria-labelledby="mapa-titulo" hidden>
+        <h2 id="mapa-titulo">Crie um trajeto</h2>
+        <p>
+          Parta do início, passe pelo jardim e chegue à biblioteca. Toque numa casa vizinha ou use as setas do
+          teclado. Ande uma casa de cada vez, sem cruzar barreiras.
+        </p>
+        <p id="legenda">
+          I = início · J = jardim · B = biblioteca · × = barreira. O norte fica acima. O ponto branco marca
+          sua posição e os números indicam o último passo em cada casa livre.
+        </p>
+        <div class="percurso">
+          <div
+            class="grade-mapa"
+            id="mapa-grade"
+            role="group"
+            aria-label="Mapa com quatro linhas e quatro colunas"
+            aria-describedby="legenda"
+          ></div>
+          <div>
+            <p id="posicao" aria-live="polite"></p>
+            <div class="direcoes" role="group" aria-label="Adicionar movimento">
+              <button type="button" data-direcao="norte">Norte ↑</button>
+              <button type="button" data-direcao="sul">Sul ↓</button>
+              <button type="button" data-direcao="leste">Leste →</button>
+              <button type="button" data-direcao="oeste">Oeste ←</button>
+            </div>
+          </div>
+        </div>
+        <p id="passos">Nenhum movimento escolhido.</p>
+        <div class="actions">
+          <button type="button" id="desfazer">Desfazer último</button>
+          <button type="button" id="limpar-mapa">Limpar trajeto</button>
+          <button type="button" class="principal" id="conferir-mapa">Conferir trajeto</button>
+        </div>
+        <p class="resultado" id="mapa-status" role="status"></p>
+        <button type="button" id="usar-rota" hidden>Usar caminho no bilhete</button>
+        <details>
+          <summary>Experimente em uma maquete</summary>
+          <p>
+            Desenhe as 16 casas no papel. Marque o jardim e a biblioteca e coloque caixas nas barreiras. Use
+            uma peça para seguir o caminho. Que outro trajeto também funciona? Explique qual você prefere.
+          </p>
+        </details>
+      </section>
+      <section id="cubo" aria-labelledby="cubo-titulo" hidden>
+        <h2 id="cubo-titulo">Investigue uma planificação</h2>
+        <p>
+          Escolha seis quadrados ligados pelas bordas. Imagine se eles podem formar as faces de um cubo ao
+          dobrar. Escolha de novo para remover um quadrado.
+        </p>
+        <div
+          id="cubo-grade"
+          class="grade-cubo"
+          role="group"
+          aria-label="Malha de cinco linhas e cinco colunas"
+        ></div>
+        <p id="cubo-contagem" aria-live="polite">0 de 6 quadrados escolhidos.</p>
+        <div class="actions">
+          <button type="button" id="limpar-cubo">Limpar malha</button
+          ><button type="button" class="principal" id="conferir-cubo">Conferir malha</button>
+        </div>
+        <p class="resultado" id="cubo-status" role="status"></p>
+        <div id="opostas" hidden>
+          <h3>Quais faces ficam opostas?</h3>
+          <p>
+            Imagine o cubo fechado. Escolha duas letras que ficarão em lados contrários, como o chão e o teto.
+          </p>
+          <div class="faces">
+            <label>Primeira face<select id="primeira"></select></label>
+            <label>Outra face<select id="segunda"></select></label>
+            <button type="button" id="conferir-opostas">Conferir par</button>
+          </div>
+          <p id="opostas-status" class="resultado" role="status"></p>
+        </div>
+        <details>
+          <summary>Teste com papel</summary>
+          <p>
+            Copie apenas os quadrados escolhidos, sem espaços entre eles. Marque as letras. Com ajuda de um
+            adulto, recorte o contorno e dobre nas bordas entre os quadrados. Quais letras ficaram em lados
+            opostos? Mostre como descobriu.
+          </p>
+        </details>
+      </section>
+      <section id="bilhete" aria-labelledby="bilhete-titulo" hidden>
+        <h2 id="bilhete-titulo" tabindex="-1">Escreva e revise</h2>
+        <label for="genero">O que você vai criar?</label>
+        <select id="genero">
+          <option value="bilhete">Bilhete</option>
+          <option value="conto">História</option>
+        </select>
+        <div id="instrucoes">
+          <p id="bilhete-texto"></p>
+          <div id="rascunho" class="trecho" hidden>
+            <h3>Seu caminho até a biblioteca</h3>
+            <ol id="roteiro"></ol>
+            <p>
+              Onde você deve avisar que é hora de passar pelo jardim? Use suas palavras para completar o
+              bilhete.
+            </p>
+          </div>
+          <button type="button" id="abrir-mapa">Montar caminho no mapa</button>
+        </div>
+        <div id="conto" hidden>
+          <p>
+            Monte o começo da história. No papel, conte por que o achado importa e como a aventura termina.
+          </p>
+          <div class="faces">
+            <label
+              >Quem?<select id="personagem">
+                <option>Lia</option>
+                <option>Ravi</option>
+              </select></label
+            >
+            <label
+              >O que encontrou?<select id="achado">
+                <option value="um envelope">envelope</option>
+                <option value="uma chave">chave</option>
+                <option value="um mapa rasgado">mapa</option>
+              </select></label
+            >
+          </div>
+          <p class="trecho" id="inicio-conto" aria-live="polite"></p>
+        </div>
+        <p>Escreva em papel ou conte em voz alta. A oficina não recolhe o texto nem dá nota.</p>
+        <button
+          type="button"
+          id="dica-bilhete"
+          class="principal"
+          aria-controls="revisao"
+          aria-expanded="false"
+        >
+          Como conferir?
+        </button>
+        <p class="resultado" id="bilhete-status" role="status"></p>
+        <div id="revisao" hidden>
+          <h3>Para quem leu ou ouviu</h3>
+          <label for="parecer"
+            >Que parte merece outra explicação? Se entendeu tudo, escolha “Ficou claro”.</label
+          >
+          <select id="parecer"></select>
+          <p id="orientacao" class="trecho" role="status"></p>
+          <p>
+            Mostre o trecho que ajudou e indique uma ideia a esclarecer. Depois da mudança, leiam juntos outra
+            vez.
+          </p>
+        </div>
+      </section>
+      <p class="footnote">
+        Uma resposta isolada não demonstra domínio. Atividades, acessibilidade e faixa etária aguardam
+        revisão.
+      </p>
+    </main>
+  </body>
+</html>

@@ -1,10 +1,12 @@
 # Deployment
 
-The App and Hub are static builds. Recommended production deployment is Cloudflare Pages (or any static host).
+The App and Hub are static builds. Production runs on GitHub Pages and the planned destination is a native Cloudflare Worker. See [Operations](OPERATIONS.md) to publish or revert and [Cloudflare](CLOUDFLARE_DEPLOYMENT.md) for the Worker package.
 
-- App build: `npm install && npm run build -w @aprincar/app` -> `apps/app/dist`
-- Hub build: `npm install && npm run build -w @aprincar/hub` -> `apps/hub/dist`
+Run `npm ci` and `npm run build:games` first. The games are build outputs and are not in Git.
 
-Game registries may be hosted independently. Configure `VITE_APRINCAR_REGISTRY_URLS` as a comma-separated list of registry URLs. Remote registries must contain absolute `manifestUrl` and `entryUrl` values. The official/community registry build scripts accept `APRINCAR_GAMES_BASE_URL` to generate those URLs.
+- App build: `npm run build -w @aprincar/app` -> `apps/app/dist`
+- Hub build: `npm run build -w @aprincar/hub` -> `apps/hub/dist`
 
-The App ships an official starter mirror for offline bootstrap; production registries can update independently without rebuilding game source into React.
+The App only opens the games built with it. During development, the Hub can also list other HTTPS registries set in `VITE_APRINCAR_REGISTRY_URLS`, a comma-separated list; the security policy of the built site blocks them. `APRINCAR_GAMES_BASE_URL` sets the address used when the registries are generated.
+
+Every game ships with the App build, so publishing a new game means publishing the App again.

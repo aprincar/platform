@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -30,9 +30,10 @@ jobs:
         run: |
           sha="${WORKFLOW_RUN_SHA:-$GITHUB_SHA}"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
       - name: Resolve version
         id: version
         shell: bash
@@ -57,20 +58,29 @@ jobs:
 
   release:
     needs: inspect
-    if: needs.inspect.outputs.exists != 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: needs.inspect.outputs.exists != 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    permissions:
+      contents: write
+      actions: read
     env:
       RELEASE_SHA: ${{ needs.inspect.outputs.release_sha }}
       TAG: ${{ needs.inspect.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ env.RELEASE_SHA }}
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      # Building the site on a merge is not a publication, so it must not create a release.
+      - name: Require that this SHA is the published one
+        run: |
+          set -euo pipefail
+          test "$(curl -fsSL "https://aprincar.github.io/platform/production-sha.txt?sha=$RELEASE_SHA")" = "$RELEASE_SHA"
       - name: Require successful main workflows for this SHA
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,10 +130,7 @@ jobs:
         run: npm audit --audit-level=high
       - name: Verify canonical official snapshot
         run: npm run verify:official
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Run semantic and responsive E2E
-        run: npm run test:e2e
+      # The browser suite is not repeated: the CI required above ran it on this commit, in shards.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

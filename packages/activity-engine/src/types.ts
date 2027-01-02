@@ -40,6 +40,7 @@ export interface ActivityDefinition {
   targets?: ActivityTarget[];
   expectedSequence?: string[];
   expectedCount?: number;
+  expectedSelectedIds?: string[];
   difficulty: number;
   theme?: string;
   metadata?: Record<string, unknown>;

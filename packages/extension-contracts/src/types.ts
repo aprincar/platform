@@ -59,6 +59,7 @@ export interface RegistryEntry {
   manifestUrl: string;
   entryUrl: string;
   integrity: string;
+  manifestIntegrity?: string;
   tags?: string[];
 }
 
@@ -81,7 +82,11 @@ export interface EvidenceEvent {
   difficulty: number;
   confidence: number;
   attempts?: number;
-  metadata?: Record<string, string | number | boolean>;
+  /** Host recorded an explicitly supplied attempt count after this version. */
+  attemptsExplicit?: true;
+  /** Host recorded explicit independence and assistance declarations. */
+  independenceExplicit?: true;
+  metadata?: Record<string, string | number | boolean | Record<string, number | boolean>>;
   trust?: TrustLevel;
   occurredAt: string;
 }
@@ -95,9 +100,15 @@ export interface SkillDefinition {
   prerequisites: string[];
   evidenceMode: 'assessable' | 'observational';
   ageGuidance?: AgeGuidance;
+  /** Hidden from families until an approved catalog entry declares it. */
+  requiresRelease?: boolean;
 }
 
 export interface SkillState {
+  /** Evaluation version; absent on historical derived states. */
+  evaluationVersion?: 2 | 3;
+  /** Some events lack the fields needed by the current evaluation. */
+  hasUnscoredEvidence?: boolean;
   profileId: string;
   skillId: string;
   state: SkillStateName;
@@ -112,6 +123,8 @@ export interface SkillState {
 
 export interface RewardEvent {
   id: string;
+  /** Present only when this reward was bound to a confirmed v2 evidence event. */
+  evidenceId?: string;
   profileId: string;
   gameId: string;
   reason: string;

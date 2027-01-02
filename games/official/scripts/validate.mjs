@@ -66,7 +66,7 @@ for (const [name, dir] of directories) {
       if (!skillIds.has(skill)) errors.push(`${name}: unknown skill ${skill}`);
   }
   const experience = manifest.experience;
-  if (!experience?.fantasy || !experience?.mechanic || !experience?.interaction || !experience?.progression?.adaptive || !Array.isArray(experience.learningSignals) || experience.learningSignals.length === 0)
+  if (!experience?.fantasy || !experience?.mechanic || !experience?.interaction || typeof experience?.progression?.adaptive !== 'boolean' || !Array.isArray(experience.learningSignals) || experience.learningSignals.length === 0)
     errors.push(`${name}: experience contract incomplete`);
   if (
     /<script[^>]+src=["']https?:\/\//i.test(html) ||

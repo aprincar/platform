@@ -3,6 +3,7 @@ dist
 coverage
 **/public/extensions/**
 **/public/registry.json
+**/public/guided.json
 
 **/docs/design/reference/**
 

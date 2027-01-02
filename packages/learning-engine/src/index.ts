@@ -1,15 +1,24 @@
 import type { RegistryEntry, SkillState } from '@aprincar/extension-contracts';
+import { type TrailEvidence, LEARNING_TRAILS, resolveLearningTrail, getTrailProgress } from './trails.ts';
+
+interface LearningProfile {
+  age?: number;
+  cursiveReadyAge?: number;
+}
 
 export interface LearningRecommendationInput {
-  profile?: {
-    id: string;
-    name: string;
-    age?: number;
-    interests?: string[];
-    focusSkills?: string[];
-  } | null;
+  profile?:
+    | (LearningProfile & {
+        id: string;
+        name: string;
+        interests?: string[];
+        focusSkills?: string[];
+      })
+    | null;
   registry: RegistryEntry[];
   skillStates?: SkillState[];
+  evidence?: TrailEvidence;
+  nowMs?: number;
   recentGameIds?: string[];
   offlineReadyIds?: Set<string>;
   libraryIds?: Set<string>;
@@ -33,11 +42,43 @@ export interface LearningRecommendation {
   ranked: RecommendationScore[];
 }
 
+export function hasValidChildAge(age?: number): age is number {
+  return typeof age === 'number' && Number.isInteger(age) && age >= 2 && age <= 14;
+}
+
+/** Age guidance gates discovery before preferences influence ranking. */
+export function isAgeEligible(entry: RegistryEntry, age?: number): boolean {
+  return (
+    entry.trust === 'official' &&
+    hasValidChildAge(age) &&
+    // The approved 2–3 journey requires adult-operated, reviewed digital
+    // experiences. Until that gate exists, keep physical missions available.
+    age >= 4 &&
+    entry.ageGuidance !== undefined &&
+    age >= entry.ageGuidance.min &&
+    age <= entry.ageGuidance.max
+  );
+}
+
+export function canConsiderCursive(age?: number): age is number {
+  return hasValidChildAge(age) && age >= 6 && age <= 9;
+}
+
+/** Adult readiness can only narrow the official age range. Never infer it
+ * from accumulated play, scores or offline downloads. */
+export function isEligibleForProfile(entry: RegistryEntry, profile?: LearningProfile | null): boolean {
+  if (!profile || !isAgeEligible(entry, profile.age)) return false;
+  if (entry.id !== 'aprincar.cursive-letters') return true;
+  return canConsiderCursive(profile.age) && profile.cursiveReadyAge === profile.age;
+}
+
 export function recommendNextExperience(input: LearningRecommendationInput): LearningRecommendation {
   const {
     profile,
     registry,
     skillStates = [],
+    evidence = [],
+    nowMs = Date.now(),
     recentGameIds = [],
     offlineReadyIds = new Set(),
     libraryIds = new Set(),
@@ -50,7 +91,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
 
   const skillStateMap = new Map<string, SkillState>();
   for (const st of skillStates) {
-    skillStateMap.set(st.skillId, st);
+    if (profile && st.profileId === profile.id) skillStateMap.set(st.skillId, st);
   }
 
   const childAge = profile?.age ?? 5;
@@ -59,28 +100,62 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
   const recentWindow = recentGameIds.slice(-5);
   const lastPlayedId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
 
-  const ranked: RecommendationScore[] = registry.map((entry) => {
+  const eligible = registry.filter((entry) => isEligibleForProfile(entry, profile));
+  const available = isOffline ? eligible.filter((entry) => offlineReadyIds.has(entry.id)) : eligible;
+  const reviewIds = new Set<string>();
+  if (profile && ('byStep' in evidence ? evidence.byStep.size : evidence.length)) {
+    for (const base of LEARNING_TRAILS) {
+      const trail = resolveLearningTrail(base.worldId, eligible);
+      if (!trail) continue;
+      const ids = new Set(
+        trail.steps
+          .filter((step) =>
+            available.some(
+              (entry) =>
+                entry.id === step.gameId && entry.trust === 'official' && entry.skills.includes(step.skillId),
+            ),
+          )
+          .map((step) => step.gameId),
+      );
+      for (const step of getTrailProgress(trail, profile.id, evidence, ids, nowMs)) {
+        if (step.available && step.review) reviewIds.add(step.step.gameId);
+      }
+    }
+  }
+  const ranked: RecommendationScore[] = available.map((entry) => {
     let score = 50; // Base score
     const reasons: string[] = [];
 
+    if (reviewIds.has(entry.id) && entry.trust === 'official') {
+      score += 24;
+      reasons.push('Uma atividade para rever com calma');
+    }
     const contributesSkills = entry.skills ?? [];
     let focusMatch = false;
-    let needsPractice = false;
     let contextDiversity = false;
 
     // 1. Alinhamento com Foco Pedagógico & Estado de Habilidade
     for (const skillId of contributesSkills) {
-      if (focusSkills.has(skillId)) {
+      const domains: Record<string, string[]> = {
+        letters: ['literacy.'],
+        math: ['math.'],
+        logic: ['logic.'],
+        motor: ['writing.', 'motor.'],
+        creative: ['creativity.', 'perception.'],
+      };
+      if (
+        focusSkills.has(skillId) ||
+        [...focusSkills].some((focus) => domains[focus]?.some((prefix) => skillId.startsWith(prefix)))
+      ) {
         score += 30;
         focusMatch = true;
-        reasons.push('Desenvolve habilidade em foco');
+        reasons.push('Para praticar o que a família escolheu');
       }
 
       const st = skillStateMap.get(skillId);
       if (st) {
         if (st.state === 'developing' || st.state === 'exploring') {
           score += 20;
-          needsPractice = true;
         } else if (st.state === 'consolidated') {
           score -= 10; // Habilidade já dominada tem leve despriorização para dar espaço a novas
         }
@@ -90,7 +165,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
         if (!playedThisGameForSkill && (st.state === 'developing' || st.state === 'exploring')) {
           score += 18;
           contextDiversity = true;
-          reasons.push('Novo contexto para a mesma habilidade');
+          reasons.push('Um jeito novo de praticar');
         }
       } else {
         // Habilidade ainda não iniciada (Descoberta)
@@ -105,7 +180,7 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
       if (interests.has(tag)) {
         score += 15;
         interestMatch = true;
-        reasons.push('Combina com os interesses da criança');
+        reasons.push('Combina com o que você gosta');
         break;
       }
     }
@@ -167,13 +242,21 @@ export function recommendNextExperience(input: LearningRecommendationInput): Lea
     };
   });
 
-  ranked.sort((a, b) => b.score - a.score);
+  ranked.sort(
+    (a, b) => b.score - a.score || (a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0),
+  );
 
   const top = ranked.length > 0 ? ranked[0]! : null;
 
   return {
     recommended: top ? top.entry : null,
-    reason: top ? top.reason : 'Explore as novidades do dia',
+    reason: top
+      ? top.reason
+      : isOffline
+        ? 'Nenhum jogo preparado para uso offline.'
+        : 'Nenhuma atividade adequada disponível para este perfil.',
     ranked,
   };
 }
+
+export * from './trails.ts';

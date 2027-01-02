@@ -10,48 +10,181 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run test
+      - run: node --test scripts/verify-published-site.test.mjs scripts/verify-release-evidence.test.mjs scripts/page-policy.test.mjs scripts/ci/*.test.mjs validation/checkpoint/*.test.mjs
       - run: npm run typecheck
+      - run: npm run verify:release-version
       - run: npm run lint
-      - run: npm run format:check
+      - name: Check formatting
+        id: formatting
+        run: npm run format:check
+      - name: Produce exact formatting patch for review
+        if: failure() && steps.formatting.outcome == 'failure'
+        shell: bash
+        run: |
+          npm exec -- prettier --write .
+          git diff --no-color --no-ext-diff --binary > /tmp/aprincar-format.patch
+          cat /tmp/aprincar-format.patch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() && steps.formatting.outcome == 'failure'
+        with:
+          name: formatting-patch-${{ github.run_id }}
+          path: /tmp/aprincar-format.patch
+          if-no-files-found: error
       - run: npm run build
       - run: node scripts/check-boundaries.mjs
       - run: npm run verify:official
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Semantic and responsive E2E
-        run: npm run test:e2e -- --max-failures=1
-      - name: Upload browser evidence
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
+      - name: Build the pinned 1.1.20 PWA for the real A → B → A test
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=95fcd6602923159b430c93b8040d41d5c9c14cb9
+          git merge-base --is-ancestor "$baseline" HEAD
+          previous="$RUNNER_TEMP/aprincar-pwa-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$previous"
+          git archive "$baseline" | tar -x -C "$previous"
+          cd "$previous"
+          npm ci
+          npm run build
+          test -s apps/app/dist/sw.js
+      - name: Verify offline in the built PWA
+        env:
+          APRINCAR_RELEASE_A_DIR: ${{ runner.temp }}/aprincar-pwa-${{ github.run_id }}-${{ github.run_attempt }}/apps/app/dist
+          APRINCAR_RELEASE_B_DIR: ${{ github.workspace }}/apps/app/dist
+        run: npx playwright test --config playwright.pwa.config.ts --max-failures=1
+      - name: Upload PWA evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: platform-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          name: platform-pwa-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: ignore
 
-  canonical-games:
+  # Every case runs in exactly one shard. In series the suite exceeds the job limit.
+  e2e:
+    name: e2e (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
+      - name: Semantic and responsive E2E
+        run: npm run test:e2e -- --fully-parallel --shard=${{ matrix.shard }}/8
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: platform-e2e-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
+  # A single stable name for branch protection: green only when all shards are.
+  e2e-complete:
+    if: always()
+    needs: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every E2E shard
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: test "$RESULT" = success
+
+  canonical-games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
       - name: Validate imported workspaces
-        run: npm run check:content
-      - name: Require canonical game snapshot parity
-        run: npm run check:snapshot
-      - name: Verify canonical snapshot integrity
-        run: npm run verify:official
+        run: node scripts/ci/annotate-failure.mjs npm run check:content
+      - name: Build and verify canonical game artifacts
+        run: node scripts/ci/annotate-failure.mjs npm run check:snapshot
+
+  # What a human reviewer receives, and what happens after that person signs.
+  review-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
+      - name: Build the private review material
+        run: npm run build:games && node validation/journeys/build.mjs
+      - name: Check the review material in both engines
+        run: node --test validation/journeys/*.test.mjs validation/review/*.test.mjs
+
+  # A signed sheet changes the catalog. These tests must already pass with everything signed,
+  # or the first real approval would stop the publication.
+  signed-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Allow the Playwright Chromium sandbox through AppArmor
+        run: bash scripts/ci/allow-playwright-chromium-sandbox.sh
+      - name: Rehearse a release with fictional signatures and test every page that reads the catalog
+        run: >-
+          node scripts/ci/annotate-failure.mjs node scripts/rehearse-release.mjs
+          $(grep -lE 'data-game-id|registry|/discover|/worlds|/library|/world/|/missions|/progress|/parent' e2e/*.spec.ts)

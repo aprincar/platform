@@ -5,74 +5,60 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Merging never publishes. A person publishes one approved commit.
   workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Commit completo aprovado no GO
+        required: true
+        type: string
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages-platform-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
-  cancel-in-progress: true
+  # A new commit replaces an older build, but never interrupts a publication.
+  group: pages-platform-${{ github.event_name == 'workflow_dispatch' && 'deploy' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build-site:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     outputs:
       artifact_name: ${{ steps.artifact.outputs.name }}
+      game_count: ${{ steps.artifact.outputs.game_count }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
     steps:
-      - name: Checkout production main
-        uses: actions/checkout@v4
-
-      - name: Checkout approved UI preview branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: 98fab1890a9a256dccbcd8431ca8a1150473c850
-          path: .approved-ui-preview
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install production dependencies
-        run: npm ci
-
-      - name: Install preview dependencies
-        working-directory: .approved-ui-preview
+      - name: Install dependencies
         run: npm ci
 
       - name: Verify production snapshot
         run: |
           npm run check:snapshot
-          npm run verify:official
 
-      - name: Verify preview snapshot
-        working-directory: .approved-ui-preview
-        run: npm run verify:official
-
-      - name: Assemble static production site with approved UI preview
+      - name: Assemble static production site
         run: |
           rm -rf site
-          mkdir -p site/app site/hub site/extensions site/preview/approved-ui site/preview/extensions
+          mkdir -p site/app site/hub site/extensions
 
-          # Production stays unchanged at /platform/.
           VITE_BASE_PATH=/platform/app/ npm run build -w @aprincar/app
           VITE_BASE_PATH=/platform/hub/ VITE_APRINCAR_APP_URL=/platform/app npm run build -w @aprincar/hub
           cp -R apps/app/dist/. site/app/
           cp -R apps/hub/dist/. site/hub/
           cp -R apps/app/public/extensions/. site/extensions/
-
-          # Approved redesign is published independently at /platform/preview/approved-ui/.
-          (
-            cd .approved-ui-preview
-            VITE_BASE_PATH=/platform/preview/approved-ui/ npm run build -w @aprincar/app
-          )
-          cp -R .approved-ui-preview/apps/app/dist/. site/preview/approved-ui/
-          cp -R .approved-ui-preview/apps/app/public/extensions/. site/preview/extensions/
 
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -89,15 +75,11 @@ jobs:
 
           rewrite('site/app/registry.json', '/platform');
           rewrite('site/hub/registry.json', '/platform');
-          rewrite('site/preview/approved-ui/registry.json', '/platform/preview');
           NODE
 
           cp site/app/registry.json site/registry.json
           cp canonical-games.json site/canonical-games.json
-
-          cp .approved-ui-preview/canonical-games.json site/preview/canonical-games.json
           printf '%s\n' '${{ github.sha }}' > site/production-sha.txt
-          printf '%s\n' "$(git -C .approved-ui-preview rev-parse HEAD)" > site/preview/approved-ui/preview-sha.txt
 
           cat > site/index.html <<'HTML'
           <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=app/"><title>Aprincar</title></head><body><p>Abrindo o <a href="app/">Aprincar</a>…</p><script>location.replace('app/' + location.search + location.hash)</script></body></html>
@@ -110,9 +92,13 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import crypto from 'node:crypto';
-          for (const prefix of ['app', 'hub', 'preview/approved-ui']) {
+          import { assertOfficialCatalog, verifyApprovedArtifacts } from './games/official/scripts/release-catalog.mjs';
+          import { verifyGuidedPlay } from './games/official/scripts/guided-play.mjs';
+          verifyApprovedArtifacts('site/extensions');
+          verifyGuidedPlay('site/app/guided.json');
+          for (const prefix of ['app', 'hub']) {
             const entries = JSON.parse(fs.readFileSync('site/' + prefix + '/registry.json', 'utf8'));
-            if (entries.length !== 14) throw Error(prefix + ': expected 14 games');
+            assertOfficialCatalog(entries);
             for (const entry of entries) {
               for (const url of [entry.entryUrl, entry.manifestUrl]) {
                 if (!url.startsWith('/platform/')) throw Error('Unexpected game URL: ' + url);
@@ -126,34 +112,69 @@ jobs:
 
       - name: Select artifact name
         id: artifact
-        run: echo "name=github-pages-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
-      - uses: actions/configure-pages@v5
+        run: |
+          echo "name=github-pages-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          echo "game_count=$(jq length site/registry.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
         if: github.ref == 'refs/heads/main'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: github.ref == 'refs/heads/main'
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: site
 
   deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: build-site
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy production + approved UI preview
+      - name: Require the approved commit and its green checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100")"
+          for name in "CI" "CodeQL" "Security checks"; do
+            result="$(jq -r --arg name "$name" '[.workflow_runs[] | select(.name == $name)] | sort_by(.run_number) | last | .conclusion // "pending"' <<< "$runs")"
+            test "$result" = success || { echo "$name: $result"; exit 1; }
+          done
+
+      - name: Deploy production
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         with:
           artifact_name: ${{ needs.build-site.outputs.artifact_name }}
 
+  # Installs dependencies, so it must not hold the permission to publish.
+  verify-site:
+    needs: [build-site, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
       - name: Verify published SHA and game catalog
         env:
           SITE: https://aprincar.github.io/platform
           EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_GAME_COUNT: ${{ needs.build-site.outputs.game_count }}
         shell: bash
         run: |
           set -euo pipefail
@@ -165,5 +186,8 @@ jobs:
           test "$published" = "$EXPECTED_SHA"
           curl -fsSL "$SITE/app/" >/dev/null
           curl -fsSL "$SITE/hub/" >/dev/null
-          curl -fsSL "$SITE/preview/approved-ui/" >/dev/null
-          curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e 'type == "array" and length == 14'
+          curl -fsSL "$SITE/registry.json?sha=$EXPECTED_SHA" | jq -e --argjson count "$EXPECTED_GAME_COUNT" 'type == "array" and length == $count'
+          # The games are build outputs. The check compares the site with them.
+          npm ci
+          npm run build:games
+          node scripts/verify-published-site.mjs "$SITE/" "$EXPECTED_SHA"

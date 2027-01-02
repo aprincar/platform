@@ -11,8 +11,9 @@ Jogos oficiais que acompanham o Aprincar V1.
 Os diretórios `games/*` são **artefatos gerados**. O código-fonte fica em:
 
 - `src/challenges/` — geração procedural e regras pedagógicas puras;
-- `src/runtime/phaser-runtime.js` — apresentação/interação 2D;
-- `src/runtime/three-runtime.js` — experiência 3D de referência;
+- `src/common/` — cena-base, layout, gestos, desenho e áudio compartilhados;
+- `src/games/` — uma cena por jogo, em Phaser ou Three.js;
+- `src/journeys/` — oficinas e laboratórios 8–14, em HTML, publicados só com parecer;
 - `src/runtime/sdk-bridge.js` — comunicação com o GameHost;
 - `src/config/games.mjs` — catálogo declarativo;
 - `vendor/` — runtimes open source incorporados ao `single-html`, com suas licenças.

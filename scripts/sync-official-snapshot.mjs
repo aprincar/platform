@@ -25,4 +25,7 @@ for (const surface of surfaces) {
   fs.cpSync(extensionsSource, extensionsTarget, { recursive: true });
 }
 
+// Only the app shows the cards that an adult leads.
+fs.copyFileSync(path.join(canonicalRoot, 'guided.json'), path.join(surfaces[0], 'guided.json'));
+
 console.log(`Official snapshot synced from ${canonicalRoot} to App and Hub`);
