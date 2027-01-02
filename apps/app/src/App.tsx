@@ -11,7 +11,7 @@ export function App() {
     // Erasing the last profile unmounts the router. Do not reopen its game
     // when a responsible adult sets up a new child, possibly in another tab.
     if (!loading && !profile && router.state.location.pathname.startsWith('/play/')) {
-      void router.navigate({ to: '/', replace: true });
+      void router.navigate({ to: '/', replace: true, ignoreBlocker: true });
     }
   }, [loading, profile]);
   if (loading)

@@ -47,7 +47,8 @@ export function Play() {
   const { profile, registry } = useAppStore();
   // A switch in another tab must not restart this game on the new child's clock.
   const [ownerId] = useState(profile?.id);
-  if (profile?.id !== ownerId) return <Navigate to="/" replace />;
+  // The game is already gone here, so its question before leaving must not hold this back.
+  if (profile?.id !== ownerId) return <Navigate to="/" replace ignoreBlocker />;
   const entry = registry.find((item) => item.id === gameId);
   const identity = JSON.stringify([
     profile?.id,
