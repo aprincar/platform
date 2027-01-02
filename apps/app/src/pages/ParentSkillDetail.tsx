@@ -1,4 +1,4 @@
-import { Button, Group, Progress, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
@@ -78,7 +78,6 @@ export function ParentSkillDetail() {
   const skillTitle = skill?.label['pt-BR'] ?? skillId;
   const skillDesc = skill?.description['pt-BR'] ?? 'Habilidade de desenvolvimento na infância.';
   const currentState = state?.state ?? 'unknown';
-  const confidence = state?.confidence ?? 0;
 
   // Offscreen recommendations mapped by domain
   const offscreenSuggestions: Record<string, string> = {
@@ -142,18 +141,8 @@ export function ParentSkillDetail() {
                   </Text>
                 ) : (
                   <>
-                    <Progress
-                      aria-label="Consistência nesta habilidade"
-                      value={confidence * 100}
-                      color="violet"
-                      radius="xl"
-                      size="lg"
-                    />
-                    <Group justify="space-between" mt="xs">
-                      <Text size="xs" c="dimmed">
-                        Indicador interno de consistência: {Math.round(confidence * 100)}%
-                      </Text>
-                      <Text size="xs" c="dimmed">
+                    <Group>
+                      <Text size="sm">
                         {state?.contextCount === 1
                           ? '1 contexto observado'
                           : `${state?.contextCount ?? 0} contextos observados`}

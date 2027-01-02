@@ -597,7 +597,6 @@ export function SkillProgress({
   state,
   evidenceCount = 0,
   contextCount = 0,
-  confidence = 0,
   confidenceAvailable = true,
   description,
   offScreenActivity,
@@ -607,7 +606,6 @@ export function SkillProgress({
   state: 'unknown' | 'exploring' | 'developing' | 'comfortable' | 'consolidated';
   evidenceCount?: number;
   contextCount?: number;
-  confidence?: number;
   confidenceAvailable?: boolean;
   description?: string;
   offScreenActivity?: string;
@@ -632,15 +630,7 @@ export function SkillProgress({
           {description}
         </Text>
       )}
-      {confidenceAvailable ? (
-        <Progress
-          aria-label={`Consistência em ${label}`}
-          value={Math.round(confidence * 100)}
-          color="violet"
-          radius="xl"
-          mt={8}
-        />
-      ) : (
+      {!confidenceAvailable && (
         <Text size="xs" c="dimmed" mt={8}>
           Há registros sem detalhes suficientes para avaliação.
         </Text>

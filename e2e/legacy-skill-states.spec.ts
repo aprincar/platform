@@ -139,6 +139,40 @@ test('legacy derived states cannot assert independent mastery and remain unchang
   }
 });
 
+test('one right answer shows words and counts to the adult, never a bar or a percentage', async ({
+  page,
+}) => {
+  await completeOnboarding(page, 'Nina', 5);
+  await page.evaluate(async (root) => {
+    const load = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+    const { db } = await load(`/@fs${root}/packages/storage/src/index.ts`);
+    const { value: profileId } = await db.settings.get('selectedProfile');
+    await db.skillStates.put({
+      profileId,
+      skillId: 'math.counting.1-10',
+      evaluationVersion: 3,
+      state: 'exploring',
+      confidence: 0.85,
+      evidenceCount: 1,
+      independentSuccesses: 1,
+      assistedSuccesses: 0,
+      failures: 0,
+      contextCount: 1,
+      updatedAt: new Date().toISOString(),
+    });
+  }, process.cwd());
+  await page.goto('/parent');
+  await confirmAdult(page);
+  await expect(page.getByText('1 evidência · 1 contexto').first()).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByText(/\d+\s?%/)).toHaveCount(0);
+  await page.goto('/parent/skills/math.counting.1-10');
+  await confirmAdult(page);
+  await expect(page.getByText('1 contexto observado')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByText(/\d+\s?%/)).toHaveCount(0);
+});
+
 test('a new event does not turn legacy first-attempt guesses into proficiency', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (root) => {
