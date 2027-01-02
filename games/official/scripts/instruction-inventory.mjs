@@ -16,7 +16,7 @@ const prompts = {
   'counting-animals': ['Toque nos bichos. Quantos são?', 'Qual grupo tem mais bichos? Ou são iguais?', 'Qual grupo tem menos bichos? Ou são iguais?'],
   'fruit-basket': basket,
   'block-tower': Array.from({length:10},(_,index)=>`Toque ou arraste ${index+1} ${index===0?'bloco':'blocos'} para a torre`),
-  'color-match': [...['Roxo','Vermelho','Amarelo','Verde','Azul'].map(color=>`Leve a peça até a cor ${color}`), 'Encontre a mesma forma'],
+  'color-match': [...['roxo','vermelho','amarelo','verde','azul'].map(color=>`Leve a peça até o ${color}`), 'Encontre a mesma forma'],
   'pattern-play': ['Qual peça continua o padrão?', 'Qual peça falta no padrão?', 'Escolha duas peças diferentes. Repita a dupla duas vezes.', 'Escolha três peças diferentes. Repita o trio duas vezes.'],
   'letter-hunt': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`Encontre a letra ${letter}`),
   'write-a': [...lettersFor('write-a').map(letter=>`Desenhe a letra ${letter}`), 'Desenhe como quiser.'],

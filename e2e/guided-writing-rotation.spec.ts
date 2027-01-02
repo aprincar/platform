@@ -112,8 +112,9 @@ for (const [id, title] of [
             name === 'landscape' ? 'Traço registrado' : 'Continue o desenho.',
           );
           const screenshot = await capture(name);
-          // Inspect the actual ink halfway down the first guide segment.
+          // Inspect the actual ink halfway along the guide, clear of the start marker.
           // A retained logical stroke with a blank or stale canvas must fail.
+          const middle = Math.floor(reprojected.length / 2);
           const blueInk = await page.evaluate(
             async ({ data, x, y }) => {
               const image = new Image();
@@ -132,8 +133,8 @@ for (const [id, title] of [
             },
             {
               data: screenshot.toString('base64'),
-              x: (reprojected[0]!.x + reprojected[1]!.x) / 2,
-              y: (reprojected[0]!.y + reprojected[1]!.y) / 2,
+              x: (reprojected[middle - 1]!.x + reprojected[middle]!.x) / 2,
+              y: (reprojected[middle - 1]!.y + reprojected[middle]!.y) / 2,
             },
           );
           expect(blueInk).toBe(true);
