@@ -69,3 +69,25 @@ test('a guide may be completed with several separately drawn strokes', () => {
   ]);
   assert.ok(coverage(strokes, line, .13) >= .85);
 });
+
+test('checking a dense drawing on the longest curved guide stays cheap', () => {
+  // Counts distances instead of time, which depends on the machine.
+  let distances = 0;
+  const counted = Object.defineProperties(Object.create(null), Object.getOwnPropertyDescriptors(Math));
+  Object.defineProperty(counted, 'hypot', { value: (...values) => { distances++; return Math.hypot(...values); } });
+  const dense = vm.createContext({ window: {}, Math: counted });
+  vm.runInContext(fs.readFileSync(new URL('../src/common/trace-tools.js', import.meta.url), 'utf8'), dense);
+  const { smoothPaths, assessTrace } = dense.window.AprincarTraceTools;
+  const source = fs.readFileSync(new URL('../src/games/cursive-letters.js', import.meta.url), 'utf8');
+  const paths = smoothPaths(vm.runInNewContext('(' + source.match(/const PATHS = (\{[\s\S]*?\n  \});/)[1] + ')').mi);
+  const drawn = paths.map((path) => Array.from({ length: 200 }, (_, index) => {
+    const at = index / 199 * (path.length - 1), from = Math.min(path.length - 2, Math.floor(at)), t = at - from;
+    return { x: path[from][0] + (path[from + 1][0] - path[from][0]) * t, y: path[from][1] + (path[from + 1][1] - path[from][1]) * t };
+  }));
+  distances = 0;
+  assert.equal(assessTrace(drawn, paths, 0.1, 0.8).outcome, 'matched');
+  assert.ok(distances < 25_000, String(distances));
+  distances = 0;
+  assert.equal(assessTrace(Array(30).fill(drawn).flat(), paths, 0.1, 0.8).outcome, 'retry');
+  assert.ok(distances < 600_000, String(distances));
+});

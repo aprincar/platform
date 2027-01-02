@@ -49,6 +49,12 @@
     }
   }
 
+  // Below this turn the gap between two pieces is under a pixel and needs no joint.
+  function turns(a, b, c) {
+    const angle = Math.abs(Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x));
+    return Math.min(angle, 2 * Math.PI - angle) > 0.2;
+  }
+
   function drawGuide(graphics, paths, bounds, color, alpha = 0.28, width = 12) {
     const pixels = toPixels(paths, bounds);
     // The board is white. A solid tint keeps the joints from showing as darker marks.
@@ -64,7 +70,10 @@
         graphics.lineTo(stroke[index].x, stroke[index].y);
       }
       graphics.strokePath();
-      for (const { x, y } of stroke) drawJoint(graphics, x, y, width / 2);
+      stroke.forEach((point, index) => {
+        const before = stroke[index - 1], after = stroke[index + 1];
+        if (!before || !after || turns(before, point, after)) drawJoint(graphics, point.x, point.y, width / 2);
+      });
     }
     return pixels;
   }
@@ -233,31 +242,42 @@
     const { C } = window.AprincarConstants;
     const layout = scene.layout;
     let current = null;
-    let previous = null;
+    let pen = null;
     let pointerId = null;
     let actionPointer = null;
     // Solid ink with round joints: short pieces of a curve would otherwise leave notches.
     const inkWidth = layout.portrait ? 10 : 9;
-    const drawInk = (x1, y1, x2, y2, first) => {
-      ink.lineStyle(inkWidth, C.blue, 1);
-      ink.fillStyle(C.blue, 1);
-      ink.lineBetween(x1, y1, x2, y2);
-      if (first) drawJoint(ink, x1, y1, inkWidth / 2);
-      drawJoint(ink, x2, y2, inkWidth / 2);
+    // Slow fingers send many points per pixel. Every piece is drawn again on each frame,
+    // so skip what cannot be seen: pieces under 3px and joints on a nearly straight line.
+    const startInk = (start) => {
+      let before = null, last = start, tip = start;
+      const piece = (point) => {
+        ink.lineStyle(inkWidth, C.blue, 1);
+        ink.fillStyle(C.blue, 1);
+        ink.lineBetween(last.x, last.y, point.x, point.y);
+        if (!before || turns(before, last, point)) drawJoint(ink, last.x, last.y, inkWidth / 2);
+        before = last;
+        last = point;
+      };
+      return {
+        to(x, y) {
+          tip = { x, y };
+          if (Math.hypot(x - last.x, y - last.y) >= 3) piece(tip);
+        },
+        end() {
+          if (tip !== last) piece(tip);
+          if (before) drawJoint(ink, last.x, last.y, inkWidth / 2);
+        }
+      };
     };
     const redrawInk = () => {
       ink.clear();
       for (const stroke of scene.strokes) {
-        for (let index = 1; index < stroke.length; index += 1) {
-          const a = stroke[index - 1], b = stroke[index];
-          drawInk(
-            drawingBounds.left + a.x * drawingBounds.width,
-            drawingBounds.top + a.y * drawingBounds.height,
-            drawingBounds.left + b.x * drawingBounds.width,
-            drawingBounds.top + b.y * drawingBounds.height,
-            index === 1
-          );
-        }
+        const [first, ...rest] = toPixels([stroke.map(({ x, y }) => [x, y])], drawingBounds)[0];
+        if (!first) continue;
+        const pen = startInk(first);
+        for (const { x, y } of rest) pen.to(x, y);
+        pen.end();
       }
     };
 
@@ -271,17 +291,16 @@
       pointerId = pointer.id;
       caption?.setVisible(false);
       current = [];
-      previous = { x: pointer.x, y: pointer.y };
+      pen = startInk({ x: pointer.x, y: pointer.y });
       scene.strokes.push(current);
       appendPoint(current, normalizePoint(pointer, drawingBounds));
       scene.updateState({ strokeCount: scene.strokes.length, lastGesture: 'draw' });
     });
 
     zone.on('pointermove', (pointer) => {
-      if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !previous) return;
+      if (scene.locked || !pointer.isDown || pointer.id !== pointerId || !current || !pen) return;
       appendPoint(current, normalizePoint(pointer, drawingBounds));
-      drawInk(previous.x, previous.y, pointer.x, pointer.y, current.length === 2);
-      previous = { x: pointer.x, y: pointer.y };
+      pen.to(pointer.x, pointer.y);
     });
 
     const finishStroke = (pointer, outside) => {
@@ -294,12 +313,15 @@
         redrawInk();
         if (!scene.strokes.length) caption?.setVisible(true);
         scene.statusText.setText('Continue o desenho.');
-      } else if (!scene.locked && current.length >= 2) {
+      } else {
+        pen?.end();
+      }
+      if (!cancelled && !scene.locked && current.length >= 2) {
         scene.statusText.setText('Traço registrado. Toque em Conferir.');
         scene.gameFeedback?.removeAttribute('data-result');
       }
       current = null;
-      previous = null;
+      pen = null;
       pointerId = null;
       scene.updateState({ strokeCount: scene.strokes.length, inputReady: !scene.locked });
     };
@@ -381,7 +403,7 @@
       ink.clear();
       caption?.setVisible(true);
       scene.strokes = [];
-      current = null; previous = null; pointerId = null;
+      current = null; pen = null; pointerId = null;
       scene.statusText.setText('');
       scene.gameFeedback?.removeAttribute('data-result');
       scene.updateState({ strokeCount: 0, lastGesture: 'clear' });
@@ -418,22 +440,32 @@
     stroke.push(point);
   }
 
-  function samplePaths(paths, samplesPerSegment = 8) {
-    const samples = [];
-    for (const stroke of paths) {
-      for (let index = 1; index < stroke.length; index += 1) {
-        const [x1, y1] = stroke[index - 1];
-        const [x2, y2] = stroke[index];
-        for (let step = 0; step <= samplesPerSegment; step += 1) {
-          const t = step / samplesPerSegment;
-          samples.push({
-            x: x1 + (x2 - x1) * t,
-            y: y1 + (y2 - y1) * t
-          });
-        }
+  // Evenly spaced, so a curve made of many short pieces costs the same as a few long ones.
+  function samplePath(path, spacing = 0.03) {
+    const samples = [{ x: path[0][0], y: path[0][1] }];
+    for (const { a, b, length } of segments([path.map(([x, y]) => ({ x, y }))])) {
+      const steps = Math.ceil(length / spacing);
+      for (let step = 1; step <= steps; step += 1) {
+        const point = { x: a.x + (b.x - a.x) * step / steps, y: a.y + (b.y - a.y) * step / steps };
+        const last = samples[samples.length - 1];
+        if (Math.hypot(point.x - last.x, point.y - last.y) >= spacing * 0.99) samples.push(point);
       }
     }
+    const [x, y] = path[path.length - 1];
+    samples.push({ x, y });
     return samples;
+  }
+
+  // The same line with fewer pieces: no point dropped is further than 0.004 of the board from it.
+  function simplify(path) {
+    const a = path[0], b = path[path.length - 1];
+    let far = 0, index = 0;
+    for (let i = 1; i < path.length - 1; i += 1) {
+      const distance = distanceToSegment(path[i], a, b);
+      if (distance > far) { far = distance; index = i; }
+    }
+    if (far <= 0.004) return [a, b];
+    return [...simplify(path.slice(0, index + 1)).slice(0, -1), ...simplify(path.slice(index))];
   }
 
   function distanceToSegment(point, a, b) {
@@ -466,7 +498,8 @@
     const drawn = segments(strokes || []);
     const components = paths.map(path => segments([path.map(([x,y]) => ({x,y}))]));
     const lengths = components.map(lines => lines.reduce((sum, line) => sum + line.length, 0));
-    const guide = components.flatMap((lines, index) => lines.map(line => ({ ...line, index })));
+    const guide = paths.flatMap((path, index) =>
+      segments([simplify(path.map(([x, y]) => ({ x, y })))]).map(line => ({ ...line, index })));
     if (!drawn.length || !guide.length || lengths.some(length => !length)) {
       return { score: 0, precision: 0, hasInk: drawn.length > 0 };
     }
@@ -475,7 +508,7 @@
     const points = (strokes || []).flat().filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y));
     const dotRadius = Math.min(tolerance, 0.08);
     const componentRecall = paths.map((path, index) => {
-      const samples = samplePaths([path]);
+      const samples = samplePath(path);
       // A tap can represent a tiny mark (such as the dot of i), but isolated
       // taps along a long path are not evidence that the path was traced.
       const dotLike = lengths[index] <= dotRadius;
@@ -518,7 +551,7 @@
       return ratio ? Math.min(1, 2 * ratio, 1.8 / ratio) : 0;
     });
     const precision = tracedLength > 0 ? closeLength / tracedLength : 0;
-    const guideLength = guide.reduce((sum, segment) => sum + segment.length, 0);
+    const guideLength = lengths.reduce((sum, length) => sum + length, 0);
     // Excessive backtracking or oscillation is not equivalent to following a guide.
     const efficiency = Math.min(1, 1.8 * guideLength / tracedLength);
     return {
