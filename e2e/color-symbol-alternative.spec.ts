@@ -20,7 +20,7 @@ for (const [width, height] of [
     await completeOnboarding(page, 'Teste', 5);
     const { frame } = await openGame(page, 'aprincar.color-match', 'Mundo das Cores');
     await waitForGameInput(frame);
-    await expect(frame.getByText(/Leve a peça até a cor/)).toBeVisible();
+    await expect(frame.getByText(/Leve a peça até o /)).toBeVisible();
     const toggle = frame.getByRole('button', { name: 'Usar formas' });
     await expect(toggle).toBeVisible();
     const bb = (await toggle.boundingBox())!;
@@ -137,7 +137,7 @@ test.describe('touch and switching', () => {
     await expect(toggle).toBeEnabled();
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(frame.getByText(/Leve a peça até a cor/)).toBeVisible();
+    await expect(frame.getByText(/Leve a peça até o /)).toBeVisible();
     const originalPiece = frame.getByRole('button', { name: 'Selecionar peça', exact: true });
     await expect(originalPiece).toBeVisible();
     const original = await getGameState(frame);

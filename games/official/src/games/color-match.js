@@ -192,7 +192,7 @@
       const stage = layout.stage;
       const options = this.challenge.options || [];
       const shapes = this.criterion === 'shape';
-      const prompt = shapes ? 'Encontre a mesma forma' : `Leve a peça até a cor ${this.challenge.label}`;
+      const prompt = shapes ? 'Encontre a mesma forma' : `Leve a peça até o ${this.challenge.label.toLowerCase()}`;
       this.promptText.setText(prompt);
       const toggle = document.createElement('button');
       toggle.type = 'button';

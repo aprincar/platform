@@ -23,7 +23,11 @@ function guidesFor(slug: string): Record<string, Guide> {
   assert.ok(scene.includes('entries[(this.level - 1) % entries.length]'));
   assert.ok(scene.includes('Math.max(0.085, 0.165 - (this.level - 1) * 0.01)'));
   assert.ok(scene.includes('Math.min(0.86, 0.68 + (this.level - 1) * 0.025)'));
-  return vm.runInNewContext('(' + paths[1] + ')');
+  const guides = vm.runInNewContext('(' + paths[1] + ')');
+  if (!scene.includes('TRACE.smoothPaths(PATHS[key])')) return guides;
+  return Object.fromEntries(
+    Object.entries(guides).map(([symbol, guide]) => [symbol, tools.smoothPaths(guide)]),
+  );
 }
 
 function grading(level: number) {
@@ -138,14 +142,59 @@ test('the original zigzag I and missing dot regressions also hold on later visit
     assert.equal(tools.assessTrace([zigzag], print, tolerance, threshold).outcome, 'retry');
   }
   const body = cursive[0]!.map(([x, y]) => ({ x, y }));
+  const dot = cursive[1]![0];
   for (const level of [2, 10]) {
     const { tolerance, threshold } = grading(level);
     assert.equal(tools.assessTrace([body], cursive, tolerance, threshold).outcome, 'retry');
     assert.equal(
-      tools.assessTrace([body, [{ x: 0.36, y: 0.29 }]], cursive, tolerance, threshold).outcome,
+      tools.assessTrace([body, [{ x: dot![0], y: dot![1] }]], cursive, tolerance, threshold).outcome,
       'matched',
     );
   }
+});
+
+test('cursive loops turn left and cross themselves, and only corners stay sharp', () => {
+  const guides = guidesFor('cursive-letters');
+  const crosses = (stroke: number[][]) => {
+    const side = (a: number[], b: number[], c: number[]) =>
+      (b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!);
+    for (let i = 1; i < stroke.length; i++)
+      for (let j = i + 2; j < stroke.length; j++) {
+        const [a, b, c, d] = [stroke[i - 1]!, stroke[i]!, stroke[j - 1]!, stroke[j]!];
+        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return [i, j];
+      }
+    return null;
+  };
+  for (const symbol of ['l', 'e', 'le']) {
+    const stroke = guides[symbol]![0]!;
+    const [from, to] = crosses(stroke) ?? [];
+    assert.ok(from && to, symbol + ' has no loop');
+    const loop = stroke.slice(from, to);
+    const area = loop.reduce((sum, [x, y], i) => {
+      const [nextX, nextY] = loop[(i + 1) % loop.length]!;
+      return sum + x! * nextY! - nextX! * y!;
+    }, 0);
+    // The vertical axis points down, so a left turn has a negative area.
+    assert.ok(area < 0, symbol + ' turns the wrong way');
+  }
+  const turns = (stroke: number[][]) =>
+    stroke.slice(2).filter((point, i) => {
+      const [a, b] = [stroke[i]!, stroke[i + 1]!];
+      const angle =
+        Math.atan2(point[1]! - b[1]!, point[0]! - b[0]!) - Math.atan2(b[1]! - a[1]!, b[0]! - a[0]!);
+      return Math.cos(angle) < 0.5;
+    }).length;
+  const corners = (symbols: Record<string, Guide>) =>
+    Object.fromEntries(Object.entries(symbols).map(([symbol, guide]) => [symbol, turns(guide[0]!)]));
+  assert.deepEqual(corners(guides), { l: 0, i: 1, u: 2, e: 0, m: 2, li: 1, le: 0, mi: 3 });
+  assert.deepEqual(corners(guidesFor('prewriting-trails')), {
+    linha: 0,
+    subida: 0,
+    montanha: 3,
+    onda: 0,
+    curva: 0,
+    espiral: 0,
+  });
 });
 
 test('inconclusive handwriting preserves the protocol v1 evidence summary', () => {

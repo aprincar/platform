@@ -156,7 +156,9 @@ for (const slug of ['print-letters', 'cursive-letters', 'prewriting-trails']) {
         y: (y - drawingBounds.top) / drawingBounds.height,
       })),
     );
-    const [a, b] = guide[0];
+    // A curve is made of many short pieces. Measure from its first control point.
+    const [a] = guide[0];
+    const b = guide[0][slug === 'prewriting-trails' ? 6 : 1];
     await check();
     scene.strokes = [[a, { x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.2 }]];
     await check();

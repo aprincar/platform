@@ -11,9 +11,41 @@
     );
   }
 
+  // Curves pass through every point. A repeated point is a corner.
+  function smoothPaths(paths, steps = 6) {
+    return paths.map((stroke) => {
+      const runs = [[stroke[0]]];
+      for (let index = 1; index < stroke.length; index += 1) {
+        const [x, y] = stroke[index - 1];
+        if (x === stroke[index][0] && y === stroke[index][1]) runs.push([stroke[index]]);
+        else runs[runs.length - 1].push(stroke[index]);
+      }
+      const curve = [stroke[0]];
+      for (const run of runs) {
+        for (let index = 1; index < run.length; index += 1) {
+          const from = run[index - 1], to = run[index];
+          const before = run[index - 2] ?? from, after = run[index + 1] ?? to;
+          const last = run.length === 2 ? 1 : steps;
+          for (let step = 1; step <= last; step += 1) {
+            const t = step / last;
+            curve.push([0, 1].map((axis) => t === 1 ? to[axis] : 0.5 * (2 * from[axis]
+              + (to[axis] - before[axis]) * t
+              + (2 * before[axis] - 5 * from[axis] + 4 * to[axis] - after[axis]) * t * t
+              + (3 * from[axis] - before[axis] - 3 * to[axis] + after[axis]) * t * t * t)));
+          }
+        }
+      }
+      return curve;
+    });
+  }
+
   function drawGuide(graphics, paths, bounds, color, alpha = 0.28, width = 12) {
     const pixels = toPixels(paths, bounds);
-    graphics.lineStyle(width, color, alpha);
+    // The board is white. A solid tint keeps the joints from showing as darker marks.
+    const tint = [16, 8, 0].reduce((sum, shift) =>
+      sum + (Math.round(255 - (255 - ((color >> shift) & 255)) * alpha) << shift), 0);
+    graphics.lineStyle(width, tint, 1);
+    graphics.fillStyle(tint, 1);
     for (const stroke of pixels) {
       if (stroke.length < 2) continue;
       graphics.beginPath();
@@ -22,6 +54,7 @@
         graphics.lineTo(stroke[index].x, stroke[index].y);
       }
       graphics.strokePath();
+      for (const { x, y } of stroke) graphics.fillCircle(x, y, width / 2);
     }
     return pixels;
   }
@@ -497,6 +530,7 @@
   window.AprincarTraceTools = {
     clamp,
     toPixels,
+    smoothPaths,
     drawGuide,
     drawStartCue,
     normalizePoint,
