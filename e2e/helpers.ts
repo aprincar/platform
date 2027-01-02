@@ -190,28 +190,50 @@ export async function dragCanvasTarget(page: Page, frame: Frame, from: GameTarge
   await page.mouse.up();
 }
 
-/** Short pieces of a curve need no points in between; long straight ones do. */
-export function strokeSteps(from: { x: number; y: number }, to: { x: number; y: number }, most = 4) {
-  return Math.min(most, Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 12)));
+type StrokePoint = { x: number; y: number };
+
+/** Points that carry the shape: none of the others is over 2 px away from the line between them. */
+function outline(points: StrokePoint[]): StrokePoint[] {
+  const a = points[0]!;
+  const b = points.at(-1)!;
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  let far = 0;
+  let index = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i]!;
+    const along = length ? ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length ** 2 : 0;
+    const t = Math.max(0, Math.min(1, along));
+    const distance = Math.hypot(p.x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t);
+    if (distance > far) [far, index] = [distance, i];
+  }
+  if (far <= 2) return [a, b];
+  return [...outline(points.slice(0, index + 1)).slice(0, -1), ...outline(points.slice(index))];
+}
+
+/** Guides are dense curves. Follow the same line with the few stops a finger makes. */
+export function strokeRoute(points: StrokePoint[]): StrokePoint[] {
+  const stops = outline(points);
+  return stops.flatMap((to, i) => {
+    if (i === 0) return [to];
+    const from = stops[i - 1]!;
+    const steps = Math.min(6, Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 40)));
+    return Array.from({ length: steps }, (_, step) => ({
+      x: from.x + ((to.x - from.x) * (step + 1)) / steps,
+      y: from.y + ((to.y - from.y) * (step + 1)) / steps,
+    }));
+  });
 }
 
 export async function drawCanvasStroke(page: Page, frame: Frame, points: Array<{ x: number; y: number }>) {
   expect(points.length).toBeGreaterThan(1);
-  const [first, ...rest] = points;
-  expect(first).toBeTruthy();
 
   // A stroke uses one coordinate system. Re-read layout before every new stroke.
   const transform = await canvasTransform(frame);
-  const start = transform(first!);
-  await page.mouse.move(start.x, start.y);
+  const [start, ...rest] = strokeRoute(points.map(transform));
+  await page.mouse.move(start!.x, start!.y);
   await page.mouse.down();
 
-  let last = start;
-  for (const point of rest) {
-    const next = transform(point);
-    await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next, 5) });
-    last = next;
-  }
+  for (const next of rest) await page.mouse.move(next.x, next.y);
 
   await page.mouse.up();
 }

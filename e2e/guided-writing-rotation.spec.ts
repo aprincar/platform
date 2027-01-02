@@ -5,7 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
-  strokeSteps,
+  strokeRoute,
 } from './helpers';
 
 type Point = { x: number; y: number };
@@ -94,13 +94,7 @@ for (const [id, title] of [
         expect(state.attempts).toBe(1);
         expect(await counts(page)).toEqual([1, 0]);
         await start(path[0]!);
-        for (let i = 1; i < path.length; i++) {
-          const a = path[i - 1]!,
-            b = path[i]!;
-          const steps = strokeSteps(a, b);
-          for (let j = 1; j <= steps; j++)
-            await move({ x: a.x + ((b.x - a.x) * j) / steps, y: a.y + ((b.y - a.y) * j) / steps });
-        }
+        for (const point of strokeRoute(path).slice(1)) await move(point);
         await end();
         await expect(frame.getByRole('status')).toContainText('Traço registrado');
         await capture('portrait');

@@ -6,43 +6,31 @@ import {
   getGameState,
   waitForGameInput,
   clickCanvasTarget,
-  strokeSteps,
+  strokeRoute,
 } from './helpers';
 type Point = { x: number; y: number };
 test.use({ hasTouch: true });
 async function draw(page: Page, frame: Frame, points: Point[], touch: boolean) {
   const state = await getGameState(frame);
   const box = (await frame.locator('canvas').boundingBox())!;
-  const x = (p: Point) => box.x + (p.x * box.width) / state.viewport!.width;
-  const y = (p: Point) => box.y + (p.y * box.height) / state.viewport!.height;
+  const [start, ...rest] = strokeRoute(
+    points.map((p) => ({
+      x: box.x + (p.x * box.width) / state.viewport!.width,
+      y: box.y + (p.y * box.height) / state.viewport!.height,
+    })),
+  );
   if (!touch) {
-    await page.mouse.move(x(points[0]!), y(points[0]!));
+    await page.mouse.move(start!.x, start!.y);
     await page.mouse.down();
-    for (let i = 1; i < points.length; i++)
-      await page.mouse.move(x(points[i]!), y(points[i]!), { steps: strokeSteps(points[i - 1]!, points[i]!) });
+    for (const next of rest) await page.mouse.move(next.x, next.y);
     await page.mouse.up();
     return;
   }
   const session = await page.context().newCDPSession(page);
   try {
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: x(points[0]!), y: y(points[0]!) }],
-    });
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!,
-        b = points[i]!;
-      const steps = strokeSteps(a, b);
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps;
-        await session.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [
-            { x: x({ x: a.x + (b.x - a.x) * t, y: 0 }), y: y({ x: 0, y: a.y + (b.y - a.y) * t }) },
-          ],
-        });
-      }
-    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start!] });
+    for (const next of rest)
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [next] });
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
     await session.detach();

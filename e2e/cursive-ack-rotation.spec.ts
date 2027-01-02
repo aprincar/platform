@@ -5,7 +5,7 @@ import {
   getGameState,
   openGame,
   waitForGameInput,
-  strokeSteps,
+  strokeRoute,
 } from './helpers';
 
 test('pending evidence survives rotation without duplicate writes or lost focus', async ({ page }) => {
@@ -42,12 +42,7 @@ test('pending evidence survives rotation without duplicate writes or lost focus'
   const a = screen(path[0]!);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  let last = a;
-  for (const point of path.slice(1)) {
-    const next = screen(point);
-    await page.mouse.move(next.x, next.y, { steps: strokeSteps(last, next) });
-    last = next;
-  }
+  for (const next of strokeRoute(path.map(screen)).slice(1)) await page.mouse.move(next.x, next.y);
   await page.mouse.up();
   await expect.poll(async () => (await getGameState(frame)).strokeCount).toBe(1);
   const check = state.targets.find((t) => t.kind === 'action' && t.value === 'Conferir')!;

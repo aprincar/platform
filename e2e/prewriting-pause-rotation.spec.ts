@@ -1,5 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { completeOnboarding, getGameState, openGame, waitForGameInput, strokeSteps } from './helpers';
+import { completeOnboarding, getGameState, openGame, waitForGameInput, strokeRoute } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -48,18 +48,9 @@ async function completeThree(page: Page, frame: Frame, browserName: string) {
         await page.mouse.move(first.x, first.y);
         await page.mouse.down();
       }
-      for (let i = 1; i < path.length; i++) {
-        const a = path[i - 1]!,
-          b = path[i]!;
-        const steps = strokeSteps(a, b);
-        for (let step = 1; step <= steps; step++) {
-          const point = toPage({
-            x: a.x + ((b.x - a.x) * step) / steps,
-            y: a.y + ((b.y - a.y) * step) / steps,
-          });
-          if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
-          else await page.mouse.move(point.x, point.y);
-        }
+      for (const point of strokeRoute(path.map(toPage)).slice(1)) {
+        if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+        else await page.mouse.move(point.x, point.y);
       }
       if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       else await page.mouse.up();
